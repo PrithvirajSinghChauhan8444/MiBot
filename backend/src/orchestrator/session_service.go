@@ -357,14 +357,15 @@ func toGatewayMessages(msgs []session.ChatMessage) []gateway.SessionMessage {
 	out := make([]gateway.SessionMessage, 0, len(msgs))
 	for _, m := range msgs {
 		out = append(out, gateway.SessionMessage{
-			ID:            m.ID,
-			SessionID:     m.SessionID,
-			TurnID:        m.TurnID,
-			Role:          m.Role,
-			AgentName:     m.AgentName,
-			Content:       m.Content,
-			ToolCallsJSON: m.ToolCallsJSON,
-			CreatedAt:     m.CreatedAt,
+			ID:              m.ID,
+			SessionID:       m.SessionID,
+			TurnID:          m.TurnID,
+			Role:            m.Role,
+			AgentName:       m.AgentName,
+			Content:         m.Content,
+			ToolCallsJSON:   m.ToolCallsJSON,
+			AttachmentsJSON: m.AttachmentsJSON,
+			CreatedAt:       m.CreatedAt,
 		})
 	}
 	return out

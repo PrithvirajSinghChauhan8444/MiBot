@@ -7,10 +7,12 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { USE_MOCKS } from '../../api/client';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { HELPER_MAP, SPECIALIST_HELPERS } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { HelperId } from '../../types/agent';
+import type { ComposerAttachment } from '../../types/chat';
 import type { SafetyMode } from '../../types/config';
 import { SeatedCompanion } from './SeatedCompanion';
 
@@ -44,7 +46,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   } = useWorkspace();
 
   const [value, setValue] = useState('');
-  const [attachments, setAttachments] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
   const [openMenu, setOpenMenu] = useState<'attach' | 'helpers' | 'options' | null>(null);
@@ -53,7 +55,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const activeHelper = HELPER_MAP[selectedHelper] ?? HELPER_MAP.auto;
 
   const handleSend = () => {
-    if (!value.trim()) return;
+    if (!value.trim() && attachments.length === 0) return;
     submitPrompt(value, selectedHelper, attachments);
     setValue('');
     setAttachments([]);
@@ -69,15 +71,33 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 
   const handlePickFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    const names = Array.from(files).map((f) => f.name);
-    setAttachments((prev) => Array.from(new Set([...prev, ...names])));
+    if (!files || files.length === 0) return;
+    const picked: ComposerAttachment[] = Array.from(files).map((file) => ({
+      id: `file-${file.name}-${file.size}-${file.lastModified}`,
+      filename: file.name,
+      file,
+    }));
+    setAttachments((prev) => {
+      const seen = new Set(prev.map((item) => item.id));
+      const next = [...prev];
+      for (const item of picked) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          next.push(item);
+        }
+      }
+      return next;
+    });
+    e.target.value = '';
     setOpenMenu(null);
   };
 
   const toggleSampleAttachment = (name: string) => {
+    const sampleId = `sample-${name}`;
     setAttachments((prev) =>
-      prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]
+      prev.some((item) => item.id === sampleId)
+        ? prev.filter((item) => item.id !== sampleId)
+        : [...prev, { id: sampleId, filename: name }]
     );
   };
 
@@ -101,30 +121,35 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D3D8E2] bg-[#F8F9FB] px-3 py-2 text-xs font-medium text-[#12151C] hover:bg-[#F0F2F5] cursor-pointer"
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D3D8E2] bg-[#F8F9FB] px-3 py-2 text-xs font-medium text-[#12151C] hover:bg-[#F0F2F5] cursor-pointer"
             >
               <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
               Choose from computer
             </button>
-            <div className="text-[11px] font-medium text-[#767D8A] mb-1.5">
-              Or try a sample file
-            </div>
-            <div className="space-y-1">
-              {SAMPLE_ATTACHMENTS.map((file) => {
-                const picked = attachments.includes(file);
-                return (
-                  <button
-                    key={file}
-                    type="button"
-                    onClick={() => toggleSampleAttachment(file)}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-[#12151C] hover:bg-[#F8F9FB] cursor-pointer"
-                  >
-                    <span className="truncate">{file}</span>
-                    {picked && <Check className="h-3.5 w-3.5 text-[#116B45]" />}
-                  </button>
-                );
-              })}
-            </div>
+            {USE_MOCKS && (
+              <>
+                <div className="mt-2 mb-1.5 text-[11px] font-medium text-[#767D8A]">
+                  Or try a sample file
+                </div>
+                <div className="space-y-1">
+                  {SAMPLE_ATTACHMENTS.map((file) => {
+                    const sampleId = `sample-${file}`;
+                    const picked = attachments.some((item) => item.id === sampleId);
+                    return (
+                      <button
+                        key={file}
+                        type="button"
+                        onClick={() => toggleSampleAttachment(file)}
+                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-[#12151C] hover:bg-[#F8F9FB] cursor-pointer"
+                      >
+                        <span className="truncate">{file}</span>
+                        {picked && <Check className="h-3.5 w-3.5 text-[#116B45]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -281,18 +306,18 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 
           {attachments.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-1.5 pl-6">
-              {attachments.map((file) => (
+              {attachments.map((att) => (
                 <span
-                  key={file}
+                  key={att.id}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E8EE] bg-[#F8F9FB] px-2.5 py-1 text-xs text-[#12151C]"
                 >
-                  <span className="max-w-[160px] truncate">{file}</span>
+                  <span className="max-w-[160px] truncate">{att.filename}</span>
                   <button
                     type="button"
                     onClick={() =>
-                      setAttachments((prev) => prev.filter((item) => item !== file))
+                      setAttachments((prev) => prev.filter((item) => item.id !== att.id))
                     }
-                    aria-label={`Remove ${file}`}
+                    aria-label={`Remove ${att.filename}`}
                     className="text-[#767D8A] hover:text-[#12151C] cursor-pointer"
                   >
                     <X className="h-3 w-3" />
@@ -365,7 +390,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
               <button
                 type="button"
                 onClick={handleSend}
-                disabled={!value.trim()}
+                disabled={!value.trim() && attachments.length === 0}
                 aria-label="Send message"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#1E3B2B] text-white shadow-[0_2px_8px_rgba(30,59,43,0.18)] transition-all duration-150 hover:bg-[#162C20] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100 cursor-pointer"
               >

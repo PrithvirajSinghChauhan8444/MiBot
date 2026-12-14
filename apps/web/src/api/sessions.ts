@@ -69,11 +69,31 @@ export async function deleteSession(sessionId: string): Promise<void> {
   });
 }
 
+export interface UploadedAttachment {
+  path: string;
+  mime_type?: string;
+  filename: string;
+  url?: string;
+}
+
+export async function uploadAttachments(files: File[]): Promise<UploadedAttachment[]> {
+  if (files.length === 0) return [];
+  const form = new FormData();
+  for (const file of files) {
+    form.append('files', file, file.name);
+  }
+  const res = await apiRequest<{ attachments: UploadedAttachment[] }>('/api/attachments', {
+    method: 'POST',
+    body: form,
+  });
+  return res.attachments ?? [];
+}
+
 export async function submitTurn(input: {
   sessionId?: string;
   prompt: string;
   targetAgent?: string;
-  attachments?: Array<{ filename?: string; path?: string; mime_type?: string }>;
+  attachments?: UploadedAttachment[];
 }): Promise<TurnAcceptedResponse> {
   return apiRequest<TurnAcceptedResponse>('/api/turn', {
     method: 'POST',

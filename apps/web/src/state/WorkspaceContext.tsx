@@ -53,6 +53,7 @@ import {
   listSessions as apiListSessions,
   patchSession as apiPatchSession,
   submitTurn as apiSubmitTurn,
+  uploadAttachments as apiUploadAttachments,
 } from '../api/sessions';
 import {
   createSessionStream,
@@ -117,7 +118,12 @@ import type {
   SpecialistHelper,
 } from '../types/agent';
 import { applyStreamEventToSessions } from './streamReducer';
-import type { ChatSession, PlanStepStatus, SessionFilterTab } from '../types/chat';
+import type {
+  ChatSession,
+  ComposerAttachment,
+  PlanStepStatus,
+  SessionFilterTab,
+} from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
 import type { EvalSuite, EvalTrendPoint, ModelEvalScore } from '../types/evals';
 import type {
@@ -164,7 +170,11 @@ interface WorkspaceContextValue {
   selectSession: (sessionId: string) => void;
   createNewChat: () => void;
   clearActiveSession: () => void;
-  submitPrompt: (prompt: string, helper?: HelperId, attachments?: string[]) => void;
+  submitPrompt: (
+    prompt: string,
+    helper?: HelperId,
+    attachments?: ComposerAttachment[]
+  ) => void;
 
   selectedHelper: HelperId;
   setSelectedHelper: (helper: HelperId) => void;
@@ -571,14 +581,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const submitPrompt = (
     prompt: string,
     helperOverride?: HelperId,
-    attachments?: string[]
+    attachments?: ComposerAttachment[]
   ) => {
     const trimmed = prompt.trim();
-    if (!trimmed) return;
+    const hasAttachments = (attachments?.length ?? 0) > 0;
+    if (!trimmed && !hasAttachments) return;
 
     const chosenHelper = helperOverride ?? selectedHelper;
     if (USE_MOCKS) {
-      submitSimulatedPrompt(trimmed, chosenHelper, attachments);
+      submitSimulatedPrompt(trimmed || 'Analyze the attached media.', chosenHelper, attachments);
       return;
     }
     void submitLivePrompt(trimmed, chosenHelper, attachments);
@@ -587,7 +598,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const submitSimulatedPrompt = (
     trimmed: string,
     chosenHelper: HelperId,
-    attachments?: string[]
+    attachments?: ComposerAttachment[]
   ) => {
     const targetSessionId = activeSessionId ?? `session-${Date.now()}`;
     const userMessage = buildUserMessage(trimmed, attachments);
@@ -638,11 +649,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const submitLivePrompt = async (
     trimmed: string,
     chosenHelper: HelperId,
-    attachments?: string[]
+    attachments?: ComposerAttachment[]
   ) => {
+    const displayPrompt = trimmed || 'Analyze the attached media.';
     try {
       let targetSessionId = activeSessionId;
-      const title = deriveLocalTitle(trimmed);
+      const title = deriveLocalTitle(displayPrompt);
       if (!targetSessionId) {
         const created = await apiCreateSession({
           title,
@@ -654,7 +666,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveSessionId(targetSessionId);
       }
 
-      const userMessage = buildUserMessage(trimmed, attachments);
+      const userMessage = buildUserMessage(displayPrompt, attachments);
       const streamingPlaceholder = {
         id: `stream-${Date.now()}`,
         role: 'assistant' as const,
@@ -668,7 +680,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           s.id === targetSessionId
             ? {
                 ...s,
-                preview: trimmed,
+                preview: displayPrompt,
                 updatedAtLabel: 'Just now',
                 updatedAtIso: new Date().toISOString(),
                 status: 'active',
@@ -679,11 +691,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         )
       );
 
+      const filesToUpload = (attachments ?? [])
+        .map((att) => att.file)
+        .filter((file): file is File => Boolean(file));
+      const uploadedAttachments =
+        filesToUpload.length > 0 ? await apiUploadAttachments(filesToUpload) : undefined;
+
       await apiSubmitTurn({
         sessionId: targetSessionId,
         prompt: trimmed,
         targetAgent: chosenHelper,
-        attachments: attachments?.map((name) => ({ filename: name })),
+        attachments: uploadedAttachments,
       });
       setBackendError(null);
     } catch (err) {
@@ -1320,17 +1338,17 @@ export function useWorkspace(): WorkspaceContextValue {
   return ctx;
 }
 
-function buildUserMessage(trimmed: string, attachments?: string[]) {
+function buildUserMessage(trimmed: string, attachments?: ComposerAttachment[]) {
   return {
     id: `msg-${Date.now()}-u`,
     role: 'user' as const,
     content: trimmed,
     timestamp: 'Just now',
-    attachments: attachments?.map((name, idx) => ({
+    attachments: attachments?.map((att, idx) => ({
       id: `u-att-${Date.now()}-${idx}`,
-      name,
+      name: att.filename,
       kind: 'document' as const,
-      meta: 'Attached file',
+      meta: att.file?.type || 'Attached file',
     })),
   };
 }

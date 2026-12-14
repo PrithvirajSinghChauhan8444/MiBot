@@ -41,6 +41,7 @@ type WebAdapter struct {
 	configSvc     ConfigService
 	memorySvc     MemoryService
 	artifactsSvc  ArtifactsService
+	attachmentSvc AttachmentService
 	evalSvc       EvalService
 	security      SecurityConfig
 	staticHandler http.Handler
@@ -94,6 +95,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerConfigRoutes()
 	adapter.registerMemoryRoutes()
 	adapter.registerArtifactRoutes()
+	adapter.registerAttachmentRoutes()
 	adapter.registerEvalRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 

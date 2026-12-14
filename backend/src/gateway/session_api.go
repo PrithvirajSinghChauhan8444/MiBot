@@ -57,14 +57,15 @@ type SessionInfo struct {
 
 // SessionMessage represents a historical message belonging to a session.
 type SessionMessage struct {
-	ID            int64     `json:"id,omitempty"`
-	SessionID     string    `json:"session_id"`
-	TurnID        string    `json:"turn_id"`
-	Role          string    `json:"role"`
-	AgentName     string    `json:"agent_name"`
-	Content       string    `json:"content"`
-	ToolCallsJSON string    `json:"tool_calls_json,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID              int64     `json:"id,omitempty"`
+	SessionID       string    `json:"session_id"`
+	TurnID          string    `json:"turn_id"`
+	Role            string    `json:"role"`
+	AgentName       string    `json:"agent_name"`
+	Content         string    `json:"content"`
+	ToolCallsJSON   string    `json:"tool_calls_json,omitempty"`
+	AttachmentsJSON string    `json:"attachments_json,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // PendingCheckpointInfo describes a paused HITL approval awaiting user decision in a session.
