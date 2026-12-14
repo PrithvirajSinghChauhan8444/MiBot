@@ -39,6 +39,9 @@ type WebAdapter struct {
 	daemonSvc     DaemonService
 	skillSvc      SkillCatalogService
 	configSvc     ConfigService
+	memorySvc     MemoryService
+	artifactsSvc  ArtifactsService
+	evalSvc       EvalService
 	security      SecurityConfig
 	staticHandler http.Handler
 	notifMu       sync.RWMutex
@@ -89,6 +92,9 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerHelperRoutes()
 	adapter.registerNotificationRoutes()
 	adapter.registerConfigRoutes()
+	adapter.registerMemoryRoutes()
+	adapter.registerArtifactRoutes()
+	adapter.registerEvalRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 
 	return adapter
