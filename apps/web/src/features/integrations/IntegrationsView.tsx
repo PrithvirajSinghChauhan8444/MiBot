@@ -23,6 +23,7 @@ export const IntegrationsView: React.FC = () => {
     toggleMcpPlugin,
     speechSettings,
     updateSpeechSettings,
+    synthesizeAndPlaySpeech,
     submitPrompt,
   } = useWorkspace();
 
@@ -104,6 +105,20 @@ export const IntegrationsView: React.FC = () => {
                   className="mt-2.5 w-full accent-[#14171F]"
                 />
               </div>
+            </div>
+            <div className="mt-3 flex justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  void synthesizeAndPlaySpeech(
+                    'Hello! Local neural speech is ready.'
+                  )
+                }
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                Test voice
+              </Button>
             </div>
           </Card>
 

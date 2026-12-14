@@ -17,7 +17,15 @@ const TABS: { id: ConfigTab; label: string }[] = [
 ];
 
 export const ConfigView: React.FC = () => {
-  const { config, updateConfig, configTab, setConfigTab } = useWorkspace();
+  const {
+    config,
+    updateConfig,
+    configTab,
+    setConfigTab,
+    personas,
+    activePersona,
+    setActivePersona,
+  } = useWorkspace();
 
   return (
     <section className="me2-scroll flex-1 overflow-y-auto bg-[#F8F9FB] px-5 py-6 sm:px-8">
@@ -113,6 +121,45 @@ export const ConfigView: React.FC = () => {
                   label="Toggle proactive inbox watcher"
                 />
               </Card>
+
+              {personas.length > 0 && (
+                <Card className="bg-white">
+                  <h2 className="text-sm font-semibold text-[#12151C]">
+                    Assistant Persona
+                  </h2>
+                  <p className="mt-1 text-xs text-[#545B68]">
+                    Switch Me2’s live conversational tone and persona immediately for the next turn.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {personas.map((persona) => {
+                      const selected = persona.id === activePersona;
+                      return (
+                        <button
+                          key={persona.id}
+                          type="button"
+                          onClick={() => setActivePersona(persona.id)}
+                          className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                            selected
+                              ? 'border-[#14171F] bg-[#14171F] text-white'
+                              : 'border-[#E5E8EE] bg-[#F8F9FB] text-[#12151C] hover:border-[#CFD5E0]'
+                          }`}
+                        >
+                          <div className="font-semibold">{persona.name}</div>
+                          {persona.description && (
+                            <div
+                              className={`mt-0.5 text-[11px] ${
+                                selected ? 'text-white/75' : 'text-[#545B68]'
+                              }`}
+                            >
+                              {persona.description}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
             </div>
           )}
 
