@@ -42,12 +42,12 @@ type ProcessManager struct {
 
 // NewProcessManager constructs a ProcessManager with discovered or provided configurations.
 func NewProcessManager(cfg ProcessConfig) *ProcessManager {
-	root := findProjectRoot()
+	root := FindBackendRoot()
 	if cfg.WorkingDir == "" {
 		cfg.WorkingDir = root
 	}
 	if cfg.PythonBinary == "" {
-		cfg.PythonBinary = findPythonBinary(root)
+		cfg.PythonBinary = FindPythonBinary(root)
 	}
 	if cfg.ModulePath == "" {
 		cfg.ModulePath = "src.bridge.daemon"
@@ -213,8 +213,8 @@ func (p *ProcessManager) markStopped() {
 	p.stderr = nil
 }
 
-// findProjectRoot locates the backend root containing go.mod.
-func findProjectRoot() string {
+// FindBackendRoot locates the backend root containing go.mod.
+func FindBackendRoot() string {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "."
@@ -235,8 +235,8 @@ func findProjectRoot() string {
 	return "."
 }
 
-// findPythonBinary searches virtual environments and PATH for a python executable.
-func findPythonBinary(root string) string {
+// FindPythonBinary searches virtual environments and PATH for a python executable.
+func FindPythonBinary(root string) string {
 	candidates := []string{
 		filepath.Join(root, ".venv", "bin", "python"),
 		filepath.Join(root, ".venv", "bin", "python3"),

@@ -51,13 +51,16 @@ class EpisodicMemoryStore:
         self._reconcile_index_if_needed()
 
     def _reconcile_index_if_needed(self) -> None:
-        """Reconstructs FAISS vector index from SQLite if counts desynchronize."""
+        """Reconstructs FAISS vector index from SQLite if counts or embeddings desynchronize."""
         active_count = self.repository.count_active()
-        if active_count > 0 and self.index_manager.total_vectors != active_count:
+        unembedded_count = self.repository.count_unembedded_active()
+        total_vectors = self.index_manager.total_vectors
+        if (active_count != total_vectors) or (unembedded_count > 0):
             logger.info(
-                "Reconciling FAISS index (index ntotal=%d, sqlite active=%d)...",
-                self.index_manager.total_vectors,
+                "Reconciling FAISS index (index ntotal=%d, sqlite active=%d, unembedded=%d)...",
+                total_vectors,
                 active_count,
+                unembedded_count,
             )
             self.rebuild_index_from_sqlite()
 
@@ -70,7 +73,10 @@ class EpisodicMemoryStore:
         auto_ids = [r[0] for r in active_rows]
         texts = [r[1] for r in active_rows]
         vectors = self.embedder.embed_batch(texts)
-        return self.index_manager.rebuild(auto_ids, vectors)
+        rebuilt = self.index_manager.rebuild(auto_ids, vectors)
+        if vectors:
+            self.repository.update_embedding_dimensions(auto_ids, len(vectors[0]))
+        return rebuilt
 
     def store_fact(
         self,
@@ -168,6 +174,7 @@ class EpisodicMemoryStore:
         top_k: int = 3,
     ) -> MemorySearchResponse:
         """Retrieves memories using semantic vector similarity and temporal recency decay."""
+        self._reconcile_index_if_needed()
         clean_query = query.strip()
         if not clean_query or self.index_manager.total_vectors == 0:
             telemetry = RetrievalTelemetry(

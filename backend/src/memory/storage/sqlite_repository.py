@@ -277,3 +277,26 @@ class EpisodicSqliteRepository:
             cursor.execute("SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1")
             row = cursor.fetchone()
             return row[0] if row else 0
+
+    def count_unembedded_active(self) -> int:
+        """Returns active record count still missing vector embeddings (embedding_dim = 0)."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1 AND COALESCE(embedding_dim, 0) = 0"
+            )
+            row = cursor.fetchone()
+            return row[0] if row else 0
+
+    def update_embedding_dimensions(self, auto_ids: List[int], dim: int) -> None:
+        """Updates embedding_dim for active records after index reconstruction."""
+        if not auto_ids or dim <= 0:
+            return
+        placeholders = ",".join("?" for _ in auto_ids)
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                f"UPDATE episodic_memories SET embedding_dim = ? WHERE auto_id IN ({placeholders}) AND COALESCE(embedding_dim, 0) = 0",
+                [dim, *auto_ids],
+            )
+            conn.commit()
