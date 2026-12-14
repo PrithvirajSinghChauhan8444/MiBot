@@ -209,6 +209,19 @@ func (s *webConfigService) persistToolPolicyOverride(toolName string, requireApp
 	path := filepath.Join(s.configDir, "safety_policies.json")
 	raw := readJSONMapOrEmpty(path)
 	toolsSlice, _ := raw["tools"].([]interface{})
+
+	policy, hasPolicy := s.gatekeeper.GetPolicy(toolName)
+	risk := string(safety.RiskMedium)
+	reqInteractive := requireApproval
+	reqCap := ""
+	if hasPolicy {
+		if policy.Risk != "" {
+			risk = string(policy.Risk)
+		}
+		reqInteractive = policy.RequiresInteractive
+		reqCap = policy.RequiredCapability
+	}
+
 	updated := false
 	for _, item := range toolsSlice {
 		entry, ok := item.(map[string]interface{})
@@ -216,24 +229,49 @@ func (s *webConfigService) persistToolPolicyOverride(toolName string, requireApp
 			continue
 		}
 		if name, _ := entry["name"].(string); strings.EqualFold(name, toolName) {
-			entry["requires_hitl"] = requireApproval
+			applyPolicyEntryOverride(entry, requireApproval, risk, reqInteractive, reqCap)
 			updated = true
 			break
 		}
 		if name, _ := entry["tool_name"].(string); strings.EqualFold(name, toolName) {
-			entry["requires_hitl"] = requireApproval
+			applyPolicyEntryOverride(entry, requireApproval, risk, reqInteractive, reqCap)
 			updated = true
 			break
 		}
 	}
 	if !updated {
-		toolsSlice = append(toolsSlice, map[string]interface{}{
-			"tool_name":     toolName,
-			"requires_hitl": requireApproval,
-		})
+		newEntry := map[string]interface{}{
+			"name":                 toolName,
+			"risk":                 risk,
+			"requires_interactive": reqInteractive,
+			"requires_hitl":        requireApproval,
+		}
+		if reqCap != "" {
+			newEntry["required_capability"] = reqCap
+		}
+		toolsSlice = append(toolsSlice, newEntry)
 	}
 	raw["tools"] = toolsSlice
 	return writeJSONAtomic(path, raw)
+}
+
+func applyPolicyEntryOverride(
+	entry map[string]interface{},
+	requireApproval bool,
+	risk string,
+	reqInteractive bool,
+	reqCap string,
+) {
+	entry["requires_hitl"] = requireApproval
+	if existingRisk, _ := entry["risk"].(string); strings.TrimSpace(existingRisk) == "" && risk != "" {
+		entry["risk"] = risk
+	}
+	if _, hasInteractive := entry["requires_interactive"]; !hasInteractive {
+		entry["requires_interactive"] = reqInteractive
+	}
+	if existingCap, _ := entry["required_capability"].(string); strings.TrimSpace(existingCap) == "" && reqCap != "" {
+		entry["required_capability"] = reqCap
+	}
 }
 
 func applySystemPatch(raw map[string]interface{}, patch web.WebSystemConfigPatch) {

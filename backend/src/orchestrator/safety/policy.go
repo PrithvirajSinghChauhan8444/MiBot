@@ -120,16 +120,62 @@ func (g *Gatekeeper) SetToolHITL(toolName string, requireApproval bool) {
 	g.policies[key] = p
 }
 
+// GetPolicy returns the registered policy for a tool name, if present.
+func (g *Gatekeeper) GetPolicy(toolName string) (ToolPolicy, bool) {
+	key := strings.ToLower(strings.TrimSpace(toolName))
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	p, ok := g.policies[key]
+	return p, ok
+}
+
 // RegisterPolicy registers or overrides a policy for a specific tool.
 func (g *Gatekeeper) RegisterPolicy(policy ToolPolicy) {
+	key := strings.ToLower(strings.TrimSpace(policy.ToolName))
+	if key == "" {
+		return
+	}
+	policy.ToolName = key
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.policies[strings.ToLower(policy.ToolName)] = policy
+	if !isValidRiskLevel(policy.Risk) {
+		if existing, ok := g.policies[key]; ok && isValidRiskLevel(existing.Risk) {
+			policy.Risk = existing.Risk
+		} else {
+			policy.Risk = RiskMedium
+		}
+	}
+	g.policies[key] = policy
+}
+
+type safetyPolicyFileEntry struct {
+	Name                string    `json:"name"`
+	ToolName            string    `json:"tool_name"`
+	Risk                RiskLevel `json:"risk"`
+	RequiresInteractive *bool     `json:"requires_interactive"`
+	RequiresHITL        *bool     `json:"requires_hitl"`
+	RequiredCapability  string    `json:"required_capability"`
+}
+
+func (e safetyPolicyFileEntry) canonicalName() string {
+	if name := strings.TrimSpace(e.Name); name != "" {
+		return strings.ToLower(name)
+	}
+	return strings.ToLower(strings.TrimSpace(e.ToolName))
+}
+
+func isValidRiskLevel(risk RiskLevel) bool {
+	switch risk {
+	case RiskLow, RiskMedium, RiskHigh:
+		return true
+	default:
+		return false
+	}
 }
 
 type safetyPolicyConfigFile struct {
-	DefaultUnknownToolRisk RiskLevel    `json:"default_unknown_tool_risk"`
-	Tools                  []ToolPolicy `json:"tools"`
+	DefaultUnknownToolRisk RiskLevel               `json:"default_unknown_tool_risk"`
+	Tools                  []safetyPolicyFileEntry `json:"tools"`
 }
 
 // LoadPoliciesFromFile loads and overrides tool safety policies from a JSON configuration file.
@@ -144,10 +190,51 @@ func (g *Gatekeeper) LoadPoliciesFromFile(path string) error {
 		return fmt.Errorf("failed to parse policy config %q: %w", path, err)
 	}
 
-	for _, p := range cfg.Tools {
-		g.RegisterPolicy(p)
+	for _, entry := range cfg.Tools {
+		if policy, ok := g.buildPolicyFromFileEntry(entry); ok {
+			g.RegisterPolicy(policy)
+		}
 	}
 	return nil
+}
+
+func (g *Gatekeeper) buildPolicyFromFileEntry(entry safetyPolicyFileEntry) (ToolPolicy, bool) {
+	key := entry.canonicalName()
+	if key == "" {
+		return ToolPolicy{}, false
+	}
+	existing, hasExisting := g.GetPolicy(key)
+	risk := resolveEntryRisk(entry.Risk, existing, hasExisting)
+	reqInteractive := existing.RequiresInteractive
+	if entry.RequiresInteractive != nil {
+		reqInteractive = *entry.RequiresInteractive
+	}
+	reqCap := strings.TrimSpace(entry.RequiredCapability)
+	if reqCap == "" && hasExisting {
+		reqCap = existing.RequiredCapability
+	}
+	reqHITL := entry.RequiresHITL
+	if reqHITL == nil && hasExisting {
+		reqHITL = existing.RequiresHITL
+	}
+	return ToolPolicy{
+		ToolName:            key,
+		Risk:                risk,
+		RequiresInteractive: reqInteractive,
+		RequiresHITL:        reqHITL,
+		RequiredCapability:  reqCap,
+	}, true
+}
+
+func resolveEntryRisk(raw RiskLevel, existing ToolPolicy, hasExisting bool) RiskLevel {
+	risk := RiskLevel(strings.ToUpper(strings.TrimSpace(string(raw))))
+	if isValidRiskLevel(risk) {
+		return risk
+	}
+	if hasExisting && isValidRiskLevel(existing.Risk) {
+		return existing.Risk
+	}
+	return RiskMedium
 }
 
 // RegisterManifestPolicies registers tool policies and risk levels declared in agent manifests.
