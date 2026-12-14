@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { USE_MOCKS } from '../api/client';
@@ -277,6 +278,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [streamStatus, setStreamStatus] = useState<StreamConnectionStatus>(
     USE_MOCKS ? 'connected' : 'offline'
   );
+  const streamConnectedRef = useRef(USE_MOCKS);
+  const streamReadyWaitersRef = useRef<Array<() => void>>([]);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [selectedHelper, setSelectedHelper] = useState<HelperId>('auto');
@@ -391,8 +394,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       const hydrated = mapSessionInfoToChatSession(detail.session, detail);
       setSessions((prev) => {
         const exists = prev.some((s) => s.id === sessionId);
-        if (!exists) return [hydrated, ...prev];
-        return prev.map((s) => (s.id === sessionId ? hydrated : s));
+        const next = exists
+          ? prev.map((s) => (s.id === sessionId ? hydrated : s))
+          : [hydrated, ...prev];
+        return detail.snapshot
+          ? applyStreamEventToSessions(next, 'snapshot', detail.snapshot)
+          : next;
       });
       setBackendError(null);
     } catch (err) {
@@ -518,10 +525,40 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [activeRoute, refreshConfigAndIntegrations]);
 
+  const waitForStreamReady = useCallback((timeoutMs = 1500) => {
+    if (USE_MOCKS || streamConnectedRef.current) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      streamReadyWaitersRef.current.push(done);
+      window.setTimeout(done, timeoutMs);
+    });
+  }, []);
+
   useEffect(() => {
     if (USE_MOCKS) return;
-    const stopGlobal = createSessionStream({
-      onEvent: (eventName) => {
+    const stop = createSessionStream({
+      onStatusChange: (status) => {
+        setStreamStatus(status);
+        streamConnectedRef.current = status === 'connected';
+        if (status === 'connected' && streamReadyWaitersRef.current.length > 0) {
+          const waiters = streamReadyWaitersRef.current.splice(0);
+          waiters.forEach((resolve) => resolve());
+        }
+      },
+      onEvent: (eventName, payload) => {
+        setSessions((prev) =>
+          applyStreamEventToSessions(prev, eventName, payload)
+        );
+        if (eventName === 'TURN_COMPLETE' || eventName === 'TURN_ERROR') {
+          void refreshSessionsList();
+        }
         if (eventName === 'HITL_REQUEST' || eventName === 'SYSTEM_LOG') {
           void apiListNotifications()
             .then((items) => setNotifications(items))
@@ -529,29 +566,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       },
     });
-    return stopGlobal;
-  }, []);
-
-  useEffect(() => {
-    if (USE_MOCKS || !activeSessionId) {
-      if (!USE_MOCKS) setStreamStatus('offline');
-      return;
-    }
-
-    const stop = createSessionStream({
-      sessionId: activeSessionId,
-      onStatusChange: setStreamStatus,
-      onEvent: (eventName, payload) => {
-        setSessions((prev) =>
-          applyStreamEventToSessions(prev, eventName, payload)
-        );
-        if (eventName === 'TURN_COMPLETE') {
-          void refreshSessionsList();
-        }
-      },
-    });
-    return stop;
-  }, [activeSessionId, refreshSessionsList]);
+    return () => {
+      streamConnectedRef.current = false;
+      stop();
+    };
+  }, [refreshSessionsList]);
 
   const selectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
@@ -652,8 +671,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     attachments?: ComposerAttachment[]
   ) => {
     const displayPrompt = trimmed || 'Analyze the attached media.';
+    let targetSessionId = activeSessionId;
     try {
-      let targetSessionId = activeSessionId;
       const title = deriveLocalTitle(displayPrompt);
       if (!targetSessionId) {
         const created = await apiCreateSession({
@@ -697,6 +716,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       const uploadedAttachments =
         filesToUpload.length > 0 ? await apiUploadAttachments(filesToUpload) : undefined;
 
+      await waitForStreamReady();
+
       await apiSubmitTurn({
         sessionId: targetSessionId,
         prompt: trimmed,
@@ -708,17 +729,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       const msg =
         err instanceof Error ? err.message : 'Failed to submit turn to backend';
       setBackendError(msg);
-      setSessions((prev) =>
-        prev.map((s) => {
-          if (s.id !== activeSessionId) return s;
-          const msgs = [...s.messages];
-          const last = msgs[msgs.length - 1];
-          if (last?.role === 'assistant' && !last.content) {
-            msgs[msgs.length - 1] = { ...last, content: `Error: ${msg}` };
-          }
-          return { ...s, messages: msgs };
-        })
-      );
+      if (targetSessionId) {
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== targetSessionId) return s;
+            const msgs = [...s.messages];
+            const last = msgs[msgs.length - 1];
+            if (last?.role === 'assistant' && !last.content) {
+              msgs[msgs.length - 1] = { ...last, content: `Error: ${msg}` };
+            }
+            return { ...s, messages: msgs };
+          })
+        );
+      }
     }
   };
 
