@@ -116,6 +116,11 @@ func (c *Controller) ResumeDAG(
 
 	startTime := time.Now()
 	turn := *state.TurnContext
+	for i := range state.Plan.SubTasks {
+		if state.Plan.SubTasks[i].Status == planner.StatusInProgress {
+			state.Plan.SubTasks[i].Status = planner.StatusPending
+		}
+	}
 	c.appendTerminalSummarizerIfEnabled(state.Plan, turn)
 
 	sched := newParallelScheduler(state.Plan)

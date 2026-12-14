@@ -325,7 +325,8 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 	return eventCh, req, nil
 }
 
-// RespondHITL forwards user approval or rejection back to the active execution turn.
+// RespondHITL forwards user approval or rejection back to the active execution turn,
+// or resumes a persisted post-restart checkpoint asynchronously via the observer hub.
 func (g *Gateway) RespondHITL(ctx context.Context, resp HITLResponse) error {
 	if resp.RequestID == "" {
 		return ErrEmptyRequestID
@@ -333,6 +334,21 @@ func (g *Gateway) RespondHITL(ctx context.Context, resp HITLResponse) error {
 	if resp.RespondedAt.IsZero() {
 		resp.RespondedAt = time.Now().UTC()
 	}
+
+	if checker, ok := g.handler.(interface{ HasPendingHITL(string) bool }); ok && !checker.HasPendingHITL(resp.RequestID) {
+		if _, hasSP := g.sessionProvider(); hasSP {
+			eventCh, err := g.ResumeCheckpoint(context.WithoutCancel(ctx), resp.RequestID, resp.Approved, resp.UserFeedback)
+			if err != nil {
+				return err
+			}
+			go func() {
+				for range eventCh {
+				}
+			}()
+			return nil
+		}
+	}
+
 	return g.handler.SubmitHITLResponse(ctx, resp)
 }
 

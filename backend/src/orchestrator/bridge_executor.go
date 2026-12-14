@@ -13,6 +13,7 @@ import (
 	"assistant/src/bridge/supervisor"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/controller"
+	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/session"
 )
 
@@ -220,9 +221,15 @@ func buildToolConfirmationHandler(
 	eventCh chan<- gateway.OutboundEvent,
 	hitlWg *sync.WaitGroup,
 ) supervisor.ToolConfirmationHandler {
+	var preApprovalConsumed atomic.Bool
 	return func(ctx context.Context, req supervisor.ToolConfirmationRequest) (supervisor.ToolConfirmationDecision, error) {
 		if input.Trigger == gateway.TriggerAutonomous || input.HITLRequester == nil {
 			return supervisor.ToolConfirmationDecision{}, nil
+		}
+		if !req.RequiresSecret && input.PreApprovedTool != "" &&
+			strings.EqualFold(req.ToolName, input.PreApprovedTool) &&
+			preApprovalConsumed.CompareAndSwap(false, true) {
+			return supervisor.ToolConfirmationDecision{Approved: true}, nil
 		}
 
 		hitlWg.Add(1)
@@ -231,18 +238,7 @@ func buildToolConfirmationHandler(
 		emitPhaseChange(ctx, eventCh, input, req.ToolName, gateway.PhaseWaitingApproval,
 			fmt.Sprintf("Pausing execution. Tool %s requires human approval.", req.ToolName))
 
-		hitlReq := controller.HITLRequest{
-			SessionID:      input.SessionID,
-			TurnID:         input.TurnID,
-			ToolName:       req.ToolName,
-			Reason:         formatConfirmationReason(req),
-			ArgsJSON:       req.ArgsJSON,
-			RequiresSecret: req.RequiresSecret,
-			EventChan:      eventCh,
-		}
-		if req.RequiresSecret {
-			hitlReq.SecretPrompt = "Enter sudo password"
-		}
+		hitlReq := buildBridgeHITLRequest(input, req, eventCh)
 
 		decision, err := requestToolDecision(ctx, input.HITLRequester, hitlReq)
 		if err != nil || !decision.Approved {
@@ -253,6 +249,58 @@ func buildToolConfirmationHandler(
 			fmt.Sprintf("Human approval granted. Resuming %s execution.", req.ToolName))
 		return decision, nil
 	}
+}
+
+func buildBridgeHITLRequest(
+	input TurnExecutionInput,
+	req supervisor.ToolConfirmationRequest,
+	eventCh chan<- gateway.OutboundEvent,
+) controller.HITLRequest {
+	target := strings.TrimSpace(input.Decision.TargetAgent)
+	if target == "" {
+		target = "system"
+	}
+	resumablePlan := &planner.TaskPlan{
+		PlanID:      fmt.Sprintf("resume_%s", input.TurnID),
+		PrimaryGoal: input.Prompt,
+		SubTasks: []planner.SubTask{
+			{
+				ID:             "task_1",
+				Description:    input.Prompt,
+				AssignedWorker: target,
+				AssignedAgent:  target,
+				Status:         planner.StatusPending,
+			},
+		},
+	}
+	turnCtx := &controller.TurnContext{
+		SessionID:           input.SessionID,
+		TurnID:              input.TurnID,
+		TraceID:             input.TraceID,
+		Channel:             input.Channel,
+		Prompt:              input.Prompt,
+		Attachments:         input.Attachments,
+		TargetAgent:         target,
+		Trigger:             input.Trigger,
+		AllowedCapabilities: input.AllowedCaps,
+		History:             input.History,
+	}
+	hitlReq := controller.HITLRequest{
+		SessionID:      input.SessionID,
+		TurnID:         input.TurnID,
+		SubtaskID:      "task_1",
+		ToolName:       req.ToolName,
+		Reason:         formatConfirmationReason(req),
+		ArgsJSON:       req.ArgsJSON,
+		RequiresSecret: req.RequiresSecret,
+		EventChan:      eventCh,
+		Plan:           resumablePlan,
+		TurnContext:    turnCtx,
+	}
+	if req.RequiresSecret {
+		hitlReq.SecretPrompt = "Enter sudo password"
+	}
+	return hitlReq
 }
 
 func requestToolDecision(ctx context.Context, requester controller.HITLRequester, req controller.HITLRequest) (supervisor.ToolConfirmationDecision, error) {
