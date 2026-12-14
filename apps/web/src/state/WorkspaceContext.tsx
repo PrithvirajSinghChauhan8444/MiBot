@@ -25,6 +25,33 @@ import {
   createSessionStream,
   type StreamConnectionStatus,
 } from '../api/stream';
+import {
+  listNotifications as apiListNotifications,
+  markNotificationsRead as apiMarkNotificationsRead,
+} from '../api/notifications';
+import {
+  listPersonas as apiListPersonas,
+  setActivePersona as apiSetActivePersona,
+  type PersonaInfoDto,
+} from '../api/personas';
+import {
+  createScheduleItem as apiCreateScheduleItem,
+  deleteScheduleItem as apiDeleteScheduleItem,
+  listSchedules as apiListSchedules,
+  mapScheduledItemToEvent,
+} from '../api/schedule';
+import {
+  createSignalTask as apiCreateSignalTask,
+  listSignalTasks as apiListSignalTasks,
+  mapSignalTaskToTodo,
+  updateSignalTask as apiUpdateSignalTask,
+} from '../api/signals';
+import {
+  getSpeechConfig as apiGetSpeechConfig,
+  mapBackendSpeechToSettings,
+  synthesizeSpeechWav as apiSynthesizeSpeechWav,
+  updateSpeechConfig as apiUpdateSpeechConfig,
+} from '../api/speech';
 import { SPECIALIST_HELPERS } from '../data/helpers';
 import { INITIAL_ARTIFACTS } from '../data/mockArtifacts';
 import { INITIAL_APP_CONFIG } from '../data/mockConfig';
@@ -161,6 +188,11 @@ interface WorkspaceContextValue {
   toggleMcpPlugin: (id: string) => void;
   speechSettings: SpeechSettings;
   updateSpeechSettings: (patch: Partial<SpeechSettings>) => void;
+  synthesizeAndPlaySpeech: (text: string) => Promise<void>;
+
+  personas: PersonaInfoDto[];
+  activePersona: string;
+  setActivePersona: (personaId: string) => void;
 
   notifications: NotificationItem[];
   unreadNotificationCount: number;
@@ -212,11 +244,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>(
-    INITIAL_SCHEDULE_EVENTS
+    USE_MOCKS ? INITIAL_SCHEDULE_EVENTS : []
   );
-  const [tasks, setTasks] = useState<TodoTask[]>(INITIAL_TASKS);
+  const [tasks, setTasks] = useState<TodoTask[]>(USE_MOCKS ? INITIAL_TASKS : []);
   const [assignments] = useState<CourseAssignment[]>(INITIAL_ASSIGNMENTS);
-  const [lastGoogleSyncLabel, setLastGoogleSyncLabel] = useState('Synced 4m ago');
+  const [lastGoogleSyncLabel, setLastGoogleSyncLabel] = useState(
+    USE_MOCKS ? 'Synced 4m ago' : 'Sync now'
+  );
   const [evalSuites, setEvalSuites] = useState<EvalSuite[]>(INITIAL_EVAL_SUITES);
 
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(INITIAL_ARTIFACTS);
@@ -224,9 +258,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [speechSettings, setSpeechSettings] = useState<SpeechSettings>(
     INITIAL_SPEECH_SETTINGS
   );
+  const [personas, setPersonas] = useState<PersonaInfoDto[]>([]);
+  const [activePersona, setActivePersonaState] = useState<string>('buddy');
 
-  const [notifications, setNotifications] =
-    useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(
+    USE_MOCKS ? INITIAL_NOTIFICATIONS : []
+  );
   const [config, setConfig] = useState<AppConfig>(INITIAL_APP_CONFIG);
 
   const activeSession = useMemo(
@@ -300,19 +337,68 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const refreshOperationalData = useCallback(async () => {
+    if (USE_MOCKS) return;
+    await Promise.all([
+      apiListSchedules()
+        .then((items) => {
+          setScheduleEvents(
+            items.map((item, idx) => mapScheduledItemToEvent(item, idx))
+          );
+        })
+        .catch(() => {}),
+      apiListSignalTasks()
+        .then((list) => {
+          setTasks(list.map(mapSignalTaskToTodo));
+        })
+        .catch(() => {}),
+      apiListNotifications()
+        .then((items) => setNotifications(items))
+        .catch(() => {}),
+    ]);
+  }, []);
+
   useEffect(() => {
     if (USE_MOCKS) return;
     void refreshSessionsList();
+    void refreshOperationalData();
     void fetchHelpersCatalog()
       .then((catalog) => {
         setHelpers(
           mergeCatalogWithFallbackHelpers(catalog.helpers, SPECIALIST_HELPERS)
         );
       })
-      .catch(() => {
-        // Keep static helper defaults if catalog endpoint is unavailable
-      });
-  }, [refreshSessionsList]);
+      .catch(() => {});
+    void apiListPersonas()
+      .then((res) => {
+        setPersonas(res.personas ?? []);
+        if (res.active_persona) {
+          setActivePersonaState(res.active_persona);
+        }
+      })
+      .catch(() => {});
+    void apiGetSpeechConfig()
+      .then((cfg) => {
+        setSpeechSettings((prev) =>
+          mapBackendSpeechToSettings(cfg, prev.enabled)
+        );
+      })
+      .catch(() => {});
+  }, [refreshSessionsList, refreshOperationalData]);
+
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    const stopGlobal = createSessionStream({
+      onEvent: (eventName) => {
+        if (eventName === 'HITL_REQUEST' || eventName === 'SYSTEM_LOG') {
+          void apiListNotifications()
+            .then((items) => setNotifications(items))
+            .catch(() => {});
+        }
+      },
+    });
+    return stopGlobal;
+  }, []);
 
   useEffect(() => {
     if (USE_MOCKS || !activeSessionId) {
@@ -652,7 +738,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     color?: CalendarColorName;
     location?: string;
   }) => {
-    const newEvent: ScheduleEvent = {
+    const optimistic: ScheduleEvent = {
       id: `ev-${Date.now()}`,
       title: input.title.trim(),
       timeRange: input.timeRange.trim() || '12:00 PM – 12:30 PM',
@@ -661,34 +747,81 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       color: input.color ?? 'blue',
       location: input.location?.trim() || undefined,
     };
-    setScheduleEvents((prev) => [newEvent, ...prev]);
+    setScheduleEvents((prev) => [optimistic, ...prev]);
+
+    if (!USE_MOCKS) {
+      void apiCreateScheduleItem({
+        name: input.title.trim(),
+        description: `${optimistic.dayLabel} · ${optimistic.timeRange}`,
+        kind: 'schedule',
+        scheduleExpr: '@daily',
+        prompt: `Reminder: ${input.title.trim()}`,
+      })
+        .then((created) => {
+          const mapped = mapScheduledItemToEvent(created);
+          setScheduleEvents((prev) =>
+            prev.map((ev) => (ev.id === optimistic.id ? mapped : ev))
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const deleteScheduleEvent = (id: string) => {
     setScheduleEvents((prev) => prev.filter((ev) => ev.id !== id));
+    if (!USE_MOCKS) {
+      void apiDeleteScheduleItem(id).catch(() => {});
+    }
   };
 
   const addTask = (title: string, dueLabel: string, listName: string) => {
-    const newTask: TodoTask = {
+    const optimistic: TodoTask = {
       id: `task-${Date.now()}`,
       title: title.trim(),
       dueLabel: dueLabel.trim() || 'Today',
       listName: listName.trim() || 'Personal',
       completed: false,
     };
-    setTasks((prev) => [newTask, ...prev]);
+    setTasks((prev) => [optimistic, ...prev]);
+
+    if (!USE_MOCKS) {
+      void apiCreateSignalTask({
+        name: title.trim(),
+        description: dueLabel.trim() || 'Today',
+        signal: `assistant.${(listName.trim() || 'personal').toLowerCase()}`,
+      })
+        .then((created) => {
+          const mapped = mapSignalTaskToTodo(created);
+          setTasks((prev) =>
+            prev.map((t) => (t.id === optimistic.id ? mapped : t))
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const toggleTask = (id: string) => {
+    const target = tasks.find((t) => t.id === id);
+    const nextCompleted = !(target?.completed ?? false);
     setTasks((prev) =>
       prev.map((task) =>
-        task.id === id ? { ...task, completed: !task.completed } : task
+        task.id === id ? { ...task, completed: nextCompleted } : task
       )
     );
+    if (!USE_MOCKS) {
+      void apiUpdateSignalTask(id, { enabled: !nextCompleted }).catch(() => {});
+    }
   };
 
   const syncGoogleWorkspace = () => {
-    setLastGoogleSyncLabel('Synced just now');
+    setLastGoogleSyncLabel('Syncing…');
+    if (USE_MOCKS) {
+      setLastGoogleSyncLabel('Synced just now');
+      return;
+    }
+    void refreshOperationalData().finally(() => {
+      setLastGoogleSyncLabel('Synced just now');
+    });
   };
 
   const runEvalSuite = (suiteId: string) => {
@@ -724,17 +857,56 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateSpeechSettings = (patch: Partial<SpeechSettings>) => {
-    setSpeechSettings((prev) => ({ ...prev, ...patch }));
+    setSpeechSettings((prev) => {
+      const next = { ...prev, ...patch };
+      if (!USE_MOCKS) {
+        const engine = next.voice.endsWith('.onnx') ? 'piper' : 'kokoro';
+        const cleanVoice = next.voice.replace(/\s*\(.*\)$/, '').trim();
+        void apiUpdateSpeechConfig({
+          engine,
+          speed: next.speed,
+          ...(engine === 'piper'
+            ? { voice_piper: cleanVoice }
+            : { voice_kokoro: cleanVoice }),
+        }).catch(() => {});
+      }
+      return next;
+    });
+  };
+
+  const synthesizeAndPlaySpeech = async (text: string) => {
+    if (USE_MOCKS || !text.trim()) return;
+    const wavBlob = await apiSynthesizeSpeechWav(text);
+    const url = URL.createObjectURL(wavBlob);
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    await audio.play();
+  };
+
+  const setActivePersona = (personaId: string) => {
+    setActivePersonaState(personaId);
+    setPersonas((prev) =>
+      prev.map((p) => ({ ...p, active: p.id === personaId }))
+    );
+    if (!USE_MOCKS) {
+      void apiSetActivePersona(personaId).catch(() => {});
+    }
   };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    if (!USE_MOCKS) {
+      void apiMarkNotificationsRead({ all: true }).catch(() => {});
+    }
   };
 
   const markNotificationRead = (id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
     );
+    if (!USE_MOCKS) {
+      void apiMarkNotificationsRead({ id }).catch(() => {});
+    }
   };
 
   const updateConfig = (patch: Partial<AppConfig>) => {
@@ -861,6 +1033,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         toggleMcpPlugin,
         speechSettings,
         updateSpeechSettings,
+        synthesizeAndPlaySpeech,
+        personas,
+        activePersona,
+        setActivePersona,
         notifications,
         unreadNotificationCount,
         markAllNotificationsRead,

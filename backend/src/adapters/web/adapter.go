@@ -40,6 +40,8 @@ type WebAdapter struct {
 	skillSvc      SkillCatalogService
 	security      SecurityConfig
 	staticHandler http.Handler
+	notifMu       sync.RWMutex
+	notifications []WebNotification
 	clientsMu     sync.RWMutex
 	sseClients    map[string]map[chan gateway.OutboundEvent]struct{} // sessionID -> set of channels
 	wsClients     map[string]map[net.Conn]struct{}                   // sessionID -> set of conns
@@ -84,6 +86,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerRoutes()
 	adapter.registerSessionRoutes()
 	adapter.registerHelperRoutes()
+	adapter.registerNotificationRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 
 	return adapter
@@ -103,6 +106,7 @@ func (a *WebAdapter) Handler() http.Handler {
 
 // OnEvent implements gateway.ExecutionObserver to broadcast live execution events to web clients.
 func (a *WebAdapter) OnEvent(ctx context.Context, ev gateway.OutboundEvent) {
+	a.recordNotificationFromEvent(ev)
 	a.broadcastSSE(ev)
 	a.broadcastWS(ev)
 }
