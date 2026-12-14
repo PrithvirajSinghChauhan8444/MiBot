@@ -20,8 +20,15 @@ class FaissIndexManager:
         self.index_path = os.path.abspath(os.path.expanduser(index_path))
         self.dimension = dimension
         self.lock = lock
+        self._loaded_mtime_ns: Optional[int] = None
         os.makedirs(os.path.dirname(self.index_path), exist_ok=True)
         self._index: faiss.IndexIDMap2 = self._load_or_create()
+
+    def _current_disk_mtime_ns(self) -> Optional[int]:
+        try:
+            return os.stat(self.index_path).st_mtime_ns
+        except OSError:
+            return None
 
     def _load_or_create(self) -> faiss.IndexIDMap2:
         """Loads FAISS index from disk under lock or creates a fresh IndexFlatIP."""
@@ -30,6 +37,7 @@ class FaissIndexManager:
                 try:
                     loaded = faiss.read_index(self.index_path)
                     if loaded.d == self.dimension:
+                        self._loaded_mtime_ns = self._current_disk_mtime_ns()
                         if isinstance(loaded, faiss.IndexIDMap2):
                             return loaded
                         return faiss.IndexIDMap2(loaded)
@@ -40,8 +48,15 @@ class FaissIndexManager:
                         exc,
                     )
 
+            self._loaded_mtime_ns = None
             sub_index = faiss.IndexFlatIP(self.dimension)
             return faiss.IndexIDMap2(sub_index)
+
+    def _reload_if_stale_locked(self) -> None:
+        """Reloads index from disk if another process updated index_path."""
+        disk_mtime = self._current_disk_mtime_ns()
+        if disk_mtime is not None and disk_mtime != self._loaded_mtime_ns:
+            self._index = self._load_or_create()
 
     def save(self) -> None:
         """Atomically saves FAISS index to disk under file lock."""
@@ -53,6 +68,7 @@ class FaissIndexManager:
             try:
                 faiss.write_index(self._index, temp_path)
                 os.replace(temp_path, self.index_path)
+                self._loaded_mtime_ns = self._current_disk_mtime_ns()
             except Exception:
                 if os.path.exists(temp_path):
                     try:
@@ -63,33 +79,41 @@ class FaissIndexManager:
 
     @property
     def total_vectors(self) -> int:
-        """Returns number of indexed vectors."""
-        return self._index.ntotal
+        """Returns number of indexed vectors, refreshing if updated externally."""
+        with self.lock.acquire():
+            self._reload_if_stale_locked()
+            return self._index.ntotal
 
     def search_nearest(self, vector: List[float], k: int) -> Tuple[List[float], List[int]]:
         """Searches index for nearest k vectors. Returns (scores, ids)."""
-        if self._index.ntotal == 0 or k <= 0:
-            return ([], [])
+        with self.lock.acquire():
+            self._reload_if_stale_locked()
+            if self._index.ntotal == 0 or k <= 0:
+                return ([], [])
 
-        np_vec = np.array([vector], dtype=np.float32)
-        distances, indices = self._index.search(np_vec, k)
-        return (list(distances[0]), [int(i) for i in indices[0]])
+            np_vec = np.array([vector], dtype=np.float32)
+            distances, indices = self._index.search(np_vec, k)
+            return (list(distances[0]), [int(i) for i in indices[0]])
 
     def add_vector(self, auto_id: int, vector: List[float]) -> None:
         """Adds a single vector with associated auto_id under lock and persists."""
         with self.lock.acquire():
+            self._reload_if_stale_locked()
             np_vector = np.array([vector], dtype=np.float32)
             id_array = np.array([auto_id], dtype=np.int64)
             self._index.add_with_ids(np_vector, id_array)
-        self.save()
+            self.save()
 
     def remove_ids(self, auto_ids: List[int]) -> None:
         """Removes a list of IDs from index under lock and persists."""
-        if not auto_ids or self._index.ntotal == 0:
+        if not auto_ids:
             return
         with self.lock.acquire():
+            self._reload_if_stale_locked()
+            if self._index.ntotal == 0:
+                return
             self._index.remove_ids(np.array(auto_ids, dtype=np.int64))
-        self.save()
+            self.save()
 
     def rebuild(self, auto_ids: List[int], vectors: List[List[float]]) -> int:
         """Rebuilds the entire index from scratch under lock."""

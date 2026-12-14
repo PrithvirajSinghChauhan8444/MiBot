@@ -120,23 +120,35 @@ func (s *webMemoryService) CreateEntry(ctx context.Context, tier, title, detail 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	cleanTier := normalizeMemoryTier(tier)
+	cleanTitle := strings.TrimSpace(title)
+	cleanDetail := strings.TrimSpace(detail)
+	content := cleanTitle + ": " + cleanDetail
+
+	if synced, ok := s.createViaPythonStore(ctx, cleanTier, content); ok {
+		return &web.WebMemoryEntry{
+			ID:        synced.ID,
+			Tier:      cleanTier,
+			Title:     cleanTitle,
+			Detail:    cleanDetail,
+			Source:    "Added via Web UI",
+			UpdatedAt: formatUnixTimestamp(synced.UpdatedAt),
+		}, nil
+	}
+
 	db, err := s.openMemoryDB()
 	if err != nil {
 		return nil, err
 	}
 	defer db.Close()
 
-	cleanTier := normalizeMemoryTier(tier)
-	cleanTitle := strings.TrimSpace(title)
-	cleanDetail := strings.TrimSpace(detail)
-	content := cleanTitle + ": " + cleanDetail
 	id := "mem_" + uuid.NewString()[:8]
-	now := time.Now().UTC().Unix()
+	nowMs := time.Now().UTC().UnixMilli()
 
 	_, err = db.ExecContext(ctx, `
 		INSERT INTO episodic_memories (id, content, category, tags, source_session_id, confidence, embedding_dim, created_at, updated_at, is_active)
 		VALUES (?, ?, ?, '[]', 'web_ui', 1.0, 0, ?, ?, 1)`,
-		id, content, cleanTier, now, now)
+		id, content, cleanTier, nowMs, nowMs)
 	if err != nil {
 		return nil, err
 	}
@@ -147,13 +159,21 @@ func (s *webMemoryService) CreateEntry(ctx context.Context, tier, title, detail 
 		Title:     cleanTitle,
 		Detail:    cleanDetail,
 		Source:    "Added via Web UI",
-		UpdatedAt: "Just now",
+		UpdatedAt: formatUnixTimestamp(nowMs),
 	}, nil
 }
 
 func (s *webMemoryService) DeleteEntry(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	cleanID := strings.TrimSpace(id)
+	if deleted, handled := s.deleteViaPythonStore(ctx, cleanID); handled {
+		if !deleted {
+			return web.ErrMemoryItemNotFound
+		}
+		return nil
+	}
 
 	db, err := s.openMemoryDB()
 	if err != nil {
@@ -165,7 +185,7 @@ func (s *webMemoryService) DeleteEntry(ctx context.Context, id string) error {
 		UPDATE episodic_memories
 		SET is_active = 0, deletion_reason = 'deleted_via_web', updated_at = ?
 		WHERE id = ? AND COALESCE(is_active, 1) = 1`,
-		time.Now().UTC().Unix(), strings.TrimSpace(id))
+		time.Now().UTC().UnixMilli(), cleanID)
 	if err != nil {
 		return err
 	}
@@ -382,6 +402,9 @@ func formatMemorySource(raw string) string {
 func formatUnixTimestamp(ts int64) string {
 	if ts <= 0 {
 		return "Just now"
+	}
+	if ts >= 1_000_000_000_000 {
+		return time.UnixMilli(ts).UTC().Format(time.RFC3339)
 	}
 	return time.Unix(ts, 0).UTC().Format(time.RFC3339)
 }

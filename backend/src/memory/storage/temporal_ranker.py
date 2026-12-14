@@ -5,11 +5,20 @@ from typing import Dict, List, Optional, Tuple
 from src.memory.contracts import EpisodicRecord, MemorySearchResult
 
 RECENCY_HALF_LIFE_DAYS = 30.0
+_MILLIS_THRESHOLD = 1_000_000_000_000
+
+
+def _normalize_timestamp_ms(ts: int) -> int:
+    """Normalizes legacy Unix-seconds timestamps into milliseconds."""
+    if 0 < ts < _MILLIS_THRESHOLD:
+        return ts * 1000
+    return ts
 
 
 def compute_temporal_decay(created_at_ms: int, now_ms: int, half_life_days: float = RECENCY_HALF_LIFE_DAYS) -> float:
     """Computes exponential decay factor based on record age."""
-    age_days = (now_ms - created_at_ms) / (1000.0 * 86400.0)
+    normalized_ms = _normalize_timestamp_ms(created_at_ms)
+    age_days = (now_ms - normalized_ms) / (1000.0 * 86400.0)
     return float(0.5 ** (max(0.0, age_days) / half_life_days))
 
 
