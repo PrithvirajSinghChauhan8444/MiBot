@@ -1,0 +1,275 @@
+import type { HelperId, SpecialistHelper } from '../types/agent';
+import type {
+  ApprovalRequest,
+  ChatMessage,
+  ChatSession,
+  PlanStep,
+  PlanStepStatus,
+} from '../types/chat';
+import type {
+  BackendHITLPrompt,
+  BackendPlanInfo,
+  BackendSubtaskInfo,
+} from './stream';
+
+export interface BackendSessionInfo {
+  session_id: string;
+  user_id?: string;
+  channel?: string;
+  title: string;
+  status: string;
+  active_agent: string;
+  summary?: string;
+  last_turn_id?: string;
+  message_count?: number;
+  has_in_flight_turn?: boolean;
+  pending_approvals?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface BackendSessionMessage {
+  id?: number;
+  session_id: string;
+  turn_id: string;
+  role: string;
+  agent_name: string;
+  content: string;
+  tool_calls_json?: string;
+  created_at?: string;
+}
+
+export interface BackendPendingCheckpoint {
+  request_id: string;
+  session_id: string;
+  target_agent: string;
+  pending_tool_name: string;
+  pending_tool_args: string;
+  is_live_in_memory: boolean;
+  created_at: string;
+}
+
+export interface BackendSessionDetail {
+  session: BackendSessionInfo;
+  history: BackendSessionMessage[];
+  working_state?: {
+    active_goal?: string;
+    metadata?: Record<string, string>;
+  };
+  pending_checkpoints?: BackendPendingCheckpoint[];
+}
+
+export interface BackendAgentStatusInfo {
+  identifier: string;
+  display_name: string;
+  enabled: boolean;
+  is_core: boolean;
+  assigned_model: string;
+  model_override?: string;
+  capabilities?: string[];
+  declared_tools?: string[];
+}
+
+const KNOWN_HELPERS: HelperId[] = [
+  'auto',
+  'productivity',
+  'research',
+  'browser',
+  'system',
+  'memory',
+  'curiosity',
+  'summarizer',
+];
+
+export function mapHelperId(raw?: string): HelperId {
+  const lower = (raw ?? '').trim().toLowerCase().replace(/agent$/i, '');
+  if (lower === 'manager' || lower === 'orchestrator' || lower === '') {
+    return 'auto';
+  }
+  const match = KNOWN_HELPERS.find((id) => id === lower);
+  return match ?? 'auto';
+}
+
+export function formatRelativeTimeLabel(iso?: string): string {
+  if (!iso) return 'Just now';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Just now';
+
+  const diffMs = Date.now() - date.getTime();
+  if (diffMs < 60_000) return 'Just now';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export function mapPlanStepStatus(raw?: string): PlanStepStatus {
+  switch ((raw ?? '').toUpperCase()) {
+    case 'COMPLETED':
+    case 'DONE':
+      return 'done';
+    case 'IN_PROGRESS':
+    case 'RUNNING':
+      return 'running';
+    case 'WAITING_APPROVAL':
+      return 'waiting_approval';
+    case 'FAILED':
+    case 'DECLINED':
+      return 'declined';
+    default:
+      return 'pending';
+  }
+}
+
+export function mapSubtaskToPlanStep(subtask: BackendSubtaskInfo): PlanStep {
+  return {
+    id: subtask.id,
+    label: subtask.description,
+    helper: mapHelperId(subtask.assigned_worker),
+    status: mapPlanStepStatus(subtask.status),
+    detail: subtask.error || undefined,
+  };
+}
+
+export function mapPlanToPlanSteps(plan?: BackendPlanInfo): PlanStep[] {
+  if (!plan?.subtasks) return [];
+  return plan.subtasks.map(mapSubtaskToPlanStep);
+}
+
+export function mapHITLPromptToApproval(
+  hitl: BackendHITLPrompt,
+  sessionId: string,
+  agentName?: string
+): ApprovalRequest {
+  const details: { label: string; value: string }[] = [
+    { label: 'Tool', value: hitl.tool_name },
+  ];
+  if (hitl.arguments_json) {
+    details.push({ label: 'Arguments', value: hitl.arguments_json });
+  }
+  return {
+    id: hitl.request_id,
+    sessionId,
+    actionTitle: `Approve ${hitl.tool_name}`,
+    toolName: hitl.tool_name,
+    helper: mapHelperId(agentName),
+    risk: 'HIGH',
+    summary: hitl.reason || `Execution of ${hitl.tool_name} requires confirmation.`,
+    details,
+    status: 'pending',
+    createdAt: 'Just now',
+  };
+}
+
+export function mapCheckpointToApproval(
+  cp: BackendPendingCheckpoint
+): ApprovalRequest {
+  return {
+    id: cp.request_id,
+    sessionId: cp.session_id,
+    actionTitle: `Approve ${cp.pending_tool_name}`,
+    toolName: cp.pending_tool_name,
+    helper: mapHelperId(cp.target_agent),
+    risk: 'HIGH',
+    summary: `Pending approval for ${cp.pending_tool_name}`,
+    details: cp.pending_tool_args
+      ? [{ label: 'Arguments', value: cp.pending_tool_args }]
+      : [],
+    status: 'pending',
+    createdAt: formatRelativeTimeLabel(cp.created_at),
+  };
+}
+
+export function mapSessionMessages(
+  messages: BackendSessionMessage[],
+  pendingCheckpoints?: BackendPendingCheckpoint[]
+): ChatMessage[] {
+  const mapped: ChatMessage[] = messages.map((msg, idx) => ({
+    id: msg.id ? `msg-${msg.id}` : `msg-${msg.turn_id}-${idx}`,
+    role: msg.role === 'user' ? 'user' : 'assistant',
+    content: msg.content,
+    timestamp: formatRelativeTimeLabel(msg.created_at),
+    helper: msg.role === 'user' ? undefined : mapHelperId(msg.agent_name),
+  }));
+
+  if (pendingCheckpoints && pendingCheckpoints.length > 0) {
+    for (const cp of pendingCheckpoints) {
+      mapped.push({
+        id: `hitl-${cp.request_id}`,
+        role: 'assistant',
+        content: `Waiting for your confirmation to run ${cp.pending_tool_name}.`,
+        timestamp: formatRelativeTimeLabel(cp.created_at),
+        helper: mapHelperId(cp.target_agent),
+        approval: mapCheckpointToApproval(cp),
+      });
+    }
+  }
+
+  return mapped;
+}
+
+export function mapSessionInfoToChatSession(
+  info: BackendSessionInfo,
+  detail?: BackendSessionDetail
+): ChatSession {
+  const pendingCount =
+    detail?.pending_checkpoints?.length ?? info.pending_approvals ?? 0;
+  const status = resolveSessionStatus(info.status, pendingCount, info.has_in_flight_turn);
+  const messages = detail
+    ? mapSessionMessages(detail.history, detail.pending_checkpoints)
+    : [];
+  const lastAssistant = [...messages]
+    .reverse()
+    .find((m) => m.role === 'assistant' && m.content.trim());
+  const pinned = detail?.working_state?.metadata?.pinned === 'true';
+
+  const helperSet = new Set<HelperId>([mapHelperId(info.active_agent)]);
+  for (const m of messages) {
+    if (m.helper) helperSet.add(m.helper);
+  }
+
+  return {
+    id: info.session_id,
+    title: info.title || 'New conversation',
+    preview: info.summary || lastAssistant?.content || 'Conversation ready',
+    updatedAtLabel: formatRelativeTimeLabel(info.updated_at || info.created_at),
+    updatedAtIso: info.updated_at || info.created_at || new Date().toISOString(),
+    status,
+    pinned,
+    helpers: Array.from(helperSet),
+    messages,
+  };
+}
+
+function resolveSessionStatus(
+  rawStatus: string,
+  pendingApprovals: number,
+  inFlight?: boolean
+): ChatSession['status'] {
+  if (rawStatus === 'archived') return 'archived';
+  if (pendingApprovals > 0) return 'needs_approval';
+  if (inFlight) return 'active';
+  return 'active';
+}
+
+export function mergeCatalogWithFallbackHelpers(
+  agents: BackendAgentStatusInfo[],
+  defaults: SpecialistHelper[]
+): SpecialistHelper[] {
+  const byId = new Map<string, BackendAgentStatusInfo>();
+  for (const ag of agents) {
+    byId.set(ag.identifier.toLowerCase(), ag);
+  }
+
+  return defaults.map((helper) => {
+    const key = helper.id === 'auto' ? 'manager' : helper.id;
+    const live = byId.get(key);
+    if (!live) return helper;
+    return {
+      ...helper,
+      enabled: live.enabled,
+      model: live.model_override || live.assigned_model || helper.model,
+    };
+  });
+}
