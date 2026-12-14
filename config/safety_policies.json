@@ -398,6 +398,36 @@
       "required_capability": "email"
     },
     {
+      "name": "gmail_labels_list",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "email"
+    },
+    {
+      "name": "gmail_label_create",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "email"
+    },
+    {
+      "name": "gmail_label_edit",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "email"
+    },
+    {
+      "name": "gmail_label_delete",
+      "risk": "HIGH",
+      "requires_interactive": true,
+      "required_capability": "email"
+    },
+    {
+      "name": "gmail_message_labels",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "email"
+    },
+    {
       "name": "calendar_create_event",
       "risk": "MEDIUM",
       "requires_interactive": false,
@@ -413,6 +443,18 @@
       "name": "calendar_delete_event",
       "risk": "HIGH",
       "requires_interactive": true,
+      "required_capability": "calendar"
+    },
+    {
+      "name": "calendar_list_colors",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "calendar"
+    },
+    {
+      "name": "calendar_set_event_color",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
       "required_capability": "calendar"
     },
     {
@@ -570,6 +612,72 @@
       "risk": "MEDIUM",
       "requires_interactive": false,
       "required_capability": "scheduler"
+    },
+    {
+      "name": "schedule_functions",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "schedule_emit_event",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "signal_task_create",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "signal_task_list",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "signal_task_update",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "signal_task_delete",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "signal_emit",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "scheduler"
+    },
+    {
+      "name": "logs_list_sessions",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "fs_read"
+    },
+    {
+      "name": "logs_read_session",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "fs_read"
+    },
+    {
+      "name": "logs_read_turn",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "fs_read"
+    },
+    {
+      "name": "logs_diagnose_failures",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "fs_read"
     }
   ]
 }

@@ -13,37 +13,39 @@ This is a **polyglot 7-layer personal assistant backend** (Go control plane + as
 - **Layer 6 — Specialist Worker Agents (Python):** `src/agents/{system,browser,research,productivity,memory,curiosity,config,summarizer}/`, unified by `src/agents/engine/react_engine.py` (`run_worker_agent`)
 - **Layer 7 — Model Engine (Python + Go):** `src/models/`
 
-See `ARCHITECTURE.md` and `PRODUCT.md` for full specifications.
+See `docs/ARCHITECTURE.md` and `docs/PRODUCT.md` for full specifications.
 
 ## 2. Key Directories
 
-- `cmd/assistant/` — Main Go binary entrypoint
-- `src/skills/` — Cross-platform `SKILL.md` subsystem:
-  - Go shared module (`package skills`): `skill_registry.go`, `skill_registry_test.go` (reusable across `tui`, `cli`, `telegram`, `web`)
-  - Python plane: `skill_models.py`, `skill_loader.py`, `skill_tools.py`, `__init__.py`
+- `backend/` — Go control plane + Python cognitive plane (`cmd/`, `src/`, `tests/`, `go.mod`, `pytest.ini`, `requirements.txt`)
+  - `backend/cmd/assistant/` — Main Go binary entrypoint
+  - `backend/src/skills/` — Cross-platform `SKILL.md` subsystem:
+    - Go shared module (`package skills`): `skill_registry.go`, `skill_registry_test.go` (reusable across `tui`, `cli`, `telegram`, `web`)
+    - Python plane: `skill_models.py`, `skill_loader.py`, `skill_tools.py`, `__init__.py`
+  - `backend/tests/` — Python `pytest` suite (`backend/pytest.ini` configures `pythonpath = .`)
+- `apps/web/` — React + TypeScript + Vite web UI
 - `config/` — Runtime JSON configs (`agents.json`, `system.json`, `skills.json`, `safety_policies.json`, `mcp_servers.json`)
-- `frontend/` — React + TypeScript + Vite web UI
-- `tests/` — Python `pytest` suite (`pytest.ini` configures `pythonpath = .`)
+- `docs/` — Architecture, product, and development guides
 
 ## 3. Build, Test & Verification Commands
 
 - **Go unit tests (all or targeted):**
   ```bash
-  go test ./src/skills/... ./src/adapters/tui/... -v
-  go test ./src/...
+  cd backend && go test ./src/skills/... ./src/adapters/tui/... -v
+  cd backend && go test ./src/...
   ```
 - **Go binary build check:**
   ```bash
-  go build -o /dev/null ./cmd/assistant
+  cd backend && go build -o /dev/null ./cmd/assistant
   ```
 - **Python tests (always use `.venv`):**
   ```bash
-  ./.venv/bin/pytest tests/test_skills.py tests/test_react_engine.py tests/test_environment_context.py -v
-  ./.venv/bin/pytest
+  cd backend && ../.venv/bin/pytest tests/test_react_engine.py -v
+  cd backend && ../.venv/bin/pytest
   ```
 - **Frontend:**
   ```bash
-  cd frontend && npm run build
+  cd apps/web && npm run build
   ```
 
 ## 4. Architectural Invariants & Conventions

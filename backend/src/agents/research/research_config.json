@@ -1,0 +1,155 @@
+{
+  "$schema": "https://assistant.local/schemas/agent_manifest_v1.json",
+  "agent_identifier": "research",
+  "display_name": "Research Agent",
+  "version": "1.0.0",
+  "agent_aliases": [
+    "research",
+    "search"
+  ],
+  "fallback_capability": "system",
+  "max_search_results": 5,
+  "model": {
+    "default": "google:gemini-3.5-flash-lite",
+    "temperature": 0.2
+  },
+  "description": "Deep research, web searching, summarizing articles/papers, fact-checking, and long-term memory retrieval.",
+  "routing_rules": [
+    "Assign when looking up public facts, searching the web, or synthesizing multiple information sources."
+  ],
+  "tools": [
+    {
+      "name": "net_search",
+      "description": "Queries web search engines to retrieve relevant search snippets, titles, and URLs.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "network"
+    },
+    {
+      "name": "net_fetch",
+      "description": "Executes high-speed HTTP requests with custom headers and response inspection.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "network"
+    },
+    {
+      "name": "net_weather",
+      "description": "Retrieves live weather data and meteorological forecasts.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "network"
+    },
+    {
+      "name": "research_calculate",
+      "description": "Performs safe, in-process mathematical calculations (fractions, percentages, statistics) for research data.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:calc"
+    },
+    {
+      "name": "research_extract_keywords",
+      "description": "Extracts key technical terms, entities, and frequent topics from research texts or article snippets.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:nlp"
+    },
+    {
+      "name": "research_format_citations",
+      "description": "Formats raw research URLs, titles, and snippets into standard bibliography citations.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:format"
+    },
+    {
+      "name": "research_scratchpad",
+      "description": "Stores, reads, or clears working research notes, verified facts, and source URLs during deep research.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:notes"
+    },
+    {
+      "name": "research_save_report",
+      "description": "Saves a compiled markdown research report with citations to the configured artifacts/research_reports directory.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:report"
+    },
+    {
+      "name": "swarm_init_agents",
+      "description": "Initializes a parallel swarm of N identical ResearchSubagent workers with distinct initial goals and a minimum time budget.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:swarm"
+    },
+    {
+      "name": "swarm_send_task",
+      "description": "Sends a new research goal, follow-up task, or reply to a specific subagent in the swarm.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:swarm"
+    },
+    {
+      "name": "swarm_poll_reports",
+      "description": "Polls the Lead message queue for incoming subagent reports/questions and checks elapsed time vs. min_time.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:swarm"
+    },
+    {
+      "name": "swarm_shutdown",
+      "description": "Signals all swarm subagents to stop, awaits clean exit, and returns all collected reports.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:swarm"
+    },
+    {
+      "name": "swarm_report_to_lead",
+      "description": "Sends a research report or guidance request from a subagent back to the Lead ResearchAgent.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:swarm"
+    },
+    {
+      "name": "swarm_poll_assignment",
+      "description": "Polls a subagent's mailbox for the next goal assignment, reply, or stop signal from Lead ResearchAgent.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "research:swarm"
+    },
+    {
+      "name": "memory_search",
+      "description": "Searches stored memory facts and user profile using semantic vector retrieval.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "memory"
+    },
+    {
+      "name": "memory_store_fact",
+      "description": "Stores a new episodic fact, research note, or user preference in long-term memory.",
+      "risk": "LOW",
+      "execution_domain": "python_local",
+      "required_capability": "memory"
+    },
+    {
+      "name": "youtube__get_transcript",
+      "description": "Fetches the full spoken transcript of a YouTube video given its URL or ID.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:youtube"
+    },
+    {
+      "name": "youtube__get_video_info",
+      "description": "Retrieves metadata for a YouTube video: title, channel, duration, and view count.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:youtube"
+    },
+    {
+      "name": "youtube__search_videos",
+      "description": "Searches YouTube for videos matching a query keyword.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:youtube"
+    }
+  ]
+}
