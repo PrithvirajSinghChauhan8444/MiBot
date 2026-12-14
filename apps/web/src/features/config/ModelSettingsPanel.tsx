@@ -4,12 +4,11 @@ import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { Switch } from '../../components/ui/Switch';
-import { SPECIALIST_HELPERS } from '../../data/helpers';
 import { MODEL_OPTIONS } from '../../data/mockConfig';
 import { useWorkspace } from '../../state/WorkspaceContext';
 
 export const ModelSettingsPanel: React.FC = () => {
-  const { config, updateConfig, setHelperModel } = useWorkspace();
+  const { config, helpers, updateConfig, setHelperModel } = useWorkspace();
 
   return (
     <div className="space-y-5">
@@ -91,7 +90,7 @@ export const ModelSettingsPanel: React.FC = () => {
         </p>
 
         <div className="mt-4 divide-y divide-[#F0F2F5]">
-          {SPECIALIST_HELPERS.map((helper) => (
+          {helpers.map((helper) => (
             <div
               key={helper.id}
               className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
@@ -112,6 +111,13 @@ export const ModelSettingsPanel: React.FC = () => {
                 onChange={(e) => setHelperModel(helper.id, e.target.value)}
                 className="h-8 rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] px-2.5 font-mono text-xs text-[#12151C] focus:border-[#B9C1D0] focus:outline-none"
               >
+                {!MODEL_OPTIONS.some(
+                  (opt) => opt.id === (config.helperModels[helper.id] ?? helper.model)
+                ) && (
+                  <option value={config.helperModels[helper.id] ?? helper.model}>
+                    {config.helperModels[helper.id] ?? helper.model}
+                  </option>
+                )}
                 {MODEL_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
