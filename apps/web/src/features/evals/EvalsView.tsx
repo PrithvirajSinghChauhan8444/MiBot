@@ -1,12 +1,9 @@
 import React, { useState } from 'react';
 import { Activity, CheckCircle2, Gauge, Play, ShieldCheck } from 'lucide-react';
+import { USE_MOCKS } from '../../api/client';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import {
-  EVAL_TREND_HISTORY,
-  MODEL_EVAL_COMPARISON,
-} from '../../data/mockEvals';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { EvalCategory } from '../../types/evals';
 import { EvalTrendChart } from './charts/EvalTrendChart';
@@ -26,7 +23,7 @@ const CATEGORY_TABS: { id: EvalCategory; label: string }[] = [
 ];
 
 export const EvalsView: React.FC = () => {
-  const { evalSuites, runEvalSuite } = useWorkspace();
+  const { evalSuites, evalTrend, modelEvalScores, runEvalSuite } = useWorkspace();
   const [category, setCategory] = useState<EvalCategory>('all');
   const [selectedSuiteId, setSelectedSuiteId] = useState<string>(
     evalSuites[0]?.id ?? ''
@@ -67,7 +64,9 @@ export const EvalsView: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Badge tone="neutral">Sample Wireframe Data</Badge>
+            <Badge tone={USE_MOCKS ? 'neutral' : 'emerald'}>
+              {USE_MOCKS ? 'Sample Wireframe Data' : 'Live Suite Runner'}
+            </Badge>
             <Button variant="primary" size="sm" onClick={handleRunAll}>
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               Run all suites
@@ -132,14 +131,14 @@ export const EvalsView: React.FC = () => {
 
         {/* Visual Analytics & Graphs Grid */}
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <EvalTrendChart data={EVAL_TREND_HISTORY} />
+          <EvalTrendChart data={evalTrend} />
           <SuiteComparisonChart
             suites={evalSuites}
             selectedSuiteId={activeSuite?.id ?? ''}
             onSelectSuite={(id) => setSelectedSuiteId(id)}
           />
           <LatencyComparisonChart suites={evalSuites} />
-          <ModelComparisonChart models={MODEL_EVAL_COMPARISON} />
+          <ModelComparisonChart models={modelEvalScores} />
         </div>
 
         {/* Category Filters */}

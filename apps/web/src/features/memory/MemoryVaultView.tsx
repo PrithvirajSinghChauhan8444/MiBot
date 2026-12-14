@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, FileCode2, Plus, Save } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -46,6 +46,14 @@ export const MemoryVaultView: React.FC = () => {
   const [activeDocId, setActiveDocId] = useState(vaultDocs[0]?.id ?? '');
   const activeDoc = vaultDocs.find((d) => d.id === activeDocId) ?? vaultDocs[0];
   const [docDraft, setDocDraft] = useState(activeDoc?.content ?? '');
+
+  useEffect(() => {
+    if (!activeDoc) return;
+    if (!activeDocId) {
+      setActiveDocId(activeDoc.id);
+    }
+    setDocDraft(activeDoc.content);
+  }, [activeDoc, activeDocId]);
 
   const handleSelectDoc = (id: string) => {
     setActiveDocId(id);

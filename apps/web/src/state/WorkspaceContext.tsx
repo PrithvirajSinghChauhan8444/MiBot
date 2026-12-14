@@ -8,6 +8,10 @@ import React, {
 } from 'react';
 import { USE_MOCKS } from '../api/client';
 import {
+  listArtifacts as apiListArtifacts,
+  shareArtifactToTelegram as apiShareArtifactToTelegram,
+} from '../api/artifacts';
+import {
   getRedactedAccounts as apiGetRedactedAccounts,
   getSafetyConfig as apiGetSafetyConfig,
   getSystemConfig as apiGetSystemConfig,
@@ -17,11 +21,26 @@ import {
   patchSafetyConfig as apiPatchSafetyConfig,
   patchSystemConfig as apiPatchSystemConfig,
 } from '../api/config';
+import {
+  getEvalRunStatus as apiGetEvalRunStatus,
+  listEvalDashboard as apiListEvalDashboard,
+  mapEvalSuite,
+  startEvalSuiteRun as apiStartEvalSuiteRun,
+} from '../api/evals';
 import { fetchHelpersCatalog } from '../api/helpers';
 import {
   listMcpServers as apiListMcpServers,
   toggleMcpServer as apiToggleMcpServer,
 } from '../api/integrations';
+import {
+  answerCuriosityQuestion as apiAnswerCuriosityQuestion,
+  createMemoryEntry as apiCreateMemoryEntry,
+  deleteMemoryEntry as apiDeleteMemoryEntry,
+  listCuriosityQuestions as apiListCuriosityQuestions,
+  listMemoryEntries as apiListMemoryEntries,
+  listVaultDocs as apiListVaultDocs,
+  updateVaultDoc as apiUpdateVaultDoc,
+} from '../api/memory';
 import { submitHitlDecision } from '../api/hitl';
 import {
   mapSessionInfoToChatSession,
@@ -69,7 +88,11 @@ import {
 import { SPECIALIST_HELPERS } from '../data/helpers';
 import { INITIAL_ARTIFACTS } from '../data/mockArtifacts';
 import { INITIAL_APP_CONFIG } from '../data/mockConfig';
-import { INITIAL_EVAL_SUITES } from '../data/mockEvals';
+import {
+  EVAL_TREND_HISTORY,
+  INITIAL_EVAL_SUITES,
+  MODEL_EVAL_COMPARISON,
+} from '../data/mockEvals';
 import {
   INITIAL_MCP_PLUGINS,
   INITIAL_SPEECH_SETTINGS,
@@ -96,7 +119,7 @@ import type {
 import { applyStreamEventToSessions } from './streamReducer';
 import type { ChatSession, PlanStepStatus, SessionFilterTab } from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
-import type { EvalSuite } from '../types/evals';
+import type { EvalSuite, EvalTrendPoint, ModelEvalScore } from '../types/evals';
 import type {
   ArtifactItem,
   CalendarColorName,
@@ -193,6 +216,8 @@ interface WorkspaceContextValue {
   syncGoogleWorkspace: () => void;
 
   evalSuites: EvalSuite[];
+  evalTrend: EvalTrendPoint[];
+  modelEvalScores: ModelEvalScore[];
   runEvalSuite: (suiteId: string) => void;
 
   artifacts: ArtifactItem[];
@@ -251,10 +276,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [historyFilterTab, setHistoryFilterTab] = useState<SessionFilterTab>('all');
   const [checkedSessionIds, setCheckedSessionIds] = useState<string[]>([]);
 
-  const [memories, setMemories] = useState<MemoryEntry[]>(INITIAL_MEMORIES);
-  const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>(INITIAL_VAULT_DOCS);
+  const [memories, setMemories] = useState<MemoryEntry[]>(
+    USE_MOCKS ? INITIAL_MEMORIES : []
+  );
+  const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>(
+    USE_MOCKS ? INITIAL_VAULT_DOCS : []
+  );
   const [curiosityQuestions, setCuriosityQuestions] = useState<CuriosityQuestion[]>(
-    INITIAL_CURIOSITY_QUESTIONS
+    USE_MOCKS ? INITIAL_CURIOSITY_QUESTIONS : []
   );
 
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>(
@@ -265,9 +294,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [lastGoogleSyncLabel, setLastGoogleSyncLabel] = useState(
     USE_MOCKS ? 'Synced 4m ago' : 'Sync now'
   );
-  const [evalSuites, setEvalSuites] = useState<EvalSuite[]>(INITIAL_EVAL_SUITES);
+  const [evalSuites, setEvalSuites] = useState<EvalSuite[]>(
+    USE_MOCKS ? INITIAL_EVAL_SUITES : []
+  );
+  const [evalTrend, setEvalTrend] = useState<EvalTrendPoint[]>(
+    USE_MOCKS ? EVAL_TREND_HISTORY : []
+  );
+  const [modelEvalScores, setModelEvalScores] = useState<ModelEvalScore[]>(
+    USE_MOCKS ? MODEL_EVAL_COMPARISON : []
+  );
 
-  const [artifacts, setArtifacts] = useState<ArtifactItem[]>(INITIAL_ARTIFACTS);
+  const [artifacts, setArtifacts] = useState<ArtifactItem[]>(
+    USE_MOCKS ? INITIAL_ARTIFACTS : []
+  );
   const [mcpPlugins, setMcpPlugins] = useState<McpPlugin[]>(
     USE_MOCKS ? INITIAL_MCP_PLUGINS : []
   );
@@ -450,6 +489,22 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     if (USE_MOCKS) return;
     if (activeRoute === 'config' || activeRoute === 'integrations') {
       void refreshConfigAndIntegrations();
+    } else if (activeRoute === 'memory') {
+      void Promise.all([
+        apiListMemoryEntries().then(setMemories).catch(() => {}),
+        apiListVaultDocs().then(setVaultDocs).catch(() => {}),
+        apiListCuriosityQuestions().then(setCuriosityQuestions).catch(() => {}),
+      ]);
+    } else if (activeRoute === 'artifacts') {
+      void apiListArtifacts().then(setArtifacts).catch(() => {});
+    } else if (activeRoute === 'evals') {
+      void apiListEvalDashboard()
+        .then((dash) => {
+          setEvalSuites(dash.suites);
+          setEvalTrend(dash.trend);
+          setModelEvalScores(dash.modelScores);
+        })
+        .catch(() => {});
     }
   }, [activeRoute, refreshConfigAndIntegrations]);
 
@@ -764,7 +819,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const addMemory = (tier: MemoryTier, title: string, detail: string) => {
-    const newEntry: MemoryEntry = {
+    const optimistic: MemoryEntry = {
       id: `mem-${Date.now()}`,
       tier,
       title: title.trim(),
@@ -772,11 +827,28 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       source: 'Added manually',
       updatedAt: 'Just now',
     };
-    setMemories((prev) => [newEntry, ...prev]);
+    setMemories((prev) => [optimistic, ...prev]);
+
+    if (!USE_MOCKS) {
+      void apiCreateMemoryEntry({
+        tier,
+        title: title.trim(),
+        detail: detail.trim(),
+      })
+        .then((created) => {
+          setMemories((prev) =>
+            prev.map((m) => (m.id === optimistic.id ? created : m))
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const deleteMemory = (id: string) => {
     setMemories((prev) => prev.filter((m) => m.id !== id));
+    if (!USE_MOCKS) {
+      void apiDeleteMemoryEntry(id).catch(() => {});
+    }
   };
 
   const updateVaultDoc = (id: string, content: string) => {
@@ -785,6 +857,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         doc.id === id ? { ...doc, content, updatedAt: 'Saved just now' } : doc
       )
     );
+    if (!USE_MOCKS) {
+      void apiUpdateVaultDoc(id, content)
+        .then((updated) => {
+          setVaultDocs((prev) =>
+            prev.map((doc) => (doc.id === id ? updated : doc))
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const answerCuriosityQuestion = (id: string, answer: string) => {
@@ -792,9 +873,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     setCuriosityQuestions((prev) =>
       prev.map((q) => (q.id === id ? { ...q, answeredValue: answer } : q))
     );
-    if (target) {
-      addMemory('preference', target.question, `Saved preference: ${answer}`);
+    if (USE_MOCKS) {
+      if (target) {
+        addMemory('preference', target.question, `Saved preference: ${answer}`);
+      }
+      return;
     }
+    void apiAnswerCuriosityQuestion(id, answer)
+      .then(() => apiListMemoryEntries().then(setMemories))
+      .catch(() => {});
   };
 
   const addScheduleEvent = (input: {
@@ -892,19 +979,55 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const runEvalSuite = (suiteId: string) => {
+    if (USE_MOCKS) {
+      setEvalSuites((prev) =>
+        prev.map((s) =>
+          s.id === suiteId
+            ? {
+                ...s,
+                lastRunLabel: 'Ran just now',
+                passedCases: s.totalCases,
+                warningCases: 0,
+                cases: s.cases.map((c) => ({ ...c, status: 'passed' })),
+              }
+            : s
+        )
+      );
+      return;
+    }
+
     setEvalSuites((prev) =>
-      prev.map((s) =>
-        s.id === suiteId
-          ? {
-              ...s,
-              lastRunLabel: 'Ran just now',
-              passedCases: s.totalCases,
-              warningCases: 0,
-              cases: s.cases.map((c) => ({ ...c, status: 'passed' })),
-            }
-          : s
-      )
+      prev.map((s) => (s.id === suiteId ? { ...s, running: true } : s))
     );
+
+    void apiStartEvalSuiteRun(suiteId)
+      .then((run) => {
+        const poll = async () => {
+          for (let attempt = 0; attempt < 30; attempt += 1) {
+            await new Promise((r) => window.setTimeout(r, 1500));
+            const status = await apiGetEvalRunStatus(run.run_id);
+            if (status.status !== 'running') {
+              if (status.suite) {
+                const mapped = mapEvalSuite(status.suite);
+                setEvalSuites((prev) =>
+                  prev.map((s) => (s.id === suiteId ? mapped : s))
+                );
+              }
+              const dash = await apiListEvalDashboard();
+              setEvalSuites(dash.suites);
+              setEvalTrend(dash.trend);
+              setModelEvalScores(dash.modelScores);
+              return;
+            }
+          }
+        };
+        return poll();
+      })
+      .catch(() => {
+        setEvalSuites((prev) =>
+          prev.map((s) => (s.id === suiteId ? { ...s, running: false } : s))
+        );
+      });
   };
 
   const shareArtifactToTelegram = (id: string) => {
@@ -913,6 +1036,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         art.id === id ? { ...art, sharedToTelegram: true } : art
       )
     );
+    if (!USE_MOCKS) {
+      void apiShareArtifactToTelegram(id)
+        .then((updated) => {
+          setArtifacts((prev) =>
+            prev.map((art) => (art.id === id ? updated : art))
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const toggleMcpPlugin = (id: string) => {
@@ -1148,6 +1280,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         lastGoogleSyncLabel,
         syncGoogleWorkspace,
         evalSuites,
+        evalTrend,
+        modelEvalScores,
         runEvalSuite,
         artifacts,
         shareArtifactToTelegram,
