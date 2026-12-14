@@ -16,6 +16,8 @@ var (
 	ErrInvalidSessionTitle = errors.New("session title cannot be empty")
 	// ErrEmptySessionID indicates a required session identifier was omitted.
 	ErrEmptySessionID = errors.New("session_id is required")
+	// ErrPendingApprovalNotFound indicates no active or persisted pending approval matches the request ID.
+	ErrPendingApprovalNotFound = errors.New("no pending approval found for request id")
 )
 
 // SessionStatus represents the lifecycle state of a conversation session.
@@ -456,6 +458,13 @@ func (g *Gateway) ResumeCheckpoint(ctx context.Context, requestID string, approv
 	sp, ok := g.sessionProvider()
 	if !ok {
 		return nil, ErrSessionManagementUnavailable
+	}
+	if validator, hasVal := g.handler.(interface {
+		ValidateCheckpointPending(context.Context, string) error
+	}); hasVal {
+		if err := validator.ValidateCheckpointPending(ctx, requestID); err != nil {
+			return nil, err
+		}
 	}
 
 	clientEventCh := make(chan OutboundEvent, 64)

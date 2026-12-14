@@ -83,7 +83,10 @@ func (c *Controller) validateSubtaskPreflight(
 	}
 
 	if eval.RequiresHITL && c.hitlRequester != nil {
-		if !c.awaitSubtaskApproval(ctx, sched, t, turn, subtaskTurnID, targetWorker, eventCh) {
+		preApproved := turn.PreApprovedSubtaskID != "" &&
+			turn.PreApprovedSubtaskID == t.ID &&
+			strings.EqualFold(turn.PreApprovedTool, targetWorker)
+		if !preApproved && !c.awaitSubtaskApproval(ctx, sched, t, turn, subtaskTurnID, targetWorker, eventCh) {
 			return fmt.Errorf("subtask execution rejected by user or cancelled")
 		}
 	}
@@ -251,12 +254,13 @@ func (c *Controller) executeWorkerStream(
 			TargetAgent: targetWorker,
 			Prompt:      taskPrompt,
 		},
-		Prompt:        taskPrompt,
-		Attachments:   turn.Attachments,
-		History:       turn.History,
-		Trigger:       turn.Trigger,
-		AllowedCaps:   turn.AllowedCapabilities,
-		HITLRequester: c.hitlRequester,
+		Prompt:          taskPrompt,
+		Attachments:     turn.Attachments,
+		History:         turn.History,
+		Trigger:         turn.Trigger,
+		AllowedCaps:     turn.AllowedCapabilities,
+		HITLRequester:   c.hitlRequester,
+		PreApprovedTool: turn.PreApprovedTool,
 	}
 
 	err := c.executor.Execute(ctx, input, interceptorCh)

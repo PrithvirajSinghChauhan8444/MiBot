@@ -267,6 +267,30 @@ func (h *Host) RequestHITLDecision(ctx context.Context, req controller.HITLReque
 	}
 }
 
+// HasPendingHITL reports whether requestID is currently waiting in memory for an active turn.
+func (h *Host) HasPendingHITL(requestID string) bool {
+	_, loaded := h.pendingHITL.Load(requestID)
+	return loaded
+}
+
+// ValidateCheckpointPending verifies that an HITL checkpoint exists and is still awaiting approval.
+func (h *Host) ValidateCheckpointPending(ctx context.Context, requestID string) error {
+	if h.HasPendingHITL(requestID) {
+		return nil
+	}
+	cp, err := h.store.GetCheckpoint(ctx, requestID)
+	if err != nil {
+		if errors.Is(err, session.ErrCheckpointNotFound) {
+			return ErrPendingApprovalNotFound
+		}
+		return fmt.Errorf("failed to retrieve checkpoint %q: %w", requestID, err)
+	}
+	if cp.Status != session.CheckpointPendingApproval {
+		return ErrPendingApprovalNotFound
+	}
+	return nil
+}
+
 // ResumeFromCheckpoint rehydrates execution from SQLite after a process reboot or resumes pending approval.
 func (h *Host) ResumeFromCheckpoint(
 	ctx context.Context,
@@ -288,7 +312,13 @@ func (h *Host) ResumeFromCheckpoint(
 	// Process reboot / offline checkpoint: query SQLite
 	cp, err := h.store.GetCheckpoint(ctx, requestID)
 	if err != nil {
+		if errors.Is(err, session.ErrCheckpointNotFound) {
+			return ErrPendingApprovalNotFound
+		}
 		return fmt.Errorf("failed to retrieve checkpoint %q: %w", requestID, err)
+	}
+	if cp.Status != session.CheckpointPendingApproval {
+		return ErrPendingApprovalNotFound
 	}
 
 	auditStatus := "HITL_APPROVED"
@@ -309,6 +339,19 @@ func (h *Host) ResumeFromCheckpoint(
 	})
 
 	if !approved {
+		declineMsg := fmt.Sprintf("Action for %q was declined by user.", cp.PendingToolName)
+		_ = h.persistAssistantResponse(ctx, cp.SessionID, requestID, declineMsg)
+		if eventCh != nil {
+			eventCh <- gateway.OutboundEvent{
+				SessionID: cp.SessionID,
+				TurnID:    requestID,
+				Type:      gateway.EventTurnError,
+				Phase:     gateway.PhaseFailed,
+				AgentName: cp.TargetAgent,
+				Timestamp: time.Now().UTC(),
+				Error:     declineMsg,
+			}
+		}
 		return nil
 	}
 
@@ -320,6 +363,9 @@ func (h *Host) ResumeFromCheckpoint(
 	if state.Plan == nil || state.TurnContext == nil || h.controller == nil {
 		return errors.New("cannot rehydrate DAG: incomplete checkpoint turn state or nil controller")
 	}
+
+	state.TurnContext.PreApprovedSubtaskID = state.SubtaskID
+	state.TurnContext.PreApprovedTool = state.ToolName
 
 	if eventCh == nil {
 		discardCh := make(chan gateway.OutboundEvent, 64)
@@ -342,7 +388,7 @@ func (h *Host) ResumeFromCheckpoint(
 func (h *Host) SubmitHITLResponse(ctx context.Context, resp gateway.HITLResponse) error {
 	chRaw, loaded := h.pendingHITL.LoadAndDelete(resp.RequestID)
 	if !loaded {
-		return h.handleOfflineCheckpointUpdate(ctx, resp)
+		return h.ResumeFromCheckpoint(ctx, resp.RequestID, resp.Approved, resp.UserFeedback, nil)
 	}
 
 	ch, ok := chRaw.(chan gateway.HITLResponse)
@@ -362,18 +408,6 @@ func (h *Host) SubmitHITLResponse(ctx context.Context, resp gateway.HITLResponse
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-func (h *Host) handleOfflineCheckpointUpdate(ctx context.Context, resp gateway.HITLResponse) error {
-	status := session.CheckpointResumed
-	if !resp.Approved {
-		status = session.CheckpointCancelled
-	}
-	err := h.store.UpdateCheckpointStatus(ctx, resp.RequestID, status)
-	if errors.Is(err, session.ErrCheckpointNotFound) {
-		return ErrPendingApprovalNotFound
-	}
-	return err
 }
 
 func (h *Host) persistAssistantResponse(ctx context.Context, sessionID, turnID, content string) error {

@@ -17,31 +17,34 @@ var ErrNoActiveDAG = errors.New("no active DAG found for session")
 
 // TurnContext provides the execution context forwarded from the Host to the Controller.
 type TurnContext struct {
-	SessionID           string
-	TurnID              string
-	TraceID             string
-	Channel             gateway.ClientType
-	Prompt              string
-	Attachments         []gateway.MediaAttachment
-	TargetAgent         string
-	Trigger             gateway.TriggerType
-	AllowedCapabilities []string
-	History             []session.ChatMessage
+	SessionID            string
+	TurnID               string
+	TraceID              string
+	Channel              gateway.ClientType
+	Prompt               string
+	Attachments          []gateway.MediaAttachment
+	TargetAgent          string
+	Trigger              gateway.TriggerType
+	AllowedCapabilities  []string
+	History              []session.ChatMessage
+	PreApprovedSubtaskID string
+	PreApprovedTool      string
 }
 
 // TurnExecutionInput encapsulates the resolved execution context passed to a TurnExecutor.
 type TurnExecutionInput struct {
-	SessionID     string
-	TurnID        string
-	TraceID       string
-	Channel       gateway.ClientType
-	Decision      router.RouteDecision
-	Prompt        string
-	Attachments   []gateway.MediaAttachment
-	History       []session.ChatMessage
-	Trigger       gateway.TriggerType
-	AllowedCaps   []string
-	HITLRequester HITLRequester
+	SessionID       string
+	TurnID          string
+	TraceID         string
+	Channel         gateway.ClientType
+	Decision        router.RouteDecision
+	Prompt          string
+	Attachments     []gateway.MediaAttachment
+	History         []session.ChatMessage
+	Trigger         gateway.TriggerType
+	AllowedCaps     []string
+	HITLRequester   HITLRequester
+	PreApprovedTool string
 }
 
 // TurnExecutor defines the contract for executing worker cognitive turns.

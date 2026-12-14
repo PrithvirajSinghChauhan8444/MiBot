@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"errors"
 
+	"assistant/src/gateway"
 	"assistant/src/orchestrator/controller"
 	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/safety"
@@ -13,7 +14,7 @@ var (
 	// ErrNilStore indicates the orchestrator was provided a nil session.Store.
 	ErrNilStore = errors.New("session store cannot be nil")
 	// ErrPendingApprovalNotFound is returned when no in-flight turn is awaiting the provided request ID.
-	ErrPendingApprovalNotFound = errors.New("no pending approval found for request id")
+	ErrPendingApprovalNotFound = gateway.ErrPendingApprovalNotFound
 )
 
 // Orchestrator is an alias for Host to maintain seamless compatibility.
