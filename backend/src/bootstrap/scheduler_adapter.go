@@ -32,6 +32,7 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	}
 	adapter.SetDaemonService(NewDaemonProvider(stack))
 	adapter.SetSkillCatalogService(newSkillCatalogAdapter(stack.Config.ConfigDir))
+	adapter.SetConfigService(newWebConfigService(stack))
 
 	webCfg := NormalizeWebConfig(stack.Config.Web)
 	token, _ := ValidateWebConfig(webCfg)

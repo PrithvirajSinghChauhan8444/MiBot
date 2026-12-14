@@ -4,10 +4,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
+	"sync"
 
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/manifest"
+)
+
+// SafetyMode defines global execution autonomy for the Safety Gatekeeper.
+type SafetyMode string
+
+const (
+	ModeSupervised SafetyMode = "supervised"
+	ModeReadOnly   SafetyMode = "read_only"
+	ModeTrusted    SafetyMode = "trusted"
 )
 
 // RiskLevel defines the risk tier of a system or external action.
@@ -24,7 +35,8 @@ type ToolPolicy struct {
 	ToolName            string    `json:"tool_name"`
 	Risk                RiskLevel `json:"risk"`
 	RequiresInteractive bool      `json:"requires_interactive"` // If true, forbidden in AUTONOMOUS mode
-	RequiredCapability  string    `json:"required_capability"`  // Matches gateway.AllowedCapabilities
+	RequiresHITL        *bool     `json:"requires_hitl,omitempty"`
+	RequiredCapability  string    `json:"required_capability"` // Matches gateway.AllowedCapabilities
 }
 
 // EvaluationResult contains the safety verdict for a tool invocation.
@@ -37,20 +49,81 @@ type EvaluationResult struct {
 
 // Gatekeeper verifies tool action requests against safety policies and trigger modes.
 type Gatekeeper struct {
+	mu       sync.RWMutex
+	mode     SafetyMode
 	policies map[string]ToolPolicy
 }
 
 // NewGatekeeper initializes a Gatekeeper populated with default standard tool policies.
 func NewGatekeeper() *Gatekeeper {
 	gk := &Gatekeeper{
+		mode:     ModeSupervised,
 		policies: make(map[string]ToolPolicy),
 	}
 	gk.registerDefaults()
 	return gk
 }
 
+// Mode returns the current global safety mode.
+func (g *Gatekeeper) Mode() SafetyMode {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	if g.mode == "" {
+		return ModeSupervised
+	}
+	return g.mode
+}
+
+// SetMode updates the global safety mode deterministically.
+func (g *Gatekeeper) SetMode(mode SafetyMode) error {
+	normalized := SafetyMode(strings.ToLower(strings.TrimSpace(string(mode))))
+	switch normalized {
+	case ModeSupervised, ModeReadOnly, ModeTrusted:
+		g.mu.Lock()
+		g.mode = normalized
+		g.mu.Unlock()
+		return nil
+	default:
+		return fmt.Errorf("unsupported safety mode %q", mode)
+	}
+}
+
+// ListPolicies returns a sorted snapshot of registered tool policies.
+func (g *Gatekeeper) ListPolicies() []ToolPolicy {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	out := make([]ToolPolicy, 0, len(g.policies))
+	for _, p := range g.policies {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].ToolName < out[j].ToolName
+	})
+	return out
+}
+
+// SetToolHITL toggles explicit HITL requirement for a tool policy.
+func (g *Gatekeeper) SetToolHITL(toolName string, requireApproval bool) {
+	key := strings.ToLower(strings.TrimSpace(toolName))
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	p, ok := g.policies[key]
+	if !ok {
+		p = ToolPolicy{
+			ToolName:            key,
+			Risk:                RiskMedium,
+			RequiresInteractive: requireApproval,
+		}
+	}
+	val := requireApproval
+	p.RequiresHITL = &val
+	g.policies[key] = p
+}
+
 // RegisterPolicy registers or overrides a policy for a specific tool.
 func (g *Gatekeeper) RegisterPolicy(policy ToolPolicy) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	g.policies[strings.ToLower(policy.ToolName)] = policy
 }
 
@@ -120,7 +193,13 @@ func (g *Gatekeeper) LoadPoliciesFromManifests(configPath, agentsDir string) err
 // Evaluate evaluates whether a tool is permitted to run under the active session constraints.
 func (g *Gatekeeper) Evaluate(toolName string, trigger gateway.TriggerType, allowedCapabilities []string) EvaluationResult {
 	canonicalName := strings.ToLower(strings.TrimSpace(toolName))
+	g.mu.RLock()
 	policy, found := g.policies[canonicalName]
+	mode := g.mode
+	g.mu.RUnlock()
+	if mode == "" {
+		mode = ModeSupervised
+	}
 
 	// Unknown tools default conservatively to high risk requiring interactive human presence
 	if !found {
@@ -129,6 +208,16 @@ func (g *Gatekeeper) Evaluate(toolName string, trigger gateway.TriggerType, allo
 			Risk:                RiskHigh,
 			RequiresInteractive: true,
 			RequiredCapability:  "system_exec",
+		}
+	}
+
+	// Rule 0: Read-only mode blocks all non-LOW risk (mutating/destructive) tools
+	if mode == ModeReadOnly && policy.Risk != RiskLow {
+		return EvaluationResult{
+			Allowed:      false,
+			RequiresHITL: false,
+			Risk:         policy.Risk,
+			Reason:       fmt.Sprintf("tool %q (%s risk) is blocked in read_only safety mode", toolName, policy.Risk),
 		}
 	}
 
@@ -154,7 +243,29 @@ func (g *Gatekeeper) Evaluate(toolName string, trigger gateway.TriggerType, allo
 		}
 	}
 
-	// Rule 3: High risk tools in interactive mode require Human-In-The-Loop clearance
+	// Rule 3: Explicit per-tool HITL override (when not in trusted mode for non-high tools)
+	if policy.RequiresHITL != nil {
+		if *policy.RequiresHITL || (policy.Risk == RiskHigh && mode != ModeTrusted) {
+			if *policy.RequiresHITL {
+				return EvaluationResult{
+					Allowed:      true,
+					RequiresHITL: true,
+					Risk:         policy.Risk,
+					Reason:       fmt.Sprintf("tool %q requires user approval by policy rule", toolName),
+				}
+			}
+		}
+		if policy.Risk != RiskHigh {
+			return EvaluationResult{
+				Allowed:      true,
+				RequiresHITL: false,
+				Risk:         policy.Risk,
+				Reason:       "action conforms to safety policies",
+			}
+		}
+	}
+
+	// Rule 4: High risk tools in interactive mode require Human-In-The-Loop clearance
 	if policy.Risk == RiskHigh {
 		return EvaluationResult{
 			Allowed:      true,

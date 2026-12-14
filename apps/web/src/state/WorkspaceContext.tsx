@@ -7,7 +7,21 @@ import React, {
   useState,
 } from 'react';
 import { USE_MOCKS } from '../api/client';
+import {
+  getRedactedAccounts as apiGetRedactedAccounts,
+  getSafetyConfig as apiGetSafetyConfig,
+  getSystemConfig as apiGetSystemConfig,
+  mapBackendSafetyRules,
+  mapHelperModelsFromBackend,
+  normalizeSafetyMode,
+  patchSafetyConfig as apiPatchSafetyConfig,
+  patchSystemConfig as apiPatchSystemConfig,
+} from '../api/config';
 import { fetchHelpersCatalog } from '../api/helpers';
+import {
+  listMcpServers as apiListMcpServers,
+  toggleMcpServer as apiToggleMcpServer,
+} from '../api/integrations';
 import { submitHitlDecision } from '../api/hitl';
 import {
   mapSessionInfoToChatSession,
@@ -254,7 +268,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [evalSuites, setEvalSuites] = useState<EvalSuite[]>(INITIAL_EVAL_SUITES);
 
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(INITIAL_ARTIFACTS);
-  const [mcpPlugins, setMcpPlugins] = useState<McpPlugin[]>(INITIAL_MCP_PLUGINS);
+  const [mcpPlugins, setMcpPlugins] = useState<McpPlugin[]>(
+    USE_MOCKS ? INITIAL_MCP_PLUGINS : []
+  );
   const [speechSettings, setSpeechSettings] = useState<SpeechSettings>(
     INITIAL_SPEECH_SETTINGS
   );
@@ -358,10 +374,54 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     ]);
   }, []);
 
+  const refreshConfigAndIntegrations = useCallback(async () => {
+    if (USE_MOCKS) return;
+    await Promise.all([
+      apiGetSystemConfig()
+        .then((sys) => {
+          setConfig((prev) => ({
+            ...prev,
+            userName: sys.user_name || prev.userName,
+            userHandle: sys.user_handle || prev.userHandle,
+            defaultModel: sys.active_model || sys.default_model || prev.defaultModel,
+            useLocalOllama: sys.use_local_ollama,
+            proactiveMailWatcher: sys.enable_mail_watcher,
+            safetyMode: normalizeSafetyMode(sys.safety_mode),
+            helperModels: {
+              ...prev.helperModels,
+              ...mapHelperModelsFromBackend(sys.helper_models),
+            },
+          }));
+        })
+        .catch(() => {}),
+      apiGetSafetyConfig()
+        .then((sf) => {
+          setConfig((prev) => ({
+            ...prev,
+            safetyMode: normalizeSafetyMode(sf.safety_mode),
+            safetyRules:
+              sf.rules && sf.rules.length > 0
+                ? mapBackendSafetyRules(sf.rules)
+                : prev.safetyRules,
+          }));
+        })
+        .catch(() => {}),
+      apiGetRedactedAccounts()
+        .then((accounts) => {
+          setConfig((prev) => ({ ...prev, connectedAccounts: accounts }));
+        })
+        .catch(() => {}),
+      apiListMcpServers()
+        .then((servers) => setMcpPlugins(servers))
+        .catch(() => {}),
+    ]);
+  }, []);
+
   useEffect(() => {
     if (USE_MOCKS) return;
     void refreshSessionsList();
     void refreshOperationalData();
+    void refreshConfigAndIntegrations();
     void fetchHelpersCatalog()
       .then((catalog) => {
         setHelpers(
@@ -384,7 +444,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       })
       .catch(() => {});
-  }, [refreshSessionsList, refreshOperationalData]);
+  }, [refreshSessionsList, refreshOperationalData, refreshConfigAndIntegrations]);
+
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    if (activeRoute === 'config' || activeRoute === 'integrations') {
+      void refreshConfigAndIntegrations();
+    }
+  }, [activeRoute, refreshConfigAndIntegrations]);
 
   useEffect(() => {
     if (USE_MOCKS) return;
@@ -849,11 +916,32 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const toggleMcpPlugin = (id: string) => {
+    const target = mcpPlugins.find((p) => p.id === id);
+    const nextEnabled = !(target?.enabled ?? false);
     setMcpPlugins((prev) =>
       prev.map((plugin) =>
-        plugin.id === id ? { ...plugin, enabled: !plugin.enabled } : plugin
+        plugin.id === id ? { ...plugin, enabled: nextEnabled } : plugin
       )
     );
+    if (!USE_MOCKS) {
+      void apiToggleMcpServer(id, nextEnabled)
+        .then((updated) => {
+          setMcpPlugins((prev) =>
+            prev.map((plugin) =>
+              plugin.id === id
+                ? {
+                    ...plugin,
+                    enabled: updated.enabled,
+                    runtimeLabel: updated.restart_required
+                      ? 'Restart required'
+                      : plugin.runtimeLabel,
+                  }
+                : plugin
+            )
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const updateSpeechSettings = (patch: Partial<SpeechSettings>) => {
@@ -911,21 +999,49 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateConfig = (patch: Partial<AppConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
+    if (USE_MOCKS) return;
+    const backendPatch: Record<string, unknown> = {};
+    if (patch.userName !== undefined) backendPatch.user_name = patch.userName;
+    if (patch.userHandle !== undefined) backendPatch.user_handle = patch.userHandle;
+    if (patch.defaultModel !== undefined) {
+      backendPatch.default_model = patch.defaultModel;
+      backendPatch.active_model = patch.defaultModel;
+    }
+    if (patch.useLocalOllama !== undefined) {
+      backendPatch.use_local_ollama = patch.useLocalOllama;
+    }
+    if (patch.proactiveMailWatcher !== undefined) {
+      backendPatch.enable_mail_watcher = patch.proactiveMailWatcher;
+    }
+    if (Object.keys(backendPatch).length > 0) {
+      void apiPatchSystemConfig(backendPatch).catch(() => {});
+    }
   };
 
   const setSafetyMode = (mode: SafetyMode) => {
     setConfig((prev) => ({ ...prev, safetyMode: mode }));
+    if (!USE_MOCKS) {
+      void apiPatchSafetyConfig({ safety_mode: mode }).catch(() => {});
+    }
   };
 
   const toggleSafetyRule = (ruleId: string) => {
+    const current = config.safetyRules.find((r) => r.id === ruleId);
+    const nextRequire = !(current?.requireApproval ?? true);
     setConfig((prev) => ({
       ...prev,
       safetyRules: prev.safetyRules.map((rule) =>
         rule.id === ruleId
-          ? { ...rule, requireApproval: !rule.requireApproval }
+          ? { ...rule, requireApproval: nextRequire }
           : rule
       ),
     }));
+    if (!USE_MOCKS && current) {
+      void apiPatchSafetyConfig({
+        tool_name: current.toolKey,
+        require_approval: nextRequire,
+      }).catch(() => {});
+    }
   };
 
   const setHelperModel = (helperId: HelperId, model: string) => {
@@ -933,6 +1049,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       ...prev,
       helperModels: { ...prev.helperModels, [helperId]: model },
     }));
+    if (!USE_MOCKS) {
+      const targetAgent = helperId === 'auto' ? 'manager' : helperId;
+      void apiPatchSystemConfig({
+        helper_models: { [targetAgent]: model },
+      }).catch(() => {});
+    }
   };
 
   const updateAgentAppearance = (patch: Partial<AgentAppearanceSettings>) => {

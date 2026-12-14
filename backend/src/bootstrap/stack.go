@@ -51,6 +51,7 @@ type Config struct {
 	Standalone                 bool         `json:"standalone"`
 	EnableMailWatcher          bool         `json:"enable_mail_watcher"`
 	EnableScheduler            bool         `json:"enable_scheduler"`
+	SafetyMode                 string       `json:"safety_mode"`
 	Web                        WebConfig    `json:"web"`
 	Models                     ModelsConfig `json:"models"`
 	ReadyTimeout               time.Duration
@@ -214,6 +215,9 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 	safetyConfigPath := filepath.Join(cfg.ConfigDir, "safety_policies.json")
 	if _, err := os.Stat(safetyConfigPath); err == nil {
 		_ = gk.LoadPoliciesFromFile(safetyConfigPath)
+	}
+	if strings.TrimSpace(cfg.SafetyMode) != "" {
+		_ = gk.SetMode(safety.SafetyMode(cfg.SafetyMode))
 	}
 
 	// 4. Initialize Tool Engine (Layer 3) and IPC Bridge Supervisor (Layer 4)
