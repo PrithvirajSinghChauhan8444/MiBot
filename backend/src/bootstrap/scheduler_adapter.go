@@ -29,7 +29,41 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 		adapter.SetSignalService(stack.Signals)
 	}
 	adapter.SetDaemonService(NewDaemonProvider(stack))
+
+	webCfg := NormalizeWebConfig(stack.Config.Web)
+	token, _ := ValidateWebConfig(webCfg)
+	adapter.ConfigureSecurity(web.SecurityConfig{
+		AllowedOrigins: webCfg.AllowedOrigins,
+		AuthRequired:   webCfg.AuthRequired,
+		AuthToken:      token,
+		EnableWS:       webCfg.EnableWS,
+		ServeStatic:    webCfg.ServeStatic,
+		StaticDir:      webCfg.StaticDir,
+	})
 	return adapter
+}
+
+// NewConfiguredWebAdapter validates WebConfig (with optional addr override) and returns a configured WebAdapter.
+func NewConfiguredWebAdapter(stack *Stack, addrOverride string) (*web.WebAdapter, string, error) {
+	webCfg := NormalizeWebConfig(stack.Config.Web)
+	if strings.TrimSpace(addrOverride) != "" {
+		webCfg.Addr = strings.TrimSpace(addrOverride)
+	}
+	token, err := ValidateWebConfig(webCfg)
+	if err != nil {
+		return nil, "", err
+	}
+	stack.Config.Web = webCfg
+	adapter := NewWebAdapter(stack)
+	adapter.ConfigureSecurity(web.SecurityConfig{
+		AllowedOrigins: webCfg.AllowedOrigins,
+		AuthRequired:   webCfg.AuthRequired,
+		AuthToken:      token,
+		EnableWS:       webCfg.EnableWS,
+		ServeStatic:    webCfg.ServeStatic,
+		StaticDir:      webCfg.StaticDir,
+	})
+	return adapter, webCfg.Addr, nil
 }
 
 type schedulerGatewayAdapter struct {

@@ -29,20 +29,22 @@ const (
 
 // WebAdapter exposes the Modular Execution Observer API over HTTP, WebSockets, and Server-Sent Events.
 type WebAdapter struct {
-	gw          *gateway.Gateway
-	mux         *http.ServeMux
-	server      *http.Server
-	ttsTool     tools.Tool
-	notifySvc   NotifyService
-	scheduleSvc ScheduleService
-	signalSvc   SignalService
-	daemonSvc   DaemonService
-	clientsMu   sync.RWMutex
-	sseClients  map[string]map[chan gateway.OutboundEvent]struct{} // sessionID -> set of channels
-	wsClients   map[string]map[net.Conn]struct{}                   // sessionID -> set of conns
-	allSSE      map[chan gateway.OutboundEvent]struct{}            // global listeners
-	allWS       map[net.Conn]struct{}                              // global listeners
-	maxBufSize  int
+	gw            *gateway.Gateway
+	mux           *http.ServeMux
+	server        *http.Server
+	ttsTool       tools.Tool
+	notifySvc     NotifyService
+	scheduleSvc   ScheduleService
+	signalSvc     SignalService
+	daemonSvc     DaemonService
+	security      SecurityConfig
+	staticHandler http.Handler
+	clientsMu     sync.RWMutex
+	sseClients    map[string]map[chan gateway.OutboundEvent]struct{} // sessionID -> set of channels
+	wsClients     map[string]map[net.Conn]struct{}                   // sessionID -> set of conns
+	allSSE        map[chan gateway.OutboundEvent]struct{}            // global listeners
+	allWS         map[net.Conn]struct{}                              // global listeners
+	maxBufSize    int
 }
 
 // TurnSubmissionPayload represents JSON body for POST /api/turn.
@@ -70,6 +72,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 		gw:         gw,
 		mux:        http.NewServeMux(),
 		ttsTool:    fs.NewAudioSpeakTool(),
+		security:   defaultSecurityConfig(),
 		sseClients: make(map[string]map[chan gateway.OutboundEvent]struct{}),
 		wsClients:  make(map[string]map[net.Conn]struct{}),
 		allSSE:     make(map[chan gateway.OutboundEvent]struct{}),
@@ -83,9 +86,16 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	return adapter
 }
 
-// Handler returns the HTTP handler for integration into existing routers or test servers.
+// Handler returns the hardened HTTP handler for integration into servers and tests.
 func (a *WebAdapter) Handler() http.Handler {
-	return a.mux
+	root := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.staticHandler != nil && !strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/ws" {
+			a.staticHandler.ServeHTTP(w, r)
+			return
+		}
+		a.mux.ServeHTTP(w, r)
+	})
+	return a.buildHandlerChain(root)
 }
 
 // OnEvent implements gateway.ExecutionObserver to broadcast live execution events to web clients.
@@ -520,8 +530,12 @@ func (a *WebAdapter) handleSSE(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// GET /ws - WebSocket streaming endpoint (RFC 6455)
+// GET /ws - WebSocket streaming endpoint (RFC 6455, disabled by default)
 func (a *WebAdapter) handleWS(w http.ResponseWriter, r *http.Request) {
+	if !a.security.EnableWS {
+		writeAPIError(w, http.StatusNotFound, "ws_disabled", "websocket transport disabled; use HTTP + /api/stream SSE")
+		return
+	}
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 		http.Error(w, "Expected websocket upgrade", http.StatusBadRequest)
 		return
@@ -823,8 +837,11 @@ func writeWSFrame(w io.Writer, opcode byte, payload []byte) error {
 // Start launches a listening HTTP server on the specified network address.
 func (a *WebAdapter) Start(addr string) error {
 	a.server = &http.Server{
-		Addr:    addr,
-		Handler: a.mux,
+		Addr:              addr,
+		Handler:           a.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// WriteTimeout remains 0 so long-lived /api/stream SSE connections are not terminated.
 	}
 	return a.server.ListenAndServe()
 }

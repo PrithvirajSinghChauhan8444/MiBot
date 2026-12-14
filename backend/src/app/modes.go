@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"assistant/src/adapters/cli"
 	"assistant/src/adapters/telegram"
@@ -110,4 +112,52 @@ func RunInteractiveModeWithOptions(ctx context.Context, stack *bootstrap.Stack, 
 		return fmt.Errorf("session ended with error: %w", err)
 	}
 	return nil
+}
+
+// StartBackgroundWebServer starts the WebAdapter HTTP/SSE listener and returns a shutdown hook and error channel.
+func StartBackgroundWebServer(stack *bootstrap.Stack, addrOverride string) (func(), <-chan error, error) {
+	adapter, addr, err := bootstrap.NewConfiguredWebAdapter(stack, addrOverride)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		if serveErr := adapter.Start(addr); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
+		}
+		close(errCh)
+	}()
+
+	stop := func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = adapter.Shutdown(shutdownCtx)
+	}
+	return stop, errCh, nil
+}
+
+// RunWebMode starts the WebAdapter HTTP/SSE server and blocks until ctx is cancelled or the server fails.
+func RunWebMode(ctx context.Context, stack *bootstrap.Stack, addrOverride string) error {
+	stop, errCh, err := StartBackgroundWebServer(stack, addrOverride)
+	if err != nil {
+		return fmt.Errorf("web server configuration error: %w", err)
+	}
+	defer stop()
+
+	addr := stack.Config.Web.Addr
+	if addrOverride != "" {
+		addr = addrOverride
+	}
+	_, _ = fmt.Fprintf(os.Stdout, "Web adapter listening on http://%s\n", addr)
+
+	select {
+	case <-ctx.Done():
+		return nil
+	case serveErr, ok := <-errCh:
+		if ok && serveErr != nil {
+			return fmt.Errorf("web server exited with error: %w", serveErr)
+		}
+		return nil
+	}
 }

@@ -13,6 +13,8 @@ type Options struct {
 	SessionID string
 	Telegram  bool
 	TUI       bool
+	Web       bool
+	WebAddr   string
 	LiveLogs  bool
 	Speak     bool
 }
@@ -31,6 +33,8 @@ func ParseOptions() (Options, bootstrap.Config) {
 	watchMail := flag.Bool("watch-mail", true, "Enable proactive background Gmail watcher daemon")
 	runTelegram := flag.Bool("telegram", false, "Run Telegram Bot ingress gateway daemon")
 	runTUI := flag.Bool("tui", false, "Run full interactive dual-pane TUI adapter")
+	runWeb := flag.Bool("web", false, "Run HTTP/SSE web API server")
+	webAddr := flag.String("web-addr", sysCfg.Web.Addr, "HTTP listen address for --web mode")
 	liveLogs := flag.Bool("live-logs", false, "Stream live operational logs directly to the server terminal")
 	speak := flag.Bool("speak", false, "Auto-speak final assistant responses using local neural TTS (Kokoro/Piper)")
 	flag.Parse()
@@ -40,6 +44,9 @@ func ParseOptions() (Options, bootstrap.Config) {
 	sysCfg.ArtifactsDir = *artifactsDir
 	sysCfg.Standalone = *standalone
 	sysCfg.EnableMailWatcher = *prompt == "" && *watchMail
+	if *webAddr != "" {
+		sysCfg.Web.Addr = *webAddr
+	}
 
 	opts := Options{
 		Prompt:    *prompt,
@@ -47,6 +54,8 @@ func ParseOptions() (Options, bootstrap.Config) {
 		SessionID: *sessionID,
 		Telegram:  *runTelegram,
 		TUI:       *runTUI,
+		Web:       *runWeb,
+		WebAddr:   *webAddr,
 		LiveLogs:  *liveLogs,
 		Speak:     *speak,
 	}
