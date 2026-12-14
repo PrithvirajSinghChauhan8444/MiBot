@@ -11,6 +11,7 @@ import type {
   BackendHITLPrompt,
   BackendPlanInfo,
   BackendSubtaskInfo,
+  TurnSnapshotDto,
 } from './stream';
 
 export interface BackendSessionInfo {
@@ -59,6 +60,7 @@ export interface BackendSessionDetail {
     metadata?: Record<string, string>;
   };
   pending_checkpoints?: BackendPendingCheckpoint[];
+  snapshot?: TurnSnapshotDto;
 }
 
 export interface BackendAgentStatusInfo {
