@@ -17,6 +17,19 @@
   "artifact_spillover_threshold_bytes": 102400,
   "enable_mail_watcher": true,
   "enable_scheduler": true,
+  "web": {
+    "enabled": false,
+    "addr": "127.0.0.1:8080",
+    "allowed_origins": [
+      "http://127.0.0.1:5173",
+      "http://localhost:5173"
+    ],
+    "auth_required": false,
+    "auth_token_env": "ME2_WEB_AUTH_TOKEN",
+    "serve_static": false,
+    "static_dir": "../apps/web/dist",
+    "enable_ws": false
+  },
   "tmux": {
     "headless": false,
     "managed_by_agent": true

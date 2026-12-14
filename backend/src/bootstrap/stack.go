@@ -51,6 +51,7 @@ type Config struct {
 	Standalone                 bool         `json:"standalone"`
 	EnableMailWatcher          bool         `json:"enable_mail_watcher"`
 	EnableScheduler            bool         `json:"enable_scheduler"`
+	Web                        WebConfig    `json:"web"`
 	Models                     ModelsConfig `json:"models"`
 	ReadyTimeout               time.Duration
 	GracePeriod                time.Duration
@@ -152,6 +153,7 @@ func DefaultConfig() Config {
 		ConfigDir:          ResolveConfigDir("config"),
 		EnableMailWatcher:  true,
 		EnableScheduler:    true,
+		Web:                DefaultWebConfig(),
 		Models: ModelsConfig{
 			Provider:     "google",
 			DefaultModel: "google:gemini-3.5-flash-lite",
@@ -176,6 +178,7 @@ func LoadConfig(path string) Config {
 	if data, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, &cfg)
 	}
+	cfg.Web = NormalizeWebConfig(cfg.Web)
 	return cfg
 }
 

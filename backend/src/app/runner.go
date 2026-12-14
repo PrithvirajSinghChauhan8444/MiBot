@@ -39,8 +39,24 @@ func Run(ctx context.Context, opts Options, sysCfg bootstrap.Config) error {
 	case opts.Prompt != "":
 		return RunSingleTurnWithOptions(ctx, stack.Gateway, activeSession, opts.Prompt, opts.Speak)
 	case opts.Telegram:
+		if opts.Web {
+			stopWeb, _, webErr := StartBackgroundWebServer(stack, opts.WebAddr)
+			if webErr != nil {
+				return webErr
+			}
+			defer stopWeb()
+		}
 		return RunTelegramMode(ctx, stack, fullCleanup)
+	case opts.Web && !opts.TUI:
+		return RunWebMode(ctx, stack, opts.WebAddr)
 	default:
+		if opts.Web {
+			stopWeb, _, webErr := StartBackgroundWebServer(stack, opts.WebAddr)
+			if webErr != nil {
+				return webErr
+			}
+			defer stopWeb()
+		}
 		return RunInteractiveModeWithOptions(ctx, stack, activeSession, opts.TUI, opts.Speak)
 	}
 }
