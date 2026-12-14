@@ -37,6 +37,7 @@ type WebAdapter struct {
 	scheduleSvc   ScheduleService
 	signalSvc     SignalService
 	daemonSvc     DaemonService
+	skillSvc      SkillCatalogService
 	security      SecurityConfig
 	staticHandler http.Handler
 	clientsMu     sync.RWMutex
@@ -81,6 +82,8 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	}
 
 	adapter.registerRoutes()
+	adapter.registerSessionRoutes()
+	adapter.registerHelperRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 
 	return adapter
@@ -153,17 +156,18 @@ func (a *WebAdapter) handleTurn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	inbound := gateway.InboundTurnRequest{
-		SessionID:           sessionID,
-		UserID:              payload.UserID,
-		Channel:             gateway.ClientTypeWeb,
-		Trigger:             payload.Trigger,
-		TargetAgent:         payload.TargetAgent,
-		AllowedCapabilities: payload.AllowedCapabilities,
-		Prompt:              payload.Prompt,
-		Attachments:         payload.Attachments,
+		SessionID:   sessionID,
+		UserID:      payload.UserID,
+		Channel:     gateway.ClientTypeWeb,
+		Trigger:     gateway.TriggerInteractive,
+		TargetAgent: payload.TargetAgent,
+		Prompt:      payload.Prompt,
+		Attachments: payload.Attachments,
 	}
 
-	eventCh, normalizedReq, err := a.gw.SubmitTurn(r.Context(), inbound)
+	// Decouple background turn execution from HTTP request completion while preserving context values.
+	turnCtx := context.WithoutCancel(r.Context())
+	eventCh, normalizedReq, err := a.gw.SubmitTurn(turnCtx, inbound)
 	if err != nil {
 		var gwErr *gateway.GatewayError
 		if errors.As(err, &gwErr) {

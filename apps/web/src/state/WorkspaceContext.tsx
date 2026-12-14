@@ -1,4 +1,31 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { USE_MOCKS } from '../api/client';
+import { fetchHelpersCatalog } from '../api/helpers';
+import { submitHitlDecision } from '../api/hitl';
+import {
+  mapSessionInfoToChatSession,
+  mergeCatalogWithFallbackHelpers,
+} from '../api/mappers';
+import {
+  createSession as apiCreateSession,
+  deleteSession as apiDeleteSession,
+  getSession as apiGetSession,
+  listSessions as apiListSessions,
+  patchSession as apiPatchSession,
+  submitTurn as apiSubmitTurn,
+} from '../api/sessions';
+import {
+  createSessionStream,
+  type StreamConnectionStatus,
+} from '../api/stream';
+import { SPECIALIST_HELPERS } from '../data/helpers';
 import { INITIAL_ARTIFACTS } from '../data/mockArtifacts';
 import { INITIAL_APP_CONFIG } from '../data/mockConfig';
 import { INITIAL_EVAL_SUITES } from '../data/mockEvals';
@@ -23,7 +50,9 @@ import type {
   AgentAppearanceSettings,
   HelperId,
   HelperVisualConfig,
+  SpecialistHelper,
 } from '../types/agent';
+import { applyStreamEventToSessions } from './streamReducer';
 import type { ChatSession, PlanStepStatus, SessionFilterTab } from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
 import type { EvalSuite } from '../types/evals';
@@ -65,6 +94,9 @@ interface WorkspaceContextValue {
   sessions: ChatSession[];
   activeSessionId: string | null;
   activeSession: ChatSession | null;
+  helpers: SpecialistHelper[];
+  streamStatus: StreamConnectionStatus;
+  backendError: string | null;
   selectSession: (sessionId: string) => void;
   createNewChat: () => void;
   clearActiveSession: () => void;
@@ -157,7 +189,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
 
-  const [sessions, setSessions] = useState<ChatSession[]>(INITIAL_SESSIONS);
+  const [sessions, setSessions] = useState<ChatSession[]>(
+    USE_MOCKS ? INITIAL_SESSIONS : []
+  );
+  const [helpers, setHelpers] = useState<SpecialistHelper[]>(SPECIALIST_HELPERS);
+  const [streamStatus, setStreamStatus] = useState<StreamConnectionStatus>(
+    USE_MOCKS ? 'connected' : 'offline'
+  );
+  const [backendError, setBackendError] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [selectedHelper, setSelectedHelper] = useState<HelperId>('auto');
   const [helperFilter, setHelperFilter] = useState<HelperId | 'all'>('all');
@@ -212,12 +251,99 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     [notifications]
   );
 
+  const refreshSessionsList = useCallback(async () => {
+    if (USE_MOCKS) return;
+    try {
+      const [activeList, archivedList] = await Promise.all([
+        apiListSessions({ tab: 'all' }),
+        apiListSessions({ tab: 'archived' }),
+      ]);
+      const combined = [...activeList, ...archivedList];
+      setSessions((prev) => {
+        const existingById = new Map(prev.map((s) => [s.id, s]));
+        return combined.map((info) => {
+          const existing = existingById.get(info.session_id);
+          const mapped = mapSessionInfoToChatSession(info);
+          if (!existing || existing.messages.length === 0) return mapped;
+          return {
+            ...mapped,
+            pinned: existing.pinned,
+            messages: existing.messages,
+            helpers:
+              existing.helpers.length > 0 ? existing.helpers : mapped.helpers,
+          };
+        });
+      });
+      setBackendError(null);
+    } catch (err) {
+      setBackendError(
+        err instanceof Error ? err.message : 'Unable to reach backend'
+      );
+    }
+  }, []);
+
+  const hydrateSessionDetail = useCallback(async (sessionId: string) => {
+    if (USE_MOCKS) return;
+    try {
+      const detail = await apiGetSession(sessionId);
+      const hydrated = mapSessionInfoToChatSession(detail.session, detail);
+      setSessions((prev) => {
+        const exists = prev.some((s) => s.id === sessionId);
+        if (!exists) return [hydrated, ...prev];
+        return prev.map((s) => (s.id === sessionId ? hydrated : s));
+      });
+      setBackendError(null);
+    } catch (err) {
+      setBackendError(
+        err instanceof Error ? err.message : 'Failed to load session'
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    void refreshSessionsList();
+    void fetchHelpersCatalog()
+      .then((catalog) => {
+        setHelpers(
+          mergeCatalogWithFallbackHelpers(catalog.helpers, SPECIALIST_HELPERS)
+        );
+      })
+      .catch(() => {
+        // Keep static helper defaults if catalog endpoint is unavailable
+      });
+  }, [refreshSessionsList]);
+
+  useEffect(() => {
+    if (USE_MOCKS || !activeSessionId) {
+      if (!USE_MOCKS) setStreamStatus('offline');
+      return;
+    }
+
+    const stop = createSessionStream({
+      sessionId: activeSessionId,
+      onStatusChange: setStreamStatus,
+      onEvent: (eventName, payload) => {
+        setSessions((prev) =>
+          applyStreamEventToSessions(prev, eventName, payload)
+        );
+        if (eventName === 'TURN_COMPLETE') {
+          void refreshSessionsList();
+        }
+      },
+    });
+    return stop;
+  }, [activeSessionId, refreshSessionsList]);
+
   const selectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
     setActiveRoute('home');
     setMobileHistoryOpen(false);
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
+    }
+    if (!USE_MOCKS) {
+      void hydrateSessionDetail(sessionId);
     }
   };
 
@@ -243,22 +369,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!trimmed) return;
 
     const chosenHelper = helperOverride ?? selectedHelper;
+    if (USE_MOCKS) {
+      submitSimulatedPrompt(trimmed, chosenHelper, attachments);
+      return;
+    }
+    void submitLivePrompt(trimmed, chosenHelper, attachments);
+  };
+
+  const submitSimulatedPrompt = (
+    trimmed: string,
+    chosenHelper: HelperId,
+    attachments?: string[]
+  ) => {
     const targetSessionId = activeSessionId ?? `session-${Date.now()}`;
-    const userMsgId = `msg-${Date.now()}-u`;
-
-    const userMessage = {
-      id: userMsgId,
-      role: 'user' as const,
-      content: trimmed,
-      timestamp: 'Just now',
-      attachments: attachments?.map((name, idx) => ({
-        id: `u-att-${Date.now()}-${idx}`,
-        name,
-        kind: 'document' as const,
-        meta: 'Attached file',
-      })),
-    };
-
+    const userMessage = buildUserMessage(trimmed, attachments);
     const assistantMessage = buildSimulatedAssistantTurn(
       trimmed,
       chosenHelper,
@@ -288,11 +412,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         )
       );
     } else {
-      const titleWords = trimmed.split(/\s+/).slice(0, 5).join(' ');
-      const title = titleWords.length < trimmed.length ? `${titleWords}…` : titleWords;
       const newSession: ChatSession = {
         id: targetSessionId,
-        title,
+        title: deriveLocalTitle(trimmed),
         preview: assistantMessage.content,
         updatedAtLabel: 'Just now',
         updatedAtIso: new Date().toISOString(),
@@ -302,6 +424,75 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       setSessions((prev) => [newSession, ...prev]);
       setActiveSessionId(targetSessionId);
+    }
+  };
+
+  const submitLivePrompt = async (
+    trimmed: string,
+    chosenHelper: HelperId,
+    attachments?: string[]
+  ) => {
+    try {
+      let targetSessionId = activeSessionId;
+      const title = deriveLocalTitle(trimmed);
+      if (!targetSessionId) {
+        const created = await apiCreateSession({
+          title,
+          activeAgent: chosenHelper,
+        });
+        targetSessionId = created.session_id;
+        const shell = mapSessionInfoToChatSession(created);
+        setSessions((prev) => [shell, ...prev]);
+        setActiveSessionId(targetSessionId);
+      }
+
+      const userMessage = buildUserMessage(trimmed, attachments);
+      const streamingPlaceholder = {
+        id: `stream-${Date.now()}`,
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 'Just now',
+        helper: chosenHelper,
+      };
+
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetSessionId
+            ? {
+                ...s,
+                preview: trimmed,
+                updatedAtLabel: 'Just now',
+                updatedAtIso: new Date().toISOString(),
+                status: 'active',
+                helpers: Array.from(new Set([...s.helpers, chosenHelper])),
+                messages: [...s.messages, userMessage, streamingPlaceholder],
+              }
+            : s
+        )
+      );
+
+      await apiSubmitTurn({
+        sessionId: targetSessionId,
+        prompt: trimmed,
+        targetAgent: chosenHelper,
+        attachments: attachments?.map((name) => ({ filename: name })),
+      });
+      setBackendError(null);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to submit turn to backend';
+      setBackendError(msg);
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== activeSessionId) return s;
+          const msgs = [...s.messages];
+          const last = msgs[msgs.length - 1];
+          if (last?.role === 'assistant' && !last.content) {
+            msgs[msgs.length - 1] = { ...last, content: `Error: ${msg}` };
+          }
+          return { ...s, messages: msgs };
+        })
+      );
     }
   };
 
@@ -319,6 +510,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       prev.map((s) => (idSet.has(s.id) ? { ...s, status: 'archived' } : s))
     );
     setCheckedSessionIds((prev) => prev.filter((id) => !idSet.has(id)));
+    if (!USE_MOCKS) {
+      for (const id of ids) {
+        void apiPatchSession(id, { status: 'archived' }).catch(() => {});
+      }
+    }
   };
 
   const deleteSessions = (ids: string[]) => {
@@ -328,12 +524,22 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       setActiveSessionId(null);
     }
     setCheckedSessionIds((prev) => prev.filter((id) => !idSet.has(id)));
+    if (!USE_MOCKS) {
+      for (const id of ids) {
+        void apiDeleteSession(id).catch(() => {});
+      }
+    }
   };
 
   const togglePinSession = (id: string) => {
+    const current = sessions.find((s) => s.id === id);
+    const nextPinned = !(current?.pinned ?? false);
     setSessions((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s))
+      prev.map((s) => (s.id === id ? { ...s, pinned: nextPinned } : s))
     );
+    if (!USE_MOCKS) {
+      void apiPatchSession(id, { pinned: nextPinned }).catch(() => {});
+    }
   };
 
   const resolveApproval = (
@@ -358,6 +564,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           };
         });
 
+        const stillPending = updatedMessages.some(
+          (m) => m.approval?.status === 'pending'
+        );
+
+        if (!USE_MOCKS) {
+          return {
+            ...session,
+            status: stillPending ? 'needs_approval' : 'active',
+            updatedAtLabel: 'Just now',
+            messages: updatedMessages,
+          };
+        }
+
         const followUpMsg = {
           id: `msg-${Date.now()}-res`,
           role: 'assistant' as const,
@@ -369,10 +588,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               : 'No problem — I cancelled that step without making any changes. Let me know if you want a different approach.',
         };
 
-        const stillPending = updatedMessages.some(
-          (m) => m.approval?.status === 'pending'
-        );
-
         return {
           ...session,
           status: stillPending ? 'needs_approval' : 'completed',
@@ -381,6 +596,18 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       })
     );
+
+    if (!USE_MOCKS) {
+      void submitHitlDecision({
+        requestId: approvalId,
+        sessionId,
+        approved: decision === 'approved',
+      }).catch((err) => {
+        setBackendError(
+          err instanceof Error ? err.message : 'Failed to submit approval'
+        );
+      });
+    }
   };
 
   const addMemory = (tier: MemoryTier, title: string, detail: string) => {
@@ -587,6 +814,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         sessions,
         activeSessionId,
         activeSession,
+        helpers,
+        streamStatus,
+        backendError,
         selectSession,
         createNewChat,
         clearActiveSession,
@@ -656,4 +886,24 @@ export function useWorkspace(): WorkspaceContextValue {
     throw new Error('useWorkspace must be used inside WorkspaceProvider');
   }
   return ctx;
+}
+
+function buildUserMessage(trimmed: string, attachments?: string[]) {
+  return {
+    id: `msg-${Date.now()}-u`,
+    role: 'user' as const,
+    content: trimmed,
+    timestamp: 'Just now',
+    attachments: attachments?.map((name, idx) => ({
+      id: `u-att-${Date.now()}-${idx}`,
+      name,
+      kind: 'document' as const,
+      meta: 'Attached file',
+    })),
+  };
+}
+
+function deriveLocalTitle(prompt: string): string {
+  const titleWords = prompt.split(/\s+/).slice(0, 5).join(' ');
+  return titleWords.length < prompt.length ? `${titleWords}…` : titleWords;
 }

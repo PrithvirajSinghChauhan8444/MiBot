@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"assistant/src/gateway"
 	"assistant/src/notify"
 	"assistant/src/scheduler"
+	"assistant/src/skills"
 	"assistant/src/tools"
 	"assistant/src/tools/fs"
 )
@@ -29,6 +31,7 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 		adapter.SetSignalService(stack.Signals)
 	}
 	adapter.SetDaemonService(NewDaemonProvider(stack))
+	adapter.SetSkillCatalogService(newSkillCatalogAdapter(stack.Config.ConfigDir))
 
 	webCfg := NormalizeWebConfig(stack.Config.Web)
 	token, _ := ValidateWebConfig(webCfg)
@@ -208,4 +211,32 @@ func (i *schedulerToolInvoker) InvokeTool(ctx context.Context, name string, args
 		return "", fmt.Errorf("tool %q failed: %s", name, errMsg)
 	}
 	return strings.TrimSpace(res.Stdout), nil
+}
+
+type skillCatalogAdapter struct {
+	registry *skills.Registry
+}
+
+func newSkillCatalogAdapter(configDir string) *skillCatalogAdapter {
+	skillsCfg := filepath.Join(configDir, "skills.json")
+	systemCfg := filepath.Join(configDir, "system.json")
+	return &skillCatalogAdapter{
+		registry: skills.NewRegistryWithPaths(skillsCfg, systemCfg),
+	}
+}
+
+func (a *skillCatalogAdapter) DiscoverSkills() ([]web.SkillMetadata, error) {
+	list, err := a.registry.Load()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]web.SkillMetadata, 0, len(list))
+	for _, s := range list {
+		out = append(out, web.SkillMetadata{
+			Name:        s.Name,
+			Description: s.Description,
+			Source:      s.Source,
+		})
+	}
+	return out, nil
 }
