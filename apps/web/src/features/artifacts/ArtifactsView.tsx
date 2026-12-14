@@ -68,7 +68,7 @@ export const ArtifactsView: React.FC = () => {
             onClick={() =>
               submitPrompt(
                 'Create a visual Excalidraw diagram summarizing my week.',
-                'summarizer'
+                'auto'
               )
             }
           >
