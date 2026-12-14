@@ -58,6 +58,10 @@ var (
 		Code:    "ERR_PAYLOAD_TOO_LARGE",
 		Message: "Request entity exceeds maximum allowable limit of 1MB.",
 	}
+	ErrInvalidAttachment = &GatewayError{
+		Code:    "ERR_INVALID_ATTACHMENT",
+		Message: "Attachment must specify a valid file path or URL.",
+	}
 )
 
 // GatewayError defines typed errors returned across Layer 1 boundaries.
@@ -231,6 +235,9 @@ func normalizeAttachments(raw []MediaAttachment) ([]MediaAttachment, error) {
 			URL:      strings.TrimSpace(att.URL),
 		}
 		if norm.Path == "" && norm.URL == "" {
+			if norm.Filename != "" || norm.MimeType != "" {
+				return nil, ErrInvalidAttachment
+			}
 			continue
 		}
 		cleaned = append(cleaned, norm)

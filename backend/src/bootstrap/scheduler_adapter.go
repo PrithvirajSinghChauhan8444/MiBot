@@ -35,6 +35,7 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	adapter.SetConfigService(newWebConfigService(stack))
 	adapter.SetMemoryService(newWebMemoryService(stack))
 	adapter.SetArtifactsService(newWebArtifactsService(stack))
+	adapter.SetAttachmentService(newWebAttachmentsService(stack))
 	adapter.SetEvalService(newWebEvalsService(stack))
 
 	webCfg := NormalizeWebConfig(stack.Config.Web)

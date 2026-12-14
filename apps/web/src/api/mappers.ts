@@ -3,6 +3,7 @@ import type {
   ApprovalRequest,
   ChatMessage,
   ChatSession,
+  MessageAttachment,
   PlanStep,
   PlanStepStatus,
 } from '../types/chat';
@@ -36,6 +37,7 @@ export interface BackendSessionMessage {
   agent_name: string;
   content: string;
   tool_calls_json?: string;
+  attachments_json?: string;
   created_at?: string;
 }
 
@@ -181,17 +183,53 @@ export function mapCheckpointToApproval(
   };
 }
 
+function parseMessageAttachments(
+  rawJson?: string,
+  msgKey?: string
+): MessageAttachment[] | undefined {
+  if (!rawJson || !rawJson.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(rawJson) as Array<{
+      filename?: string;
+      path?: string;
+      mime_type?: string;
+      url?: string;
+    }>;
+    if (!Array.isArray(parsed) || parsed.length === 0) return undefined;
+    const mapped: MessageAttachment[] = [];
+    parsed.forEach((item, idx) => {
+      const pathTail = item.path ? item.path.split(/[\\/]/).pop() : '';
+      const name = (item.filename || pathTail || item.url || '').trim();
+      if (!name) return;
+      const mime = (item.mime_type || '').trim();
+      mapped.push({
+        id: `${msgKey || 'att'}-${idx}`,
+        name,
+        kind: item.url ? 'web_snapshot' : 'document',
+        meta: mime || 'Attached file',
+      });
+    });
+    return mapped.length > 0 ? mapped : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function mapSessionMessages(
   messages: BackendSessionMessage[],
   pendingCheckpoints?: BackendPendingCheckpoint[]
 ): ChatMessage[] {
-  const mapped: ChatMessage[] = messages.map((msg, idx) => ({
-    id: msg.id ? `msg-${msg.id}` : `msg-${msg.turn_id}-${idx}`,
-    role: msg.role === 'user' ? 'user' : 'assistant',
-    content: msg.content,
-    timestamp: formatRelativeTimeLabel(msg.created_at),
-    helper: msg.role === 'user' ? undefined : mapHelperId(msg.agent_name),
-  }));
+  const mapped: ChatMessage[] = messages.map((msg, idx) => {
+    const id = msg.id ? `msg-${msg.id}` : `msg-${msg.turn_id}-${idx}`;
+    return {
+      id,
+      role: msg.role === 'user' ? 'user' : 'assistant',
+      content: msg.content,
+      timestamp: formatRelativeTimeLabel(msg.created_at),
+      helper: msg.role === 'user' ? undefined : mapHelperId(msg.agent_name),
+      attachments: parseMessageAttachments(msg.attachments_json, id),
+    };
+  });
 
   if (pendingCheckpoints && pendingCheckpoints.length > 0) {
     for (const cp of pendingCheckpoints) {

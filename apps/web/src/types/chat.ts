@@ -33,6 +33,12 @@ export interface MessageAttachment {
   meta: string;
 }
 
+export interface ComposerAttachment {
+  id: string;
+  filename: string;
+  file?: File;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';

@@ -141,7 +141,11 @@ func (a *WebAdapter) authMiddleware(next http.Handler) http.Handler {
 func (a *WebAdapter) bodyLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Body != nil && isMutatingMethod(r.Method) {
-			r.Body = http.MaxBytesReader(w, r.Body, a.security.MaxBodyBytes)
+			limit := a.security.MaxBodyBytes
+			if r.URL.Path == "/api/attachments" && limit < maxAttachmentUploadBytes {
+				limit = maxAttachmentUploadBytes
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		next.ServeHTTP(w, r)
 	})
