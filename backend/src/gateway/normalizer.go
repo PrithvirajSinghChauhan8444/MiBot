@@ -89,6 +89,7 @@ var baseValidAgents = []string{
 	"config",
 	"github",
 	"manager",
+	"summarizer",
 }
 
 func resolveValidAgents() []string {
@@ -112,7 +113,7 @@ func resolveValidAgents() []string {
 	var extras []string
 	for id := range raw {
 		clean := strings.ToLower(strings.TrimSpace(id))
-		if clean == "" || clean == "summarizer" || seen[clean] {
+		if clean == "" || seen[clean] {
 			continue
 		}
 		seen[clean] = true
