@@ -1,16 +1,10 @@
 package web
 
 import (
-	"bufio"
 	"context"
-	"crypto/sha1"
-	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -20,10 +14,6 @@ import (
 	"assistant/src/gateway"
 	"assistant/src/tools"
 	"github.com/google/uuid"
-)
-
-const (
-	wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 )
 
 // WebAdapter exposes the Modular Execution Observer API over HTTP, WebSockets, and Server-Sent Events.
@@ -48,9 +38,9 @@ type WebAdapter struct {
 	notifications []WebNotification
 	clientsMu     sync.RWMutex
 	sseClients    map[string]map[*sseClient]struct{} // sessionID -> set of SSE clients
-	wsClients     map[string]map[net.Conn]struct{}   // sessionID -> set of conns
+	wsClients     map[string]map[*wsClient]struct{}  // sessionID -> set of WS clients
 	allSSE        map[*sseClient]struct{}            // global SSE listeners
-	allWS         map[net.Conn]struct{}              // global listeners
+	allWS         map[*wsClient]struct{}             // global WS listeners
 	sseHistory    []sseRecord
 	nextSSEID     uint64
 	sseKeepalive  time.Duration
@@ -89,9 +79,9 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 		mux:          http.NewServeMux(),
 		security:     defaultSecurityConfig(),
 		sseClients:   make(map[string]map[*sseClient]struct{}),
-		wsClients:    make(map[string]map[net.Conn]struct{}),
+		wsClients:    make(map[string]map[*wsClient]struct{}),
 		allSSE:       make(map[*sseClient]struct{}),
-		allWS:        make(map[net.Conn]struct{}),
+		allWS:        make(map[*wsClient]struct{}),
 		sseKeepalive: defaultSSEKeepalive,
 		maxBufSize:   defaultSSEClientMaxBack,
 	}
@@ -542,256 +532,6 @@ func (a *WebAdapter) handleSpeechSynthesize(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Type", "audio/wav")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(wavBytes)
-}
-
-// GET /ws - WebSocket streaming endpoint (RFC 6455, disabled by default)
-func (a *WebAdapter) handleWS(w http.ResponseWriter, r *http.Request) {
-	if !a.security.EnableWS {
-		writeAPIError(w, http.StatusNotFound, "ws_disabled", "websocket transport disabled; use HTTP + /api/stream SSE")
-		return
-	}
-	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		http.Error(w, "Expected websocket upgrade", http.StatusBadRequest)
-		return
-	}
-
-	key := r.Header.Get("Sec-WebSocket-Key")
-	if key == "" {
-		http.Error(w, "Missing Sec-WebSocket-Key", http.StatusBadRequest)
-		return
-	}
-
-	hj, ok := w.(http.Hijacker)
-	if !ok {
-		http.Error(w, "Websocket hijacking not supported", http.StatusInternalServerError)
-		return
-	}
-
-	conn, bufrw, err := hj.Hijack()
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	defer conn.Close()
-
-	// Compute accept hash
-	h := sha1.New()
-	h.Write([]byte(key + wsGUID))
-	accept := base64.StdEncoding.EncodeToString(h.Sum(nil))
-
-	// Send handshake response
-	handshake := fmt.Sprintf("HTTP/1.1 101 Switching Protocols\r\n"+
-		"Upgrade: websocket\r\n"+
-		"Connection: Upgrade\r\n"+
-		"Sec-WebSocket-Accept: %s\r\n\r\n", accept)
-	if _, err := bufrw.WriteString(handshake); err != nil {
-		return
-	}
-	_ = bufrw.Flush()
-
-	sessionID := r.URL.Query().Get("session_id")
-	a.registerWSClient(sessionID, conn)
-	defer a.unregisterWSClient(sessionID, conn)
-
-	// Send initial snapshot if available
-	if sessionID != "" {
-		if snap, err := a.gw.GetSnapshot(sessionID); err == nil {
-			if data, err := json.Marshal(snap); err == nil {
-				_ = writeWSFrame(conn, 0x1, data)
-			}
-		}
-	}
-
-	// Listen for incoming frames from the client (e.g. prompt or HITL responses)
-	a.readWSFrames(r.Context(), conn, bufrw.Reader, sessionID)
-}
-
-func (a *WebAdapter) readWSFrames(ctx context.Context, conn net.Conn, r *bufio.Reader, defaultSessionID string) {
-	for {
-		header := make([]byte, 2)
-		if _, err := io.ReadFull(r, header); err != nil {
-			return
-		}
-
-		fin := header[0]&0x80 != 0
-		opcode := header[0] & 0x0F
-		masked := header[1]&0x80 != 0
-		payloadLen := uint64(header[1] & 0x7F)
-
-		if opcode == 0x8 { // Connection close
-			return
-		}
-
-		if payloadLen == 126 {
-			ext := make([]byte, 2)
-			if _, err := io.ReadFull(r, ext); err != nil {
-				return
-			}
-			payloadLen = uint64(binary.BigEndian.Uint16(ext))
-		} else if payloadLen == 127 {
-			ext := make([]byte, 8)
-			if _, err := io.ReadFull(r, ext); err != nil {
-				return
-			}
-			payloadLen = binary.BigEndian.Uint64(ext)
-		}
-
-		maskKey := make([]byte, 4)
-		if masked {
-			if _, err := io.ReadFull(r, maskKey); err != nil {
-				return
-			}
-		}
-
-		payload := make([]byte, payloadLen)
-		if _, err := io.ReadFull(r, payload); err != nil {
-			return
-		}
-
-		if masked {
-			for i := uint64(0); i < payloadLen; i++ {
-				payload[i] ^= maskKey[i%4]
-			}
-		}
-
-		if opcode == 0x9 { // Ping -> send Pong
-			_ = writeWSFrame(conn, 0xA, payload)
-			continue
-		}
-
-		if opcode == 0x1 && fin { // Text frame
-			a.handleIncomingWSMessage(ctx, payload, defaultSessionID)
-		}
-	}
-}
-
-func (a *WebAdapter) handleIncomingWSMessage(ctx context.Context, payload []byte, defaultSessionID string) {
-	var raw map[string]interface{}
-	if err := json.Unmarshal(payload, &raw); err != nil {
-		return
-	}
-
-	msgType, _ := raw["type"].(string)
-	switch strings.ToLower(msgType) {
-	case "turn", "prompt":
-		prompt, _ := raw["prompt"].(string)
-		sessID, _ := raw["session_id"].(string)
-		if sessID == "" {
-			sessID = defaultSessionID
-		}
-		if sessID == "" {
-			sessID = uuid.NewString()
-		}
-		if prompt != "" {
-			req := gateway.InboundTurnRequest{
-				SessionID: sessID,
-				Channel:   gateway.ClientTypeWeb,
-				Prompt:    prompt,
-			}
-			eventCh, _, err := a.gw.SubmitTurn(ctx, req)
-			if err == nil {
-				go func() {
-					for range eventCh {
-						// Draining eventCh to prevent deadlock on burst events (>64 events)
-					}
-				}()
-			}
-		}
-
-	case "hitl", "approval":
-		reqID, _ := raw["request_id"].(string)
-		approved, _ := raw["approved"].(bool)
-		feedback, _ := raw["feedback"].(string)
-		if reqID != "" {
-			_ = a.gw.RespondHITL(ctx, gateway.HITLResponse{
-				RequestID:    reqID,
-				Approved:     approved,
-				UserFeedback: feedback,
-				RespondedAt:  time.Now().UTC(),
-			})
-		}
-	}
-}
-
-func (a *WebAdapter) registerWSClient(sessionID string, conn net.Conn) {
-	a.clientsMu.Lock()
-	defer a.clientsMu.Unlock()
-
-	if sessionID != "" {
-		if _, exists := a.wsClients[sessionID]; !exists {
-			a.wsClients[sessionID] = make(map[net.Conn]struct{})
-		}
-		a.wsClients[sessionID][conn] = struct{}{}
-	} else {
-		a.allWS[conn] = struct{}{}
-	}
-}
-
-func (a *WebAdapter) unregisterWSClient(sessionID string, conn net.Conn) {
-	a.clientsMu.Lock()
-	defer a.clientsMu.Unlock()
-
-	if sessionID != "" {
-		if set, exists := a.wsClients[sessionID]; exists {
-			delete(set, conn)
-			if len(set) == 0 {
-				delete(a.wsClients, sessionID)
-			}
-		}
-	}
-	delete(a.allWS, conn)
-}
-
-func (a *WebAdapter) broadcastWS(ev gateway.OutboundEvent) {
-	data, err := json.Marshal(ev)
-	if err != nil {
-		return
-	}
-
-	a.clientsMu.RLock()
-	var targets []net.Conn
-
-	if ev.SessionID != "" {
-		if set, exists := a.wsClients[ev.SessionID]; exists {
-			for conn := range set {
-				targets = append(targets, conn)
-			}
-		}
-	}
-	for conn := range a.allWS {
-		targets = append(targets, conn)
-	}
-	a.clientsMu.RUnlock()
-
-	for _, conn := range targets {
-		_ = writeWSFrame(conn, 0x1, data)
-	}
-}
-
-// writeWSFrame writes an unmasked server-to-client WebSocket frame.
-func writeWSFrame(w io.Writer, opcode byte, payload []byte) error {
-	length := len(payload)
-	var header []byte
-
-	if length <= 125 {
-		header = []byte{0x80 | opcode, byte(length)}
-	} else if length <= 65535 {
-		header = make([]byte, 4)
-		header[0] = 0x80 | opcode
-		header[1] = 126
-		binary.BigEndian.PutUint16(header[2:4], uint16(length))
-	} else {
-		header = make([]byte, 10)
-		header[0] = 0x80 | opcode
-		header[1] = 127
-		binary.BigEndian.PutUint64(header[2:10], uint64(length))
-	}
-
-	if _, err := w.Write(header); err != nil {
-		return err
-	}
-	_, err := w.Write(payload)
-	return err
 }
 
 // Start launches a listening HTTP server on the specified network address.
