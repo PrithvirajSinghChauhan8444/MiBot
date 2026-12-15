@@ -41,11 +41,24 @@ func DefaultWebConfig() WebConfig {
 	}
 }
 
-// NormalizeWebConfig fills unset web configuration fields with safe defaults.
+// NormalizeWebConfig fills unset web configuration fields with safe defaults and WEB_HOST/WEB_PORT env overrides.
 func NormalizeWebConfig(cfg WebConfig) WebConfig {
-	if strings.TrimSpace(cfg.Addr) == "" {
-		cfg.Addr = DefaultWebAddr
+	addr := strings.TrimSpace(cfg.Addr)
+	envHost := strings.TrimSpace(os.Getenv("WEB_HOST"))
+	envPort := strings.TrimSpace(os.Getenv("WEB_PORT"))
+	if (addr == "" || addr == DefaultWebAddr) && (envHost != "" || envPort != "") {
+		if envHost == "" {
+			envHost = "127.0.0.1"
+		}
+		if envPort == "" {
+			envPort = "8080"
+		}
+		addr = net.JoinHostPort(envHost, envPort)
 	}
+	if addr == "" {
+		addr = DefaultWebAddr
+	}
+	cfg.Addr = addr
 	if strings.TrimSpace(cfg.AuthTokenEnv) == "" {
 		cfg.AuthTokenEnv = DefaultWebTokenEnv
 	}
