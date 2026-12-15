@@ -66,6 +66,6 @@ export const INITIAL_MCP_PLUGINS: McpPlugin[] = [
 export const INITIAL_SPEECH_SETTINGS: SpeechSettings = {
   enabled: true,
   engine: 'kokoro',
-  voice: 'am_michael (Natural English)',
+  voice: 'am_michael',
   speed: 1.0,
 };

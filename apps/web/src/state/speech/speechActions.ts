@@ -1,0 +1,49 @@
+import { synthesizeSpeechWav } from '../../api/speech';
+import type { SpeechSettings } from '../../types/memory';
+
+export function buildSpeechUpdatePayload(next: SpeechSettings): {
+  enabled: boolean;
+  engine: 'kokoro' | 'piper';
+  speed: number;
+  voice_kokoro?: string;
+  voice_piper?: string;
+} {
+  const cleanVoice = next.voice.replace(/\s*\(.*\)$/, '').trim();
+  const engine: 'kokoro' | 'piper' = cleanVoice.endsWith('.onnx')
+    ? 'piper'
+    : 'kokoro';
+  return {
+    enabled: next.enabled,
+    engine,
+    speed: next.speed,
+    ...(engine === 'piper'
+      ? { voice_piper: cleanVoice }
+      : { voice_kokoro: cleanVoice }),
+  };
+}
+
+export async function playSynthesizedSpeech(
+  text: string,
+  settings: SpeechSettings
+): Promise<void> {
+  if (!settings.enabled || !text.trim()) return;
+  const cleanVoice = settings.voice.replace(/\s*\(.*\)$/, '').trim();
+  const engine: 'kokoro' | 'piper' = cleanVoice.endsWith('.onnx')
+    ? 'piper'
+    : settings.engine;
+  const wavBlob = await synthesizeSpeechWav(text, {
+    engine,
+    voice: cleanVoice,
+    speed: settings.speed,
+  });
+  const url = URL.createObjectURL(wavBlob);
+  const audio = new Audio(url);
+  audio.onended = () => URL.revokeObjectURL(url);
+  audio.onerror = () => URL.revokeObjectURL(url);
+  try {
+    await audio.play();
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
