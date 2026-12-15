@@ -63,6 +63,9 @@ export interface ScheduleEvent {
   calendarName: string;
   location?: string;
   color?: CalendarColorName;
+  account?: string;
+  source?: 'local' | 'google_calendar';
+  startIso?: string;
 }
 
 export interface TodoTask {
@@ -71,6 +74,8 @@ export interface TodoTask {
   dueLabel: string;
   listName: string;
   completed: boolean;
+  account?: string;
+  source?: 'local' | 'google_tasks';
 }
 
 export interface CourseAssignment {
