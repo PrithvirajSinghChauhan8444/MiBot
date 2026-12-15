@@ -1,4 +1,6 @@
 import React from 'react';
+import { AlertTriangle, WifiOff, X } from 'lucide-react';
+import { USE_MOCKS } from '../../api/client';
 import { ApprovalsView } from '../../features/approvals/ApprovalsView';
 import { ArtifactsView } from '../../features/artifacts/ArtifactsView';
 import { ConfigView } from '../../features/config/ConfigView';
@@ -21,7 +23,13 @@ export const AppShell: React.FC = () => {
     historyMode,
     mobileNavOpen,
     setMobileNavOpen,
+    backendError,
+    clearBackendError,
+    streamStatus,
   } = useWorkspace();
+
+  const showStreamBanner =
+    !USE_MOCKS && (streamStatus === 'reconnecting' || streamStatus === 'offline');
 
   const viewKey =
     historyMode === 'expanded' ? 'expanded-history' : activeRoute;
@@ -75,6 +83,40 @@ export const AppShell: React.FC = () => {
             showRightChatPanel ? 'bg-[#ECEEE9]/95' : 'bg-[#F5F6F2]/95'
           }`}
         >
+          {(backendError || showStreamBanner) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E8EE] bg-white/90 px-4 py-2 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                {backendError ? (
+                  <>
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B42318]" aria-hidden="true" />
+                    <span className="truncate font-medium text-[#7A271A]" role="alert">
+                      {backendError}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#B54708]" aria-hidden="true" />
+                    <span className="font-medium text-[#7A2E0E]">
+                      {streamStatus === 'reconnecting'
+                        ? 'Reconnecting live event stream…'
+                        : 'Live event stream is offline.'}
+                    </span>
+                  </>
+                )}
+              </div>
+              {backendError && (
+                <button
+                  type="button"
+                  onClick={clearBackendError}
+                  aria-label="Dismiss error"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[#545B68] hover:bg-[#F0F2F5] hover:text-[#12151C] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Dismiss</span>
+                </button>
+              )}
+            </div>
+          )}
           <div
             className={`flex min-h-0 flex-1 ${
               showRightChatPanel

@@ -170,6 +170,7 @@ interface WorkspaceContextValue {
   helpers: SpecialistHelper[];
   streamStatus: StreamConnectionStatus;
   backendError: string | null;
+  clearBackendError: () => void;
   selectSession: (sessionId: string) => void;
   createNewChat: () => void;
   clearActiveSession: () => void;
@@ -283,6 +284,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const streamConnectedRef = useRef(USE_MOCKS);
   const streamReadyWaitersRef = useRef<Array<() => void>>([]);
   const [backendError, setBackendError] = useState<string | null>(null);
+  const clearBackendError = useCallback(() => setBackendError(null), []);
+  const reportBackendError = useCallback((fallback: string, err: unknown) => {
+    setBackendError(err instanceof Error && err.message ? err.message : fallback);
+  }, []);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [selectedHelper, setSelectedHelperState] = useState<HelperId>('auto');
   const [helperFilter, setHelperFilter] = useState<HelperId | 'all'>('all');
@@ -422,17 +427,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             items.map((item, idx) => mapScheduledItemToEvent(item, idx))
           );
         })
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load schedules', err)),
       apiListSignalTasks()
         .then((list) => {
           setTasks(list.map(mapSignalTaskToTodo));
         })
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load signal tasks', err)),
       apiListNotifications()
         .then((items) => setNotifications(items))
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load notifications', err)),
     ]);
-  }, []);
+  }, [reportBackendError]);
 
   const refreshConfigAndIntegrations = useCallback(async () => {
     if (USE_MOCKS) return;
@@ -453,7 +458,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             },
           }));
         })
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load system config', err)),
       apiGetSafetyConfig()
         .then((sf) => {
           setConfig((prev) => ({
@@ -465,17 +470,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
                 : prev.safetyRules,
           }));
         })
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load safety config', err)),
       apiGetRedactedAccounts()
         .then((accounts) => {
           setConfig((prev) => ({ ...prev, connectedAccounts: accounts }));
         })
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load connected accounts', err)),
       apiListMcpServers()
         .then((servers) => setMcpPlugins(servers))
-        .catch(() => {}),
+        .catch((err) => reportBackendError('Failed to load MCP servers', err)),
     ]);
-  }, []);
+  }, [reportBackendError]);
 
   useEffect(() => {
     if (USE_MOCKS) return;
@@ -488,7 +493,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           mergeCatalogWithFallbackHelpers(catalog.helpers, SPECIALIST_HELPERS)
         );
       })
-      .catch(() => {});
+      .catch((err) => reportBackendError('Failed to load helpers catalog', err));
     void apiListPersonas()
       .then((res) => {
         setPersonas(res.personas ?? []);
@@ -496,15 +501,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           setActivePersonaState(res.active_persona);
         }
       })
-      .catch(() => {});
+      .catch((err) => reportBackendError('Failed to load personas', err));
     void apiGetSpeechConfig()
       .then((cfg) => {
         setSpeechSettings((prev) =>
           mapBackendSpeechToSettings(cfg, prev.enabled)
         );
       })
-      .catch(() => {});
-  }, [refreshSessionsList, refreshOperationalData, refreshConfigAndIntegrations]);
+      .catch((err) => reportBackendError('Failed to load speech config', err));
+  }, [refreshSessionsList, refreshOperationalData, refreshConfigAndIntegrations, reportBackendError]);
 
   useEffect(() => {
     if (USE_MOCKS) return;
@@ -512,12 +517,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       void refreshConfigAndIntegrations();
     } else if (activeRoute === 'memory') {
       void Promise.all([
-        apiListMemoryEntries().then(setMemories).catch(() => {}),
-        apiListVaultDocs().then(setVaultDocs).catch(() => {}),
-        apiListCuriosityQuestions().then(setCuriosityQuestions).catch(() => {}),
+        apiListMemoryEntries()
+          .then(setMemories)
+          .catch((err) => reportBackendError('Failed to load memories', err)),
+        apiListVaultDocs()
+          .then(setVaultDocs)
+          .catch((err) => reportBackendError('Failed to load vault documents', err)),
+        apiListCuriosityQuestions()
+          .then(setCuriosityQuestions)
+          .catch((err) => reportBackendError('Failed to load curiosity questions', err)),
       ]);
     } else if (activeRoute === 'artifacts') {
-      void apiListArtifacts().then(setArtifacts).catch(() => {});
+      void apiListArtifacts()
+        .then(setArtifacts)
+        .catch((err) => reportBackendError('Failed to load artifacts', err));
     } else if (activeRoute === 'evals') {
       void apiListEvalDashboard()
         .then((dash) => {
@@ -525,9 +538,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           setEvalTrend(dash.trend);
           setModelEvalScores(dash.modelScores);
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to load eval suites', err));
     }
-  }, [activeRoute, refreshConfigAndIntegrations]);
+  }, [activeRoute, refreshConfigAndIntegrations, reportBackendError]);
 
   const waitForStreamReady = useCallback((timeoutMs = 1500) => {
     if (USE_MOCKS || streamConnectedRef.current) {
@@ -566,7 +579,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         if (eventName === 'HITL_REQUEST' || eventName === 'SYSTEM_LOG') {
           void apiListNotifications()
             .then((items) => setNotifications(items))
-            .catch(() => {});
+            .catch((err) => reportBackendError('Failed to refresh notifications', err));
         }
         if (eventName === 'AGENT_STATUS_CHANGED') {
           void fetchHelpersCatalog()
@@ -575,7 +588,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
                 mergeCatalogWithFallbackHelpers(catalog.helpers, SPECIALIST_HELPERS)
               );
             })
-            .catch(() => {});
+            .catch((err) => reportBackendError('Failed to refresh helpers catalog', err));
         }
       },
     });
@@ -583,7 +596,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       streamConnectedRef.current = false;
       stop();
     };
-  }, [refreshSessionsList]);
+  }, [refreshSessionsList, reportBackendError]);
 
   const selectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
@@ -792,7 +805,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     setCheckedSessionIds((prev) => prev.filter((id) => !idSet.has(id)));
     if (!USE_MOCKS) {
       for (const id of ids) {
-        void apiPatchSession(id, { status: 'archived' }).catch(() => {});
+        void apiPatchSession(id, { status: 'archived' }).catch((err) =>
+          reportBackendError('Failed to archive session', err)
+        );
       }
     }
   };
@@ -806,7 +821,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     setCheckedSessionIds((prev) => prev.filter((id) => !idSet.has(id)));
     if (!USE_MOCKS) {
       for (const id of ids) {
-        void apiDeleteSession(id).catch(() => {});
+        void apiDeleteSession(id).catch((err) =>
+          reportBackendError('Failed to delete session', err)
+        );
       }
     }
   };
@@ -818,7 +835,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       prev.map((s) => (s.id === id ? { ...s, pinned: nextPinned } : s))
     );
     if (!USE_MOCKS) {
-      void apiPatchSession(id, { pinned: nextPinned }).catch(() => {});
+      void apiPatchSession(id, { pinned: nextPinned }).catch((err) =>
+        reportBackendError('Failed to update pin state', err)
+      );
     }
   };
 
@@ -920,14 +939,16 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((m) => (m.id === optimistic.id ? created : m))
           );
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to save memory', err));
     }
   };
 
   const deleteMemory = (id: string) => {
     setMemories((prev) => prev.filter((m) => m.id !== id));
     if (!USE_MOCKS) {
-      void apiDeleteMemoryEntry(id).catch(() => {});
+      void apiDeleteMemoryEntry(id).catch((err) =>
+        reportBackendError('Failed to delete memory', err)
+      );
     }
   };
 
@@ -944,7 +965,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((doc) => (doc.id === id ? updated : doc))
           );
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to update vault document', err));
     }
   };
 
@@ -961,7 +982,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     void apiAnswerCuriosityQuestion(id, answer)
       .then(() => apiListMemoryEntries().then(setMemories))
-      .catch(() => {});
+      .catch((err) => reportBackendError('Failed to save curiosity answer', err));
   };
 
   const addScheduleEvent = (input: {
@@ -997,14 +1018,16 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((ev) => (ev.id === optimistic.id ? mapped : ev))
           );
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to create schedule item', err));
     }
   };
 
   const deleteScheduleEvent = (id: string) => {
     setScheduleEvents((prev) => prev.filter((ev) => ev.id !== id));
     if (!USE_MOCKS) {
-      void apiDeleteScheduleItem(id).catch(() => {});
+      void apiDeleteScheduleItem(id).catch((err) =>
+        reportBackendError('Failed to delete schedule item', err)
+      );
     }
   };
 
@@ -1030,7 +1053,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((t) => (t.id === optimistic.id ? mapped : t))
           );
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to create task', err));
     }
   };
 
@@ -1043,7 +1066,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
     if (!USE_MOCKS) {
-      void apiUpdateSignalTask(id, { enabled: !nextCompleted }).catch(() => {});
+      void apiUpdateSignalTask(id, { enabled: !nextCompleted }).catch((err) =>
+        reportBackendError('Failed to update task', err)
+      );
     }
   };
 
@@ -1125,7 +1150,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             prev.map((art) => (art.id === id ? updated : art))
           );
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to share artifact to Telegram', err));
     }
   };
 
@@ -1154,7 +1179,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             )
           );
         })
-        .catch(() => {});
+        .catch((err) => reportBackendError('Failed to toggle MCP server', err));
     }
   };
 
@@ -1170,7 +1195,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           ...(engine === 'piper'
             ? { voice_piper: cleanVoice }
             : { voice_kokoro: cleanVoice }),
-        }).catch(() => {});
+        }).catch((err) => reportBackendError('Failed to update speech config', err));
       }
       return next;
     });
@@ -1191,14 +1216,18 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       prev.map((p) => ({ ...p, active: p.id === personaId }))
     );
     if (!USE_MOCKS) {
-      void apiSetActivePersona(personaId).catch(() => {});
+      void apiSetActivePersona(personaId).catch((err) =>
+        reportBackendError('Failed to update active persona', err)
+      );
     }
   };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
     if (!USE_MOCKS) {
-      void apiMarkNotificationsRead({ all: true }).catch(() => {});
+      void apiMarkNotificationsRead({ all: true }).catch((err) =>
+        reportBackendError('Failed to mark notifications read', err)
+      );
     }
   };
 
@@ -1207,7 +1236,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
     );
     if (!USE_MOCKS) {
-      void apiMarkNotificationsRead({ id }).catch(() => {});
+      void apiMarkNotificationsRead({ id }).catch((err) =>
+        reportBackendError('Failed to mark notification read', err)
+      );
     }
   };
 
@@ -1228,14 +1259,18 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       backendPatch.enable_mail_watcher = patch.proactiveMailWatcher;
     }
     if (Object.keys(backendPatch).length > 0) {
-      void apiPatchSystemConfig(backendPatch).catch(() => {});
+      void apiPatchSystemConfig(backendPatch).catch((err) =>
+        reportBackendError('Failed to update system config', err)
+      );
     }
   };
 
   const setSafetyMode = (mode: SafetyMode) => {
     setConfig((prev) => ({ ...prev, safetyMode: mode }));
     if (!USE_MOCKS) {
-      void apiPatchSafetyConfig({ safety_mode: mode }).catch(() => {});
+      void apiPatchSafetyConfig({ safety_mode: mode }).catch((err) =>
+        reportBackendError('Failed to update safety mode', err)
+      );
     }
   };
 
@@ -1254,7 +1289,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       void apiPatchSafetyConfig({
         tool_name: current.toolKey,
         require_approval: nextRequire,
-      }).catch(() => {});
+      }).catch((err) => reportBackendError('Failed to update safety rule', err));
     }
   };
 
@@ -1267,7 +1302,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       const targetAgent = helperId === 'auto' ? 'manager' : helperId;
       void apiPatchSystemConfig({
         helper_models: { [targetAgent]: model },
-      }).catch(() => {});
+      }).catch((err) => reportBackendError('Failed to update helper model', err));
     }
   };
 
@@ -1325,6 +1360,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         helpers,
         streamStatus,
         backendError,
+        clearBackendError,
         selectSession,
         createNewChat,
         clearActiveSession,
