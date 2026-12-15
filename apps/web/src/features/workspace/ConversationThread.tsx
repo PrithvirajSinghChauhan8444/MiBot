@@ -87,8 +87,8 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
             <MessageBubble
               key={message.id}
               message={message}
-              onApprove={(approvalId) =>
-                resolveApproval(session.id, approvalId, 'approved')
+              onApprove={(approvalId, secret) =>
+                resolveApproval(session.id, approvalId, 'approved', secret)
               }
               onDecline={(approvalId) =>
                 resolveApproval(session.id, approvalId, 'declined')

@@ -1,15 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowUpRight, Check, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
+import { SecretPromptInput } from '../../components/ui/SecretPromptInput';
 import type { ApprovalRequest } from '../../types/chat';
 
 interface ApprovalQueueItemProps {
   sessionTitle: string;
   approval: ApprovalRequest;
-  onApprove: () => void;
+  onApprove: (secret?: string) => void;
   onDecline: () => void;
   onOpenSession: () => void;
 }
@@ -21,6 +22,9 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
   onDecline,
   onOpenSession,
 }) => {
+  const [secret, setSecret] = useState('');
+  const requiresSecret = Boolean(approval.requiresSecret);
+  const approveDisabled = requiresSecret && !secret.trim();
   return (
     <Card className="border-[#F0CE89] bg-[#FFFDF8]">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -69,12 +73,26 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
         ))}
       </div>
 
+      {requiresSecret && (
+        <SecretPromptInput
+          id={`queue-hitl-secret-${approval.id}`}
+          label={approval.secretPrompt}
+          value={secret}
+          onChange={setSecret}
+        />
+      )}
+
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="secondary" size="sm" onClick={onDecline}>
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           Decline
         </Button>
-        <Button variant="primary" size="sm" onClick={onApprove}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={approveDisabled}
+          onClick={() => onApprove(requiresSecret ? secret : undefined)}
+        >
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
           Approve & Run
         </Button>

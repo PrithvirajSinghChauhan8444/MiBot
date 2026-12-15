@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
+import { SecretPromptInput } from '../../components/ui/SecretPromptInput';
 import { HELPER_MAP } from '../../data/helpers';
 import type { ApprovalRequest } from '../../types/chat';
 
 interface ApprovalCardProps {
   approval: ApprovalRequest;
-  onApprove: () => void;
+  onApprove: (secret?: string) => void;
   onDecline: () => void;
 }
 
@@ -19,6 +20,9 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
 }) => {
   const helper = HELPER_MAP[approval.helper] ?? HELPER_MAP.auto;
   const isPending = approval.status === 'pending';
+  const [secret, setSecret] = useState('');
+  const requiresSecret = Boolean(approval.requiresSecret);
+  const approveDisabled = requiresSecret && !secret.trim();
 
   return (
     <div
@@ -77,6 +81,15 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
         ))}
       </dl>
 
+      {isPending && requiresSecret && (
+        <SecretPromptInput
+          id={`hitl-secret-${approval.id}`}
+          label={approval.secretPrompt}
+          value={secret}
+          onChange={setSecret}
+        />
+      )}
+
       {isPending && (
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11.5px] text-[#767D8A]">
@@ -87,7 +100,12 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               Decline
             </Button>
-            <Button variant="primary" size="sm" onClick={onApprove}>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={approveDisabled}
+              onClick={() => onApprove(requiresSecret ? secret : undefined)}
+            >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Approve & Run
             </Button>

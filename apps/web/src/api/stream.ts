@@ -37,6 +37,8 @@ export interface BackendHITLPrompt {
   reason: string;
   arguments_json: string;
   available_choices?: string[];
+  requires_secret?: boolean;
+  secret_prompt?: string;
 }
 
 export interface BackendToolCallInfo {
