@@ -19,7 +19,6 @@ import (
 
 	"assistant/src/gateway"
 	"assistant/src/tools"
-	"assistant/src/tools/fs"
 	"github.com/google/uuid"
 )
 
@@ -77,13 +76,17 @@ type HITLSubmissionPayload struct {
 	UserFeedback string `json:"user_feedback,omitempty"`
 }
 
+// SetTTSTool injects a configured TTS tool without coupling WebAdapter to Layer 3 implementations.
+func (a *WebAdapter) SetTTSTool(t tools.Tool) {
+	a.ttsTool = t
+}
+
 // NewWebAdapter constructs a WebAdapter backed by the gateway.
 func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter := &WebAdapter{
-		gw:         gw,
-		mux:        http.NewServeMux(),
-		ttsTool:    fs.NewAudioSpeakTool(),
-		security:   defaultSecurityConfig(),
+		gw:           gw,
+		mux:          http.NewServeMux(),
+		security:     defaultSecurityConfig(),
 		sseClients:   make(map[string]map[*sseClient]struct{}),
 		wsClients:    make(map[string]map[net.Conn]struct{}),
 		allSSE:       make(map[*sseClient]struct{}),
@@ -461,27 +464,57 @@ func (a *WebAdapter) handleSpeechSynthesize(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	argsBytes, err := json.Marshal(argsMap)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("failed to encode TTS arguments: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	res, err := a.ttsTool.Execute(r.Context(), string(argsBytes))
-	if err != nil || res.IsError {
-		errMsg := "speech synthesis failed"
+	var engineMeta, voiceMeta, jsonOut string
+	if a.ttsTool != nil {
+		argsBytes, err := json.Marshal(argsMap)
 		if err != nil {
-			errMsg = err.Error()
-		} else if res.Stderr != "" {
-			errMsg = res.Stderr
+			http.Error(w, fmt.Sprintf("failed to encode TTS arguments: %v", err), http.StatusInternalServerError)
+			return
 		}
-		http.Error(w, errMsg, http.StatusInternalServerError)
-		return
+		res, err := a.ttsTool.Execute(r.Context(), string(argsBytes))
+		if err != nil || res.IsError {
+			errMsg := "speech synthesis failed"
+			if err != nil {
+				errMsg = err.Error()
+			} else if res.Stderr != "" {
+				errMsg = res.Stderr
+			}
+			http.Error(w, errMsg, http.StatusInternalServerError)
+			return
+		}
+		jsonOut = res.Stdout
+		var meta struct {
+			Engine string `json:"engine"`
+			Voice  string `json:"voice"`
+		}
+		_ = json.Unmarshal([]byte(res.Stdout), &meta)
+		engineMeta = meta.Engine
+		voiceMeta = meta.Voice
+	} else {
+		playPtr := &playFlag
+		meta, err := a.gw.SpeakText(r.Context(), payload.Text, gateway.SpeechPlayOptions{
+			Engine:     payload.Engine,
+			Voice:      payload.Voice,
+			Speed:      payload.Speed,
+			OutputPath: tmpWav,
+			Play:       playPtr,
+			Summarize:  payload.Summarize,
+			UserPrompt: payload.UserPrompt,
+			Channel:    payload.Channel,
+		})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		engineMeta = meta.Engine
+		voiceMeta = meta.Voice
+		rawMeta, _ := json.Marshal(meta)
+		jsonOut = string(rawMeta)
 	}
 
 	if format == "json" {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(res.Stdout))
+		_, _ = w.Write([]byte(jsonOut))
 		return
 	}
 
@@ -491,16 +524,11 @@ func (a *WebAdapter) handleSpeechSynthesize(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	var meta struct {
-		Engine string `json:"engine"`
-		Voice  string `json:"voice"`
+	if engineMeta != "" {
+		w.Header().Set("X-TTS-Engine", engineMeta)
 	}
-	_ = json.Unmarshal([]byte(res.Stdout), &meta)
-	if meta.Engine != "" {
-		w.Header().Set("X-TTS-Engine", meta.Engine)
-	}
-	if meta.Voice != "" {
-		w.Header().Set("X-TTS-Voice", meta.Voice)
+	if voiceMeta != "" {
+		w.Header().Set("X-TTS-Voice", voiceMeta)
 	}
 	w.Header().Set("Content-Type", "audio/wav")
 	w.WriteHeader(http.StatusOK)

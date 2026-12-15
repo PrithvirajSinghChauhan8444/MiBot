@@ -12,7 +12,7 @@ import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
 
 const VOICE_CHOICES = [
-  { id: 'am_michael (Natural English)', label: 'Michael · Natural English (Kokoro)' },
+  { id: 'am_michael', label: 'Michael · Natural English (Kokoro)' },
   { id: 'en_US-lessac-medium.onnx', label: 'Lessac · Crisp English (Piper)' },
   { id: 'hi_IN-pratham-medium.onnx', label: 'Pratham · Hindi (Piper)' },
 ];

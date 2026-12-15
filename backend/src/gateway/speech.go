@@ -17,6 +17,7 @@ import (
 
 // SpeechConfig mirrors config/speech.json for local neural TTS (Kokoro ONNX / Piper).
 type SpeechConfig struct {
+	Enabled      bool    `json:"enabled"`
 	Engine       string  `json:"engine"`
 	Speed        float64 `json:"speed"`
 	VoiceKokoro  string  `json:"voice_kokoro"`
@@ -29,6 +30,7 @@ type SpeechConfig struct {
 
 // SpeechConfigUpdate defines partial updates allowed on config/speech.json.
 type SpeechConfigUpdate struct {
+	Enabled        *bool    `json:"enabled,omitempty"`
 	Engine         *string  `json:"engine,omitempty"`
 	Speed          *float64 `json:"speed,omitempty"`
 	VoiceKokoro    *string  `json:"voice_kokoro,omitempty"`
@@ -42,6 +44,7 @@ type SpeechConfigUpdate struct {
 
 func defaultSpeechConfig() SpeechConfig {
 	return SpeechConfig{
+		Enabled:      true,
 		Engine:       "kokoro",
 		Speed:        1.0,
 		VoiceKokoro:  "am_michael",
@@ -72,6 +75,10 @@ func (g *Gateway) UpdateSpeechConfig(patch SpeechConfigUpdate) (SpeechConfig, er
 	}
 
 	changed := false
+	if patch.Enabled != nil {
+		cfg.Enabled = *patch.Enabled
+		changed = true
+	}
 	if patch.Engine != nil {
 		eng := strings.ToLower(strings.TrimSpace(*patch.Engine))
 		if eng != "kokoro" && eng != "piper" {

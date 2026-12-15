@@ -21,6 +21,9 @@ import (
 // NewWebAdapter constructs a WebAdapter wired to the Stack's gateway, notifier, scheduler, and daemons.
 func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	adapter := web.NewWebAdapter(stack.Gateway)
+	if stack != nil {
+		adapter.SetTTSTool(fs.NewAudioSpeakToolWithConfig(stack.Config.ConfigDir))
+	}
 	if stack.Notifier != nil {
 		adapter.SetNotifyService(stack.Notifier)
 	}

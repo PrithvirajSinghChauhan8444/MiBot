@@ -84,9 +84,12 @@ import {
 import {
   getSpeechConfig as apiGetSpeechConfig,
   mapBackendSpeechToSettings,
-  synthesizeSpeechWav as apiSynthesizeSpeechWav,
   updateSpeechConfig as apiUpdateSpeechConfig,
 } from '../api/speech';
+import {
+  buildSpeechUpdatePayload,
+  playSynthesizedSpeech,
+} from './speech/speechActions';
 import { SPECIALIST_HELPERS } from '../data/helpers';
 import { INITIAL_ARTIFACTS } from '../data/mockArtifacts';
 import { INITIAL_APP_CONFIG } from '../data/mockConfig';
@@ -504,9 +507,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       .catch((err) => reportBackendError('Failed to load personas', err));
     void apiGetSpeechConfig()
       .then((cfg) => {
-        setSpeechSettings((prev) =>
-          mapBackendSpeechToSettings(cfg, prev.enabled)
-        );
+        setSpeechSettings(mapBackendSpeechToSettings(cfg));
       })
       .catch((err) => reportBackendError('Failed to load speech config', err));
   }, [refreshSessionsList, refreshOperationalData, refreshConfigAndIntegrations, reportBackendError]);
@@ -1187,15 +1188,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     setSpeechSettings((prev) => {
       const next = { ...prev, ...patch };
       if (!USE_MOCKS) {
-        const engine = next.voice.endsWith('.onnx') ? 'piper' : 'kokoro';
-        const cleanVoice = next.voice.replace(/\s*\(.*\)$/, '').trim();
-        void apiUpdateSpeechConfig({
-          engine,
-          speed: next.speed,
-          ...(engine === 'piper'
-            ? { voice_piper: cleanVoice }
-            : { voice_kokoro: cleanVoice }),
-        }).catch((err) => reportBackendError('Failed to update speech config', err));
+        void apiUpdateSpeechConfig(buildSpeechUpdatePayload(next)).catch((err) =>
+          reportBackendError('Failed to update speech config', err)
+        );
       }
       return next;
     });
@@ -1203,11 +1198,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const synthesizeAndPlaySpeech = async (text: string) => {
     if (USE_MOCKS || !text.trim()) return;
-    const wavBlob = await apiSynthesizeSpeechWav(text);
-    const url = URL.createObjectURL(wavBlob);
-    const audio = new Audio(url);
-    audio.onended = () => URL.revokeObjectURL(url);
-    await audio.play();
+    try {
+      await playSynthesizedSpeech(text, speechSettings);
+    } catch (err) {
+      reportBackendError('Speech synthesis failed', err);
+    }
   };
 
   const setActivePersona = (personaId: string) => {
