@@ -296,7 +296,7 @@ function mapColorToTone(color?: CalendarColorName): EventTone {
 }
 
 function splitTimeRange(timeRange: string): [string, string] {
-  const parts = timeRange.split('–').map((part) => part.trim());
+  const parts = timeRange.split(/[–-]/).map((part) => part.trim());
   return [parts[0] ?? timeRange, parts[1] ?? ''];
 }
 

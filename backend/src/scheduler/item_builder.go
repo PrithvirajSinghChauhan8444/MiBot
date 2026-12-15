@@ -93,6 +93,7 @@ func buildNewItem(input CreateItemInput, defaultTZ string, now time.Time) (Sched
 		Smart:               input.Smart,
 		Steps:               append([]RoutineStep(nil), input.Steps...),
 		PresetID:            strings.TrimSpace(input.PresetID),
+		Metadata:            cloneStringMap(input.Metadata),
 		NextRunAt:           nextRunPtr,
 		CreatedAt:           now,
 		UpdatedAt:           now,
@@ -152,6 +153,9 @@ func applyPatchMetadata(item *ScheduledItem, patch UpdateItemInput) {
 	}
 	if patch.SpeakEnabled != nil {
 		item.SpeakEnabled = *patch.SpeakEnabled
+	}
+	if patch.Metadata != nil {
+		item.Metadata = cloneStringMap(patch.Metadata)
 	}
 }
 
