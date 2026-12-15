@@ -29,6 +29,16 @@ export function getAuthToken(): string | undefined {
   return undefined;
 }
 
+export function setAuthToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  const trimmed = token.trim();
+  if (trimmed) {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+  } else {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
 export function buildApiUrl(path: string): string {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return `${API_BASE_URL}${normalized}`;

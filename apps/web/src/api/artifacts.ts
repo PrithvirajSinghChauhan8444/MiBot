@@ -1,4 +1,4 @@
-import { apiRequest, buildApiUrl } from './client';
+import { apiRequest, buildApiUrl, getAuthToken } from './client';
 import { formatRelativeTimeLabel, mapHelperId } from './mappers';
 import type { ArtifactItem, ArtifactKind } from '../types/memory';
 
@@ -48,7 +48,41 @@ export async function shareArtifactToTelegram(id: string): Promise<ArtifactItem>
 }
 
 export function getArtifactDownloadUrl(id: string): string {
-  return buildApiUrl(`/api/artifacts/${encodeURIComponent(id)}?download=1`);
+  const token = getAuthToken();
+  const base = buildApiUrl(`/api/artifacts/${encodeURIComponent(id)}?download=1`);
+  return token ? `${base}&token=${encodeURIComponent(token)}` : base;
+}
+
+export async function downloadArtifact(
+  id: string,
+  filename: string
+): Promise<void> {
+  const headers = new Headers();
+  const token = getAuthToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const response = await fetch(
+    buildApiUrl(`/api/artifacts/${encodeURIComponent(id)}?download=1`),
+    {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    }
+  );
+  if (!response.ok) {
+    const rawErr = (await response.text().catch(() => '')).trim();
+    throw new Error(rawErr || `Download failed (${response.status})`);
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename || id;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
 }
 
 function mapArtifact(a: BackendArtifact): ArtifactItem {

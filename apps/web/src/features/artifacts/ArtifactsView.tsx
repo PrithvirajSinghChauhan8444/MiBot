@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  Download,
   FileAudio,
   FileSpreadsheet,
   FileText,
@@ -8,6 +9,7 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
+import { downloadArtifact } from '../../api/artifacts';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -39,6 +41,7 @@ export const ArtifactsView: React.FC = () => {
   const { artifacts, shareArtifactToTelegram, submitPrompt } = useWorkspace();
   const [filter, setFilter] = useState<'all' | ArtifactKind>('all');
   const [search, setSearch] = useState('');
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const visible = artifacts.filter((item) => {
     const matchesFilter = filter === 'all' || item.kind === filter;
@@ -107,6 +110,14 @@ export const ArtifactsView: React.FC = () => {
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {downloadError && (
+            <div
+              role="alert"
+              className="md:col-span-2 rounded-xl border border-[#F0D3CD] bg-[#FBF2F0] px-4 py-2.5 text-xs text-[#9E3F33]"
+            >
+              {downloadError}
+            </div>
+          )}
           {visible.length === 0 ? (
             <Card className="md:col-span-2 text-center text-sm text-[#545B68]">
               No matching artifacts found. Try another filter or ask Me2 to parse a document or create a diagram.
@@ -156,6 +167,25 @@ export const ArtifactsView: React.FC = () => {
                     )}
 
                     <div className="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setDownloadError(null);
+                          void downloadArtifact(item.id, item.filename).catch(
+                            (err) => {
+                              setDownloadError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to download artifact'
+                              );
+                            }
+                          );
+                        }}
+                      >
+                        <Download className="h-3 w-3" aria-hidden="true" />
+                        Download
+                      </Button>
                       <Button
                         variant="secondary"
                         size="sm"

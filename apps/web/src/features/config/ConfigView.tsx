@@ -7,6 +7,7 @@ import { AccountsPanel } from './AccountsPanel';
 import { AvatarSettingsPanel } from './AvatarSettingsPanel';
 import { ModelSettingsPanel } from './ModelSettingsPanel';
 import { SafetyPoliciesPanel } from './SafetyPoliciesPanel';
+import { WebAuthTokenCard } from './WebAuthTokenCard';
 
 const TABS: { id: ConfigTab; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -121,6 +122,8 @@ export const ConfigView: React.FC = () => {
                   label="Toggle proactive inbox watcher"
                 />
               </Card>
+
+              <WebAuthTokenCard />
 
               {personas.length > 0 && (
                 <Card className="bg-white">
