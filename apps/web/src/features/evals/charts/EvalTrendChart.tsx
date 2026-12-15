@@ -23,14 +23,18 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
   const plotH = height - padTop - padBottom;
 
   const isPass = metric === 'passRate';
-  const minVal = isPass ? 75 : 300;
-  const maxVal = isPass ? 100 : 900;
+  const rawVals = data.map((pt) => (isPass ? pt.passRatePct : pt.avgLatencyMs));
+  const minVal = isPass ? 0 : 0;
+  const maxVal = isPass
+    ? 100
+    : Math.max(100, Math.ceil(Math.max(...rawVals, 100) / 100) * 100);
 
   const coords = data.map((pt, idx) => {
     const val = isPass ? pt.passRatePct : pt.avgLatencyMs;
     const x =
       padLeft + (data.length > 1 ? (idx / (data.length - 1)) * plotW : plotW / 2);
-    const ratio = (val - minVal) / (maxVal - minVal);
+    const span = maxVal - minVal || 1;
+    const ratio = (val - minVal) / span;
     const y = padTop + plotH - Math.max(0, Math.min(1, ratio)) * plotH;
     return { x, y, pt, val };
   });
@@ -48,7 +52,9 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
         )} Z`
       : '';
 
-  const gridTicks = isPass ? [75, 85, 95, 100] : [300, 500, 700, 900];
+  const gridTicks = isPass
+    ? [0, 25, 50, 75, 100]
+    : [0, Math.round(maxVal * 0.33), Math.round(maxVal * 0.67), maxVal];
   const active = coords[hoveredIdx] ?? coords[coords.length - 1];
   const strokeColor = isPass ? '#116B45' : '#4B42B2';
   const fillColor = isPass ? '#1D9A64' : '#6D63E6';
@@ -164,7 +170,7 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
             const isHovered = idx === hoveredIdx;
             return (
               <g
-                key={c.pt.runLabel}
+                key={`${c.pt.runLabel}-${idx}`}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 className="cursor-pointer"
               >

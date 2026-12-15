@@ -91,6 +91,11 @@ import {
   buildSpeechUpdatePayload,
   playSynthesizedSpeech,
 } from './speech/speechActions';
+import {
+  clearStoredAgentAppearance,
+  loadStoredAgentAppearance,
+  saveStoredAgentAppearance,
+} from './appearance/appearanceStorage';
 import { SPECIALIST_HELPERS } from '../data/helpers';
 import { INITIAL_ARTIFACTS } from '../data/mockArtifacts';
 import { INITIAL_APP_CONFIG } from '../data/mockConfig';
@@ -258,6 +263,7 @@ interface WorkspaceContextValue {
   markNotificationRead: (id: string) => void;
 
   config: AppConfig;
+  availableModels: string[];
   updateConfig: (patch: Partial<AppConfig>) => void;
   setSafetyMode: (mode: SafetyMode) => void;
   toggleSafetyRule: (ruleId: string) => void;
@@ -315,7 +321,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     USE_MOCKS ? INITIAL_SCHEDULE_EVENTS : []
   );
   const [tasks, setTasks] = useState<TodoTask[]>(USE_MOCKS ? INITIAL_TASKS : []);
-  const [assignments] = useState<CourseAssignment[]>(INITIAL_ASSIGNMENTS);
+  const [assignments] = useState<CourseAssignment[]>(
+    USE_MOCKS ? INITIAL_ASSIGNMENTS : []
+  );
   const [lastGoogleSyncLabel, setLastGoogleSyncLabel] = useState(
     USE_MOCKS ? 'Synced 4m ago' : 'Sync now'
   );
@@ -344,7 +352,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     USE_MOCKS ? INITIAL_NOTIFICATIONS : []
   );
-  const [config, setConfig] = useState<AppConfig>(INITIAL_APP_CONFIG);
+  const [config, setConfig] = useState<AppConfig>(() => ({
+    ...INITIAL_APP_CONFIG,
+    agentAppearance: loadStoredAgentAppearance(INITIAL_APP_CONFIG.agentAppearance),
+  }));
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const attemptedApprovalHydrationRef = useRef<Set<string>>(new Set());
 
   const activeSession = useMemo(
@@ -454,6 +466,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     await Promise.all([
       apiGetSystemConfig()
         .then((sys) => {
+          if (Array.isArray(sys.available_models)) {
+            setAvailableModels(sys.available_models);
+          }
           setConfig((prev) => ({
             ...prev,
             userName: sys.user_name || prev.userName,
@@ -1337,19 +1352,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateAgentAppearance = (patch: Partial<AgentAppearanceSettings>) => {
-    setConfig((prev) => ({
-      ...prev,
-      agentAppearance: { ...prev.agentAppearance, ...patch },
-    }));
+    setConfig((prev) => {
+      const nextAppearance = { ...prev.agentAppearance, ...patch };
+      saveStoredAgentAppearance(nextAppearance);
+      return { ...prev, agentAppearance: nextAppearance };
+    });
   };
 
   const updateHelperVisual = (
     helperId: HelperId,
     patch: Partial<HelperVisualConfig>
   ) => {
-    setConfig((prev) => ({
-      ...prev,
-      agentAppearance: {
+    setConfig((prev) => {
+      const nextAppearance: AgentAppearanceSettings = {
         ...prev.agentAppearance,
         perHelper: {
           ...prev.agentAppearance.perHelper,
@@ -1358,11 +1373,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             ...patch,
           },
         },
-      },
-    }));
+      };
+      saveStoredAgentAppearance(nextAppearance);
+      return { ...prev, agentAppearance: nextAppearance };
+    });
   };
 
   const resetAgentAppearance = () => {
+    clearStoredAgentAppearance();
     setConfig((prev) => ({
       ...prev,
       agentAppearance: INITIAL_APP_CONFIG.agentAppearance,
@@ -1446,6 +1464,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         markAllNotificationsRead,
         markNotificationRead,
         config,
+        availableModels,
         updateConfig,
         setSafetyMode,
         toggleSafetyRule,

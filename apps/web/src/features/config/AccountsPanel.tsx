@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calendar, FolderOpen, Mail, Send } from 'lucide-react';
+import { USE_MOCKS } from '../../api/client';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -21,6 +22,7 @@ export const AccountsPanel: React.FC = () => {
   const { config, updateConfig } = useWorkspace();
 
   const toggleAccountStatus = (id: string) => {
+    if (!USE_MOCKS) return;
     updateConfig({
       connectedAccounts: config.connectedAccounts.map((acc) =>
         acc.id === id
@@ -40,12 +42,26 @@ export const AccountsPanel: React.FC = () => {
         Connected Accounts & Channels
       </h3>
       <p className="mt-1 text-xs text-[#545B68]">
-        Accounts and local folders Me2 can check when helping with your day (wireframe preview state).
+        {USE_MOCKS
+          ? 'Accounts and local folders Me2 can check when helping with your day (preview state).'
+          : 'Live connection status detected from your backend config and OAuth tokens.'}
       </p>
 
       <div className="mt-4 divide-y divide-[#F0F2F5]">
         {config.connectedAccounts.map((acc) => {
           const Icon = PROVIDER_ICON[acc.provider] ?? Mail;
+          const badgeTone =
+            acc.status === 'connected'
+              ? 'emerald'
+              : acc.status === 'setup_needed'
+                ? 'amber'
+                : 'neutral';
+          const badgeLabel =
+            acc.status === 'connected'
+              ? 'Connected'
+              : acc.status === 'setup_needed'
+                ? 'Setup needed'
+                : 'Paused';
           return (
             <div
               key={acc.id}
@@ -60,9 +76,7 @@ export const AccountsPanel: React.FC = () => {
                     <span className="text-xs font-semibold text-[#12151C]">
                       {acc.label}
                     </span>
-                    <Badge tone={acc.status === 'connected' ? 'emerald' : 'neutral'}>
-                      {acc.status === 'connected' ? 'Connected' : 'Paused'}
-                    </Badge>
+                    <Badge tone={badgeTone}>{badgeLabel}</Badge>
                   </div>
                   <div className="truncate text-[11.5px] text-[#767D8A]">
                     {acc.identifier} · {acc.lastSync}
@@ -70,13 +84,15 @@ export const AccountsPanel: React.FC = () => {
                 </div>
               </div>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => toggleAccountStatus(acc.id)}
-              >
-                {acc.status === 'connected' ? 'Pause' : 'Enable'}
-              </Button>
+              {USE_MOCKS && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => toggleAccountStatus(acc.id)}
+                >
+                  {acc.status === 'connected' ? 'Pause' : 'Enable'}
+                </Button>
+              )}
             </div>
           );
         })}

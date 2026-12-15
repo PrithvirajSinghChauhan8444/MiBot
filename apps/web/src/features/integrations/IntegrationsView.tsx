@@ -19,6 +19,7 @@ const VOICE_CHOICES = [
 
 export const IntegrationsView: React.FC = () => {
   const {
+    config,
     mcpPlugins,
     toggleMcpPlugin,
     speechSettings,
@@ -133,7 +134,17 @@ export const IntegrationsView: React.FC = () => {
                     <h2 className="text-sm font-semibold text-[#12151C]">
                       Telegram Mobile Companion
                     </h2>
-                    <Badge tone="neutral">Wireframe Ready</Badge>
+                    {(() => {
+                      const tg = config.connectedAccounts.find(
+                        (a) => a.provider === 'Telegram'
+                      );
+                      const connected = tg?.status === 'connected';
+                      return (
+                        <Badge tone={connected ? 'emerald' : 'amber'}>
+                          {connected ? 'Connected' : 'Setup needed'}
+                        </Badge>
+                      );
+                    })()}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-[#545B68]">
                     Chat with Me2 from your phone, send files straight to your PC, and tap Approve/Decline on remote HITL alerts.
@@ -143,7 +154,10 @@ export const IntegrationsView: React.FC = () => {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F2F5] pt-3 text-xs">
-              <span className="font-mono text-[#767D8A]">@me2_companion_bot</span>
+              <span className="font-mono text-[#767D8A]">
+                {config.connectedAccounts.find((a) => a.provider === 'Telegram')
+                  ?.lastSync || 'TELEGRAM_BOT_TOKEN not set'}
+              </span>
               <Button
                 variant="secondary"
                 size="sm"

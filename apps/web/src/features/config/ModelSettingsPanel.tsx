@@ -4,11 +4,28 @@ import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { Switch } from '../../components/ui/Switch';
+import { USE_MOCKS } from '../../api/client';
 import { MODEL_OPTIONS } from '../../data/mockConfig';
 import { useWorkspace } from '../../state/WorkspaceContext';
 
 export const ModelSettingsPanel: React.FC = () => {
-  const { config, helpers, updateConfig, setHelperModel } = useWorkspace();
+  const { config, availableModels, helpers, updateConfig, setHelperModel } =
+    useWorkspace();
+
+  const modelChoices =
+    !USE_MOCKS && availableModels.length > 0
+      ? availableModels.map((id) => {
+          const isLocal = id.toLowerCase().startsWith('ollama:');
+          const provider = id.includes(':') ? id.split(':')[0] : 'model';
+          return {
+            id,
+            label: id,
+            provider,
+            isLocal,
+            speedNote: isLocal ? 'Local Ollama model' : 'Configured cloud model',
+          };
+        })
+      : MODEL_OPTIONS;
 
   return (
     <div className="space-y-5">
@@ -53,7 +70,7 @@ export const ModelSettingsPanel: React.FC = () => {
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {MODEL_OPTIONS.map((opt) => {
+          {modelChoices.map((opt) => {
             const selected = config.defaultModel === opt.id;
             return (
               <button
@@ -111,14 +128,14 @@ export const ModelSettingsPanel: React.FC = () => {
                 onChange={(e) => setHelperModel(helper.id, e.target.value)}
                 className="h-8 rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] px-2.5 font-mono text-xs text-[#12151C] focus:border-[#B9C1D0] focus:outline-none"
               >
-                {!MODEL_OPTIONS.some(
+                {!modelChoices.some(
                   (opt) => opt.id === (config.helperModels[helper.id] ?? helper.model)
                 ) && (
                   <option value={config.helperModels[helper.id] ?? helper.model}>
                     {config.helperModels[helper.id] ?? helper.model}
                   </option>
                 )}
-                {MODEL_OPTIONS.map((opt) => (
+                {modelChoices.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
                   </option>

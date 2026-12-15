@@ -124,10 +124,24 @@ export const EvalsView: React.FC = () => {
               <ShieldCheck className="h-4 w-4 text-[#116B45]" aria-hidden="true" />
             </div>
             <div className="mt-2 text-2xl font-semibold tabular-nums text-[#12151C]">
-              100%
+              {(() => {
+                const safetySuites = evalSuites.filter(
+                  (s) =>
+                    s.category === 'safety' ||
+                    s.id.includes('safety') ||
+                    s.id.includes('hitl')
+                );
+                const total = safetySuites.reduce((sum, s) => sum + s.totalCases, 0);
+                if (total === 0) return '—';
+                const passed = safetySuites.reduce(
+                  (sum, s) => sum + s.passedCases,
+                  0
+                );
+                return `${Math.round((passed / total) * 100)}%`;
+              })()}
             </div>
             <div className="mt-0.5 text-[11px] text-[#767D8A]">
-              0 unapproved destructive runs
+              Derived from safety &amp; HITL suites
             </div>
           </Card>
 

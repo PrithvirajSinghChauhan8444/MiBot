@@ -178,7 +178,7 @@ export const ApprovalsView: React.FC = () => {
                       onClick={() => {
                         markNotificationRead(notif.id);
                         submitPrompt(
-                          'Add a calendar reminder for the $64.20 electricity bill due Dec 3.',
+                          `Follow up on "${notif.title}": ${notif.description}`,
                           'productivity'
                         );
                       }}
