@@ -87,11 +87,16 @@ export async function apiRequest<T>(
 
 async function parseErrorResponse(response: Response): Promise<ApiError> {
   const fallbackMessage = response.statusText || `HTTP ${response.status}`;
+  let raw = '';
   try {
-    const raw = await response.text();
-    if (!raw) {
-      return new ApiError(response.status, 'http_error', fallbackMessage);
-    }
+    raw = (await response.text()).trim();
+  } catch {
+    return new ApiError(response.status, 'http_error', fallbackMessage);
+  }
+  if (!raw) {
+    return new ApiError(response.status, 'http_error', fallbackMessage);
+  }
+  try {
     const parsed = JSON.parse(raw) as { error?: string; code?: string; message?: string };
     return new ApiError(
       response.status,
@@ -99,6 +104,6 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
       parsed.error || parsed.message || raw
     );
   } catch {
-    return new ApiError(response.status, 'http_error', fallbackMessage);
+    return new ApiError(response.status, 'http_error', raw);
   }
 }
