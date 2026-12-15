@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"assistant/src/adapters/cli"
 	"assistant/src/adapters/web"
 	"assistant/src/gateway"
 	"assistant/src/notify"
@@ -33,7 +34,7 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	if stack.Signals != nil {
 		adapter.SetSignalService(stack.Signals)
 	}
-	adapter.SetDaemonService(NewDaemonProvider(stack))
+	adapter.SetDaemonService(newWebDaemonService(NewDaemonProvider(stack)))
 	adapter.SetSkillCatalogService(newSkillCatalogAdapter(stack.Config.ConfigDir))
 	adapter.SetConfigService(newWebConfigService(stack))
 	adapter.SetMemoryService(newWebMemoryService(stack))
@@ -60,21 +61,48 @@ func NewConfiguredWebAdapter(stack *Stack, addrOverride string) (*web.WebAdapter
 	if strings.TrimSpace(addrOverride) != "" {
 		webCfg.Addr = strings.TrimSpace(addrOverride)
 	}
-	token, err := ValidateWebConfig(webCfg)
-	if err != nil {
+	if _, err := ValidateWebConfig(webCfg); err != nil {
 		return nil, "", err
 	}
 	stack.Config.Web = webCfg
-	adapter := NewWebAdapter(stack)
-	adapter.ConfigureSecurity(web.SecurityConfig{
-		AllowedOrigins: webCfg.AllowedOrigins,
-		AuthRequired:   webCfg.AuthRequired,
-		AuthToken:      token,
-		EnableWS:       webCfg.EnableWS,
-		ServeStatic:    webCfg.ServeStatic,
-		StaticDir:      webCfg.StaticDir,
-	})
-	return adapter, webCfg.Addr, nil
+	return NewWebAdapter(stack), webCfg.Addr, nil
+}
+
+type webDaemonServiceAdapter struct {
+	provider cli.DaemonProvider
+}
+
+func newWebDaemonService(provider cli.DaemonProvider) web.DaemonService {
+	if provider == nil {
+		return nil
+	}
+	return &webDaemonServiceAdapter{provider: provider}
+}
+
+func (a *webDaemonServiceAdapter) ListDaemons() []web.DaemonStatus {
+	list := a.provider.ListDaemons()
+	out := make([]web.DaemonStatus, 0, len(list))
+	for _, d := range list {
+		out = append(out, web.DaemonStatus{
+			Name:   d.Name,
+			State:  d.State,
+			Detail: d.Detail,
+			Active: d.Active,
+		})
+	}
+	return out
+}
+
+func (a *webDaemonServiceAdapter) StartDaemon(ctx context.Context, name string) error {
+	return a.provider.StartDaemon(ctx, name)
+}
+
+func (a *webDaemonServiceAdapter) StopDaemon(ctx context.Context, name string) error {
+	return a.provider.StopDaemon(ctx, name)
+}
+
+func (a *webDaemonServiceAdapter) RestartDaemon(ctx context.Context, name string) error {
+	return a.provider.RestartDaemon(ctx, name)
 }
 
 type schedulerGatewayAdapter struct {

@@ -73,6 +73,17 @@ type Stack struct {
 	Scheduler    *scheduler.SchedulerDaemon
 	Signals      *signals.SignalDispatcher
 	MCPHub       *mcp.Hub
+	mcpMu        sync.Mutex
+}
+
+// GetMCPHub returns the initialized MCP Hub safely even when MCP initialization completes asynchronously.
+func (s *Stack) GetMCPHub() *mcp.Hub {
+	if s == nil {
+		return nil
+	}
+	s.mcpMu.Lock()
+	defer s.mcpMu.Unlock()
+	return s.MCPHub
 }
 
 // DefaultExternalWorkspaceDir returns the default workspace path under ~/.config/ai_assistant.
@@ -427,6 +438,21 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		Scheduler:    schedDaemon,
 		Signals:      signalDispatcher,
 		MCPHub:       hubSnapshot,
+	}
+
+	// Ensure async MCP completion populates stack.MCPHub if it finishes after BuildStack returns.
+	if hubSnapshot == nil && mcpDone != nil {
+		go func() {
+			<-mcpDone
+			mcpMu.Lock()
+			finalHub := mcpHub
+			mcpMu.Unlock()
+			if finalHub != nil {
+				stack.mcpMu.Lock()
+				stack.MCPHub = finalHub
+				stack.mcpMu.Unlock()
+			}
+		}()
 	}
 
 	if signalDispatcher != nil {
