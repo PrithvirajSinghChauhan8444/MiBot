@@ -25,9 +25,12 @@ const CATEGORY_TABS: { id: EvalCategory; label: string }[] = [
 export const EvalsView: React.FC = () => {
   const { evalSuites, evalTrend, modelEvalScores, runEvalSuite } = useWorkspace();
   const [category, setCategory] = useState<EvalCategory>('all');
+  const [runningAll, setRunningAll] = useState(false);
   const [selectedSuiteId, setSelectedSuiteId] = useState<string>(
     evalSuites[0]?.id ?? ''
   );
+
+  const anySuiteRunning = runningAll || evalSuites.some((s) => s.running);
 
   const visibleSuites = evalSuites.filter(
     (s) => category === 'all' || s.category === category
@@ -45,9 +48,17 @@ export const EvalsView: React.FC = () => {
       Math.max(evalSuites.length, 1)
   );
 
-  const handleRunAll = () => {
-    for (const suite of evalSuites) {
-      runEvalSuite(suite.id);
+  const handleRunAll = async () => {
+    if (anySuiteRunning || evalSuites.length === 0) return;
+    setRunningAll(true);
+    try {
+      const suiteIds = evalSuites.map((s) => s.id);
+      for (const suiteId of suiteIds) {
+        setSelectedSuiteId(suiteId);
+        await runEvalSuite(suiteId);
+      }
+    } finally {
+      setRunningAll(false);
     }
   };
 
@@ -67,9 +78,14 @@ export const EvalsView: React.FC = () => {
             <Badge tone={USE_MOCKS ? 'neutral' : 'emerald'}>
               {USE_MOCKS ? 'Sample Wireframe Data' : 'Live Suite Runner'}
             </Badge>
-            <Button variant="primary" size="sm" onClick={handleRunAll}>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={anySuiteRunning || evalSuites.length === 0}
+              onClick={() => void handleRunAll()}
+            >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              Run all suites
+              {anySuiteRunning ? 'Running suites…' : 'Run all suites'}
             </Button>
           </div>
         </header>
@@ -171,8 +187,9 @@ export const EvalsView: React.FC = () => {
               isSelected={activeSuite?.id === suite.id}
               onSelect={() => setSelectedSuiteId(suite.id)}
               onRun={() => {
+                if (anySuiteRunning) return;
                 setSelectedSuiteId(suite.id);
-                runEvalSuite(suite.id);
+                void runEvalSuite(suite.id);
               }}
             />
           ))}
