@@ -118,9 +118,13 @@ func (a *WebAdapter) handleMarkNotificationsRead(w http.ResponseWriter, r *http.
 	}
 
 	targetID := strings.TrimSpace(payload.ID)
+	if !payload.All && targetID == "" {
+		writeAPIError(w, http.StatusBadRequest, "invalid_request", "either id or all=true is required")
+		return
+	}
 	a.notifMu.Lock()
 	for i := range a.notifications {
-		if payload.All || targetID == "" || a.notifications[i].ID == targetID {
+		if payload.All || (targetID != "" && a.notifications[i].ID == targetID) {
 			a.notifications[i].Unread = false
 		}
 	}

@@ -331,6 +331,7 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 	if err != nil {
 		return nil, InboundTurnRequest{}, fmt.Errorf("normalization failed: %w", err)
 	}
+	g.emitAutonomousActivityLog(ctx, req)
 
 	priority := PriorityInteractive
 	if req.Trigger == TriggerAutonomous || req.Channel == ClientTypeInternal {
@@ -349,6 +350,40 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 	go g.runTurnPipeline(ctx, req, eventCh)
 
 	return eventCh, req, nil
+}
+
+func (g *Gateway) emitAutonomousActivityLog(ctx context.Context, req InboundTurnRequest) {
+	if g.hub == nil {
+		return
+	}
+	var component, agentName string
+	switch {
+	case strings.HasPrefix(req.SessionID, "gmail_"):
+		component = "gmail"
+		agentName = "GmailWatcher"
+	case strings.HasPrefix(req.UserID, "signal:"):
+		component = "signal"
+		agentName = "SignalDispatcher"
+	default:
+		return
+	}
+	msg := strings.TrimSpace(req.Prompt)
+	if len(msg) > 140 {
+		msg = msg[:137] + "..."
+	}
+	now := time.Now().UTC()
+	g.hub.ProcessEvent(ctx, OutboundEvent{
+		SessionID: req.SessionID,
+		Type:      EventSystemLog,
+		Timestamp: now,
+		AgentName: agentName,
+		Log: &LogEntry{
+			Timestamp: now,
+			Severity:  LogSeverityInfo,
+			Component: component,
+			Message:   msg,
+		},
+	})
 }
 
 // RespondHITL forwards user approval or rejection back to the active execution turn,
