@@ -344,6 +344,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     USE_MOCKS ? INITIAL_NOTIFICATIONS : []
   );
   const [config, setConfig] = useState<AppConfig>(INITIAL_APP_CONFIG);
+  const attemptedApprovalHydrationRef = useRef<Set<string>>(new Set());
 
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId) ?? null,
@@ -353,6 +354,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const pendingApprovalCount = useMemo(() => {
     let count = 0;
     for (const session of sessions) {
+      if (session.messages.length === 0) {
+        count += session.pendingApprovals ?? 0;
+        continue;
+      }
       for (const msg of session.messages) {
         for (const approval of getMessageApprovals(msg)) {
           if (approval.status === 'pending') {
@@ -541,8 +546,25 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           setModelEvalScores(dash.modelScores);
         })
         .catch((err) => reportBackendError('Failed to load eval suites', err));
+    } else if (activeRoute === 'approvals') {
+      const pendingUnhydrated = sessions.filter(
+        (s) =>
+          s.messages.length === 0 &&
+          (s.status === 'needs_approval' || (s.pendingApprovals ?? 0) > 0) &&
+          !attemptedApprovalHydrationRef.current.has(s.id)
+      );
+      if (pendingUnhydrated.length > 0) {
+        for (const s of pendingUnhydrated) {
+          attemptedApprovalHydrationRef.current.add(s.id);
+        }
+        void Promise.all(
+          pendingUnhydrated.map((s) => hydrateSessionDetail(s.id))
+        );
+      }
+    } else {
+      attemptedApprovalHydrationRef.current.clear();
     }
-  }, [activeRoute, refreshConfigAndIntegrations, reportBackendError]);
+  }, [activeRoute, refreshConfigAndIntegrations, reportBackendError, hydrateSessionDetail, sessions]);
 
   const waitForStreamReady = useCallback((timeoutMs = 1500) => {
     if (USE_MOCKS || streamConnectedRef.current) {

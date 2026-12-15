@@ -75,6 +75,7 @@ export interface ChatSession {
   updatedAtLabel: string;
   updatedAtIso: string;
   status: 'active' | 'needs_approval' | 'completed' | 'archived';
+  pendingApprovals?: number;
   pinned?: boolean;
   helpers: HelperId[];
   messages: ChatMessage[];

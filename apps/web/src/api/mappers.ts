@@ -288,6 +288,7 @@ export function mapSessionInfoToChatSession(
     preview: info.summary || lastAssistant?.content || 'Conversation ready',
     updatedAtLabel: formatRelativeTimeLabel(info.updated_at || info.created_at),
     updatedAtIso: info.updated_at || info.created_at || new Date().toISOString(),
+    pendingApprovals: pendingCount,
     status,
     pinned,
     helpers: Array.from(helperSet),
