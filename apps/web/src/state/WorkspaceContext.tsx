@@ -74,6 +74,7 @@ import {
   deleteScheduleItem as apiDeleteScheduleItem,
   listSchedules as apiListSchedules,
   mapScheduledItemToEvent,
+  resolveEventRunAt,
 } from '../api/schedule';
 import {
   createSignalTask as apiCreateSignalTask,
@@ -1006,12 +1007,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     setScheduleEvents((prev) => [optimistic, ...prev]);
 
     if (!USE_MOCKS) {
+      const runAt = resolveEventRunAt(optimistic.dayLabel, optimistic.timeRange);
       void apiCreateScheduleItem({
         name: input.title.trim(),
-        description: `${optimistic.dayLabel} · ${optimistic.timeRange}`,
+        description: optimistic.location || optimistic.timeRange,
         kind: 'schedule',
-        scheduleExpr: '@daily',
+        ...(runAt ? { runAt, oneShot: true } : { scheduleExpr: '@daily' }),
         prompt: `Reminder: ${input.title.trim()}`,
+        metadata: {
+          time_range: optimistic.timeRange,
+          day_label: optimistic.dayLabel,
+          calendar_name: optimistic.calendarName,
+          color: optimistic.color ?? 'blue',
+          ...(optimistic.location ? { location: optimistic.location } : {}),
+        },
       })
         .then((created) => {
           const mapped = mapScheduledItemToEvent(created);

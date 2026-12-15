@@ -133,6 +133,7 @@ type ScheduledItem struct {
 	Smart               *SmartCondition   `json:"smart,omitempty"`
 	Steps               []RoutineStep     `json:"steps,omitempty"`
 	PresetID            string            `json:"preset_id,omitempty"`
+	Metadata            map[string]string `json:"metadata,omitempty"`
 	NextRunAt           *time.Time        `json:"next_run_at,omitempty"`
 	LastRunAt           *time.Time        `json:"last_run_at,omitempty"`
 	SnoozedUntil        *time.Time        `json:"snoozed_until,omitempty"`
@@ -168,6 +169,7 @@ type CreateItemInput struct {
 	Smart               *SmartCondition   `json:"smart,omitempty"`
 	Steps               []RoutineStep     `json:"steps,omitempty"`
 	PresetID            string            `json:"preset_id,omitempty"`
+	Metadata            map[string]string `json:"metadata,omitempty"`
 }
 
 // UpdateItemInput specifies mutable fields when updating an existing item.
@@ -189,8 +191,9 @@ type UpdateItemInput struct {
 	TargetAgent         *string         `json:"target_agent,omitempty"`
 	AllowedCapabilities []string        `json:"allowed_capabilities,omitempty"`
 	NotifyMode          *NotifyMode     `json:"notify_mode,omitempty"`
-	Smart               *SmartCondition `json:"smart,omitempty"`
-	Steps               []RoutineStep   `json:"steps,omitempty"`
+	Smart               *SmartCondition   `json:"smart,omitempty"`
+	Steps               []RoutineStep     `json:"steps,omitempty"`
+	Metadata            map[string]string `json:"metadata,omitempty"`
 }
 
 // ItemFilter filters queries for scheduled items.
