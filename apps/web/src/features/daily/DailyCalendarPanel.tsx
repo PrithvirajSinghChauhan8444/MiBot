@@ -24,6 +24,8 @@ interface PositionedEvent {
   title: string;
   timeRange: string;
   dateNum: number;
+  year?: number;
+  month?: number;
   startHour: number;
   durationHours: number;
   category: 'events' | 'meetings' | 'tasks';
@@ -269,24 +271,39 @@ function parseDurationHours(timeRange: string): number {
   return Math.max(0.25, Math.min(6, duration));
 }
 
-function resolveEventDate(dayLabel: string): number {
+function resolveEventDateParts(
+  dayLabel: string,
+  startIso?: string
+): { dateNum: number; year?: number; month?: number } {
+  if (startIso) {
+    const parsed = new Date(startIso);
+    if (!Number.isNaN(parsed.getTime())) {
+      return {
+        dateNum: parsed.getDate(),
+        year: parsed.getFullYear(),
+        month: parsed.getMonth(),
+      };
+    }
+  }
   const lower = dayLabel.toLowerCase();
-  if (lower.includes('tomorrow')) return clampDay(TODAY_DATE + 1);
-  if (lower.includes('today')) return TODAY_DATE;
+  if (lower.includes('tomorrow')) return { dateNum: clampDay(TODAY_DATE + 1) };
+  if (lower.includes('today')) return { dateNum: TODAY_DATE };
 
-  const explicit = lower.match(/dec[a-z]*\s*(\d{1,2})/);
-  if (explicit) return clampDay(parseInt(explicit[1], 10));
+  const explicit = lower.match(
+    /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{1,2})/
+  );
+  if (explicit) return { dateNum: clampDay(parseInt(explicit[1], 10)) };
 
   const bareNumber = lower.match(/\b(\d{1,2})\b/);
-  if (bareNumber) return clampDay(parseInt(bareNumber[1], 10));
+  if (bareNumber) return { dateNum: clampDay(parseInt(bareNumber[1], 10)) };
 
   const isNext = lower.includes('next');
   const key = Object.keys(DAY_KEY_TO_DATE).find((dayKey) =>
     lower.includes(dayKey)
   );
-  if (key) return clampDay(DAY_KEY_TO_DATE[key] + (isNext ? 7 : 0));
+  if (key) return { dateNum: clampDay(DAY_KEY_TO_DATE[key] + (isNext ? 7 : 0)) };
 
-  return TODAY_DATE;
+  return { dateNum: TODAY_DATE };
 }
 
 function mapColorToTone(color?: CalendarColorName): EventTone {
@@ -332,20 +349,25 @@ export const DailyCalendarPanel: React.FC = () => {
 
   const allEvents = useMemo<PositionedEvent[]>(() => {
     const userPositioned: PositionedEvent[] = scheduleEvents.map(
-      (ev: ScheduleEvent) => ({
-        id: ev.id,
-        title: ev.title,
-        timeRange: ev.timeRange,
-        dateNum: resolveEventDate(ev.dayLabel),
-        startHour: parseStartHour(ev.timeRange),
-        durationHours: parseDurationHours(ev.timeRange),
-        category: ev.location?.toLowerCase().includes('meet')
-          ? 'meetings'
-          : 'events',
-        tone: mapColorToTone(ev.color),
-        location: ev.location,
-        isUserEvent: true,
-      })
+      (ev: ScheduleEvent) => {
+        const parts = resolveEventDateParts(ev.dayLabel, ev.startIso);
+        return {
+          id: ev.id,
+          title: ev.title,
+          timeRange: ev.timeRange,
+          dateNum: parts.dateNum,
+          year: parts.year,
+          month: parts.month,
+          startHour: parseStartHour(ev.timeRange),
+          durationHours: parseDurationHours(ev.timeRange),
+          category: ev.location?.toLowerCase().includes('meet')
+            ? 'meetings'
+            : 'events',
+          tone: mapColorToTone(ev.color),
+          location: ev.location,
+          isUserEvent: ev.source !== 'google_calendar',
+        };
+      }
     );
 
     return USE_MOCKS ? [...userPositioned, ...REFERENCE_WEEK_EVENTS] : userPositioned;
@@ -376,7 +398,12 @@ export const DailyCalendarPanel: React.FC = () => {
   const monthShort = MONTH_SHORT[visibleMonthIndex];
   const isReferenceMonth =
     visibleYear === TODAY_YEAR && visibleMonthIndex === TODAY_MONTH;
-  const eventsForVisibleMonth = isReferenceMonth ? filteredEvents : [];
+  const eventsForVisibleMonth = filteredEvents.filter((ev) => {
+    if (ev.year != null && ev.month != null) {
+      return ev.year === visibleYear && ev.month === visibleMonthIndex;
+    }
+    return isReferenceMonth;
+  });
 
   const weekStart = Math.floor((selectedDay - 1) / 7) * 7 + 1;
   const weekEnd = Math.min(weekStart + 6, daysInMonth);
@@ -508,7 +535,7 @@ export const DailyCalendarPanel: React.FC = () => {
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    const targetDate = resolveEventDate(dayLabel);
+    const targetDate = resolveEventDateParts(dayLabel).dateNum;
     addScheduleEvent({
       title,
       dayLabel,

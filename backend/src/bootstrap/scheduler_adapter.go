@@ -11,6 +11,7 @@ import (
 
 	"assistant/src/adapters/cli"
 	"assistant/src/adapters/web"
+	"assistant/src/bootstrap/workspacesync"
 	"assistant/src/gateway"
 	"assistant/src/notify"
 	"assistant/src/scheduler"
@@ -41,6 +42,9 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	adapter.SetArtifactsService(newWebArtifactsService(stack))
 	adapter.SetAttachmentService(newWebAttachmentsService(stack))
 	adapter.SetEvalService(newWebEvalsService(stack))
+	if stack != nil {
+		adapter.SetWorkspaceSyncService(workspacesync.NewService(stack.Config.ConfigDir))
+	}
 
 	webCfg := NormalizeWebConfig(stack.Config.Web)
 	token, _ := ValidateWebConfig(webCfg)

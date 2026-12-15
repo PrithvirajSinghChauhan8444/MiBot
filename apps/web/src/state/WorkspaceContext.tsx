@@ -88,6 +88,16 @@ import {
   updateSpeechConfig as apiUpdateSpeechConfig,
 } from '../api/speech';
 import {
+  formatSyncedAtLabel,
+  getWorkspaceSync as apiGetWorkspaceSync,
+  mapSyncedAssignment,
+  mapSyncedEventToScheduleEvent,
+  mapSyncedTaskToTodo,
+  triggerWorkspaceSync as apiTriggerWorkspaceSync,
+  type AccountSyncResult,
+  type SyncedEmailSummary,
+} from '../api/workspaceSync';
+import {
   buildSpeechUpdatePayload,
   playSynthesizedSpeech,
 } from './speech/speechActions';
@@ -236,6 +246,8 @@ interface WorkspaceContextValue {
   addTask: (title: string, dueLabel: string, listName: string) => void;
   toggleTask: (id: string) => void;
   assignments: CourseAssignment[];
+  syncedEmails: SyncedEmailSummary[];
+  workspaceSyncAccounts: AccountSyncResult[];
   lastGoogleSyncLabel: string;
   syncGoogleWorkspace: () => void;
 
@@ -321,9 +333,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     USE_MOCKS ? INITIAL_SCHEDULE_EVENTS : []
   );
   const [tasks, setTasks] = useState<TodoTask[]>(USE_MOCKS ? INITIAL_TASKS : []);
-  const [assignments] = useState<CourseAssignment[]>(
+  const [assignments, setAssignments] = useState<CourseAssignment[]>(
     USE_MOCKS ? INITIAL_ASSIGNMENTS : []
   );
+  const [syncedEmails, setSyncedEmails] = useState<SyncedEmailSummary[]>([]);
+  const [workspaceSyncAccounts, setWorkspaceSyncAccounts] = useState<
+    AccountSyncResult[]
+  >([]);
   const [lastGoogleSyncLabel, setLastGoogleSyncLabel] = useState(
     USE_MOCKS ? 'Synced 4m ago' : 'Sync now'
   );
@@ -442,23 +458,48 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const refreshOperationalData = useCallback(async () => {
     if (USE_MOCKS) return;
-    await Promise.all([
+    const [schedulesRes, tasksRes, syncRes] = await Promise.all([
       apiListSchedules()
-        .then((items) => {
-          setScheduleEvents(
-            items.map((item, idx) => mapScheduledItemToEvent(item, idx))
-          );
-        })
-        .catch((err) => reportBackendError('Failed to load schedules', err)),
+        .then((items) =>
+          items.map((item, idx) => mapScheduledItemToEvent(item, idx))
+        )
+        .catch((err) => {
+          reportBackendError('Failed to load schedules', err);
+          return null;
+        }),
       apiListSignalTasks()
-        .then((list) => {
-          setTasks(list.map(mapSignalTaskToTodo));
-        })
-        .catch((err) => reportBackendError('Failed to load signal tasks', err)),
+        .then((list) => list.map(mapSignalTaskToTodo))
+        .catch((err) => {
+          reportBackendError('Failed to load signal tasks', err);
+          return null;
+        }),
+      apiGetWorkspaceSync().catch((err) => {
+        reportBackendError('Failed to sync Google Workspace', err);
+        return null;
+      }),
       apiListNotifications()
         .then((items) => setNotifications(items))
         .catch((err) => reportBackendError('Failed to load notifications', err)),
     ]);
+
+    const syncedEvents =
+      syncRes?.events.map((ev, idx) => mapSyncedEventToScheduleEvent(ev, idx)) ??
+      [];
+    if (schedulesRes !== null || syncRes !== null) {
+      setScheduleEvents([...(schedulesRes ?? []), ...syncedEvents]);
+    }
+
+    const syncedTasks = syncRes?.tasks.map(mapSyncedTaskToTodo) ?? [];
+    if (tasksRes !== null || syncRes !== null) {
+      setTasks([...(tasksRes ?? []), ...syncedTasks]);
+    }
+
+    if (syncRes) {
+      setAssignments(syncRes.assignments.map(mapSyncedAssignment));
+      setSyncedEmails(syncRes.emails);
+      setWorkspaceSyncAccounts(syncRes.accounts);
+      setLastGoogleSyncLabel(formatSyncedAtLabel(syncRes.synced_at));
+    }
   }, [reportBackendError]);
 
   const refreshConfigAndIntegrations = useCallback(async () => {
@@ -1115,7 +1156,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         task.id === id ? { ...task, completed: nextCompleted } : task
       )
     );
-    if (!USE_MOCKS) {
+    if (!USE_MOCKS && target?.source !== 'google_tasks') {
       void apiUpdateSignalTask(id, { enabled: !nextCompleted }).catch((err) =>
         reportBackendError('Failed to update task', err)
       );
@@ -1128,9 +1169,37 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       setLastGoogleSyncLabel('Synced just now');
       return;
     }
-    void refreshOperationalData().finally(() => {
-      setLastGoogleSyncLabel('Synced just now');
-    });
+    void apiTriggerWorkspaceSync()
+      .then((syncRes) => {
+        setAssignments(syncRes.assignments.map(mapSyncedAssignment));
+        setSyncedEmails(syncRes.emails);
+        setWorkspaceSyncAccounts(syncRes.accounts);
+        setLastGoogleSyncLabel(formatSyncedAtLabel(syncRes.synced_at));
+        return Promise.all([
+          apiListSchedules()
+            .then((items) =>
+              items.map((item, idx) => mapScheduledItemToEvent(item, idx))
+            )
+            .catch(() => [] as ScheduleEvent[]),
+          apiListSignalTasks()
+            .then((list) => list.map(mapSignalTaskToTodo))
+            .catch(() => [] as TodoTask[]),
+          apiListNotifications()
+            .then((items) => setNotifications(items))
+            .catch(() => undefined),
+        ]).then(([localEvents, localTasks]) => {
+          const syncedEvents = syncRes.events.map((ev, idx) =>
+            mapSyncedEventToScheduleEvent(ev, idx)
+          );
+          const syncedTasks = syncRes.tasks.map(mapSyncedTaskToTodo);
+          setScheduleEvents([...localEvents, ...syncedEvents]);
+          setTasks([...localTasks, ...syncedTasks]);
+        });
+      })
+      .catch((err) => {
+        reportBackendError('Failed to sync Google Workspace', err);
+        setLastGoogleSyncLabel('Sync failed');
+      });
   };
 
   const runEvalSuite = async (suiteId: string): Promise<void> => {
@@ -1443,6 +1512,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         addTask,
         toggleTask,
         assignments,
+        syncedEmails,
+        workspaceSyncAccounts,
         lastGoogleSyncLabel,
         syncGoogleWorkspace,
         evalSuites,
