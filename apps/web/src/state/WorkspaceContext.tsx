@@ -282,7 +282,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const streamReadyWaitersRef = useRef<Array<() => void>>([]);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [selectedHelper, setSelectedHelper] = useState<HelperId>('auto');
+  const [selectedHelper, setSelectedHelperState] = useState<HelperId>('auto');
   const [helperFilter, setHelperFilter] = useState<HelperId | 'all'>('all');
 
   const [historySearch, setHistorySearch] = useState('');
@@ -596,6 +596,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const clearActiveSession = () => {
     setActiveSessionId(null);
   };
+
+  const setSelectedHelper = useCallback(
+    (helper: HelperId) => {
+      setSelectedHelperState(helper);
+      if (!USE_MOCKS && activeSessionId) {
+        void apiPatchSession(activeSessionId, { active_agent: helper }).catch(
+          (err) => {
+            setBackendError(
+              err instanceof Error
+                ? err.message
+                : 'Failed to update session helper'
+            );
+          }
+        );
+      }
+    },
+    [activeSessionId]
+  );
 
   const submitPrompt = (
     prompt: string,
