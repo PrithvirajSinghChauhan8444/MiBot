@@ -108,7 +108,7 @@ func (h *Host) ExecuteTurn(
 	hydratedHistory := buildHydratedHistory(sess, rawHistory)
 
 	targetAgent := req.TargetAgent
-	if (targetAgent == "" || targetAgent == "auto") && sess.ActiveAgent != "" && sess.ActiveAgent != "auto" {
+	if strings.TrimSpace(targetAgent) == "" && sess.ActiveAgent != "" && sess.ActiveAgent != "auto" {
 		targetAgent = sess.ActiveAgent
 	}
 

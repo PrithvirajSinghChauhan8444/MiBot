@@ -127,6 +127,32 @@ func (g *Gateway) persistActiveAgent(sessionID, cleanID string) {
 	_, _ = sp.SaveSessionState(ctx, sessionID, SessionStateUpdate{ActiveAgent: &stored})
 }
 
+// resolveSessionActiveAgent returns the cached active agent for a session, falling back to persisted session state.
+func (g *Gateway) resolveSessionActiveAgent(ctx context.Context, sessionID string) string {
+	g.mu.RLock()
+	agent, cached := g.activeAgents[sessionID]
+	g.mu.RUnlock()
+	if cached {
+		if agent != "" {
+			return agent
+		}
+		return "auto"
+	}
+
+	if sp, ok := g.sessionProvider(); ok && sessionID != "" {
+		if detail, err := sp.GetSession(ctx, sessionID, 0); err == nil && detail != nil {
+			clean, normErr := normalizeAgentTarget(detail.Session.ActiveAgent)
+			if normErr == nil {
+				g.setCachedActiveAgent(sessionID, clean)
+				if clean != "" {
+					return clean
+				}
+			}
+		}
+	}
+	return "auto"
+}
+
 // GetActiveAgent returns the current active agent targeted for a session, or "auto" if unconfigured.
 func (g *Gateway) GetActiveAgent(sessionID string) string {
 	g.mu.RLock()
@@ -294,9 +320,9 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 		raw.SessionID = activeSess
 	}
 
-	// Apply active switched agent if request has no explicit agent targeting
-	if (raw.TargetAgent == "" || raw.TargetAgent == "auto") && raw.SessionID != "" {
-		if activeAg := g.GetActiveAgent(raw.SessionID); activeAg != "" && activeAg != "auto" {
+	// Inherit session active agent only when request omitted target_agent (explicit "auto" bypasses session lock).
+	if strings.TrimSpace(raw.TargetAgent) == "" && raw.SessionID != "" {
+		if activeAg := g.resolveSessionActiveAgent(ctx, raw.SessionID); activeAg != "" && activeAg != "auto" {
 			raw.TargetAgent = activeAg
 		}
 	}
