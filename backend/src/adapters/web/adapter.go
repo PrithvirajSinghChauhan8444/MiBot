@@ -48,10 +48,13 @@ type WebAdapter struct {
 	notifMu       sync.RWMutex
 	notifications []WebNotification
 	clientsMu     sync.RWMutex
-	sseClients    map[string]map[chan gateway.OutboundEvent]struct{} // sessionID -> set of channels
-	wsClients     map[string]map[net.Conn]struct{}                   // sessionID -> set of conns
-	allSSE        map[chan gateway.OutboundEvent]struct{}            // global listeners
-	allWS         map[net.Conn]struct{}                              // global listeners
+	sseClients    map[string]map[*sseClient]struct{} // sessionID -> set of SSE clients
+	wsClients     map[string]map[net.Conn]struct{}   // sessionID -> set of conns
+	allSSE        map[*sseClient]struct{}            // global SSE listeners
+	allWS         map[net.Conn]struct{}              // global listeners
+	sseHistory    []sseRecord
+	nextSSEID     uint64
+	sseKeepalive  time.Duration
 	maxBufSize    int
 }
 
@@ -81,11 +84,12 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 		mux:        http.NewServeMux(),
 		ttsTool:    fs.NewAudioSpeakTool(),
 		security:   defaultSecurityConfig(),
-		sseClients: make(map[string]map[chan gateway.OutboundEvent]struct{}),
-		wsClients:  make(map[string]map[net.Conn]struct{}),
-		allSSE:     make(map[chan gateway.OutboundEvent]struct{}),
-		allWS:      make(map[net.Conn]struct{}),
-		maxBufSize: 64,
+		sseClients:   make(map[string]map[*sseClient]struct{}),
+		wsClients:    make(map[string]map[net.Conn]struct{}),
+		allSSE:       make(map[*sseClient]struct{}),
+		allWS:        make(map[net.Conn]struct{}),
+		sseKeepalive: defaultSSEKeepalive,
+		maxBufSize:   defaultSSEClientMaxBack,
 	}
 
 	adapter.registerRoutes()
@@ -503,51 +507,6 @@ func (a *WebAdapter) handleSpeechSynthesize(w http.ResponseWriter, r *http.Reque
 	_, _ = w.Write(wavBytes)
 }
 
-// GET /api/stream - Server-Sent Events (SSE) streaming endpoint
-func (a *WebAdapter) handleSSE(w http.ResponseWriter, r *http.Request) {
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
-		return
-	}
-
-	sessionID := r.URL.Query().Get("session_id")
-
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.WriteHeader(http.StatusOK)
-	flusher.Flush()
-
-	ch := make(chan gateway.OutboundEvent, a.maxBufSize)
-	a.registerSSEClient(sessionID, ch)
-	defer a.unregisterSSEClient(sessionID, ch)
-
-	// Send initial snapshot as greeting if session_id provided
-	if sessionID != "" {
-		if snap, err := a.gw.GetSnapshot(sessionID); err == nil {
-			data, _ := json.Marshal(snap)
-			_, _ = fmt.Fprintf(w, "event: snapshot\ndata: %s\n\n", string(data))
-			flusher.Flush()
-		}
-	}
-
-	notify := r.Context().Done()
-	for {
-		select {
-		case <-notify:
-			return
-		case ev := <-ch:
-			data, err := json.Marshal(ev)
-			if err != nil {
-				continue
-			}
-			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev.Type, string(data))
-			flusher.Flush()
-		}
-	}
-}
-
 // GET /ws - WebSocket streaming endpoint (RFC 6455, disabled by default)
 func (a *WebAdapter) handleWS(w http.ResponseWriter, r *http.Request) {
 	if !a.security.EnableWS {
@@ -717,35 +676,6 @@ func (a *WebAdapter) handleIncomingWSMessage(ctx context.Context, payload []byte
 	}
 }
 
-func (a *WebAdapter) registerSSEClient(sessionID string, ch chan gateway.OutboundEvent) {
-	a.clientsMu.Lock()
-	defer a.clientsMu.Unlock()
-
-	if sessionID != "" {
-		if _, exists := a.sseClients[sessionID]; !exists {
-			a.sseClients[sessionID] = make(map[chan gateway.OutboundEvent]struct{})
-		}
-		a.sseClients[sessionID][ch] = struct{}{}
-	} else {
-		a.allSSE[ch] = struct{}{}
-	}
-}
-
-func (a *WebAdapter) unregisterSSEClient(sessionID string, ch chan gateway.OutboundEvent) {
-	a.clientsMu.Lock()
-	defer a.clientsMu.Unlock()
-
-	if sessionID != "" {
-		if set, exists := a.sseClients[sessionID]; exists {
-			delete(set, ch)
-			if len(set) == 0 {
-				delete(a.sseClients, sessionID)
-			}
-		}
-	}
-	delete(a.allSSE, ch)
-}
-
 func (a *WebAdapter) registerWSClient(sessionID string, conn net.Conn) {
 	a.clientsMu.Lock()
 	defer a.clientsMu.Unlock()
@@ -773,31 +703,6 @@ func (a *WebAdapter) unregisterWSClient(sessionID string, conn net.Conn) {
 		}
 	}
 	delete(a.allWS, conn)
-}
-
-func (a *WebAdapter) broadcastSSE(ev gateway.OutboundEvent) {
-	a.clientsMu.RLock()
-	var targets []chan gateway.OutboundEvent
-
-	if ev.SessionID != "" {
-		if set, exists := a.sseClients[ev.SessionID]; exists {
-			for ch := range set {
-				targets = append(targets, ch)
-			}
-		}
-	}
-	for ch := range a.allSSE {
-		targets = append(targets, ch)
-	}
-	a.clientsMu.RUnlock()
-
-	for _, ch := range targets {
-		select {
-		case ch <- ev:
-		default:
-			// Non-blocking drop if client is saturated
-		}
-	}
 }
 
 func (a *WebAdapter) broadcastWS(ev gateway.OutboundEvent) {
