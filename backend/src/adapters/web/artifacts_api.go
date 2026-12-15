@@ -12,6 +12,8 @@ var (
 	ErrArtifactNotFound = errors.New("artifact not found")
 	// ErrInvalidArtifactPath indicates a path traversal or invalid artifact identifier.
 	ErrInvalidArtifactPath = errors.New("invalid artifact path")
+	// ErrTelegramNotConfigured indicates Telegram bot credentials/chat ID are not configured.
+	ErrTelegramNotConfigured = errors.New("telegram bot is not configured")
 )
 
 // WebArtifact describes a saved artifact file inside artifacts_dir.
@@ -111,6 +113,8 @@ func writeArtifactErr(w http.ResponseWriter, err error) {
 		writeAPIError(w, http.StatusNotFound, "artifact_not_found", err.Error())
 	case errors.Is(err, ErrInvalidArtifactPath):
 		writeAPIError(w, http.StatusBadRequest, "invalid_artifact_path", err.Error())
+	case errors.Is(err, ErrTelegramNotConfigured):
+		writeAPIError(w, http.StatusServiceUnavailable, "telegram_not_configured", err.Error())
 	default:
 		writeAPIError(w, http.StatusInternalServerError, "artifact_error", err.Error())
 	}

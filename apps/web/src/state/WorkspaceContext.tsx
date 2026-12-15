@@ -1139,20 +1139,21 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const shareArtifactToTelegram = (id: string) => {
-    setArtifacts((prev) =>
-      prev.map((art) =>
-        art.id === id ? { ...art, sharedToTelegram: true } : art
-      )
-    );
-    if (!USE_MOCKS) {
-      void apiShareArtifactToTelegram(id)
-        .then((updated) => {
-          setArtifacts((prev) =>
-            prev.map((art) => (art.id === id ? updated : art))
-          );
-        })
-        .catch((err) => reportBackendError('Failed to share artifact to Telegram', err));
+    if (USE_MOCKS) {
+      setArtifacts((prev) =>
+        prev.map((art) =>
+          art.id === id ? { ...art, sharedToTelegram: true } : art
+        )
+      );
+      return;
     }
+    void apiShareArtifactToTelegram(id)
+      .then((updated) => {
+        setArtifacts((prev) =>
+          prev.map((art) => (art.id === id ? updated : art))
+        );
+      })
+      .catch((err) => reportBackendError('Failed to share artifact to Telegram', err));
   };
 
   const toggleMcpPlugin = (id: string) => {

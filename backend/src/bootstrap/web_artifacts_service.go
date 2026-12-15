@@ -12,15 +12,17 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/adapters/telegram"
 	"assistant/src/adapters/web"
 	"assistant/src/notify"
 )
 
 type webArtifactsService struct {
-	mu           sync.Mutex
-	artifactsDir string
-	notifier     notify.Notifier
-	metaPath     string
+	mu             sync.Mutex
+	artifactsDir   string
+	notifier       notify.Notifier
+	metaPath       string
+	telegramSender func(ctx context.Context, filePath, caption string) error
 }
 
 func newWebArtifactsService(stack *Stack) *webArtifactsService {
@@ -28,10 +30,26 @@ func newWebArtifactsService(stack *Stack) *webArtifactsService {
 		return nil
 	}
 	return &webArtifactsService{
-		artifactsDir: stack.Config.ArtifactsDir,
-		notifier:     stack.Notifier,
-		metaPath:     filepath.Join(stack.Config.WorkspaceDir, "data", "artifacts_meta.json"),
+		artifactsDir:   stack.Config.ArtifactsDir,
+		notifier:       stack.Notifier,
+		metaPath:       filepath.Join(stack.Config.WorkspaceDir, "data", "artifacts_meta.json"),
+		telegramSender: defaultSendArtifactToTelegram,
 	}
+}
+
+func defaultSendArtifactToTelegram(ctx context.Context, filePath, caption string) error {
+	cfg := telegram.LoadConfigFromEnv()
+	if strings.TrimSpace(cfg.Token) == "" || len(cfg.AllowedUserIDs) == 0 {
+		return fmt.Errorf("%w: set TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USER_IDS", web.ErrTelegramNotConfigured)
+	}
+	client := telegram.NewHTTPBotClient(cfg.Token, nil)
+	if strings.TrimSpace(cfg.APIURL) != "" {
+		client.SetBaseURL(strings.TrimSpace(cfg.APIURL))
+	}
+	if _, err := client.SendDocumentWithConfirmation(ctx, cfg.AllowedUserIDs[0], filePath, caption); err != nil {
+		return fmt.Errorf("telegram delivery failed: %w", err)
+	}
+	return nil
 }
 
 func (s *webArtifactsService) ListArtifacts(_ context.Context) ([]web.WebArtifact, error) {
@@ -137,16 +155,30 @@ func (s *webArtifactsService) ShareToTelegram(ctx context.Context, id string) (*
 		}
 		return nil, err
 	}
+	sender := s.telegramSender
+	s.mu.Unlock()
 
+	if sender == nil {
+		sender = defaultSendArtifactToTelegram
+	}
+	caption := fmt.Sprintf("%s (%s)", formatArtifactTitle(cleanID), formatByteSize(info.Size()))
+	if err := sender(ctx, target, caption); err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
 	sharedMap := s.readSharedMap()
 	sharedMap[cleanID] = true
-	_ = writeJSONAtomic(s.metaPath, sharedMap)
+	if err := writeJSONAtomic(s.metaPath, sharedMap); err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
 	s.mu.Unlock()
 
 	if s.notifier != nil {
 		_, _ = s.notifier.SendToast(ctx, notify.ToastRequest{
-			Title: "Artifact Ready for Telegram",
-			Body:  fmt.Sprintf("Dispatched %s (%s)", cleanID, formatByteSize(info.Size())),
+			Title: "Artifact Sent to Telegram",
+			Body:  fmt.Sprintf("Sent %s (%s)", cleanID, formatByteSize(info.Size())),
 		})
 	}
 
