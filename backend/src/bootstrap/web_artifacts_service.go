@@ -61,7 +61,7 @@ func (s *webArtifactsService) ListArtifacts(_ context.Context) ([]web.WebArtifac
 	}
 	sharedMap := s.readSharedMap()
 
-	var items []web.WebArtifact
+	items := make([]web.WebArtifact, 0)
 	err := filepath.WalkDir(s.artifactsDir, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil

@@ -17,7 +17,7 @@ func (s *SQLiteStore) queryItems(ctx context.Context, query string, args ...inte
 	}
 	defer rows.Close()
 
-	var items []model.ScheduledItem
+	items := make([]model.ScheduledItem, 0)
 	for rows.Next() {
 		item, err := scanScheduledItem(rows)
 		if err != nil {

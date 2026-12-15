@@ -201,7 +201,7 @@ func (d *SignalDispatcher) Emit(ctx context.Context, signalName, source string, 
 		EmittedAt: d.cfg.Clock().UTC(),
 	}
 
-	var runs []SignalRunRecord
+	runs := make([]SignalRunRecord, 0, len(tasks))
 	for _, task := range tasks {
 		if ctx.Err() != nil {
 			break

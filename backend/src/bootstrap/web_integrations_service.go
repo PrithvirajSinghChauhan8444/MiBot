@@ -153,7 +153,7 @@ func (s *webConfigService) readRedactedMailWatcherAccounts() []web.RedactedAccou
 	if err := json.Unmarshal(data, &parsed); err != nil {
 		return nil
 	}
-	var out []web.RedactedAccount
+	out := make([]web.RedactedAccount, 0, len(parsed.Accounts))
 	for _, acct := range parsed.Accounts {
 		status := "paused"
 		if parsed.Enabled && acct.Enabled {
@@ -233,7 +233,7 @@ func toMCPServerStatus(id string, entry map[string]interface{}, restartRequired 
 	if val, ok := entry["enabled"].(bool); ok {
 		enabled = val
 	}
-	var envKeys []string
+	envKeys := make([]string, 0)
 	if envMap, ok := entry["env"].(map[string]interface{}); ok {
 		for k := range envMap {
 			envKeys = append(envKeys, k)

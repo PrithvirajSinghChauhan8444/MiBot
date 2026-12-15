@@ -58,7 +58,7 @@ func (s *SQLiteStore) ListHistory(ctx context.Context, itemID string, limit int)
 	}
 	defer rows.Close()
 
-	var records []model.RunRecord
+	records := make([]model.RunRecord, 0)
 	for rows.Next() {
 		var r model.RunRecord
 		var kindStr, statusStr string
