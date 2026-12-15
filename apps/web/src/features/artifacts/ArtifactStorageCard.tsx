@@ -30,7 +30,7 @@ const KIND_ORDER: ArtifactKind[] = [
 ];
 
 function sizeToKb(label: string): number {
-  const match = label.match(/([\d.]+)\s*(KB|MB|GB)/i);
+  const match = label.match(/([\d.]+)\s*(B|KB|MB|GB)/i);
   if (!match) return 0;
 
   const value = Number(match[1]);
@@ -38,12 +38,16 @@ function sizeToKb(label: string): number {
 
   if (unit === 'GB') return value * 1024 * 1024;
   if (unit === 'MB') return value * 1024;
+  if (unit === 'B') return value / 1024;
   return value;
 }
 
 function formatSize(kb: number): string {
   if (kb >= 1024) {
     return `${(kb / 1024).toFixed(1)} MB`;
+  }
+  if (kb > 0 && kb < 1) {
+    return `${Math.max(1, Math.round(kb * 1024))} B`;
   }
   return `${Math.round(kb)} KB`;
 }

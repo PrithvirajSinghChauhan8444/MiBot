@@ -203,32 +203,47 @@ func (s *webMemoryService) ListVaultDocs(_ context.Context) ([]web.WebVaultDocum
 	if err := os.MkdirAll(s.memoryDir, 0755); err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(s.memoryDir)
-	if err != nil {
-		return nil, err
-	}
 
 	var docs []web.WebVaultDocument
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {
-			continue
+	err := filepath.WalkDir(s.memoryDir, func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
 		}
-		info, err := entry.Info()
-		if err != nil {
-			continue
+		name := d.Name()
+		if d.IsDir() {
+			if path != s.memoryDir && strings.HasPrefix(name, ".") {
+				return filepath.SkipDir
+			}
+			return nil
 		}
-		content, err := os.ReadFile(filepath.Join(s.memoryDir, entry.Name()))
+		if strings.HasPrefix(name, ".") || !strings.HasSuffix(strings.ToLower(name), ".md") {
+			return nil
+		}
+		rel, err := filepath.Rel(s.memoryDir, path)
 		if err != nil {
-			continue
+			return nil
+		}
+		relID := filepath.ToSlash(rel)
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return nil
 		}
 		docs = append(docs, web.WebVaultDocument{
-			ID:          entry.Name(),
-			Filename:    entry.Name(),
-			Title:       formatVaultTitle(entry.Name()),
-			Description: describeVaultFile(entry.Name()),
+			ID:          relID,
+			Filename:    relID,
+			Title:       formatVaultTitle(relID),
+			Description: describeVaultFile(filepath.Base(relID)),
 			UpdatedAt:   info.ModTime().UTC().Format(time.RFC3339),
 			Content:     string(content),
 		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.Slice(docs, func(i, j int) bool { return docs[i].Filename < docs[j].Filename })
 	return docs, nil
@@ -247,7 +262,7 @@ func (s *webMemoryService) UpdateVaultDoc(_ context.Context, id, content string)
 		return nil, fmt.Errorf("%w: path escapes memory vault", web.ErrInvalidMemoryPath)
 	}
 
-	if err := os.MkdirAll(s.memoryDir, 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 		return nil, err
 	}
 	tmp := target + ".tmp"
@@ -354,13 +369,18 @@ func resolveSafeContainedPath(rootDir, relPath string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	clean := filepath.Clean(strings.TrimSpace(relPath))
-	if clean == "." || clean == ".." || filepath.IsAbs(clean) || strings.ContainsRune(clean, filepath.Separator) {
+	trimmed := strings.TrimSpace(relPath)
+	if trimmed == "" {
+		return "", false
+	}
+	normalized := filepath.FromSlash(strings.ReplaceAll(trimmed, "\\", "/"))
+	clean := filepath.Clean(normalized)
+	if clean == "." || clean == ".." || filepath.IsAbs(clean) || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", false
 	}
 	target := filepath.Join(absRoot, clean)
 	rel, err := filepath.Rel(absRoot, target)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", false
 	}
 	return target, true
