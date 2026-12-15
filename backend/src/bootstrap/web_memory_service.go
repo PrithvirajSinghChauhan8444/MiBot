@@ -34,10 +34,32 @@ func newWebMemoryService(stack *Stack) *webMemoryService {
 	}
 }
 
+func expandUserPath(raw string) string {
+	p := strings.TrimSpace(os.ExpandEnv(raw))
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+			if p == "~" {
+				return home
+			}
+			return filepath.Join(home, p[2:])
+		}
+	}
+	return p
+}
+
 func resolveMemoryDir(cfg Config) string {
+	if envMem := expandUserPath(os.Getenv("AI_ASSISTANT_MEMORY_DIR")); envMem != "" {
+		return envMem
+	}
 	raw := readJSONMapOrEmpty(filepath.Join(ResolveConfigDir(cfg.ConfigDir), "system.json"))
-	if memDir, ok := raw["memory_dir"].(string); ok && strings.TrimSpace(memDir) != "" && !isRepoRelativeWorkspace(memDir) {
-		return memDir
+	if memDirRaw, ok := raw["memory_dir"].(string); ok && strings.TrimSpace(memDirRaw) != "" {
+		memDir := expandUserPath(memDirRaw)
+		if !isRepoRelativeWorkspace(memDir) {
+			if !filepath.IsAbs(memDir) && strings.TrimSpace(cfg.WorkspaceDir) != "" {
+				return filepath.Join(cfg.WorkspaceDir, memDir)
+			}
+			return memDir
+		}
 	}
 	return filepath.Join(cfg.WorkspaceDir, "Memory")
 }
