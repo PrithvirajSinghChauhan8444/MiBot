@@ -26,6 +26,7 @@ export interface BackendSessionInfo {
   message_count?: number;
   has_in_flight_turn?: boolean;
   pending_approvals?: number;
+  pinned?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -82,6 +83,8 @@ const KNOWN_HELPERS: HelperId[] = [
   'system',
   'memory',
   'curiosity',
+  'github',
+  'config',
   'summarizer',
 ];
 
@@ -275,7 +278,8 @@ export function mapSessionInfoToChatSession(
   const lastAssistant = [...messages]
     .reverse()
     .find((m) => m.role === 'assistant' && m.content.trim());
-  const pinned = detail?.working_state?.metadata?.pinned === 'true';
+  const pinned =
+    detail?.working_state?.metadata?.pinned === 'true' || Boolean(info.pinned);
 
   const helperSet = new Set<HelperId>([mapHelperId(info.active_agent)]);
   for (const m of messages) {
@@ -289,6 +293,7 @@ export function mapSessionInfoToChatSession(
     updatedAtLabel: formatRelativeTimeLabel(info.updated_at || info.created_at),
     updatedAtIso: info.updated_at || info.created_at || new Date().toISOString(),
     pendingApprovals: pendingCount,
+    messageCount: detail ? detail.history.length : (info.message_count ?? 0),
     status,
     pinned,
     helpers: Array.from(helperSet),

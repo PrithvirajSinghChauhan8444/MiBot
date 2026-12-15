@@ -127,6 +127,40 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
     ],
   },
   {
+    id: 'github',
+    handle: '@github',
+    name: 'GitHub & Repos',
+    shortLabel: 'GitHub',
+    tagline: 'Inspects repos, PRs, issues, and CI runs',
+    description:
+      'Checks pull requests, issues, diffs, and workflow statuses across your connected repositories.',
+    accentBg: 'bg-[#F0F2F5]',
+    accentText: 'text-[#12151C]',
+    accentDot: 'bg-[#4B5563]',
+    enabled: true,
+    model: 'google:gemini-3.5-flash',
+    sampleTasks: [
+      'List open pull requests and summarize any failing checks',
+    ],
+  },
+  {
+    id: 'config',
+    handle: '@config',
+    name: 'Settings & Config',
+    shortLabel: 'Config',
+    tagline: 'Inspects and updates Me2 configuration and safety rules',
+    description:
+      'Helps inspect or adjust system configuration, agent models, and safety policies.',
+    accentBg: 'bg-[#F5F3FF]',
+    accentText: 'text-[#5B21B6]',
+    accentDot: 'bg-[#7C3AED]',
+    enabled: true,
+    model: 'google:gemini-3.5-flash-lite',
+    sampleTasks: [
+      'Show which models and safety policies are currently active',
+    ],
+  },
+  {
     id: 'summarizer',
     handle: '@summarizer',
     name: 'Daily Briefings',

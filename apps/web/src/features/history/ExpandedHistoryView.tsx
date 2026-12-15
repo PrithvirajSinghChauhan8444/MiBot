@@ -180,7 +180,7 @@ export const ExpandedHistoryView: React.FC = () => {
                               {session.title}
                             </h3>
                             <span className="text-[11px] tabular-nums text-[#767D8A]">
-                              Updated {session.updatedAtLabel} · {session.messages.length} messages
+                              Updated {session.updatedAtLabel} · {session.messages.length || session.messageCount || 0} messages
                             </span>
                           </div>
                         </div>

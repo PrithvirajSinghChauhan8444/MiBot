@@ -53,6 +53,7 @@ type SessionInfo struct {
 	MessageCount     int           `json:"message_count"`
 	HasInFlightTurn  bool          `json:"has_in_flight_turn"`
 	PendingApprovals int           `json:"pending_approvals"`
+	Pinned           bool          `json:"pinned"`
 	CreatedAt        time.Time     `json:"created_at"`
 	UpdatedAt        time.Time     `json:"updated_at"`
 }
@@ -127,6 +128,7 @@ type SessionListFilter struct {
 	Status          SessionStatus `json:"status,omitempty"`
 	Query           string        `json:"query,omitempty"`
 	IncludeArchived bool          `json:"include_archived,omitempty"`
+	NeedsApproval   bool          `json:"needs_approval,omitempty"`
 	Limit           int           `json:"limit,omitempty"`
 	Offset          int           `json:"offset,omitempty"`
 }

@@ -50,6 +50,7 @@ type SessionFilter struct {
 	Status          SessionStatus
 	Query           string
 	IncludeArchived bool
+	NeedsApproval   bool
 	Limit           int
 	Offset          int
 }

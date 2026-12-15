@@ -72,6 +72,7 @@ func (h *Host) ListSessions(ctx context.Context, filter gateway.SessionListFilte
 		Status:          session.SessionStatus(filter.Status),
 		Query:           filter.Query,
 		IncludeArchived: filter.IncludeArchived,
+		NeedsApproval:   filter.NeedsApproval,
 		Limit:           filter.Limit,
 		Offset:          filter.Offset,
 	})
@@ -337,6 +338,7 @@ func toGatewaySessionInfo(sess *session.Session, pendingApprovals int) gateway.S
 	if status == "" {
 		status = gateway.SessionStatusActive
 	}
+	ws := parseWorkingState(sess.WorkingStateJSON)
 	return gateway.SessionInfo{
 		SessionID:        sess.SessionID,
 		UserID:           sess.UserID,
@@ -347,6 +349,7 @@ func toGatewaySessionInfo(sess *session.Session, pendingApprovals int) gateway.S
 		Summary:          sess.Summary,
 		LastTurnID:       sess.LastTurnID,
 		MessageCount:     sess.MessageCount,
+		Pinned:           ws.Metadata["pinned"] == "true",
 		PendingApprovals: pendingApprovals,
 		CreatedAt:        sess.CreatedAt,
 		UpdatedAt:        sess.UpdatedAt,

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
-import { HELPER_MAP, SPECIALIST_HELPERS } from '../../data/helpers';
+import { HELPER_MAP } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { HelperId } from '../../types/agent';
 import type { ComposerAttachment } from '../../types/chat';
@@ -37,6 +37,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 }) => {
   const {
     submitPrompt,
+    helpers,
     selectedHelper,
     setSelectedHelper,
     config,
@@ -52,7 +53,11 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const [openMenu, setOpenMenu] = useState<'attach' | 'helpers' | 'options' | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activeHelper = HELPER_MAP[selectedHelper] ?? HELPER_MAP.auto;
+  const enabledHelpers = helpers.filter((h) => h.enabled);
+  const activeHelper =
+    helpers.find((h) => h.id === selectedHelper) ??
+    HELPER_MAP[selectedHelper] ??
+    HELPER_MAP.auto;
 
   const handleSend = () => {
     if (!value.trim() && attachments.length === 0) return;
@@ -167,7 +172,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
               </button>
             </div>
             <div className="max-h-64 space-y-1 overflow-y-auto me2-scroll">
-              {SPECIALIST_HELPERS.map((helper) => {
+              {enabledHelpers.map((helper) => {
                 const active = selectedHelper === helper.id;
                 return (
                   <button
