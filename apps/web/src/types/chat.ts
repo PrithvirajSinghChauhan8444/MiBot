@@ -24,6 +24,8 @@ export interface ApprovalRequest {
   details: { label: string; value: string }[];
   status: ApprovalStatus;
   createdAt: string;
+  requiresSecret?: boolean;
+  secretPrompt?: string;
 }
 
 export interface MessageAttachment {

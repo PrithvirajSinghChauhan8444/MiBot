@@ -94,8 +94,8 @@ export const ApprovalsView: React.FC = () => {
                   key={item.approval.id}
                   sessionTitle={item.sessionTitle}
                   approval={item.approval}
-                  onApprove={() =>
-                    resolveApproval(item.sessionId, item.approval.id, 'approved')
+                  onApprove={(secret) =>
+                    resolveApproval(item.sessionId, item.approval.id, 'approved', secret)
                   }
                   onDecline={() =>
                     resolveApproval(item.sessionId, item.approval.id, 'declined')

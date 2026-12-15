@@ -203,7 +203,8 @@ interface WorkspaceContextValue {
   resolveApproval: (
     sessionId: string,
     approvalId: string,
-    decision: 'approved' | 'declined'
+    decision: 'approved' | 'declined',
+    secret?: string
   ) => void;
   pendingApprovalCount: number;
 
@@ -868,7 +869,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const resolveApproval = (
     sessionId: string,
     approvalId: string,
-    decision: 'approved' | 'declined'
+    decision: 'approved' | 'declined',
+    secret?: string
   ) => {
     setSessions((prev) =>
       prev.map((session) => {
@@ -933,6 +935,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         requestId: approvalId,
         sessionId,
         approved: decision === 'approved',
+        secret,
       }).catch((err) => {
         setBackendError(
           err instanceof Error ? err.message : 'Failed to submit approval'

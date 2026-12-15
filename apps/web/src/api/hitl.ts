@@ -5,6 +5,7 @@ export interface HitlSubmitInput {
   sessionId: string;
   approved: boolean;
   userFeedback?: string;
+  secret?: string;
 }
 
 export async function submitHitlDecision(input: HitlSubmitInput): Promise<void> {
@@ -15,6 +16,7 @@ export async function submitHitlDecision(input: HitlSubmitInput): Promise<void> 
       session_id: input.sessionId,
       approved: input.approved,
       user_feedback: input.userFeedback,
+      ...(input.secret ? { secret: input.secret } : {}),
     },
   });
 }

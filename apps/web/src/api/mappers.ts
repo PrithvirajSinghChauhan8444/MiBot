@@ -169,6 +169,8 @@ export function mapHITLPromptToApproval(
     details,
     status: 'pending',
     createdAt: 'Just now',
+    requiresSecret: Boolean(hitl.requires_secret),
+    secretPrompt: hitl.secret_prompt,
   };
 }
 

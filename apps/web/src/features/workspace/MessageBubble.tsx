@@ -13,7 +13,7 @@ import { PlanStepList } from './PlanStepList';
 
 interface MessageBubbleProps {
   message: ChatMessage;
-  onApprove: (approvalId: string) => void;
+  onApprove: (approvalId: string, secret?: string) => void;
   onDecline: (approvalId: string) => void;
   onFollowUp: (prompt: string) => void;
 }
@@ -116,7 +116,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           <ApprovalCard
             key={approval.id}
             approval={approval}
-            onApprove={() => onApprove(approval.id)}
+            onApprove={(secret) => onApprove(approval.id, secret)}
             onDecline={() => onDecline(approval.id)}
           />
         ))}

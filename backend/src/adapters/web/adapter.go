@@ -74,6 +74,7 @@ type HITLSubmissionPayload struct {
 	SessionID    string `json:"session_id"`
 	Approved     bool   `json:"approved"`
 	UserFeedback string `json:"user_feedback,omitempty"`
+	Secret       string `json:"secret,omitempty"`
 }
 
 // SetTTSTool injects a configured TTS tool without coupling WebAdapter to Layer 3 implementations.
@@ -285,11 +286,19 @@ func (a *WebAdapter) handleHITL(w http.ResponseWriter, r *http.Request) {
 		SessionID:    payload.SessionID,
 		Approved:     payload.Approved,
 		UserFeedback: payload.UserFeedback,
+		Secret:       payload.Secret,
 		RespondedAt:  time.Now().UTC(),
 	}
 
 	if err := a.gw.RespondHITL(r.Context(), resp); err != nil {
-		http.Error(w, fmt.Sprintf("failed to submit HITL response: %v", err), http.StatusInternalServerError)
+		switch {
+		case errors.Is(err, gateway.ErrPendingApprovalNotFound):
+			writeAPIError(w, http.StatusNotFound, "approval_not_found", err.Error())
+		case errors.Is(err, gateway.ErrEmptyRequestID):
+			writeAPIError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		default:
+			http.Error(w, fmt.Sprintf("failed to submit HITL response: %v", err), http.StatusInternalServerError)
+		}
 		return
 	}
 
