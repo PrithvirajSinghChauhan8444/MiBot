@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"assistant/src/adapters/cli"
 	"assistant/src/notify"
 	"assistant/src/scheduler"
 )
@@ -36,8 +35,21 @@ type ScheduleService interface {
 	EmitEvent(ctx context.Context, eventName string, payload map[string]string) ([]scheduler.RunRecord, error)
 }
 
+// DaemonStatus describes the operational status of a background service.
+type DaemonStatus struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Detail string `json:"detail,omitempty"`
+	Active bool   `json:"active"`
+}
+
 // DaemonService exposes runtime daemon inspection and lifecycle controls to the web adapter.
-type DaemonService = cli.DaemonProvider
+type DaemonService interface {
+	ListDaemons() []DaemonStatus
+	RestartDaemon(ctx context.Context, name string) error
+	StopDaemon(ctx context.Context, name string) error
+	StartDaemon(ctx context.Context, name string) error
+}
 
 // SetNotifyService attaches an OS notification service to the web adapter.
 func (a *WebAdapter) SetNotifyService(svc NotifyService) {

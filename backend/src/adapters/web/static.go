@@ -26,10 +26,6 @@ func newSPAHandler(enabled bool, staticDir string) http.Handler {
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/ws" {
-			writeAPIError(w, http.StatusNotFound, "not_found", "endpoint not found")
-			return
-		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			writeAPIError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
 			return
