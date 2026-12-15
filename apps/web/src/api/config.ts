@@ -98,20 +98,31 @@ export async function getRedactedAccounts(): Promise<ConnectedAccount[]> {
   }));
 }
 
+const RISK_SORT_ORDER: Record<RiskLevel, number> = {
+  HIGH: 0,
+  MEDIUM: 1,
+  LOW: 2,
+};
+
 export function mapBackendSafetyRules(
   rules: BackendSafetyRule[]
 ): SafetyPolicyRule[] {
-  return rules.slice(0, 24).map((rule) => ({
-    id: rule.tool_name,
-    actionLabel: formatToolLabel(rule.tool_name),
-    toolKey: rule.tool_name,
-    category: inferCategory(rule.tool_name, rule.required_capability),
-    risk: normalizeRisk(rule.risk),
-    requireApproval: rule.require_approval,
-    description: rule.required_capability
-      ? `Capability scope: ${rule.required_capability}`
-      : 'Tool safety gatekeeper policy',
-  }));
+  return rules
+    .map((rule) => ({
+      id: rule.tool_name,
+      actionLabel: formatToolLabel(rule.tool_name),
+      toolKey: rule.tool_name,
+      category: inferCategory(rule.tool_name, rule.required_capability),
+      risk: normalizeRisk(rule.risk),
+      requireApproval: rule.require_approval,
+      description: rule.required_capability
+        ? `Capability scope: ${rule.required_capability}`
+        : 'Tool safety gatekeeper policy',
+    }))
+    .sort((a, b) => {
+      const rankDiff = RISK_SORT_ORDER[a.risk] - RISK_SORT_ORDER[b.risk];
+      return rankDiff !== 0 ? rankDiff : a.toolKey.localeCompare(b.toolKey);
+    });
 }
 
 export function mapHelperModelsFromBackend(

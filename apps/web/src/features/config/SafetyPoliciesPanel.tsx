@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import type { RiskLevel } from '../../types/chat';
 import type { SafetyMode } from '../../types/config';
 
 const MODE_OPTIONS: { id: SafetyMode; title: string; desc: string }[] = [
@@ -25,6 +27,21 @@ const MODE_OPTIONS: { id: SafetyMode; title: string; desc: string }[] = [
 
 export const SafetyPoliciesPanel: React.FC = () => {
   const { config, setSafetyMode, toggleSafetyRule } = useWorkspace();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [riskFilter, setRiskFilter] = useState<'ALL' | RiskLevel>('ALL');
+
+  const filteredRules = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return config.safetyRules.filter((rule) => {
+      if (riskFilter !== 'ALL' && rule.risk !== riskFilter) return false;
+      if (!q) return true;
+      return (
+        rule.toolKey.toLowerCase().includes(q) ||
+        rule.actionLabel.toLowerCase().includes(q) ||
+        rule.description.toLowerCase().includes(q)
+      );
+    });
+  }, [config.safetyRules, riskFilter, searchQuery]);
 
   return (
     <div className="space-y-5">
@@ -71,15 +88,48 @@ export const SafetyPoliciesPanel: React.FC = () => {
       </Card>
 
       <Card className="bg-white">
-        <h3 className="text-sm font-semibold text-[#12151C]">
-          Action-by-Action Approval Rules
-        </h3>
-        <p className="mt-1 text-xs text-[#545B68]">
-          Customize which actions pause for your confirmation before running.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[#12151C]">
+              Action-by-Action Approval Rules ({filteredRules.length})
+            </h3>
+            <p className="mt-1 text-xs text-[#545B68]">
+              Customize which actions pause for your confirmation before running.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#767D8A]" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter tools…"
+                aria-label="Filter safety rules"
+                className="h-8 w-44 rounded-lg border border-[#E5E8EE] bg-[#F8F9FB] pl-8 pr-2.5 text-xs text-[#12151C] placeholder-[#767D8A] focus:border-[#14171F] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-1">
+              {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setRiskFilter(tier)}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                    riskFilter === tier
+                      ? 'bg-[#14171F] text-white'
+                      : 'border border-[#E5E8EE] bg-white text-[#545B68] hover:text-[#12151C]'
+                  }`}
+                >
+                  {tier === 'ALL' ? 'All' : tier}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
         <div className="mt-4 divide-y divide-[#F0F2F5]">
-          {config.safetyRules.map((rule) => (
+          {filteredRules.map((rule) => (
             <div
               key={rule.id}
               className="flex flex-wrap items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
