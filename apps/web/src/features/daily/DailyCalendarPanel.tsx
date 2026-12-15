@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { USE_MOCKS } from '../../api/client';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
@@ -40,10 +41,11 @@ interface DayCell {
   events: PositionedEvent[];
 }
 
-const TODAY_YEAR = 2026;
-const TODAY_MONTH = 11; // December (0-based)
-const TODAY_DATE = 6; // Mock calendar treats Saturday, Dec 6 as today
-const DAYS_IN_MONTH = 31;
+const NOW = USE_MOCKS ? new Date(2026, 11, 6) : new Date();
+const TODAY_YEAR = NOW.getFullYear();
+const TODAY_MONTH = NOW.getMonth();
+const TODAY_DATE = NOW.getDate();
+const DAYS_IN_MONTH = new Date(TODAY_YEAR, TODAY_MONTH + 1, 0).getDate();
 const MONTH_NAMES = [
   'January',
   'February',
@@ -346,7 +348,7 @@ export const DailyCalendarPanel: React.FC = () => {
       })
     );
 
-    return [...userPositioned, ...REFERENCE_WEEK_EVENTS];
+    return USE_MOCKS ? [...userPositioned, ...REFERENCE_WEEK_EVENTS] : userPositioned;
   }, [scheduleEvents]);
 
   const filteredEvents = useMemo(() => {

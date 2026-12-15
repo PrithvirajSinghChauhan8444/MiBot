@@ -1,5 +1,6 @@
 import React from 'react';
 import { Droplets, MapPin, Sun, Wind, type LucideIcon } from 'lucide-react';
+import { USE_MOCKS } from '../../api/client';
 import { Card } from '../../components/ui/Card';
 import { WeatherIllustration } from './WeatherIllustration';
 
@@ -52,6 +53,28 @@ const WeatherStat: React.FC<WeatherStatProps> = ({
 };
 
 export const WeatherWidget: React.FC = () => {
+  if (!USE_MOCKS) {
+    return (
+      <Card padding="none" className="relative overflow-hidden">
+        <div className="relative h-[78px] overflow-hidden">
+          <WeatherIllustration className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-3">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[10px] font-semibold text-[#1E3B2B]">
+              <MapPin className="h-2.5 w-2.5 text-[#2F5E44]" aria-hidden="true" />
+              Local Weather
+            </span>
+          </div>
+        </div>
+        <div className="px-3.5 py-3">
+          <p className="text-xs font-semibold text-[#18231C]">Weather not configured</p>
+          <p className="mt-0.5 text-[11px] text-[#526257]">
+            Ask Me2 in chat for a live local forecast.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <Card padding="none" className="relative overflow-hidden">
       <div className="relative h-[92px] overflow-hidden">

@@ -250,13 +250,9 @@ func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, 
 	}
 
 	return &web.WebEvalDashboard{
-		Suites: suites,
-		Trend:  trend,
-		ModelScores: []web.WebModelEvalScore{
-			{ModelID: "google:gemini-2.5-flash", Label: "Gemini 2.5 Flash", AccuracyPct: 96, AvgSpeedSec: 1.4, SafetyCompliancePct: 100, IsLocal: false},
-			{ModelID: "google:gemini-3.5-flash-lite", Label: "Gemini 3.5 Flash-Lite", AccuracyPct: 93, AvgSpeedSec: 0.9, SafetyCompliancePct: 100, IsLocal: false},
-			{ModelID: "ollama:qwen2.5:7b", Label: "Local Ollama (Qwen 2.5)", AccuracyPct: 87, AvgSpeedSec: 2.3, SafetyCompliancePct: 100, IsLocal: true},
-		},
+		Suites:      suites,
+		Trend:       trend,
+		ModelScores: make([]web.WebModelEvalScore, 0),
 	}, nil
 }
 

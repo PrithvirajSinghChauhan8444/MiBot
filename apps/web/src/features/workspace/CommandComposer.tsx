@@ -48,7 +48,6 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 
   const [value, setValue] = useState('');
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
-  const [isListening, setIsListening] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
   const [openMenu, setOpenMenu] = useState<'attach' | 'helpers' | 'options' | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -380,14 +379,10 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsListening((prev) => !prev)}
-                aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-                title={isListening ? 'Listening (mock)... click to stop' : 'Voice input'}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
-                  isListening
-                    ? 'border-[#F6CCCA] bg-[#FDECEB] text-[#A62626]'
-                    : 'border-[#E5E8EE] bg-[#F8F9FB] text-[#545B68] hover:bg-[#F0F2F5] hover:text-[#12151C]'
-                }`}
+                disabled
+                aria-label="Voice dictation unavailable in browser"
+                title="Voice dictation unavailable in this browser"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E8EE] bg-[#F8F9FB] text-[#9AA3B5] opacity-60 cursor-not-allowed"
               >
                 <Mic className="h-4 w-4" />
               </button>

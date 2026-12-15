@@ -12,6 +12,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
+import { USE_MOCKS } from '../../api/client';
 import { DAILY_ROUTINES } from '../../data/mockRoutines';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { DailyCalendarPanel } from './DailyCalendarPanel';
@@ -48,11 +49,21 @@ export const DailyHubView: React.FC = () => {
     setActiveRoute,
     config,
     assignments,
+    notifications,
+    scheduleEvents,
     lastGoogleSyncLabel,
     syncGoogleWorkspace,
   } = useWorkspace();
 
   const firstName = config.userName.trim().split(' ')[0] || 'there';
+  const todayBadge = USE_MOCKS
+    ? 'Sat, Dec 6'
+    : new Date().toLocaleDateString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      });
+  const inboxNotifications = notifications.filter((n) => n.kind === 'inbox');
 
   return (
     <section className="me2-scroll flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#ECEEE9] px-4 py-3.5 sm:px-5 lg:overflow-hidden lg:bg-transparent lg:px-1 lg:py-1">
@@ -64,7 +75,7 @@ export const DailyHubView: React.FC = () => {
               Good afternoon, {firstName}
             </h1>
             <span className="hidden rounded-full bg-[#E3EFE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E3B2B] sm:inline-flex">
-              Sat, Dec 6
+              {todayBadge}
             </span>
           </div>
 
@@ -108,35 +119,66 @@ export const DailyHubView: React.FC = () => {
                         <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                       </span>
                       <h2 className="text-sm font-bold text-[#7C2D12]">
-                        Urgent Inbox
+                        {USE_MOCKS ? 'Urgent Inbox' : 'Inbox Highlights'}
                       </h2>
                     </div>
-                    <Badge tone="amber">2 urgent</Badge>
+                    <Badge tone={USE_MOCKS || inboxNotifications.length > 0 ? 'amber' : 'neutral'}>
+                      {USE_MOCKS
+                        ? '2 urgent'
+                        : `${inboxNotifications.length} alert${inboxNotifications.length === 1 ? '' : 's'}`}
+                    </Badge>
                   </div>
 
                   <div className="mt-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2">
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-semibold text-[#141829]">
-                          Prof. Miller · Final Submission
+                    {USE_MOCKS ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2">
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[#141829]">
+                              Prof. Miller · Final Submission
+                            </div>
+                            <div className="truncate text-[11px] text-[#6B728E]">
+                              Confirmation reply draft ready
+                            </div>
+                          </div>
+                          <Badge tone="iris">Draft</Badge>
                         </div>
-                        <div className="truncate text-[11px] text-[#6B728E]">
-                          Confirmation reply draft ready
+                        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2">
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[#141829]">
+                              City Power · Electricity Bill
+                            </div>
+                            <div className="truncate text-[11px] text-[#6B728E]">
+                              $64.20 · Reminder added
+                            </div>
+                          </div>
+                          <Badge tone="amber">Due Dec 3</Badge>
                         </div>
+                      </>
+                    ) : inboxNotifications.length === 0 ? (
+                      <div className="rounded-2xl bg-[#FFF7ED]/50 px-3 py-3 text-xs text-[#6B728E]">
+                        No inbox alerts yet. Click &ldquo;Triage inbox with Me2&rdquo; to check unread mail.
                       </div>
-                      <Badge tone="iris">Draft</Badge>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2">
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-semibold text-[#141829]">
-                          City Power · Electricity Bill
+                    ) : (
+                      inboxNotifications.slice(0, 2).map((notif) => (
+                        <div
+                          key={notif.id}
+                          className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[#141829]">
+                              {notif.title}
+                            </div>
+                            <div className="truncate text-[11px] text-[#6B728E]">
+                              {notif.description}
+                            </div>
+                          </div>
+                          <Badge tone={notif.unread ? 'amber' : 'neutral'}>
+                            {notif.timeAgo}
+                          </Badge>
                         </div>
-                        <div className="truncate text-[11px] text-[#6B728E]">
-                          $64.20 · Reminder added
-                        </div>
-                      </div>
-                      <Badge tone="amber">Due Dec 3</Badge>
-                    </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -242,7 +284,16 @@ export const DailyHubView: React.FC = () => {
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                {DAILY_ROUTINES.map((routine, idx) => {
+                {(USE_MOCKS
+                  ? DAILY_ROUTINES
+                  : scheduleEvents.slice(0, 4).map((ev) => ({
+                      id: ev.id,
+                      title: ev.title,
+                      helper: 'productivity' as const,
+                      estimatedTime: ev.timeRange,
+                      prompt: `Run scheduled routine: ${ev.title}`,
+                    }))
+                ).map((routine, idx) => {
                   const tone = ROUTINE_TONES[idx % ROUTINE_TONES.length];
                   return (
                     <button
