@@ -203,6 +203,12 @@ func isStreamingPath(path string) bool {
 	return path == "/api/stream" || path == "/ws"
 }
 
+func isArtifactDownloadRequest(r *http.Request) bool {
+	return r.Method == http.MethodGet &&
+		strings.HasPrefix(r.URL.Path, "/api/artifacts/") &&
+		r.URL.Query().Get("download") == "1"
+}
+
 func extractRequestToken(r *http.Request) string {
 	auth := strings.TrimSpace(r.Header.Get("Authorization"))
 	if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
@@ -211,7 +217,7 @@ func extractRequestToken(r *http.Request) string {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && strings.TrimSpace(cookie.Value) != "" {
 		return strings.TrimSpace(cookie.Value)
 	}
-	if isStreamingPath(r.URL.Path) {
+	if isStreamingPath(r.URL.Path) || isArtifactDownloadRequest(r) {
 		return strings.TrimSpace(r.URL.Query().Get("token"))
 	}
 	return ""
