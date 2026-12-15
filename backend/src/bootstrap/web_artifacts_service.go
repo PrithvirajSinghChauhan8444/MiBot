@@ -59,34 +59,48 @@ func (s *webArtifactsService) ListArtifacts(_ context.Context) ([]web.WebArtifac
 	if err := os.MkdirAll(s.artifactsDir, 0755); err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(s.artifactsDir)
-	if err != nil {
-		return nil, err
-	}
 	sharedMap := s.readSharedMap()
 
 	var items []web.WebArtifact
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || strings.HasPrefix(name, ".") {
-			continue
+	err := filepath.WalkDir(s.artifactsDir, func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
 		}
-		info, err := entry.Info()
+		name := d.Name()
+		if d.IsDir() {
+			if path != s.artifactsDir && strings.HasPrefix(name, ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasPrefix(name, ".") {
+			return nil
+		}
+		rel, err := filepath.Rel(s.artifactsDir, path)
 		if err != nil {
-			continue
+			return nil
+		}
+		relID := filepath.ToSlash(rel)
+		info, err := d.Info()
+		if err != nil {
+			return nil
 		}
 		items = append(items, web.WebArtifact{
-			ID:               name,
-			Title:            formatArtifactTitle(name),
-			Filename:         name,
-			Kind:             classifyArtifactKind(name),
+			ID:               relID,
+			Title:            formatArtifactTitle(filepath.Base(relID)),
+			Filename:         filepath.Base(relID),
+			Kind:             classifyArtifactKind(relID),
 			SizeBytes:        info.Size(),
 			SizeLabel:        formatByteSize(info.Size()),
 			CreatedAt:        info.ModTime().UTC().Format(time.RFC3339),
 			Summary:          fmt.Sprintf("Saved artifact (%s)", formatByteSize(info.Size())),
-			SourceHelper:     inferArtifactHelper(name),
-			SharedToTelegram: sharedMap[name],
+			SourceHelper:     inferArtifactHelper(relID),
+			SharedToTelegram: sharedMap[relID],
 		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt > items[j].CreatedAt })
 	return items, nil
