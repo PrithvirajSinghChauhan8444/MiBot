@@ -35,28 +35,43 @@ func Run(ctx context.Context, opts Options, sysCfg bootstrap.Config) error {
 	}
 	defer fullCleanup()
 
+	webEnabled := opts.Web || stack.Config.Web.Enabled
+
 	switch {
 	case opts.Prompt != "":
 		return RunSingleTurnWithOptions(ctx, stack.Gateway, activeSession, opts.Prompt, opts.Speak)
 	case opts.Telegram:
-		if opts.Web {
-			stopWeb, _, webErr := StartBackgroundWebServer(stack, opts.WebAddr)
+		if webEnabled {
+			stopWeb, errCh, webErr := StartBackgroundWebServer(stack, opts.WebAddr)
 			if webErr != nil {
 				return webErr
 			}
+			monitorBackgroundWebErrors(errCh)
 			defer stopWeb()
 		}
 		return RunTelegramMode(ctx, stack, fullCleanup)
 	case opts.Web && !opts.TUI:
 		return RunWebMode(ctx, stack, opts.WebAddr)
 	default:
-		if opts.Web {
-			stopWeb, _, webErr := StartBackgroundWebServer(stack, opts.WebAddr)
+		if webEnabled {
+			stopWeb, errCh, webErr := StartBackgroundWebServer(stack, opts.WebAddr)
 			if webErr != nil {
 				return webErr
 			}
+			monitorBackgroundWebErrors(errCh)
 			defer stopWeb()
 		}
 		return RunInteractiveModeWithOptions(ctx, stack, activeSession, opts.TUI, opts.Speak)
 	}
+}
+
+func monitorBackgroundWebErrors(errCh <-chan error) {
+	if errCh == nil {
+		return
+	}
+	go func() {
+		if err, ok := <-errCh; ok && err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️ Background web server error: %v\n", err)
+		}
+	}()
 }
