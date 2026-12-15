@@ -229,7 +229,7 @@ interface WorkspaceContextValue {
   evalSuites: EvalSuite[];
   evalTrend: EvalTrendPoint[];
   modelEvalScores: ModelEvalScore[];
-  runEvalSuite: (suiteId: string) => void;
+  runEvalSuite: (suiteId: string) => Promise<void>;
 
   artifacts: ArtifactItem[];
   shareArtifactToTelegram: (id: string) => void;
@@ -1019,7 +1019,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   };
 
-  const runEvalSuite = (suiteId: string) => {
+  const runEvalSuite = async (suiteId: string): Promise<void> => {
     if (USE_MOCKS) {
       setEvalSuites((prev) =>
         prev.map((s) =>
@@ -1041,34 +1041,36 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       prev.map((s) => (s.id === suiteId ? { ...s, running: true } : s))
     );
 
-    void apiStartEvalSuiteRun(suiteId)
-      .then((run) => {
-        const poll = async () => {
-          for (let attempt = 0; attempt < 30; attempt += 1) {
-            await new Promise((r) => window.setTimeout(r, 1500));
-            const status = await apiGetEvalRunStatus(run.run_id);
-            if (status.status !== 'running') {
-              if (status.suite) {
-                const mapped = mapEvalSuite(status.suite);
-                setEvalSuites((prev) =>
-                  prev.map((s) => (s.id === suiteId ? mapped : s))
-                );
-              }
-              const dash = await apiListEvalDashboard();
-              setEvalSuites(dash.suites);
-              setEvalTrend(dash.trend);
-              setModelEvalScores(dash.modelScores);
-              return;
-            }
+    try {
+      const run = await apiStartEvalSuiteRun(suiteId);
+      for (let attempt = 0; attempt < 35; attempt += 1) {
+        await new Promise((r) => window.setTimeout(r, 1500));
+        const status = await apiGetEvalRunStatus(run.run_id);
+        if (status.status !== 'running') {
+          if (status.suite) {
+            const mapped = mapEvalSuite(status.suite);
+            setEvalSuites((prev) =>
+              prev.map((s) => (s.id === suiteId ? mapped : s))
+            );
           }
-        };
-        return poll();
-      })
-      .catch(() => {
-        setEvalSuites((prev) =>
-          prev.map((s) => (s.id === suiteId ? { ...s, running: false } : s))
-        );
-      });
+          const dash = await apiListEvalDashboard();
+          setEvalSuites(dash.suites);
+          setEvalTrend(dash.trend);
+          setModelEvalScores(dash.modelScores);
+          setBackendError(null);
+          return;
+        }
+      }
+      setBackendError(`Evaluation suite ${suiteId} timed out while polling status.`);
+    } catch (err) {
+      setBackendError(
+        err instanceof Error ? err.message : `Failed to run suite ${suiteId}`
+      );
+    } finally {
+      setEvalSuites((prev) =>
+        prev.map((s) => (s.id === suiteId ? { ...s, running: false } : s))
+      );
+    }
   };
 
   const shareArtifactToTelegram = (id: string) => {

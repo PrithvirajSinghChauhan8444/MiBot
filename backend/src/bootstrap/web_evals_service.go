@@ -215,6 +215,20 @@ func defaultEvalSpecs() []registeredEvalSpec {
 	}
 }
 
+func cloneEvalSuite(suite web.WebEvalSuite) web.WebEvalSuite {
+	cloned := suite
+	if suite.Cases != nil {
+		cloned.Cases = make([]web.WebEvalCaseResult, len(suite.Cases))
+		for i, c := range suite.Cases {
+			cloned.Cases[i] = c
+			if c.ToolsUsed != nil {
+				cloned.Cases[i].ToolsUsed = append([]string(nil), c.ToolsUsed...)
+			}
+		}
+	}
+	return cloned
+}
+
 func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -222,9 +236,9 @@ func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, 
 	suites := make([]web.WebEvalSuite, 0, len(s.specs))
 	for _, spec := range s.specs {
 		if saved, ok := s.persisted[spec.Suite.ID]; ok {
-			suites = append(suites, saved)
+			suites = append(suites, cloneEvalSuite(saved))
 		} else {
-			suites = append(suites, spec.Suite)
+			suites = append(suites, cloneEvalSuite(spec.Suite))
 		}
 	}
 
@@ -283,6 +297,10 @@ func (s *webEvalsService) GetRunStatus(_ context.Context, runID string) (*web.We
 		return nil, web.ErrEvalRunNotFound
 	}
 	copyRun := *run
+	if run.Suite != nil {
+		suiteCopy := cloneEvalSuite(*run.Suite)
+		copyRun.Suite = &suiteCopy
+	}
 	return &copyRun, nil
 }
 
@@ -296,7 +314,7 @@ func (s *webEvalsService) executeSpec(runID string, spec registeredEvalSpec) {
 	outBytes, err := cmd.CombinedOutput()
 	elapsedMs := time.Since(start).Milliseconds()
 
-	suite := spec.Suite
+	suite := cloneEvalSuite(spec.Suite)
 	suite.Running = false
 	suite.AvgLatencyMs = elapsedMs
 	suite.P95LatencyMs = elapsedMs
