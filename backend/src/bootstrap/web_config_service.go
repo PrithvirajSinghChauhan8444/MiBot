@@ -170,7 +170,7 @@ func (s *webConfigService) readSystemConfigLocked(ctx context.Context) (*web.Web
 	}
 
 	helperModels := make(map[string]string)
-	var availableModels []string
+	availableModels := make([]string, 0)
 	if s.gw != nil {
 		if cat, err := s.gw.GetAgentCatalog(); err == nil && cat != nil {
 			for id, ag := range cat.Agents {
@@ -209,7 +209,7 @@ func (s *webConfigService) readSystemConfigLocked(ctx context.Context) (*web.Web
 
 func (s *webConfigService) buildSafetyConfigLocked() *web.WebSafetyConfig {
 	mode := string(safety.ModeSupervised)
-	var rules []web.WebSafetyRule
+	rules := make([]web.WebSafetyRule, 0)
 	if s.gatekeeper != nil {
 		mode = string(s.gatekeeper.Mode())
 		for _, p := range s.gatekeeper.ListPolicies() {

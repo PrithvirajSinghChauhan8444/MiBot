@@ -204,7 +204,7 @@ func (s *webMemoryService) ListVaultDocs(_ context.Context) ([]web.WebVaultDocum
 		return nil, err
 	}
 
-	var docs []web.WebVaultDocument
+	docs := make([]web.WebVaultDocument, 0)
 	err := filepath.WalkDir(s.memoryDir, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil

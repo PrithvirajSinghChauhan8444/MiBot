@@ -59,7 +59,7 @@ func (g *Gateway) SetActivePersona(personaID string) (PersonaInfo, error) {
 	}
 
 	var matched *PersonaInfo
-	var names []string
+	names := make([]string, 0)
 	for i := range items {
 		names = append(names, items[i].ID)
 		if items[i].ID == cleanID {
@@ -124,7 +124,7 @@ func listPersonasUnlocked(personasDir, sysPath string) ([]PersonaInfo, string, e
 	}
 
 	activeID := readActivePersonaID(sysPath)
-	var personas []PersonaInfo
+	personas := make([]PersonaInfo, 0)
 
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".md") {

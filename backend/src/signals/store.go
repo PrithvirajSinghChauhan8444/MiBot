@@ -207,7 +207,7 @@ func (s *SQLiteStore) ListTasks(ctx context.Context, signalName string, enabledO
 	}
 	defer rows.Close()
 
-	var tasks []SignalTask
+	tasks := make([]SignalTask, 0)
 	for rows.Next() {
 		task, err := scanSignalTask(rows)
 		if err != nil {
@@ -272,7 +272,7 @@ func (s *SQLiteStore) ListRuns(ctx context.Context, taskID string, limit int) ([
 	}
 	defer rows.Close()
 
-	var runs []SignalRunRecord
+	runs := make([]SignalRunRecord, 0)
 	for rows.Next() {
 		var r SignalRunRecord
 		if err := rows.Scan(&r.ID, &r.TaskID, &r.TaskName, &r.Signal, &r.SessionID, &r.Status, &r.Output, &r.Error, &r.DurationMs, &r.ExecutedAt); err != nil {
