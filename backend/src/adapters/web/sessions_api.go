@@ -36,6 +36,8 @@ func (a *WebAdapter) handleListSessions(w http.ResponseWriter, r *http.Request) 
 		filter.IncludeArchived = true
 	case "active":
 		filter.Status = gateway.SessionStatusActive
+	case "needs_approval":
+		filter.NeedsApproval = true
 	}
 
 	sessions, err := a.gw.ListSessions(r.Context(), filter)

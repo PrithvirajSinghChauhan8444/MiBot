@@ -123,6 +123,10 @@ func buildSessionFilterClause(filter SessionFilter) (string, []any) {
 		clauses = append(clauses, "status != ?")
 		args = append(args, string(SessionStatusArchived))
 	}
+	if filter.NeedsApproval {
+		clauses = append(clauses, "EXISTS (SELECT 1 FROM checkpoints c WHERE c.session_id = sessions.session_id AND c.status = ?)")
+		args = append(args, string(CheckpointPendingApproval))
+	}
 	if q := strings.TrimSpace(filter.Query); q != "" {
 		like := "%" + q + "%"
 		clauses = append(clauses, "(session_id LIKE ? OR title LIKE ? OR summary LIKE ?)")

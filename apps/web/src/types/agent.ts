@@ -6,6 +6,8 @@ export type HelperId =
   | 'system'
   | 'memory'
   | 'curiosity'
+  | 'github'
+  | 'config'
   | 'summarizer';
 
 export type AvatarPackId =
