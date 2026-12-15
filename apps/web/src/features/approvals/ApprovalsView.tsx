@@ -4,7 +4,10 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import type { ApprovalRequest } from '../../types/chat';
+import {
+  getMessageApprovals,
+  type ApprovalRequest,
+} from '../../types/chat';
 import { ApprovalQueueItem } from './ApprovalQueueItem';
 
 interface PendingItem {
@@ -28,12 +31,14 @@ export const ApprovalsView: React.FC = () => {
   const pendingItems: PendingItem[] = [];
   for (const session of sessions) {
     for (const msg of session.messages) {
-      if (msg.approval && msg.approval.status === 'pending') {
-        pendingItems.push({
-          sessionId: session.id,
-          sessionTitle: session.title,
-          approval: msg.approval,
-        });
+      for (const approval of getMessageApprovals(msg)) {
+        if (approval.status === 'pending') {
+          pendingItems.push({
+            sessionId: session.id,
+            sessionTitle: session.title,
+            approval,
+          });
+        }
       }
     }
   }

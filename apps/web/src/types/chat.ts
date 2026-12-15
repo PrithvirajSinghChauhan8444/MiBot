@@ -45,10 +45,25 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   helper?: HelperId;
+  streamingAgent?: string;
+  thoughts?: string;
+  statusNote?: string;
   planSteps?: PlanStep[];
   approval?: ApprovalRequest;
+  approvals?: ApprovalRequest[];
   attachments?: MessageAttachment[];
   followUpSuggestions?: string[];
+}
+
+export function getMessageApprovals(msg: ChatMessage): ApprovalRequest[] {
+  if (msg.approvals && msg.approvals.length > 0) {
+    return msg.approvals;
+  }
+  return msg.approval ? [msg.approval] : [];
+}
+
+export function hasPendingApproval(msg: ChatMessage): boolean {
+  return getMessageApprovals(msg).some((a) => a.status === 'pending');
 }
 
 export type SessionFilterTab = 'all' | 'active' | 'needs_approval' | 'archived';

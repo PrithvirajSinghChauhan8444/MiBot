@@ -3,7 +3,11 @@ import { Calendar, FileText, Folder, Globe, Mail } from 'lucide-react';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
 import { HELPER_MAP } from '../../data/helpers';
-import type { ChatMessage, MessageAttachment } from '../../types/chat';
+import {
+  getMessageApprovals,
+  type ChatMessage,
+  type MessageAttachment,
+} from '../../types/chat';
 import { ApprovalCard } from './ApprovalCard';
 import { PlanStepList } from './PlanStepList';
 
@@ -66,6 +70,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   }
 
   const helper = message.helper ? HELPER_MAP[message.helper] : HELPER_MAP.auto;
+  const approvals = getMessageApprovals(message);
 
   return (
     <div className="me2-animate-message flex items-start gap-3">
@@ -82,6 +87,23 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           <span className="text-xs text-[#767D8A]">{message.timestamp}</span>
         </div>
 
+        {message.statusNote && (
+          <div className="mt-1.5 text-xs font-medium text-[#545B68]">
+            {message.statusNote}
+          </div>
+        )}
+
+        {message.thoughts && (
+          <details className="mt-2 max-w-[68ch] rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] px-3 py-2 text-xs text-[#545B68]">
+            <summary className="cursor-pointer select-none font-medium text-[#374151]">
+              Reasoning
+            </summary>
+            <div className="mt-1.5 whitespace-pre-line leading-relaxed">
+              {message.thoughts}
+            </div>
+          </details>
+        )}
+
         <div className="mt-1.5 max-w-[68ch] text-[14px] leading-relaxed text-[#1E2330] whitespace-pre-line">
           {message.content}
         </div>
@@ -90,13 +112,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           <PlanStepList steps={message.planSteps} />
         )}
 
-        {message.approval && (
+        {approvals.map((approval) => (
           <ApprovalCard
-            approval={message.approval}
-            onApprove={() => onApprove(message.approval!.id)}
-            onDecline={() => onDecline(message.approval!.id)}
+            key={approval.id}
+            approval={approval}
+            onApprove={() => onApprove(approval.id)}
+            onDecline={() => onDecline(approval.id)}
           />
-        )}
+        ))}
 
         {message.attachments && message.attachments.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">

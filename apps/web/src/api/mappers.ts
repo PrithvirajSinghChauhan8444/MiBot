@@ -85,13 +85,16 @@ const KNOWN_HELPERS: HelperId[] = [
   'summarizer',
 ];
 
-export function mapHelperId(raw?: string): HelperId {
+export function mapSpecificHelperId(raw?: string): HelperId | undefined {
   const lower = (raw ?? '').trim().toLowerCase().replace(/agent$/i, '');
-  if (lower === 'manager' || lower === 'orchestrator' || lower === '') {
-    return 'auto';
+  if (lower === 'manager' || lower === 'orchestrator' || lower === '' || lower === 'auto') {
+    return undefined;
   }
-  const match = KNOWN_HELPERS.find((id) => id === lower);
-  return match ?? 'auto';
+  return KNOWN_HELPERS.find((id) => id === lower);
+}
+
+export function mapHelperId(raw?: string): HelperId {
+  return mapSpecificHelperId(raw) ?? 'auto';
 }
 
 export function formatRelativeTimeLabel(iso?: string): string {
@@ -255,7 +258,17 @@ export function mapSessionInfoToChatSession(
 ): ChatSession {
   const pendingCount =
     detail?.pending_checkpoints?.length ?? info.pending_approvals ?? 0;
-  const status = resolveSessionStatus(info.status, pendingCount, info.has_in_flight_turn);
+  const hasCompletedActivity = Boolean(
+    info.last_turn_id ||
+      (info.message_count ?? 0) > 0 ||
+      (detail?.history?.length ?? 0) > 0
+  );
+  const status = resolveSessionStatus(
+    info.status,
+    pendingCount,
+    info.has_in_flight_turn,
+    hasCompletedActivity
+  );
   const messages = detail
     ? mapSessionMessages(detail.history, detail.pending_checkpoints)
     : [];
@@ -285,11 +298,13 @@ export function mapSessionInfoToChatSession(
 function resolveSessionStatus(
   rawStatus: string,
   pendingApprovals: number,
-  inFlight?: boolean
+  inFlight?: boolean,
+  hasCompletedActivity?: boolean
 ): ChatSession['status'] {
   if (rawStatus === 'archived') return 'archived';
   if (pendingApprovals > 0) return 'needs_approval';
   if (inFlight) return 'active';
+  if (hasCompletedActivity) return 'completed';
   return 'active';
 }
 
