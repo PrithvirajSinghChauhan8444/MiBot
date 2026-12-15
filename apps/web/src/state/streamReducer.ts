@@ -3,9 +3,17 @@ import {
   mapHITLPromptToApproval,
   mapPlanToPlanSteps,
   mapPlanStepStatus,
+  mapSpecificHelperId,
 } from '../api/mappers';
 import type { OutboundEventDto, TurnSnapshotDto } from '../api/stream';
-import type { ChatMessage, ChatSession, PlanStepStatus } from '../types/chat';
+import {
+  getMessageApprovals,
+  hasPendingApproval,
+  type ApprovalRequest,
+  type ChatMessage,
+  type ChatSession,
+  type PlanStepStatus,
+} from '../types/chat';
 
 export function applyStreamEventToSessions(
   sessions: ChatSession[],
@@ -44,22 +52,30 @@ function applySnapshot(
     }
 
     const updated = withStreamingAssistantMessage(session, (msg) => {
+      const specificHelper = mapSpecificHelperId(snap.active_agent);
       const next: ChatMessage = {
         ...msg,
-        helper: mapHelperId(snap.active_agent),
+        helper:
+          msg.helper && msg.helper !== 'auto'
+            ? msg.helper
+            : specificHelper ?? msg.helper ?? mapHelperId(snap.active_agent),
       };
+      if (snap.thoughts_buffer && !next.thoughts) {
+        next.thoughts = snap.thoughts_buffer;
+      }
       if (snap.answer_buffer && !next.content) {
         next.content = snap.answer_buffer;
       }
       if (snap.plan && (!next.planSteps || next.planSteps.length === 0)) {
         next.planSteps = mapPlanToPlanSteps(snap.plan);
       }
-      if (snap.pending_hitl && !next.approval) {
-        next.approval = mapHITLPromptToApproval(
+      if (snap.pending_hitl && getMessageApprovals(next).length === 0) {
+        const approval = mapHITLPromptToApproval(
           snap.pending_hitl,
           snap.session_id,
           snap.active_agent
         );
+        return appendUniqueApproval(next, approval);
       }
       return next;
     });
@@ -89,139 +105,291 @@ function applyOutboundEventToSession(
     case 'SUBTASK_START':
     case 'SUBTASK_PROGRESS':
     case 'SUBTASK_COMPLETE':
-    case 'SUBTASK_FAILED': {
-      if (!ev.subtask) return session;
-      const targetId = ev.subtask.subtask_id;
-      const nextStatus: PlanStepStatus =
-        eventName === 'SUBTASK_COMPLETE'
-          ? 'done'
-          : eventName === 'SUBTASK_FAILED'
-          ? 'declined'
-          : mapPlanStepStatus(ev.subtask.status || 'RUNNING');
-      return withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        planSteps: msg.planSteps?.map((step) =>
-          step.id === targetId
-            ? {
-                ...step,
-                status: nextStatus,
-                detail: ev.subtask?.error || step.detail,
-              }
-            : step
-        ),
-      }));
-    }
+    case 'SUBTASK_FAILED':
+      return applySubtaskEvent(session, eventName, ev);
 
-    case 'TOOL_CALL': {
-      const toolName = ev.tool_call?.tool_name;
-      if (!toolName) return session;
-      return withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        planSteps: msg.planSteps?.map((step) =>
-          step.status === 'running'
-            ? { ...step, detail: `Running ${toolName}…` }
-            : step
-        ),
-      }));
-    }
+    case 'TOOL_CALL':
+    case 'TOOL_RESULT':
+      return applyToolEvent(session, eventName, ev);
 
-    case 'TOOL_RESULT': {
-      const toolName = ev.tool_result?.tool_name;
-      if (!toolName) return session;
-      return withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        planSteps: msg.planSteps?.map((step) =>
-          step.status === 'running'
-            ? {
-                ...step,
-                detail: ev.tool_result?.is_error
-                  ? `${toolName} failed`
-                  : `${toolName} finished`,
-              }
-            : step
-        ),
-      }));
-    }
+    case 'THOUGHT_CHUNK':
+    case 'THOUGHT_COMPLETE':
+      return applyThoughtEvent(session, eventName, ev);
 
-    case 'TOKEN_CHUNK': {
-      const delta = ev.text_delta ?? '';
-      if (!delta) return session;
-      const next = withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        helper: mapHelperId(ev.agent_name) || msg.helper,
-        content: msg.content + delta,
-      }));
-      const last = next.messages[next.messages.length - 1];
-      return {
-        ...next,
-        preview: last?.content || next.preview,
-        updatedAtLabel: 'Just now',
-        updatedAtIso: ev.timestamp || new Date().toISOString(),
-      };
-    }
+    case 'STATUS_UPDATE':
+    case 'PHASE_CHANGE':
+    case 'PLAN_DIAGNOSTIC':
+    case 'SYSTEM_LOG':
+    case 'AGENT_STATUS_CHANGED':
+      return applyStatusEvent(session, eventName, ev);
 
-    case 'HITL_REQUEST': {
-      if (!ev.hitl) return session;
-      const approval = mapHITLPromptToApproval(
-        ev.hitl,
-        ev.session_id,
-        ev.agent_name
-      );
-      const next = withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        approval,
-        planSteps: msg.planSteps?.map((step) =>
-          step.status === 'running' ? { ...step, status: 'waiting_approval' } : step
-        ),
-      }));
-      return {
-        ...next,
-        status: 'needs_approval',
-        updatedAtLabel: 'Just now',
-      };
-    }
+    case 'TOKEN_CHUNK':
+      return applyTokenChunk(session, ev);
 
-    case 'TURN_COMPLETE': {
-      const next = withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        content: msg.content.trim() ? msg.content : ev.text_delta ?? msg.content,
-        planSteps: msg.planSteps?.map((step) =>
-          step.status === 'running' ? { ...step, status: 'done' } : step
-        ),
-      }));
-      const last = next.messages[next.messages.length - 1];
-      return {
-        ...next,
-        status: next.messages.some((m) => m.approval?.status === 'pending')
-          ? 'needs_approval'
-          : 'completed',
-        preview: last?.content || next.preview,
-        updatedAtLabel: 'Just now',
-        updatedAtIso: ev.timestamp || new Date().toISOString(),
-      };
-    }
+    case 'HITL_REQUEST':
+      return applyHITLRequest(session, ev);
 
-    case 'TURN_ERROR': {
-      const errMsg = ev.error || 'The turn encountered an unexpected error.';
-      const next = withStreamingAssistantMessage(session, (msg) => ({
-        ...msg,
-        content: msg.content.trim()
-          ? `${msg.content}\n\nError: ${errMsg}`
-          : `Error: ${errMsg}`,
-        planSteps: msg.planSteps?.map((step) =>
-          step.status === 'running' ? { ...step, status: 'declined' } : step
-        ),
-      }));
-      return {
-        ...next,
-        status: 'active',
-        updatedAtLabel: 'Just now',
-      };
-    }
+    case 'TURN_COMPLETE':
+      return applyTurnComplete(session, ev);
+
+    case 'TURN_ERROR':
+      return applyTurnError(session, ev);
 
     default:
       return session;
   }
+}
+
+function applySubtaskEvent(
+  session: ChatSession,
+  eventName: string,
+  ev: OutboundEventDto
+): ChatSession {
+  if (!ev.subtask) return session;
+  const targetId = ev.subtask.subtask_id;
+  const nextStatus: PlanStepStatus =
+    eventName === 'SUBTASK_COMPLETE'
+      ? 'done'
+      : eventName === 'SUBTASK_FAILED'
+      ? 'declined'
+      : mapPlanStepStatus(ev.subtask.status || 'RUNNING');
+
+  return withStreamingAssistantMessage(session, (msg) => ({
+    ...msg,
+    planSteps: msg.planSteps?.map((step) =>
+      step.id === targetId
+        ? {
+            ...step,
+            status: nextStatus,
+            detail: ev.subtask?.error || step.detail,
+          }
+        : step
+    ),
+  }));
+}
+
+function applyToolEvent(
+  session: ChatSession,
+  eventName: string,
+  ev: OutboundEventDto
+): ChatSession {
+  if (eventName === 'TOOL_CALL') {
+    const toolName = ev.tool_call?.tool_name;
+    if (!toolName) return session;
+    return withStreamingAssistantMessage(session, (msg) => ({
+      ...msg,
+      statusNote: `Running ${toolName}…`,
+      planSteps: msg.planSteps?.map((step) =>
+        step.status === 'running'
+          ? { ...step, detail: `Running ${toolName}…` }
+          : step
+      ),
+    }));
+  }
+
+  const toolName = ev.tool_result?.tool_name;
+  if (!toolName) return session;
+  return withStreamingAssistantMessage(session, (msg) => ({
+    ...msg,
+    statusNote: ev.tool_result?.is_error ? `${toolName} failed` : `${toolName} finished`,
+    planSteps: msg.planSteps?.map((step) =>
+      step.status === 'running'
+        ? {
+            ...step,
+            detail: ev.tool_result?.is_error
+              ? `${toolName} failed`
+              : `${toolName} finished`,
+          }
+        : step
+    ),
+  }));
+}
+
+function applyThoughtEvent(
+  session: ChatSession,
+  eventName: string,
+  ev: OutboundEventDto
+): ChatSession {
+  if (eventName === 'THOUGHT_COMPLETE') {
+    return withStreamingAssistantMessage(session, (msg) => ({
+      ...msg,
+      thoughts: ev.text_delta && !msg.thoughts ? ev.text_delta : msg.thoughts,
+      statusNote: undefined,
+    }));
+  }
+  const delta = ev.text_delta ?? '';
+  if (!delta) return session;
+  return withStreamingAssistantMessage(session, (msg) => ({
+    ...msg,
+    thoughts: (msg.thoughts ?? '') + delta,
+    statusNote: 'Thinking…',
+  }));
+}
+
+function applyStatusEvent(
+  session: ChatSession,
+  eventName: string,
+  ev: OutboundEventDto
+): ChatSession {
+  const note =
+    (eventName === 'PLAN_DIAGNOSTIC' || eventName === 'SYSTEM_LOG'
+      ? ev.error || ev.status_msg
+      : ev.status_msg) ||
+    (ev.phase ? `Phase: ${ev.phase.toLowerCase().replace(/_/g, ' ')}` : '');
+
+  const updated = note
+    ? withStreamingAssistantMessage(session, (msg) => ({
+        ...msg,
+        statusNote: note,
+      }))
+    : session;
+
+  if (eventName === 'PHASE_CHANGE') {
+    if (ev.phase === 'WAITING_APPROVAL') {
+      return { ...updated, status: 'needs_approval', updatedAtLabel: 'Just now' };
+    }
+    if (ev.phase === 'EXECUTING' || ev.phase === 'PLANNING') {
+      return { ...updated, status: 'active', updatedAtLabel: 'Just now' };
+    }
+  }
+  return updated;
+}
+
+function applyTokenChunk(
+  session: ChatSession,
+  ev: OutboundEventDto
+): ChatSession {
+  const delta = ev.text_delta ?? '';
+  if (!delta) return session;
+
+  const incomingAgent = (ev.agent_name ?? '').trim().toLowerCase();
+  const specificHelper = mapSpecificHelperId(ev.agent_name);
+
+  const next = withStreamingAssistantMessage(session, (msg) => {
+    const isSummarizerTransition =
+      incomingAgent === 'summarizer' &&
+      Boolean(msg.streamingAgent) &&
+      msg.streamingAgent !== 'summarizer';
+    const nextContent = isSummarizerTransition ? delta : msg.content + delta;
+    const nextHelper =
+      msg.helper && msg.helper !== 'auto'
+        ? msg.helper
+        : specificHelper ?? msg.helper ?? 'auto';
+
+    return {
+      ...msg,
+      helper: nextHelper,
+      streamingAgent: incomingAgent || msg.streamingAgent,
+      statusNote: undefined,
+      content: nextContent,
+    };
+  });
+
+  const last = next.messages[next.messages.length - 1];
+  return {
+    ...next,
+    preview: last?.content || next.preview,
+    updatedAtLabel: 'Just now',
+    updatedAtIso: ev.timestamp || new Date().toISOString(),
+  };
+}
+
+function applyHITLRequest(
+  session: ChatSession,
+  ev: OutboundEventDto
+): ChatSession {
+  if (!ev.hitl) return session;
+  const approval = mapHITLPromptToApproval(
+    ev.hitl,
+    ev.session_id,
+    ev.agent_name
+  );
+  const next = withStreamingAssistantMessage(session, (msg) => {
+    const withApproval = appendUniqueApproval(msg, approval);
+    return {
+      ...withApproval,
+      statusNote: `Waiting for approval: ${ev.hitl!.tool_name}`,
+      planSteps: msg.planSteps?.map((step) =>
+        step.status === 'running' ? { ...step, status: 'waiting_approval' } : step
+      ),
+    };
+  });
+  return {
+    ...next,
+    status: 'needs_approval',
+    updatedAtLabel: 'Just now',
+  };
+}
+
+function applyTurnComplete(
+  session: ChatSession,
+  ev: OutboundEventDto
+): ChatSession {
+  const next = withStreamingAssistantMessage(session, (msg) => {
+    const hasPending = hasPendingApproval(msg);
+    return {
+      ...msg,
+      streamingAgent: undefined,
+      statusNote: undefined,
+      content: msg.content.trim() ? msg.content : ev.text_delta ?? msg.content,
+      planSteps: msg.planSteps?.map((step) =>
+        step.status === 'running' ||
+        (!hasPending && step.status === 'waiting_approval')
+          ? { ...step, status: 'done' }
+          : step
+      ),
+    };
+  });
+  const last = next.messages[next.messages.length - 1];
+  return {
+    ...next,
+    status: next.messages.some(hasPendingApproval) ? 'needs_approval' : 'completed',
+    preview: last?.content || next.preview,
+    updatedAtLabel: 'Just now',
+    updatedAtIso: ev.timestamp || new Date().toISOString(),
+  };
+}
+
+function applyTurnError(
+  session: ChatSession,
+  ev: OutboundEventDto
+): ChatSession {
+  const errMsg = ev.error || 'The turn encountered an unexpected error.';
+  const next = withStreamingAssistantMessage(session, (msg) => ({
+    ...msg,
+    streamingAgent: undefined,
+    statusNote: undefined,
+    content: msg.content.trim()
+      ? `${msg.content}\n\nError: ${errMsg}`
+      : `Error: ${errMsg}`,
+    planSteps: msg.planSteps?.map((step) =>
+      step.status === 'running' || step.status === 'waiting_approval'
+        ? { ...step, status: 'declined' }
+        : step
+    ),
+  }));
+  return {
+    ...next,
+    status: 'active',
+    updatedAtLabel: 'Just now',
+  };
+}
+
+function appendUniqueApproval(
+  msg: ChatMessage,
+  approval: ApprovalRequest
+): ChatMessage {
+  const existing = getMessageApprovals(msg);
+  const idx = existing.findIndex((item) => item.id === approval.id);
+  const nextApprovals =
+    idx >= 0
+      ? existing.map((item, i) => (i === idx ? approval : item))
+      : [...existing, approval];
+  return {
+    ...msg,
+    approval,
+    approvals: nextApprovals,
+  };
 }
 
 function withStreamingAssistantMessage(

@@ -119,11 +119,13 @@ import type {
   SpecialistHelper,
 } from '../types/agent';
 import { applyStreamEventToSessions } from './streamReducer';
-import type {
-  ChatSession,
-  ComposerAttachment,
-  PlanStepStatus,
-  SessionFilterTab,
+import {
+  getMessageApprovals,
+  hasPendingApproval,
+  type ChatSession,
+  type ComposerAttachment,
+  type PlanStepStatus,
+  type SessionFilterTab,
 } from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
 import type { EvalSuite, EvalTrendPoint, ModelEvalScore } from '../types/evals';
@@ -343,8 +345,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     let count = 0;
     for (const session of sessions) {
       for (const msg of session.messages) {
-        if (msg.approval?.status === 'pending') {
-          count += 1;
+        for (const approval of getMessageApprovals(msg)) {
+          if (approval.status === 'pending') {
+            count += 1;
+          }
         }
       }
     }
@@ -562,6 +566,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         if (eventName === 'HITL_REQUEST' || eventName === 'SYSTEM_LOG') {
           void apiListNotifications()
             .then((items) => setNotifications(items))
+            .catch(() => {});
+        }
+        if (eventName === 'AGENT_STATUS_CHANGED') {
+          void fetchHelpersCatalog()
+            .then((catalog) => {
+              setHelpers(
+                mergeCatalogWithFallbackHelpers(catalog.helpers, SPECIALIST_HELPERS)
+              );
+            })
             .catch(() => {});
         }
       },
@@ -818,10 +831,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       prev.map((session) => {
         if (session.id !== sessionId) return session;
         const updatedMessages = session.messages.map((msg) => {
-          if (msg.approval?.id !== approvalId) return msg;
+          const currentApprovals = getMessageApprovals(msg);
+          if (!currentApprovals.some((a) => a.id === approvalId)) return msg;
+          const nextApprovals = currentApprovals.map((a) =>
+            a.id === approvalId ? { ...a, status: decision } : a
+          );
+          const nextPrimary =
+            msg.approval?.id === approvalId
+              ? { ...msg.approval, status: decision }
+              : msg.approval;
           return {
             ...msg,
-            approval: { ...msg.approval, status: decision },
+            approval: nextPrimary,
+            approvals: nextApprovals,
+            statusNote: undefined,
             planSteps: msg.planSteps?.map((step) => {
               if (step.status !== 'waiting_approval') return step;
               const nextStatus: PlanStepStatus =
@@ -831,9 +854,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           };
         });
 
-        const stillPending = updatedMessages.some(
-          (m) => m.approval?.status === 'pending'
-        );
+        const stillPending = updatedMessages.some(hasPendingApproval);
 
         if (!USE_MOCKS) {
           return {
