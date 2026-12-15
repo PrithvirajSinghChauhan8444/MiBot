@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"assistant/src/bridge/supervisor"
 )
 
 const (
@@ -36,9 +39,19 @@ func DefaultWebConfig() WebConfig {
 		AuthRequired: false,
 		AuthTokenEnv: DefaultWebTokenEnv,
 		ServeStatic:  false,
-		StaticDir:    "../apps/web/dist",
+		StaticDir:    defaultStaticDir(),
 		EnableWS:     false,
 	}
+}
+
+func defaultStaticDir() string {
+	if backendRoot := supervisor.FindBackendRoot(); backendRoot != "" {
+		return filepath.Join(filepath.Dir(backendRoot), "apps", "web", "dist")
+	}
+	if _, err := os.Stat(filepath.Join("apps", "web", "dist")); err == nil {
+		return filepath.Join("apps", "web", "dist")
+	}
+	return "../apps/web/dist"
 }
 
 // NormalizeWebConfig fills unset web configuration fields with safe defaults and WEB_HOST/WEB_PORT env overrides.
@@ -69,7 +82,7 @@ func NormalizeWebConfig(cfg WebConfig) WebConfig {
 		}
 	}
 	if strings.TrimSpace(cfg.StaticDir) == "" {
-		cfg.StaticDir = "../apps/web/dist"
+		cfg.StaticDir = defaultStaticDir()
 	}
 	return cfg
 }

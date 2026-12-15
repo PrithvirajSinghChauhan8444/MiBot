@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"assistant/src/adapters/web"
+	"assistant/src/bridge/supervisor"
 	"github.com/google/uuid"
 )
 
@@ -45,6 +46,9 @@ func newWebEvalsService(stack *Stack) *webEvalsService {
 }
 
 func resolveBackendWorkDir() string {
+	if root := supervisor.FindBackendRoot(); root != "" {
+		return root
+	}
 	if _, err := os.Stat("go.mod"); err == nil {
 		return "."
 	}
@@ -155,7 +159,7 @@ func defaultEvalSpecs() []registeredEvalSpec {
 			},
 		},
 		{
-			Command: []string{"../.venv/bin/pytest", "tests/test_memory_grounding.py", "tests/test_worker_scope_rule.py", "-q"},
+			Command: []string{supervisor.FindPythonBinary(resolveBackendWorkDir()), "-m", "pytest", "tests/test_memory_grounding.py", "tests/test_worker_scope_rule.py", "-q"},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-memory-grounding",
 				Name:         "Memory Grounding & Worker Scope",

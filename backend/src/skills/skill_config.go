@@ -61,7 +61,11 @@ func resolveSearchPath(rawPath, workspaceDir string) string {
 		return ""
 	}
 	p = strings.ReplaceAll(p, "{workspace_dir}", workspaceDir)
+	p = os.ExpandEnv(p)
 	p = expandTilde(p)
+	if !filepath.IsAbs(p) && strings.TrimSpace(workspaceDir) != "" {
+		p = filepath.Join(workspaceDir, p)
+	}
 	if abs, err := filepath.Abs(p); err == nil {
 		return abs
 	}

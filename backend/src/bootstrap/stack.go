@@ -209,9 +209,13 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 
 	// 3. Initialize Layer 2 Safety Gatekeeper
 	agentsConfigPath := filepath.Join(cfg.ConfigDir, "agents.json")
-	_ = manifest.SyncControlRegistry(agentsConfigPath, "src/agents")
+	agentsDir := "src/agents"
+	if backendRoot := supervisor.FindBackendRoot(); backendRoot != "" {
+		agentsDir = filepath.Join(backendRoot, "src", "agents")
+	}
+	_ = manifest.SyncControlRegistry(agentsConfigPath, agentsDir)
 	gk := safety.NewGatekeeper()
-	_ = gk.LoadPoliciesFromManifests(agentsConfigPath, "src/agents")
+	_ = gk.LoadPoliciesFromManifests(agentsConfigPath, agentsDir)
 	safetyConfigPath := filepath.Join(cfg.ConfigDir, "safety_policies.json")
 	if _, err := os.Stat(safetyConfigPath); err == nil {
 		_ = gk.LoadPoliciesFromFile(safetyConfigPath)
