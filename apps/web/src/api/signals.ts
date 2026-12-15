@@ -16,9 +16,15 @@ export interface SignalTasksResponse {
   tasks: BackendSignalTask[];
 }
 
-export async function listSignalTasks(): Promise<BackendSignalTask[]> {
-  const res = await apiRequest<SignalTasksResponse>('/api/signals/tasks');
-  return res.tasks ?? [];
+export const MANUAL_TASK_SIGNAL = 'assistant.manual_task';
+
+export async function listSignalTasks(
+  signal: string = MANUAL_TASK_SIGNAL
+): Promise<BackendSignalTask[]> {
+  const query = signal ? `?signal=${encodeURIComponent(signal)}` : '';
+  const res = await apiRequest<SignalTasksResponse>(`/api/signals/tasks${query}`);
+  const tasks = res.tasks ?? [];
+  return signal ? tasks.filter((t) => t.signal === signal) : tasks;
 }
 
 export async function createSignalTask(input: {
@@ -50,11 +56,15 @@ export async function updateSignalTask(
 }
 
 export function mapSignalTaskToTodo(task: BackendSignalTask): TodoTask {
+  const listName =
+    task.signal === MANUAL_TASK_SIGNAL
+      ? 'Personal'
+      : task.signal.replace(/^assistant\./, '') || 'Personal';
   return {
     id: task.id,
     title: task.name,
     dueLabel: task.description || 'Today',
-    listName: task.signal.replace(/^assistant\./, '') || 'Personal',
+    listName,
     completed: !task.enabled,
   };
 }
