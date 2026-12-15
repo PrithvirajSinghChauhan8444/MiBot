@@ -64,9 +64,23 @@ func (s *webConfigService) ToggleMCPServer(_ context.Context, id string, enabled
 	if err := writeJSONAtomic(mcpPath, root); err != nil {
 		return nil, err
 	}
+	s.reloadMCPToolsLocked(context.Background())
 
 	status := toMCPServerStatus(cleanID, entry, true)
 	return &status, nil
+}
+
+func (s *webConfigService) reloadMCPToolsLocked(ctx context.Context) {
+	if s.toolRegistry == nil {
+		return
+	}
+	if s.mcpHub != nil {
+		s.mcpHub.Close()
+		s.mcpHub = nil
+	}
+	if hub, err := s.mcpReload(ctx, s.toolRegistry, s.configDir); err == nil {
+		s.mcpHub = hub
+	}
 }
 
 func (s *webConfigService) readRedactedGoogleAccounts() []web.RedactedAccount {
@@ -147,7 +161,7 @@ func (s *webConfigService) readRedactedMailWatcherAccounts() []web.RedactedAccou
 		}
 		out = append(out, web.RedactedAccount{
 			ID:         "acc-watcher-" + acct.Alias,
-			Provider:   "Google Calendar",
+			Provider:   "Gmail",
 			Label:      fmt.Sprintf("Mail Watcher (%s)", acct.Alias),
 			Identifier: acct.Email,
 			Status:     status,
