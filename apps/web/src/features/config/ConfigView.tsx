@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
@@ -27,6 +27,36 @@ export const ConfigView: React.FC = () => {
     activePersona,
     setActivePersona,
   } = useWorkspace();
+
+  const [userNameInput, setUserNameInput] = useState(config.userName);
+  const [userHandleInput, setUserHandleInput] = useState(config.userHandle);
+  const debounceTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setUserNameInput(config.userName);
+  }, [config.userName]);
+
+  useEffect(() => {
+    setUserHandleInput(config.userHandle);
+  }, [config.userHandle]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleProfilePatch = (patch: { userName?: string; userHandle?: string }) => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      updateConfig(patch);
+    }, 350);
+  };
 
   return (
     <section className="me2-scroll flex-1 overflow-y-auto bg-[#F8F9FB] px-5 py-6 sm:px-8">
@@ -82,8 +112,17 @@ export const ConfigView: React.FC = () => {
                     <input
                       id="cfg-user-name"
                       type="text"
-                      value={config.userName}
-                      onChange={(e) => updateConfig({ userName: e.target.value })}
+                      value={userNameInput}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setUserNameInput(next);
+                        scheduleProfilePatch({ userName: next });
+                      }}
+                      onBlur={() => {
+                        if (userNameInput !== config.userName) {
+                          updateConfig({ userName: userNameInput });
+                        }
+                      }}
                       className="mt-1.5 h-9 w-full rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] px-3 text-sm text-[#12151C] focus:border-[#B9C1D0] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -97,8 +136,17 @@ export const ConfigView: React.FC = () => {
                     <input
                       id="cfg-user-handle"
                       type="text"
-                      value={config.userHandle}
-                      onChange={(e) => updateConfig({ userHandle: e.target.value })}
+                      value={userHandleInput}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setUserHandleInput(next);
+                        scheduleProfilePatch({ userHandle: next });
+                      }}
+                      onBlur={() => {
+                        if (userHandleInput !== config.userHandle) {
+                          updateConfig({ userHandle: userHandleInput });
+                        }
+                      }}
                       className="mt-1.5 h-9 w-full rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] px-3 text-sm text-[#12151C] focus:border-[#B9C1D0] focus:bg-white focus:outline-none"
                     />
                   </div>

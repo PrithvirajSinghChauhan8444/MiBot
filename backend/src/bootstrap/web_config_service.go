@@ -11,7 +11,11 @@ import (
 
 	"assistant/src/adapters/web"
 	"assistant/src/gateway"
+	"assistant/src/gateway/watchers/gmail"
+	"assistant/src/mcp"
 	"assistant/src/orchestrator/safety"
+	"assistant/src/tools"
+	"assistant/src/tools/dispatcher"
 )
 
 type webConfigService struct {
@@ -20,6 +24,10 @@ type webConfigService struct {
 	workspaceDir string
 	gw           *gateway.Gateway
 	gatekeeper   *safety.Gatekeeper
+	mailWatcher  *gmail.WatcherManager
+	toolRegistry *tools.ToolRegistry
+	mcpHub       *mcp.Hub
+	mcpReload    func(ctx context.Context, registry *tools.ToolRegistry, configDir string) (*mcp.Hub, error)
 }
 
 func newWebConfigService(stack *Stack) *webConfigService {
@@ -31,6 +39,10 @@ func newWebConfigService(stack *Stack) *webConfigService {
 		workspaceDir: stack.Config.WorkspaceDir,
 		gw:           stack.Gateway,
 		gatekeeper:   stack.Gatekeeper,
+		mailWatcher:  stack.MailWatcher,
+		toolRegistry: stack.ToolRegistry,
+		mcpHub:       stack.MCPHub,
+		mcpReload:    dispatcher.RegisterMCPTools,
 	}
 }
 
@@ -65,6 +77,20 @@ func (s *webConfigService) UpdateConfig(ctx context.Context, patch web.WebSystem
 				continue
 			}
 			_ = s.gw.UpdateAgentModel(agentID, clean)
+		}
+		if patch.ActiveModel != nil || patch.DefaultModel != nil || patch.UseLocalOllama != nil {
+			if modelsMap, ok := raw["models"].(map[string]interface{}); ok {
+				if activeModel, _ := modelsMap["active_model"].(string); strings.TrimSpace(activeModel) != "" {
+					_ = s.gw.UpdateAgentModel("manager", strings.TrimSpace(activeModel))
+				}
+			}
+		}
+	}
+	if patch.EnableMailWatcher != nil && s.mailWatcher != nil {
+		if *patch.EnableMailWatcher {
+			_ = s.mailWatcher.Start(context.Background())
+		} else {
+			_ = s.mailWatcher.Stop()
 		}
 	}
 
@@ -312,8 +338,21 @@ func applySystemPatch(raw map[string]interface{}, patch web.WebSystemConfigPatch
 	}
 	if patch.UseLocalOllama != nil && *patch.UseLocalOllama {
 		modelsMap["provider"] = "ollama"
-	} else if patch.UseLocalOllama != nil && !*patch.UseLocalOllama && modelsMap["provider"] == "ollama" {
-		modelsMap["provider"] = "google"
+	} else if patch.UseLocalOllama != nil && !*patch.UseLocalOllama {
+		if prov, _ := modelsMap["provider"].(string); strings.EqualFold(prov, "ollama") {
+			modelsMap["provider"] = "google"
+		}
+		const fallbackGoogleModel = "google:gemini-2.5-flash"
+		if defModel, _ := modelsMap["default_model"].(string); strings.HasPrefix(strings.ToLower(strings.TrimSpace(defModel)), "ollama:") {
+			modelsMap["default_model"] = fallbackGoogleModel
+		}
+		if actModel, _ := modelsMap["active_model"].(string); strings.HasPrefix(strings.ToLower(strings.TrimSpace(actModel)), "ollama:") {
+			nextActive := fallbackGoogleModel
+			if defModel, _ := modelsMap["default_model"].(string); strings.TrimSpace(defModel) != "" && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(defModel)), "ollama:") {
+				nextActive = strings.TrimSpace(defModel)
+			}
+			modelsMap["active_model"] = nextActive
+		}
 	}
 	if patch.ThinkingBudget != nil && *patch.ThinkingBudget > 0 {
 		thinkingMap, _ := modelsMap["thinking"].(map[string]interface{})
