@@ -48,10 +48,10 @@ export const SafetyPoliciesPanel: React.FC = () => {
       <Card className="bg-white">
         <div className="flex items-center gap-2">
           <img
-            src="/icons/shield-approval.png"
+            src="/mascots/pip-safety.svg"
             alt=""
             aria-hidden="true"
-            className="h-5 w-5 object-contain"
+            className="me2-pip-svg-breathe h-6 w-6 object-contain"
           />
           <h3 className="text-sm font-semibold text-[#12151C]">
             Zero-Trust Approval Mode

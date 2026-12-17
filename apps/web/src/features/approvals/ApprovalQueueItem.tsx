@@ -31,10 +31,10 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEF3DC]">
             <img
-              src="/icons/shield-approval.png"
+              src="/mascots/pip-safety.svg"
               alt=""
               aria-hidden="true"
-              className="h-6 w-6 object-contain"
+              className="me2-pip-svg-breathe h-6 w-6 object-contain"
             />
           </span>
           <div>

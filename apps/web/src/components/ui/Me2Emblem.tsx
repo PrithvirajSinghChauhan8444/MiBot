@@ -22,7 +22,7 @@ export const Me2Emblem: React.FC<Me2EmblemProps> = ({
 
   return (
     <img
-      src="/icons/me2-hero-emblem.png"
+      src="/mascots/pip-planner.png"
       alt=""
       aria-hidden="true"
       className={`object-contain ${className || 'h-20 w-20'}`}
