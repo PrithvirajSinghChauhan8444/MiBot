@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/classroom"
 	"assistant/src/tools"
 )
 
 // ClassroomDownloadMaterialsArgs is defined by the Google connector.
-type ClassroomDownloadMaterialsArgs = googleconnector.ClassroomDownloadMaterialsArgs
+type ClassroomDownloadMaterialsArgs = classroom.ClassroomDownloadMaterialsArgs
 
 type ClassroomDownloadMaterialsTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomDownloadMaterialsTool(client *googleconnector.GoogleClient) *ClassroomDownloadMaterialsTool {
+func NewClassroomDownloadMaterialsTool(client *classroom.Service) *ClassroomDownloadMaterialsTool {
 	return &ClassroomDownloadMaterialsTool{client: client}
 }
 
@@ -47,7 +47,7 @@ func (t *ClassroomDownloadMaterialsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomDownloadMaterialsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomDownloadMaterialsArgs
+	var args classroom.ClassroomDownloadMaterialsArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for classroom_download_materials: %v", err)), nil
 	}
@@ -63,13 +63,13 @@ func (t *ClassroomDownloadMaterialsTool) Execute(ctx context.Context, argsJSON s
 }
 
 // ClassroomSubmitAssignmentArgs is defined by the Google connector.
-type ClassroomSubmitAssignmentArgs = googleconnector.ClassroomSubmitAssignmentArgs
+type ClassroomSubmitAssignmentArgs = classroom.ClassroomSubmitAssignmentArgs
 
 type ClassroomSubmitAssignmentTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomSubmitAssignmentTool(client *googleconnector.GoogleClient) *ClassroomSubmitAssignmentTool {
+func NewClassroomSubmitAssignmentTool(client *classroom.Service) *ClassroomSubmitAssignmentTool {
 	return &ClassroomSubmitAssignmentTool{client: client}
 }
 
@@ -98,7 +98,7 @@ func (t *ClassroomSubmitAssignmentTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomSubmitAssignmentTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomSubmitAssignmentArgs
+	var args classroom.ClassroomSubmitAssignmentArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for classroom_submit_assignment: %v", err)), nil
 	}

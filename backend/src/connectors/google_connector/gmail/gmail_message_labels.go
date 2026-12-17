@@ -1,6 +1,8 @@
-package googleconnector
+package gmail
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -21,8 +23,8 @@ type GmailMessageLabelsArgs struct {
 }
 
 // ModifyGmailMessageLabels adds/removes labels on messages or a thread.
-func (gc *GoogleClient) ModifyGmailMessageLabels(ctx context.Context, args GmailMessageLabelsArgs) (any, error) {
-	msgIDs := collectMessageIDs(args.MessageID, args.MessageIDs)
+func (s *Service) ModifyGmailMessageLabels(ctx context.Context, args GmailMessageLabelsArgs) (any, error) {
+	msgIDs := shared.CollectUniqueIDs(args.MessageID, args.MessageIDs)
 	threadID := strings.TrimSpace(args.ThreadID)
 
 	if threadID != "" && len(msgIDs) > 0 {
@@ -35,7 +37,7 @@ func (gc *GoogleClient) ModifyGmailMessageLabels(ctx context.Context, args Gmail
 		return nil, fmt.Errorf("at least one of 'add_labels' or 'remove_labels' must be non-empty")
 	}
 
-	labels, err := fetchAllGmailLabels(ctx, gc, args.Account)
+	labels, err := fetchAllGmailLabels(ctx, s.client, args.Account)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve Gmail labels: %v", err)
 	}
@@ -50,21 +52,21 @@ func (gc *GoogleClient) ModifyGmailMessageLabels(ctx context.Context, args Gmail
 	}
 
 	if threadID != "" {
-		return gc.modifyThreadLabels(ctx, args.Account, threadID, addIDs, removeIDs)
+		return s.modifyThreadLabels(ctx, args.Account, threadID, addIDs, removeIDs)
 	}
 	if len(msgIDs) == 1 {
-		return gc.modifySingleMessageLabels(ctx, args.Account, msgIDs[0], addIDs, removeIDs)
+		return s.modifySingleMessageLabels(ctx, args.Account, msgIDs[0], addIDs, removeIDs)
 	}
-	return gc.batchModifyMessageLabels(ctx, args.Account, msgIDs, addIDs, removeIDs)
+	return s.batchModifyMessageLabels(ctx, args.Account, msgIDs, addIDs, removeIDs)
 }
 
-func (gc *GoogleClient) modifySingleMessageLabels(
+func (s *Service) modifySingleMessageLabels(
 	ctx context.Context, account, messageID string, addIDs, removeIDs []string,
 ) (any, error) {
-	endpoint := fmt.Sprintf("%s/users/me/messages/%s/modify", gc.gmailBaseURL(), url.PathEscape(messageID))
+	endpoint := fmt.Sprintf("%s/users/me/messages/%s/modify", s.client.GmailBaseURL(), url.PathEscape(messageID))
 	payload := buildModifyLabelsPayload(addIDs, removeIDs)
 
-	resp, err := postJSONAuthorized(ctx, gc, account, endpoint, payload)
+	resp, err := postJSONAuthorized(ctx, s.client, account, endpoint, payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to modify message labels: %v", err)
 	}
@@ -75,20 +77,20 @@ func (gc *GoogleClient) modifySingleMessageLabels(
 		ThreadID string   `json:"threadId"`
 		LabelIDs []string `json:"labelIds"`
 	}
-	if err := decodeJSONResponse(resp, "Gmail", &result); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &result); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func (gc *GoogleClient) batchModifyMessageLabels(
+func (s *Service) batchModifyMessageLabels(
 	ctx context.Context, account string, messageIDs, addIDs, removeIDs []string,
 ) (any, error) {
-	endpoint := fmt.Sprintf("%s/users/me/messages/batchModify", gc.gmailBaseURL())
+	endpoint := fmt.Sprintf("%s/users/me/messages/batchModify", s.client.GmailBaseURL())
 	payload := buildModifyLabelsPayload(addIDs, removeIDs)
 	payload["ids"] = messageIDs
 
-	resp, err := postJSONAuthorized(ctx, gc, account, endpoint, payload)
+	resp, err := postJSONAuthorized(ctx, s.client, account, endpoint, payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to batch-modify message labels: %v", err)
 	}
@@ -96,7 +98,7 @@ func (gc *GoogleClient) batchModifyMessageLabels(
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var unused any
-		if decErr := decodeJSONResponse(resp, "Gmail", &unused); decErr != nil {
+		if decErr := shared.DecodeJSONResponse(resp, "Gmail", &unused); decErr != nil {
 			return nil, decErr
 		}
 	}
@@ -108,13 +110,13 @@ func (gc *GoogleClient) batchModifyMessageLabels(
 	}, nil
 }
 
-func (gc *GoogleClient) modifyThreadLabels(
+func (s *Service) modifyThreadLabels(
 	ctx context.Context, account, threadID string, addIDs, removeIDs []string,
 ) (any, error) {
-	endpoint := fmt.Sprintf("%s/users/me/threads/%s/modify", gc.gmailBaseURL(), url.PathEscape(threadID))
+	endpoint := fmt.Sprintf("%s/users/me/threads/%s/modify", s.client.GmailBaseURL(), url.PathEscape(threadID))
 	payload := buildModifyLabelsPayload(addIDs, removeIDs)
 
-	resp, err := postJSONAuthorized(ctx, gc, account, endpoint, payload)
+	resp, err := postJSONAuthorized(ctx, s.client, account, endpoint, payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to modify thread labels: %v", err)
 	}
@@ -127,7 +129,7 @@ func (gc *GoogleClient) modifyThreadLabels(
 			LabelIDs []string `json:"labelIds"`
 		} `json:"messages"`
 	}
-	if err := decodeJSONResponse(resp, "Gmail", &result); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &result); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -138,7 +140,7 @@ func (gc *GoogleClient) modifyThreadLabels(
 	}, nil
 }
 
-func postJSONAuthorized(ctx context.Context, client *GoogleClient, account, endpoint string, payload map[string]any) (*http.Response, error) {
+func postJSONAuthorized(ctx context.Context, client *googleconnector.GoogleClient, account, endpoint string, payload map[string]any) (*http.Response, error) {
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
@@ -157,25 +159,8 @@ func buildModifyLabelsPayload(addIDs, removeIDs []string) map[string]any {
 	return payload
 }
 
-func collectMessageIDs(single string, many []string) []string {
-	seen := make(map[string]bool)
-	var ids []string
-	add := func(raw string) {
-		trimmed := strings.TrimSpace(raw)
-		if trimmed != "" && !seen[trimmed] {
-			seen[trimmed] = true
-			ids = append(ids, trimmed)
-		}
-	}
-	add(single)
-	for _, id := range many {
-		add(id)
-	}
-	return ids
-}
-
-func fetchAllGmailLabels(ctx context.Context, client *GoogleClient, account string) ([]GmailLabelItem, error) {
-	endpoint := fmt.Sprintf("%s/users/me/labels", client.gmailBaseURL())
+func fetchAllGmailLabels(ctx context.Context, client *googleconnector.GoogleClient, account string) ([]GmailLabelItem, error) {
+	endpoint := fmt.Sprintf("%s/users/me/labels", client.GmailBaseURL())
 	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list Gmail labels: %w", err)
@@ -185,14 +170,14 @@ func fetchAllGmailLabels(ctx context.Context, client *GoogleClient, account stri
 	var listResp struct {
 		Labels []GmailLabelItem `json:"labels"`
 	}
-	if err := decodeJSONResponse(resp, "Gmail", &listResp); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &listResp); err != nil {
 		return nil, err
 	}
 	return listResp.Labels, nil
 }
 
-func fetchGmailLabelDetail(ctx context.Context, client *GoogleClient, account, labelID string) (*GmailLabelItem, error) {
-	endpoint := fmt.Sprintf("%s/users/me/labels/%s", client.gmailBaseURL(), url.PathEscape(labelID))
+func fetchGmailLabelDetail(ctx context.Context, client *googleconnector.GoogleClient, account, labelID string) (*GmailLabelItem, error) {
+	endpoint := fmt.Sprintf("%s/users/me/labels/%s", client.GmailBaseURL(), url.PathEscape(labelID))
 	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch Gmail label %q: %w", labelID, err)
@@ -200,13 +185,13 @@ func fetchGmailLabelDetail(ctx context.Context, client *GoogleClient, account, l
 	defer resp.Body.Close()
 
 	var item GmailLabelItem
-	if err := decodeJSONResponse(resp, "Gmail", &item); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &item); err != nil {
 		return nil, err
 	}
 	return &item, nil
 }
 
-func resolveGmailLabelID(ctx context.Context, client *GoogleClient, account, labelID, labelName string) (string, error) {
+func resolveGmailLabelID(ctx context.Context, client *googleconnector.GoogleClient, account, labelID, labelName string) (string, error) {
 	if id := strings.TrimSpace(labelID); id != "" {
 		return id, nil
 	}

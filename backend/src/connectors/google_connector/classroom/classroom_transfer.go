@@ -1,6 +1,9 @@
-package googleconnector
+package classroom
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/drive"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -113,13 +116,13 @@ type ClassroomSubmitAssignmentArgs struct {
 }
 
 // DownloadClassroomMaterials downloads materials attached to a Classroom item.
-func (gc *GoogleClient) DownloadClassroomMaterials(ctx context.Context, args ClassroomDownloadMaterialsArgs) (any, error) {
+func (s *Service) DownloadClassroomMaterials(ctx context.Context, args ClassroomDownloadMaterialsArgs) (any, error) {
 	itemKey, err := normalizeMaterialTarget(&args)
 	if err != nil {
 		return nil, err
 	}
 
-	title, materials, err := fetchClassroomMaterials(ctx, gc, args)
+	title, materials, err := fetchClassroomMaterials(ctx, s.client, args)
 	if err != nil {
 		return nil, err
 	}
@@ -132,12 +135,12 @@ func (gc *GoogleClient) DownloadClassroomMaterials(ctx context.Context, args Cla
 		}, nil
 	}
 
-	destDir, err := resolveClassroomDestDir(gc, args.DestinationDir, itemKey)
+	destDir, err := resolveClassroomDestDir(s.client, args.DestinationDir, itemKey)
 	if err != nil {
 		return nil, err
 	}
 
-	downloaded, linkNotes, warnings := downloadMaterialItems(ctx, gc, args, itemKey, destDir, materials)
+	downloaded, linkNotes, warnings := downloadMaterialItems(ctx, s.client, s.drive, args, itemKey, destDir, materials)
 	linksFile := ""
 	if len(linkNotes) > 0 {
 		linksFile = writeMaterialLinksIndex(destDir, title, linkNotes)
@@ -145,7 +148,7 @@ func (gc *GoogleClient) DownloadClassroomMaterials(ctx context.Context, args Cla
 
 	vaultIndexPath := ""
 	for i := range downloaded {
-		if idxPath, idxErr := recordDownloadedFileInVault(gc, DownloadIndexRecord{
+		if idxPath, idxErr := shared.RecordDownloadedFileInVault(s.client.VaultDir(), shared.DownloadIndexRecord{
 			Section:   "Google Classroom",
 			Filename:  filepath.Base(downloaded[i].SavedPath),
 			SavedPath: downloaded[i].SavedPath,
@@ -170,7 +173,7 @@ func (gc *GoogleClient) DownloadClassroomMaterials(ctx context.Context, args Cla
 }
 
 // SubmitClassroomAssignment attaches files/links to a submission and optionally turns it in.
-func (gc *GoogleClient) SubmitClassroomAssignment(ctx context.Context, args ClassroomSubmitAssignmentArgs) (any, error) {
+func (s *Service) SubmitClassroomAssignment(ctx context.Context, args ClassroomSubmitAssignmentArgs) (any, error) {
 	courseID := strings.TrimSpace(args.CourseID)
 	cwID := strings.TrimSpace(args.CourseworkID)
 	if courseID == "" || cwID == "" {
@@ -182,7 +185,7 @@ func (gc *GoogleClient) SubmitClassroomAssignment(ctx context.Context, args Clas
 		return nil, err
 	}
 
-	submissionID, state, err := fetchStudentSubmissionID(ctx, gc, args.Account, courseID, cwID)
+	submissionID, state, err := fetchStudentSubmissionID(ctx, s.client, args.Account, courseID, cwID)
 	if err != nil {
 		return nil, err
 	}
@@ -190,21 +193,21 @@ func (gc *GoogleClient) SubmitClassroomAssignment(ctx context.Context, args Clas
 		return nil, fmt.Errorf("submission %q is already TURNED_IN; unsubmit/reclaim it in Google Classroom before modifying attachments", submissionID)
 	}
 
-	attachments, uploadedFiles, err := prepareSubmissionAttachments(ctx, gc, args)
+	attachments, uploadedFiles, err := prepareSubmissionAttachments(ctx, s.client, s.drive, args)
 	if err != nil {
 		return nil, err
 	}
 
 	subRef := classroomSubmissionRef{CourseID: courseID, CourseworkID: cwID, SubmissionID: submissionID}
 	if len(attachments) > 0 {
-		if err := modifySubmissionAttachments(ctx, gc, args.Account, subRef, attachments); err != nil {
+		if err := modifySubmissionAttachments(ctx, s.client, args.Account, subRef, attachments); err != nil {
 			return nil, err
 		}
 	}
 
 	finalState, status := state, "attachments_added"
 	if turnIn {
-		if err := turnInSubmission(ctx, gc, args.Account, subRef); err != nil {
+		if err := turnInSubmission(ctx, s.client, args.Account, subRef); err != nil {
 			return nil, err
 		}
 		finalState, status = "TURNED_IN", "turned_in"
@@ -232,7 +235,7 @@ func normalizeMaterialTarget(args *ClassroomDownloadMaterialsArgs) (string, erro
 		return "", fmt.Errorf("'course_id' is required")
 	}
 
-	selected := filterNonEmptyStrings([]string{args.ItemID, args.CourseworkID, args.MaterialID, args.AnnouncementID})
+	selected := shared.FilterNonEmptyStrings([]string{args.ItemID, args.CourseworkID, args.MaterialID, args.AnnouncementID})
 	if len(selected) == 0 {
 		return "", fmt.Errorf("'course_id' and an item identifier ('item_id', 'coursework_id', 'announcement_id', or 'material_id') are required")
 	}
@@ -242,8 +245,8 @@ func normalizeMaterialTarget(args *ClassroomDownloadMaterialsArgs) (string, erro
 	return selected[0], nil
 }
 
-func fetchClassroomMaterials(ctx context.Context, client *GoogleClient, args ClassroomDownloadMaterialsArgs) (string, []classroomMaterial, error) {
-	endpoints := buildMaterialLookupEndpoints(client.classroomBaseURL(), args)
+func fetchClassroomMaterials(ctx context.Context, client *googleconnector.GoogleClient, args ClassroomDownloadMaterialsArgs) (string, []classroomMaterial, error) {
+	endpoints := buildMaterialLookupEndpoints(client.ClassroomBaseURL(), args)
 	return fetchClassroomItemWithFallback(ctx, client, args.Account, args.CourseID, endpoints)
 }
 
@@ -276,12 +279,12 @@ func buildMaterialLookupEndpoints(baseURL string, args ClassroomDownloadMaterial
 	return endpoints
 }
 
-func resolveClassroomDestDir(client *GoogleClient, rawDir, itemKey string) (string, error) {
+func resolveClassroomDestDir(client *googleconnector.GoogleClient, rawDir, itemKey string) (string, error) {
 	target := strings.TrimSpace(rawDir)
 	if target == "" {
-		return resolveSystemDownloadsDir(client.downloadsBase, "Classroom", sanitizeDownloadFilename(itemKey, "materials"))
+		return shared.ResolveSystemDownloadsDir(client.DownloadsBase(), "Classroom", shared.SanitizeDownloadFilename(itemKey, "materials"))
 	}
-	expanded, err := expandLocalPath(target)
+	expanded, err := shared.ExpandLocalPath(target)
 	if err != nil {
 		return "", err
 	}
@@ -308,12 +311,13 @@ func matchesMaterialFilter(summary ClassroomMaterialSummary, wantName, wantID st
 
 func downloadMaterialItems(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
+	driveSvc *drive.Service,
 	args ClassroomDownloadMaterialsArgs,
 	itemKey, destDir string,
 	materials []classroomMaterial,
-) ([]DriveDownloadResult, []ClassroomMaterialSummary, []string) {
-	var downloaded []DriveDownloadResult
+) ([]drive.DriveDownloadResult, []ClassroomMaterialSummary, []string) {
+	var downloaded []drive.DriveDownloadResult
 	var links []ClassroomMaterialSummary
 	var warnings []string
 
@@ -323,7 +327,7 @@ func downloadMaterialItems(
 			continue
 		}
 		if summary.Type == "drive_file" {
-			res, err := client.DownloadDriveFile(ctx, DriveDownloadArgs{
+			res, err := driveSvc.DownloadDriveFile(ctx, drive.DriveDownloadArgs{
 				Account:              args.Account,
 				FileID:               summary.ID,
 				LocalDestinationPath: destDir + string(filepath.Separator),
@@ -355,7 +359,7 @@ func writeMaterialLinksIndex(destDir, title string, links []ClassroomMaterialSum
 		buf.WriteString(fmt.Sprintf("- [%s] %s: %s\n", l.Type, name, l.URL))
 	}
 	target := filepath.Join(destDir, "materials_links.md")
-	if _, err := atomicWriteFromReader(target, strings.NewReader(buf.String())); err != nil {
+	if _, err := shared.AtomicWriteFromReader(target, strings.NewReader(buf.String())); err != nil {
 		return ""
 	}
 	return target
@@ -363,15 +367,15 @@ func writeMaterialLinksIndex(destDir, title string, links []ClassroomMaterialSum
 
 // ClassroomSubmitAssignmentTool uploads local files to Drive, attaches them to a student submission, and optionally turns it in.
 func validateSubmissionInputs(args ClassroomSubmitAssignmentArgs, turnIn bool) error {
-	filePaths := filterNonEmptyStrings(args.AttachmentFilePaths)
-	driveIDs := filterNonEmptyStrings(args.DriveFileIDs)
-	links := filterNonEmptyStrings(args.Links)
+	filePaths := shared.FilterNonEmptyStrings(args.AttachmentFilePaths)
+	driveIDs := shared.FilterNonEmptyStrings(args.DriveFileIDs)
+	links := shared.FilterNonEmptyStrings(args.Links)
 
 	if len(filePaths) == 0 && len(driveIDs) == 0 && len(links) == 0 && !turnIn {
 		return fmt.Errorf("provide at least one attachment, Drive file ID, or link, or set turn_in=true")
 	}
 	for _, rawPath := range filePaths {
-		if _, _, err := validateLocalUploadFile(rawPath); err != nil {
+		if _, _, err := drive.ValidateLocalUploadFile(rawPath); err != nil {
 			return err
 		}
 	}
@@ -391,9 +395,9 @@ func validateSubmissionLinkURL(rawURL string) error {
 	return nil
 }
 
-func fetchStudentSubmissionID(ctx context.Context, client *GoogleClient, account, courseID, courseworkID string) (string, string, error) {
+func fetchStudentSubmissionID(ctx context.Context, client *googleconnector.GoogleClient, account, courseID, courseworkID string) (string, string, error) {
 	endpoint := fmt.Sprintf("%s/courses/%s/courseWork/%s/studentSubmissions?userId=me",
-		client.classroomBaseURL(), url.PathEscape(courseID), url.PathEscape(courseworkID))
+		client.ClassroomBaseURL(), url.PathEscape(courseID), url.PathEscape(courseworkID))
 
 	var data struct {
 		StudentSubmissions []struct {
@@ -412,14 +416,15 @@ func fetchStudentSubmissionID(ctx context.Context, client *GoogleClient, account
 
 func prepareSubmissionAttachments(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
+	driveSvc *drive.Service,
 	args ClassroomSubmitAssignmentArgs,
-) ([]map[string]any, []*DriveFileItem, error) {
+) ([]map[string]any, []*drive.DriveFileItem, error) {
 	var attachments []map[string]any
-	var uploaded []*DriveFileItem
+	var uploaded []*drive.DriveFileItem
 
-	for _, rawPath := range filterNonEmptyStrings(args.AttachmentFilePaths) {
-		item, err := client.UploadDriveFile(ctx, DriveUploadArgs{
+	for _, rawPath := range shared.FilterNonEmptyStrings(args.AttachmentFilePaths) {
+		item, err := driveSvc.UploadDriveFile(ctx, drive.DriveUploadArgs{
 			Account:       args.Account,
 			LocalFilePath: rawPath,
 		})
@@ -432,13 +437,13 @@ func prepareSubmissionAttachments(
 		})
 	}
 
-	for _, cleanID := range filterNonEmptyStrings(args.DriveFileIDs) {
+	for _, cleanID := range shared.FilterNonEmptyStrings(args.DriveFileIDs) {
 		attachments = append(attachments, map[string]any{
 			"driveFile": map[string]string{"id": strings.TrimSpace(cleanID)},
 		})
 	}
 
-	for _, cleanURL := range filterNonEmptyStrings(args.Links) {
+	for _, cleanURL := range shared.FilterNonEmptyStrings(args.Links) {
 		attachments = append(attachments, map[string]any{
 			"link": map[string]string{"url": strings.TrimSpace(cleanURL)},
 		})
@@ -449,13 +454,13 @@ func prepareSubmissionAttachments(
 
 func modifySubmissionAttachments(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account string,
 	sub classroomSubmissionRef,
 	attachments []map[string]any,
 ) error {
 	endpoint := fmt.Sprintf("%s/courses/%s/courseWork/%s/studentSubmissions/%s:modifyAttachments",
-		client.classroomBaseURL(),
+		client.ClassroomBaseURL(),
 		url.PathEscape(sub.CourseID),
 		url.PathEscape(sub.CourseworkID),
 		url.PathEscape(sub.SubmissionID),
@@ -467,12 +472,12 @@ func modifySubmissionAttachments(
 	}
 	defer resp.Body.Close()
 
-	return decodeJSONResponse(resp, "Google Classroom modifyAttachments", nil)
+	return shared.DecodeJSONResponse(resp, "Google Classroom modifyAttachments", nil)
 }
 
-func turnInSubmission(ctx context.Context, client *GoogleClient, account string, sub classroomSubmissionRef) error {
+func turnInSubmission(ctx context.Context, client *googleconnector.GoogleClient, account string, sub classroomSubmissionRef) error {
 	endpoint := fmt.Sprintf("%s/courses/%s/courseWork/%s/studentSubmissions/%s:turnIn",
-		client.classroomBaseURL(),
+		client.ClassroomBaseURL(),
 		url.PathEscape(sub.CourseID),
 		url.PathEscape(sub.CourseworkID),
 		url.PathEscape(sub.SubmissionID),
@@ -483,5 +488,5 @@ func turnInSubmission(ctx context.Context, client *GoogleClient, account string,
 	}
 	defer resp.Body.Close()
 
-	return decodeJSONResponse(resp, "Google Classroom turnIn", nil)
+	return shared.DecodeJSONResponse(resp, "Google Classroom turnIn", nil)
 }

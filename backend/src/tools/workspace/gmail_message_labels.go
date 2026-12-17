@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailMessageLabelsArgs is defined by the Google connector.
-type GmailMessageLabelsArgs = googleconnector.GmailMessageLabelsArgs
+type GmailMessageLabelsArgs = gmail.GmailMessageLabelsArgs
 
 type GmailMessageLabelsTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailMessageLabelsTool(client *googleconnector.GoogleClient) *GmailMessageLabelsTool {
+func NewGmailMessageLabelsTool(client *gmail.Service) *GmailMessageLabelsTool {
 	return &GmailMessageLabelsTool{client: client}
 }
 
@@ -43,7 +43,7 @@ func (t *GmailMessageLabelsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailMessageLabelsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailMessageLabelsArgs
+	var args gmail.GmailMessageLabelsArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_message_labels: %v", err)), nil
 	}

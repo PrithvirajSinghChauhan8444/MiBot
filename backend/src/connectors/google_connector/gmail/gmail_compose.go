@@ -1,6 +1,8 @@
-package googleconnector
+package gmail
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -53,12 +55,12 @@ type originalEmailMeta struct {
 }
 
 // ReplyToGmailMessage sends a reply in an existing thread, preserving threading headers.
-func (gc *GoogleClient) ReplyToGmailMessage(ctx context.Context, args GmailReplyArgs) (string, error) {
+func (s *Service) ReplyToGmailMessage(ctx context.Context, args GmailReplyArgs) (string, error) {
 	if strings.TrimSpace(args.MessageID) == "" || (strings.TrimSpace(args.Body) == "" && strings.TrimSpace(args.HTMLBody) == "") {
 		return "", fmt.Errorf("'message_id' and either 'body' or 'html_body' are required")
 	}
 
-	origMeta, err := fetchOriginalEmailMeta(ctx, gc, args.Account, args.MessageID)
+	origMeta, err := fetchOriginalEmailMeta(ctx, s.client, args.Account, args.MessageID)
 	if err != nil {
 		return "", err
 	}
@@ -68,9 +70,9 @@ func (gc *GoogleClient) ReplyToGmailMessage(ctx context.Context, args GmailReply
 		return "", fmt.Errorf("failed building reply email: %v", err)
 	}
 
-	respBody, err := postGmailRawMessage(ctx, gc, gmailRawPostSpec{
+	respBody, err := postGmailRawMessage(ctx, s.client, gmailRawPostSpec{
 		Account:  args.Account,
-		Endpoint: fmt.Sprintf("%s/users/me/messages/send", gc.gmailBaseURL()),
+		Endpoint: fmt.Sprintf("%s/users/me/messages/send", s.client.GmailBaseURL()),
 		Payload: map[string]string{
 			"raw":      base64.URLEncoding.EncodeToString(rawMsg),
 			"threadId": origMeta.ThreadID,
@@ -84,10 +86,10 @@ func (gc *GoogleClient) ReplyToGmailMessage(ctx context.Context, args GmailReply
 }
 
 // CheckUnreadGmailMessages returns unread summaries, or a message string when inbox is clear.
-func (gc *GoogleClient) CheckUnreadGmailMessages(ctx context.Context, args GmailCheckUnreadArgs) (any, error) {
-	limit := clampPageLimit(args.Limit, defaultUnreadLimit, maxUnreadLimit)
-	listURL := fmt.Sprintf("%s/users/me/messages?q=is:unread&maxResults=%d", gc.gmailBaseURL(), limit)
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, listURL, nil)
+func (s *Service) CheckUnreadGmailMessages(ctx context.Context, args GmailCheckUnreadArgs) (any, error) {
+	limit := shared.ClampPageLimit(args.Limit, defaultUnreadLimit, maxUnreadLimit)
+	listURL := fmt.Sprintf("%s/users/me/messages?q=is:unread&maxResults=%d", s.client.GmailBaseURL(), limit)
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, listURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check unread emails: %v", err)
 	}
@@ -99,7 +101,7 @@ func (gc *GoogleClient) CheckUnreadGmailMessages(ctx context.Context, args Gmail
 			ID string `json:"id"`
 		} `json:"messages"`
 	}
-	if err := decodeJSONResponse(resp, "Gmail", &listData); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &listData); err != nil {
 		return nil, err
 	}
 
@@ -107,7 +109,7 @@ func (gc *GoogleClient) CheckUnreadGmailMessages(ctx context.Context, args Gmail
 		return "No unread emails found.", nil
 	}
 
-	summaries := fetchGmailMetadataSummaries(ctx, gc, args.Account, listData.Messages)
+	summaries := fetchGmailMetadataSummaries(ctx, s.client, args.Account, listData.Messages)
 	return map[string]any{
 		"unread_count": len(listData.Messages),
 		"messages":     summaries,
@@ -115,7 +117,7 @@ func (gc *GoogleClient) CheckUnreadGmailMessages(ctx context.Context, args Gmail
 }
 
 // SendGmailMessage composes and sends an email immediately.
-func (gc *GoogleClient) SendGmailMessage(ctx context.Context, args GmailSendArgs) (string, error) {
+func (s *Service) SendGmailMessage(ctx context.Context, args GmailSendArgs) (string, error) {
 	if strings.TrimSpace(args.To) == "" || strings.TrimSpace(args.Subject) == "" || (strings.TrimSpace(args.Body) == "" && strings.TrimSpace(args.HTMLBody) == "") {
 		return "", fmt.Errorf("'to', 'subject', and either 'body' or 'html_body' are required")
 	}
@@ -134,9 +136,9 @@ func (gc *GoogleClient) SendGmailMessage(ctx context.Context, args GmailSendArgs
 		return "", fmt.Errorf("failed building email: %v", err)
 	}
 
-	respBody, err := postGmailRawMessage(ctx, gc, gmailRawPostSpec{
+	respBody, err := postGmailRawMessage(ctx, s.client, gmailRawPostSpec{
 		Account:  args.Account,
-		Endpoint: fmt.Sprintf("%s/users/me/messages/send", gc.gmailBaseURL()),
+		Endpoint: fmt.Sprintf("%s/users/me/messages/send", s.client.GmailBaseURL()),
 		Payload: map[string]string{
 			"raw": base64.URLEncoding.EncodeToString(rawMsg),
 		},
@@ -148,10 +150,10 @@ func (gc *GoogleClient) SendGmailMessage(ctx context.Context, args GmailSendArgs
 	return fmt.Sprintf("Email sent successfully: %s", string(respBody)), nil
 }
 
-func fetchOriginalEmailMeta(ctx context.Context, client *GoogleClient, account, messageID string) (*originalEmailMeta, error) {
+func fetchOriginalEmailMeta(ctx context.Context, client *googleconnector.GoogleClient, account, messageID string) (*originalEmailMeta, error) {
 	metaEndpoint := fmt.Sprintf(
 		"%s/users/me/messages/%s?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Message-ID",
-		client.gmailBaseURL(),
+		client.GmailBaseURL(),
 		url.PathEscape(strings.TrimSpace(messageID)),
 	)
 	metaResp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, metaEndpoint, nil)
@@ -169,7 +171,7 @@ func fetchOriginalEmailMeta(ctx context.Context, client *GoogleClient, account, 
 			} `json:"headers"`
 		} `json:"payload"`
 	}
-	if err := decodeJSONResponse(metaResp, "Gmail", &origMsg); err != nil {
+	if err := shared.DecodeJSONResponse(metaResp, "Gmail", &origMsg); err != nil {
 		return nil, err
 	}
 
@@ -214,7 +216,7 @@ func buildReplyRFC822(orig *originalEmailMeta, args GmailReplyArgs) ([]byte, err
 
 func fetchGmailMetadataSummaries(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account string,
 	msgs []struct {
 		ID string `json:"id"`
@@ -224,7 +226,7 @@ func fetchGmailMetadataSummaries(
 	for _, m := range msgs {
 		msgURL := fmt.Sprintf(
 			"%s/users/me/messages/%s?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",
-			client.gmailBaseURL(),
+			client.GmailBaseURL(),
 			url.PathEscape(m.ID),
 		)
 		resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, msgURL, nil)

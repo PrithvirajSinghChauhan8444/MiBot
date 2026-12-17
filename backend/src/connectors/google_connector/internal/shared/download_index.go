@@ -1,4 +1,4 @@
-package googleconnector
+package shared
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,17 +25,17 @@ type DownloadIndexRecord struct {
 	Reference string
 }
 
-func recordDownloadedFileInVault(client *GoogleClient, rec DownloadIndexRecord) (string, error) {
-	if client == nil {
-		return "", fmt.Errorf("google client cannot be nil")
-	}
-	vaultDir, err := resolveMemoryVaultDir(client.vaultDir)
+var downloadIndexMu sync.Mutex
+
+// RecordDownloadedFileInVault appends a downloaded-file entry to the vault downloads index.
+func RecordDownloadedFileInVault(vaultDir string, rec DownloadIndexRecord) (string, error) {
+	vaultDir, err := resolveMemoryVaultDir(vaultDir)
 	if err != nil {
 		return "", err
 	}
 
-	client.downloadIndexMu.Lock()
-	defer client.downloadIndexMu.Unlock()
+	downloadIndexMu.Lock()
+	defer downloadIndexMu.Unlock()
 
 	if err := os.MkdirAll(vaultDir, 0755); err != nil {
 		return "", fmt.Errorf("failed creating vault directory %q: %w", vaultDir, err)
@@ -45,7 +46,7 @@ func recordDownloadedFileInVault(client *GoogleClient, rec DownloadIndexRecord) 
 	entryLine := formatDownloadIndexLine(rec, time.Now().Format("2006-01-02 15:04"))
 	updated := upsertDownloadSectionEntry(existing, rec.Section, rec.SavedPath, entryLine)
 
-	if _, err := atomicWriteFromReader(downloadsPath, strings.NewReader(updated)); err != nil {
+	if _, err := AtomicWriteFromReader(downloadsPath, strings.NewReader(updated)); err != nil {
 		return "", fmt.Errorf("failed writing vault downloads index: %w", err)
 	}
 	ensureVaultMasterIndexEntry(vaultDir)
@@ -54,17 +55,17 @@ func recordDownloadedFileInVault(client *GoogleClient, rec DownloadIndexRecord) 
 
 func resolveMemoryVaultDir(override string) (string, error) {
 	if strings.TrimSpace(override) != "" {
-		return expandLocalPath(override)
+		return ExpandLocalPath(override)
 	}
 	if envDir := strings.TrimSpace(os.Getenv("AI_ASSISTANT_MEMORY_DIR")); envDir != "" {
-		return expandLocalPath(envDir)
+		return ExpandLocalPath(envDir)
 	}
 	for _, sysJSON := range []string{"config/system.json", "not_comit/system.json", "system.json"} {
 		if dir := readVaultDirFromSystemConfig(sysJSON); dir != "" {
-			return expandLocalPath(dir)
+			return ExpandLocalPath(dir)
 		}
 	}
-	return expandLocalPath(filepath.Join("~", ".config", "ai_assistant", "Memory"))
+	return ExpandLocalPath(filepath.Join("~", ".config", "ai_assistant", "Memory"))
 }
 
 func readVaultDirFromSystemConfig(sysJSON string) string {
@@ -177,7 +178,7 @@ func ensureVaultMasterIndexEntry(vaultDir string) {
 	data, err := os.ReadFile(indexPath)
 	if err != nil {
 		initial := fmt.Sprintf("# Memory Vault Index\n\n- [%s]: %s\n", downloadsVaultFilename, downloadsVaultDescription)
-		_, _ = atomicWriteFromReader(indexPath, strings.NewReader(initial))
+		_, _ = AtomicWriteFromReader(indexPath, strings.NewReader(initial))
 		return
 	}
 	content := string(data)
@@ -186,5 +187,5 @@ func ensureVaultMasterIndexEntry(vaultDir string) {
 		return
 	}
 	updated := strings.TrimRight(content, "\n") + fmt.Sprintf("\n- %s: %s\n", tag, downloadsVaultDescription)
-	_, _ = atomicWriteFromReader(indexPath, strings.NewReader(updated))
+	_, _ = AtomicWriteFromReader(indexPath, strings.NewReader(updated))
 }

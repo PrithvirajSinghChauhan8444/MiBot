@@ -1,6 +1,8 @@
-package googleconnector
+package gmail
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"fmt"
@@ -40,13 +42,13 @@ type GmailDownloadedAttachment struct {
 }
 
 // DownloadGmailAttachments saves selected attachments from a message to disk.
-func (gc *GoogleClient) DownloadGmailAttachments(ctx context.Context, args GmailDownloadAttachmentArgs) (any, error) {
+func (s *Service) DownloadGmailAttachments(ctx context.Context, args GmailDownloadAttachmentArgs) (any, error) {
 	msgID := strings.TrimSpace(args.MessageID)
 	if msgID == "" {
 		return nil, fmt.Errorf("'message_id' is required")
 	}
 
-	detail, err := fetchGmailMessageDetail(ctx, gc, args.Account, msgID)
+	detail, err := fetchGmailMessageDetail(ctx, s.client, args.Account, msgID)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +68,7 @@ func (gc *GoogleClient) DownloadGmailAttachments(ctx context.Context, args Gmail
 		return nil, err
 	}
 
-	saved, err := downloadSelectedAttachments(ctx, gc, args.Account, msgID, detail.Payload, targets, destHint)
+	saved, err := downloadSelectedAttachments(ctx, s.client, args.Account, msgID, detail.Payload, targets, destHint)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +94,7 @@ func normalizeAttachmentDestHint(rawDest string, multipleTargets bool) (string, 
 		return trimmed, nil
 	}
 
-	expanded, err := expandLocalPath(trimmed)
+	expanded, err := shared.ExpandLocalPath(trimmed)
 	if err != nil {
 		return "", err
 	}
@@ -107,13 +109,13 @@ func normalizeAttachmentDestHint(rawDest string, multipleTargets bool) (string, 
 
 func downloadSelectedAttachments(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, msgID string,
 	root gmailMessagePart,
 	targets []GmailAttachmentInfo,
 	destHint string,
 ) ([]GmailDownloadedAttachment, error) {
-	defaultDir, err := resolveSystemDownloadsDir(client.downloadsBase, "Gmail", sanitizeDownloadFilename(msgID, "message"))
+	defaultDir, err := shared.ResolveSystemDownloadsDir(client.DownloadsBase(), "Gmail", shared.SanitizeDownloadFilename(msgID, "message"))
 	if err != nil {
 		return nil, err
 	}
@@ -125,12 +127,12 @@ func downloadSelectedAttachments(
 			return nil, err
 		}
 
-		targetPath, err := resolveDestinationFilePath(destHint, defaultDir, att.Filename)
+		targetPath, err := shared.ResolveDestinationFilePath(destHint, defaultDir, att.Filename)
 		if err != nil {
 			return nil, err
 		}
 
-		written, err := atomicWriteFromReader(targetPath, bytes.NewReader(rawBytes))
+		written, err := shared.AtomicWriteFromReader(targetPath, bytes.NewReader(rawBytes))
 		if err != nil {
 			return nil, err
 		}
@@ -141,9 +143,9 @@ func downloadSelectedAttachments(
 			MimeType:     att.MimeType,
 			SavedPath:    targetPath,
 			BytesWritten: written,
-			SizeHuman:    formatByteSize(written),
+			SizeHuman:    shared.FormatByteSize(written),
 		}
-		if idxPath, idxErr := recordDownloadedFileInVault(client, DownloadIndexRecord{
+		if idxPath, idxErr := shared.RecordDownloadedFileInVault(client.VaultDir(), shared.DownloadIndexRecord{
 			Section:   "Gmail Attachments",
 			Filename:  filepath.Base(targetPath),
 			SavedPath: targetPath,
@@ -182,7 +184,7 @@ func selectGmailAttachments(all []GmailAttachmentInfo, args GmailDownloadAttachm
 
 func fetchAttachmentBytes(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, messageID string,
 	root gmailMessagePart,
 	attachmentID string,
@@ -196,11 +198,11 @@ func fetchAttachmentBytes(
 	}
 
 	endpoint := fmt.Sprintf("%s/users/me/messages/%s/attachments/%s",
-		client.gmailBaseURL(),
+		client.GmailBaseURL(),
 		url.PathEscape(messageID),
 		url.PathEscape(attachmentID),
 	)
-	resp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodGet, endpoint, AuthorizedRequestOptions{
+	resp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodGet, endpoint, googleconnector.AuthorizedRequestOptions{
 		Headers:      map[string]string{"Accept": "application/json"},
 		LongTransfer: true,
 	})
@@ -212,7 +214,7 @@ func fetchAttachmentBytes(
 	var payload struct {
 		Data string `json:"data"`
 	}
-	if err := decodeJSONResponse(resp, "Gmail attachment", &payload); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail attachment", &payload); err != nil {
 		return nil, err
 	}
 	decoded, err := decodeBase64URL(payload.Data)

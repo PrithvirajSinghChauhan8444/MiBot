@@ -8,6 +8,12 @@ import (
 
 	researchtools "assistant/src/agents/research/AgentTools"
 	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/auth"
+	"assistant/src/connectors/google_connector/calendar"
+	"assistant/src/connectors/google_connector/classroom"
+	"assistant/src/connectors/google_connector/drive"
+	"assistant/src/connectors/google_connector/gmail"
+	"assistant/src/connectors/google_connector/tasks"
 	"assistant/src/mcp"
 	"assistant/src/tools"
 	"assistant/src/tools/browser"
@@ -31,6 +37,11 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
 	}
 
 	googleClient := googleconnector.NewGoogleClient(configDir)
+	gmailSvc := gmail.New(googleClient)
+	calendarSvc := calendar.New(googleClient)
+	tasksSvc := tasks.New(googleClient)
+	driveSvc := drive.New(googleClient)
+	classroomSvc := classroom.New(googleClient, driveSvc)
 
 	allTools := []tools.Tool{
 		// System Category
@@ -70,40 +81,40 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
 		git.NewGitCommitTool(),
 
 		// Workspace Category
-		workspace.NewGmailListTool(googleClient),
-		workspace.NewGmailReadTool(googleClient),
-		workspace.NewGmailDownloadAttachmentTool(googleClient),
-		workspace.NewGmailSendDraftTool(googleClient),
-		workspace.NewGmailSendTool(googleClient),
-		workspace.NewGmailReplyTool(googleClient),
-		workspace.NewGmailCheckUnreadTool(googleClient),
-		workspace.NewGmailLabelsListTool(googleClient),
-		workspace.NewGmailLabelCreateTool(googleClient),
-		workspace.NewGmailLabelEditTool(googleClient),
-		workspace.NewGmailLabelDeleteTool(googleClient),
-		workspace.NewGmailMessageLabelsTool(googleClient),
-		workspace.NewCalendarListTool(googleClient),
-		workspace.NewCalendarCreateEventTool(googleClient),
-		workspace.NewCalendarEditEventTool(googleClient),
-		workspace.NewCalendarDeleteEventTool(googleClient),
-		workspace.NewCalendarListColorsTool(googleClient),
-		workspace.NewCalendarSetEventColorTool(googleClient),
-		workspace.NewTasksListTool(googleClient),
-		workspace.NewTasksCreateTool(googleClient),
-		workspace.NewDriveListTool(googleClient),
-		workspace.NewDriveDownloadTool(googleClient),
-		workspace.NewDriveUploadTool(googleClient),
-		workspace.NewDriveCreateFolderTool(googleClient),
-		workspace.NewDriveDeleteTool(googleClient),
-		workspace.NewDriveGetAboutTool(googleClient),
-		workspace.NewClassroomListCoursesTool(googleClient),
-		workspace.NewClassroomListPostsTool(googleClient),
-		workspace.NewClassroomListAssignmentsTool(googleClient),
-		workspace.NewClassroomGetAssignmentTool(googleClient),
-		workspace.NewClassroomListAnnouncementsTool(googleClient),
-		workspace.NewClassroomDownloadMaterialsTool(googleClient),
-		workspace.NewClassroomSubmitAssignmentTool(googleClient),
-		workspace.NewGoogleAuthLoginTool(configDir),
+		workspace.NewGmailListTool(gmailSvc),
+		workspace.NewGmailReadTool(gmailSvc),
+		workspace.NewGmailDownloadAttachmentTool(gmailSvc),
+		workspace.NewGmailSendDraftTool(gmailSvc),
+		workspace.NewGmailSendTool(gmailSvc),
+		workspace.NewGmailReplyTool(gmailSvc),
+		workspace.NewGmailCheckUnreadTool(gmailSvc),
+		workspace.NewGmailLabelsListTool(gmailSvc),
+		workspace.NewGmailLabelCreateTool(gmailSvc),
+		workspace.NewGmailLabelEditTool(gmailSvc),
+		workspace.NewGmailLabelDeleteTool(gmailSvc),
+		workspace.NewGmailMessageLabelsTool(gmailSvc),
+		workspace.NewCalendarListTool(calendarSvc),
+		workspace.NewCalendarCreateEventTool(calendarSvc),
+		workspace.NewCalendarEditEventTool(calendarSvc),
+		workspace.NewCalendarDeleteEventTool(calendarSvc),
+		workspace.NewCalendarListColorsTool(calendarSvc),
+		workspace.NewCalendarSetEventColorTool(calendarSvc),
+		workspace.NewTasksListTool(tasksSvc),
+		workspace.NewTasksCreateTool(tasksSvc),
+		workspace.NewDriveListTool(driveSvc),
+		workspace.NewDriveDownloadTool(driveSvc),
+		workspace.NewDriveUploadTool(driveSvc),
+		workspace.NewDriveCreateFolderTool(driveSvc),
+		workspace.NewDriveDeleteTool(driveSvc),
+		workspace.NewDriveGetAboutTool(driveSvc),
+		workspace.NewClassroomListCoursesTool(classroomSvc),
+		workspace.NewClassroomListPostsTool(classroomSvc),
+		workspace.NewClassroomListAssignmentsTool(classroomSvc),
+		workspace.NewClassroomGetAssignmentTool(classroomSvc),
+		workspace.NewClassroomListAnnouncementsTool(classroomSvc),
+		workspace.NewClassroomDownloadMaterialsTool(classroomSvc),
+		workspace.NewClassroomSubmitAssignmentTool(classroomSvc),
+		workspace.NewGoogleAuthLoginTool(auth.New(googleClient)),
 	}
 
 	// Research Agent Tools (from AgentTools/tools.go)

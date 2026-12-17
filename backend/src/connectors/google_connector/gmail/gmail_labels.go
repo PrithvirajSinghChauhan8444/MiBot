@@ -1,6 +1,8 @@
-package googleconnector
+package gmail
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -67,20 +69,20 @@ type GmailLabelDeleteArgs struct {
 }
 
 // ListGmailLabels returns one label detail (when label_id/label_name given) or all labels.
-func (gc *GoogleClient) ListGmailLabels(ctx context.Context, args GmailLabelsListArgs) (any, error) {
+func (s *Service) ListGmailLabels(ctx context.Context, args GmailLabelsListArgs) (any, error) {
 	if strings.TrimSpace(args.LabelID) != "" || strings.TrimSpace(args.LabelName) != "" {
-		resolvedID, err := resolveGmailLabelID(ctx, gc, args.Account, args.LabelID, args.LabelName)
+		resolvedID, err := resolveGmailLabelID(ctx, s.client, args.Account, args.LabelID, args.LabelName)
 		if err != nil {
 			return nil, err
 		}
-		detail, err := fetchGmailLabelDetail(ctx, gc, args.Account, resolvedID)
+		detail, err := fetchGmailLabelDetail(ctx, s.client, args.Account, resolvedID)
 		if err != nil {
 			return nil, err
 		}
 		return detail, nil
 	}
 
-	labels, err := fetchAllGmailLabels(ctx, gc, args.Account)
+	labels, err := fetchAllGmailLabels(ctx, s.client, args.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +90,7 @@ func (gc *GoogleClient) ListGmailLabels(ctx context.Context, args GmailLabelsLis
 }
 
 // CreateGmailLabel creates a user label/tag.
-func (gc *GoogleClient) CreateGmailLabel(ctx context.Context, args GmailLabelCreateArgs) (*GmailLabelItem, error) {
+func (s *Service) CreateGmailLabel(ctx context.Context, args GmailLabelCreateArgs) (*GmailLabelItem, error) {
 	name := strings.TrimSpace(args.Name)
 	if name == "" {
 		return nil, fmt.Errorf("'name' is required")
@@ -110,8 +112,8 @@ func (gc *GoogleClient) CreateGmailLabel(ctx context.Context, args GmailLabelCre
 		payload["color"] = color
 	}
 
-	created, err := sendGmailLabelMutation(ctx, gc, args.Account, http.MethodPost,
-		fmt.Sprintf("%s/users/me/labels", gc.gmailBaseURL()), payload)
+	created, err := sendGmailLabelMutation(ctx, s.client, args.Account, http.MethodPost,
+		fmt.Sprintf("%s/users/me/labels", s.client.GmailBaseURL()), payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create label: %v", err)
 	}
@@ -119,8 +121,8 @@ func (gc *GoogleClient) CreateGmailLabel(ctx context.Context, args GmailLabelCre
 }
 
 // EditGmailLabel updates a label's name, visibility, or color.
-func (gc *GoogleClient) EditGmailLabel(ctx context.Context, args GmailLabelEditArgs) (*GmailLabelItem, error) {
-	resolvedID, err := resolveGmailLabelID(ctx, gc, args.Account, args.LabelID, args.LabelName)
+func (s *Service) EditGmailLabel(ctx context.Context, args GmailLabelEditArgs) (*GmailLabelItem, error) {
+	resolvedID, err := resolveGmailLabelID(ctx, s.client, args.Account, args.LabelID, args.LabelName)
 	if err != nil {
 		return nil, err
 	}
@@ -133,8 +135,8 @@ func (gc *GoogleClient) EditGmailLabel(ctx context.Context, args GmailLabelEditA
 		return nil, fmt.Errorf("at least one field to update (name, visibility, or color) must be provided")
 	}
 
-	endpoint := fmt.Sprintf("%s/users/me/labels/%s", gc.gmailBaseURL(), url.PathEscape(resolvedID))
-	updated, err := sendGmailLabelMutation(ctx, gc, args.Account, http.MethodPatch, endpoint, patchBody)
+	endpoint := fmt.Sprintf("%s/users/me/labels/%s", s.client.GmailBaseURL(), url.PathEscape(resolvedID))
+	updated, err := sendGmailLabelMutation(ctx, s.client, args.Account, http.MethodPatch, endpoint, patchBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update label: %v", err)
 	}
@@ -142,8 +144,8 @@ func (gc *GoogleClient) EditGmailLabel(ctx context.Context, args GmailLabelEditA
 }
 
 // DeleteGmailLabel deletes a user label (emails are kept).
-func (gc *GoogleClient) DeleteGmailLabel(ctx context.Context, args GmailLabelDeleteArgs) (any, error) {
-	resolvedID, err := resolveGmailLabelID(ctx, gc, args.Account, args.LabelID, args.LabelName)
+func (s *Service) DeleteGmailLabel(ctx context.Context, args GmailLabelDeleteArgs) (any, error) {
+	resolvedID, err := resolveGmailLabelID(ctx, s.client, args.Account, args.LabelID, args.LabelName)
 	if err != nil {
 		return nil, err
 	}
@@ -151,8 +153,8 @@ func (gc *GoogleClient) DeleteGmailLabel(ctx context.Context, args GmailLabelDel
 		return nil, fmt.Errorf("cannot delete system label %q", resolvedID)
 	}
 
-	endpoint := fmt.Sprintf("%s/users/me/labels/%s", gc.gmailBaseURL(), url.PathEscape(resolvedID))
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
+	endpoint := fmt.Sprintf("%s/users/me/labels/%s", s.client.GmailBaseURL(), url.PathEscape(resolvedID))
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to delete label: %v", err)
 	}
@@ -160,7 +162,7 @@ func (gc *GoogleClient) DeleteGmailLabel(ctx context.Context, args GmailLabelDel
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var unused any
-		if decErr := decodeJSONResponse(resp, "Gmail", &unused); decErr != nil {
+		if decErr := shared.DecodeJSONResponse(resp, "Gmail", &unused); decErr != nil {
 			return nil, decErr
 		}
 	}
@@ -213,7 +215,7 @@ func buildLabelPatchPayload(args GmailLabelEditArgs) (map[string]any, error) {
 	return patch, nil
 }
 
-func sendGmailLabelMutation(ctx context.Context, client *GoogleClient, account, method, endpoint string, payload map[string]any) (*GmailLabelItem, error) {
+func sendGmailLabelMutation(ctx context.Context, client *googleconnector.GoogleClient, account, method, endpoint string, payload map[string]any) (*GmailLabelItem, error) {
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
@@ -225,7 +227,7 @@ func sendGmailLabelMutation(ctx context.Context, client *GoogleClient, account, 
 	defer resp.Body.Close()
 
 	var item GmailLabelItem
-	if err := decodeJSONResponse(resp, "Gmail", &item); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &item); err != nil {
 		return nil, err
 	}
 	return &item, nil

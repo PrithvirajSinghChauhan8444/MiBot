@@ -1,6 +1,8 @@
-package googleconnector
+package classroom
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"context"
 	"fmt"
 	"net/http"
@@ -99,19 +101,19 @@ func formatClassroomDue(d classroomDueDate, t classroomDueTime) string {
 	return fmt.Sprintf("%04d-%02d-%02d %02d:%02d", d.Year, d.Month, d.Day, t.Hours, t.Minutes)
 }
 
-func fetchClassroomJSON(ctx context.Context, client *GoogleClient, account, endpoint string, target any) error {
+func fetchClassroomJSON(ctx context.Context, client *googleconnector.GoogleClient, account, endpoint string, target any) error {
 	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return fmt.Errorf("failed to query Classroom API: %w", err)
 	}
 	defer resp.Body.Close()
-	return decodeJSONResponse(resp, "Classroom", target)
+	return shared.DecodeJSONResponse(resp, "Classroom", target)
 }
 
 // ListClassroomCourses lists active courses.
-func (gc *GoogleClient) ListClassroomCourses(ctx context.Context, args ClassroomListCoursesArgs) ([]ClassroomCourseItem, error) {
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
-	endpoint := fmt.Sprintf("%s/courses?courseStates=ACTIVE&pageSize=%d", gc.classroomBaseURL(), limit)
+func (s *Service) ListClassroomCourses(ctx context.Context, args ClassroomListCoursesArgs) ([]ClassroomCourseItem, error) {
+	limit := shared.ClampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
+	endpoint := fmt.Sprintf("%s/courses?courseStates=ACTIVE&pageSize=%d", s.client.ClassroomBaseURL(), limit)
 
 	var data struct {
 		Courses []struct {
@@ -122,7 +124,7 @@ func (gc *GoogleClient) ListClassroomCourses(ctx context.Context, args Classroom
 			AlternateLink      string `json:"alternateLink"`
 		} `json:"courses"`
 	}
-	if err := fetchClassroomJSON(ctx, gc, args.Account, endpoint, &data); err != nil {
+	if err := fetchClassroomJSON(ctx, s.client, args.Account, endpoint, &data); err != nil {
 		return nil, err
 	}
 
@@ -140,14 +142,14 @@ func (gc *GoogleClient) ListClassroomCourses(ctx context.Context, args Classroom
 }
 
 // ListClassroomAssignments lists coursework for a course.
-func (gc *GoogleClient) ListClassroomAssignments(ctx context.Context, args ClassroomListAssignmentsArgs) ([]ClassroomAssignmentItem, error) {
+func (s *Service) ListClassroomAssignments(ctx context.Context, args ClassroomListAssignmentsArgs) ([]ClassroomAssignmentItem, error) {
 	courseID := strings.TrimSpace(args.CourseID)
 	if courseID == "" {
 		return nil, fmt.Errorf("missing required argument: course_id")
 	}
 
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
-	endpoint := fmt.Sprintf("%s/courses/%s/courseWork?pageSize=%d", gc.classroomBaseURL(), url.PathEscape(courseID), limit)
+	limit := shared.ClampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
+	endpoint := fmt.Sprintf("%s/courses/%s/courseWork?pageSize=%d", s.client.ClassroomBaseURL(), url.PathEscape(courseID), limit)
 
 	var data struct {
 		CourseWork []struct {
@@ -162,7 +164,7 @@ func (gc *GoogleClient) ListClassroomAssignments(ctx context.Context, args Class
 			Materials     []classroomMaterial `json:"materials"`
 		} `json:"courseWork"`
 	}
-	if err := fetchClassroomJSON(ctx, gc, args.Account, endpoint, &data); err != nil {
+	if err := fetchClassroomJSON(ctx, s.client, args.Account, endpoint, &data); err != nil {
 		return nil, err
 	}
 
@@ -183,14 +185,14 @@ func (gc *GoogleClient) ListClassroomAssignments(ctx context.Context, args Class
 }
 
 // GetClassroomAssignment returns one assignment's details.
-func (gc *GoogleClient) GetClassroomAssignment(ctx context.Context, args ClassroomGetAssignmentArgs) (*ClassroomAssignmentItem, error) {
+func (s *Service) GetClassroomAssignment(ctx context.Context, args ClassroomGetAssignmentArgs) (*ClassroomAssignmentItem, error) {
 	courseID := strings.TrimSpace(args.CourseID)
 	assignmentID := strings.TrimSpace(args.AssignmentID)
 	if courseID == "" || assignmentID == "" {
 		return nil, fmt.Errorf("missing required arguments: course_id and assignment_id")
 	}
 
-	item, err := fetchClassroomItemDetailsWithFallback(ctx, gc, args.Account, courseID, assignmentID)
+	item, err := fetchClassroomItemDetailsWithFallback(ctx, s.client, args.Account, courseID, assignmentID)
 	if err != nil {
 		return nil, err
 	}
@@ -198,15 +200,15 @@ func (gc *GoogleClient) GetClassroomAssignment(ctx context.Context, args Classro
 }
 
 // ListClassroomAnnouncements lists course announcements.
-func (gc *GoogleClient) ListClassroomAnnouncements(ctx context.Context, args ClassroomListAnnouncementsArgs) ([]ClassroomAnnouncementItem, error) {
+func (s *Service) ListClassroomAnnouncements(ctx context.Context, args ClassroomListAnnouncementsArgs) ([]ClassroomAnnouncementItem, error) {
 	courseID := strings.TrimSpace(args.CourseID)
 	if courseID == "" {
 		return nil, fmt.Errorf("missing required argument: course_id")
 	}
 
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
+	limit := shared.ClampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
 	endpoint := fmt.Sprintf("%s/courses/%s/announcements?pageSize=%d",
-		gc.classroomBaseURL(),
+		s.client.ClassroomBaseURL(),
 		url.PathEscape(courseID),
 		limit,
 	)
@@ -220,7 +222,7 @@ func (gc *GoogleClient) ListClassroomAnnouncements(ctx context.Context, args Cla
 			Materials     []classroomMaterial `json:"materials"`
 		} `json:"announcements"`
 	}
-	if err := fetchClassroomJSON(ctx, gc, args.Account, endpoint, &data); err != nil {
+	if err := fetchClassroomJSON(ctx, s.client, args.Account, endpoint, &data); err != nil {
 		return nil, err
 	}
 
@@ -239,10 +241,10 @@ func (gc *GoogleClient) ListClassroomAnnouncements(ctx context.Context, args Cla
 
 func fetchClassroomItemDetailsWithFallback(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, courseID, itemID string,
 ) (*ClassroomAssignmentItem, error) {
-	base := client.classroomBaseURL()
+	base := client.ClassroomBaseURL()
 	courseEsc, itemEsc := url.PathEscape(courseID), url.PathEscape(itemID)
 	endpoints := []string{
 		fmt.Sprintf("%s/courses/%s/courseWork/%s", base, courseEsc, itemEsc),

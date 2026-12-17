@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/drive"
 	"assistant/src/tools"
 )
 
 // DriveDownloadArgs is defined by the Google connector.
-type DriveDownloadArgs = googleconnector.DriveDownloadArgs
+type DriveDownloadArgs = drive.DriveDownloadArgs
 
 type DriveDownloadTool struct {
-	client *googleconnector.GoogleClient
+	client *drive.Service
 }
 
-func NewDriveDownloadTool(client *googleconnector.GoogleClient) *DriveDownloadTool {
+func NewDriveDownloadTool(client *drive.Service) *DriveDownloadTool {
 	return &DriveDownloadTool{client: client}
 }
 
@@ -42,7 +42,7 @@ func (t *DriveDownloadTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *DriveDownloadTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.DriveDownloadArgs
+	var args drive.DriveDownloadArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for drive_download: %v", err)), nil
 	}
@@ -55,13 +55,13 @@ func (t *DriveDownloadTool) Execute(ctx context.Context, argsJSON string) (*tool
 }
 
 // DriveUploadArgs is defined by the Google connector.
-type DriveUploadArgs = googleconnector.DriveUploadArgs
+type DriveUploadArgs = drive.DriveUploadArgs
 
 type DriveUploadTool struct {
-	client *googleconnector.GoogleClient
+	client *drive.Service
 }
 
-func NewDriveUploadTool(client *googleconnector.GoogleClient) *DriveUploadTool {
+func NewDriveUploadTool(client *drive.Service) *DriveUploadTool {
 	return &DriveUploadTool{client: client}
 }
 
@@ -88,7 +88,7 @@ func (t *DriveUploadTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *DriveUploadTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.DriveUploadArgs
+	var args drive.DriveUploadArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for drive_upload: %v", err)), nil
 	}

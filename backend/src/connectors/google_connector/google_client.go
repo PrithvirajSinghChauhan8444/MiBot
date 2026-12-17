@@ -121,6 +121,18 @@ func (gc *GoogleClient) SetAPIBaseURLs(urls APIBaseURLs) {
 	}
 }
 
+// DriveBaseURL returns the Drive API base URL.
+func (gc *GoogleClient) DriveBaseURL() string { return gc.driveBaseURL() }
+
+// DriveUploadBaseURL returns the Drive upload API base URL.
+func (gc *GoogleClient) DriveUploadBaseURL() string { return gc.driveUploadBaseURL() }
+
+// ClassroomBaseURL returns the Classroom API base URL.
+func (gc *GoogleClient) ClassroomBaseURL() string { return gc.classroomBaseURL() }
+
+// ConfigDir returns the config directory this client reads tokens from.
+func (gc *GoogleClient) ConfigDir() string { return gc.configDir }
+
 func (gc *GoogleClient) driveBaseURL() string {
 	if gc.driveAPIBase != "" {
 		return strings.TrimRight(gc.driveAPIBase, "/")
@@ -142,12 +154,18 @@ func (gc *GoogleClient) classroomBaseURL() string {
 	return "https://classroom.googleapis.com/v1"
 }
 
+// GmailBaseURL returns the Gmail API base URL.
+func (gc *GoogleClient) GmailBaseURL() string { return gc.gmailBaseURL() }
+
 func (gc *GoogleClient) gmailBaseURL() string {
 	if gc.gmailAPIBase != "" {
 		return strings.TrimRight(gc.gmailAPIBase, "/")
 	}
 	return "https://gmail.googleapis.com/gmail/v1"
 }
+
+// CalendarBaseURL returns the Calendar API base URL.
+func (gc *GoogleClient) CalendarBaseURL() string { return gc.calendarBaseURL() }
 
 func (gc *GoogleClient) calendarBaseURL() string {
 	if gc.calendarAPIBase != "" {

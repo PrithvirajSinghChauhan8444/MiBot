@@ -1,6 +1,7 @@
-package googleconnector
+package auth
 
 import (
+	"assistant/src/connectors/google_connector"
 	"bufio"
 	"context"
 	"fmt"
@@ -24,7 +25,7 @@ type GoogleLoginRequest struct {
 
 // Login verifies an existing Google token or runs the OAuth flow via the
 // auth script, notifying the session handlers registered in auth_notifications.go.
-func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args GoogleLoginRequest) (string, error) {
+func (s *Service) Login(ctx context.Context, sessionID string, args GoogleLoginRequest) (string, error) {
 	account := strings.TrimSpace(strings.ToLower(args.Account))
 	if account == "" {
 		account = "auto"
@@ -38,7 +39,7 @@ func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args Google
 	// Check if the account already has a valid, verified token before re-verification.
 	if !args.ForceVerify {
 
-		if info, err := gc.VerifyAccount(ctx, account); err == nil && info != nil {
+		if info, err := s.client.VerifyAccount(ctx, account); err == nil && info != nil {
 			fmt.Fprintf(os.Stderr, "\n✅ Google Workspace account %q (%s) is already verified (token: %s). Skipping re-verification.\n\n",
 				account, info.Email, info.TokenPath)
 
@@ -77,7 +78,7 @@ func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args Google
 	// Pass --force-verify because Go has either already failed pre-verification or force_verify=true was requested.
 	cmd := exec.Command(pythonBin, scriptPath,
 		"--account", account,
-		"--config-dir", gc.configDir,
+		"--config-dir", s.client.ConfigDir(),
 		"--port", fmt.Sprintf("%d", port),
 		"--force-verify",
 	)
@@ -141,7 +142,7 @@ func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args Google
 		}
 	}
 
-	tokenDest := filepath.Join(gc.configDir, fmt.Sprintf("token_%s.json", account))
+	tokenDest := filepath.Join(s.client.ConfigDir(), fmt.Sprintf("token_%s.json", account))
 	fmt.Fprintf(os.Stderr, "\n"+
 		"================================================================================\n"+
 		"🔐 GOOGLE WORKSPACE AUTHENTICATION REQUIRED\n"+
@@ -154,7 +155,7 @@ func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args Google
 		account, tokenDest, authURL, actualPort)
 
 	// Dispatch notification to active chat session (e.g. Telegram) with the direct link and button
-	NotifyAuthRequired(ctx, sessionID, AuthNotification{
+	googleconnector.NotifyAuthRequired(ctx, sessionID, googleconnector.AuthNotification{
 		Account:   account,
 		AuthURL:   authURL,
 		Port:      actualPort,
@@ -171,11 +172,11 @@ func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args Google
 	case err := <-waitCh:
 		<-scanDone
 		if err != nil {
-			NotifyAuthFailed(ctx, sessionID, account, err)
+			googleconnector.NotifyAuthFailed(ctx, sessionID, account, err)
 			return "", fmt.Errorf("authentication process failed or was interrupted: %v", err)
 		}
 
-		NotifyAuthSuccess(ctx, sessionID, account)
+		googleconnector.NotifyAuthSuccess(ctx, sessionID, account)
 		fmt.Fprintf(os.Stderr, "\n✅ Google Workspace account %q authenticated successfully! Resuming task...\n\n", account)
 
 		output := fmt.Sprintf(
@@ -190,13 +191,13 @@ func (gc *GoogleClient) Login(ctx context.Context, sessionID string, args Google
 	case <-time.After(180 * time.Second):
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		timeoutErr := fmt.Errorf("authentication timed out waiting for approval in browser (180s deadline exceeded)")
-		NotifyAuthFailed(ctx, sessionID, account, timeoutErr)
+		googleconnector.NotifyAuthFailed(ctx, sessionID, account, timeoutErr)
 		return "", timeoutErr
 
 	case <-ctx.Done():
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		cancelErr := fmt.Errorf("authentication cancelled: turn context cancelled")
-		NotifyAuthFailed(ctx, sessionID, account, cancelErr)
+		googleconnector.NotifyAuthFailed(ctx, sessionID, account, cancelErr)
 		return "", cancelErr
 	}
 }

@@ -1,6 +1,8 @@
-package googleconnector
+package drive
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -90,13 +92,13 @@ type DriveUploadArgs struct {
 
 // DownloadDriveFileTool operation retained below as connector method.
 // DownloadDriveFile downloads a Drive file (exporting Google Docs as needed).
-func (gc *GoogleClient) DownloadDriveFile(ctx context.Context, args DriveDownloadArgs) (*DriveDownloadResult, error) {
+func (s *Service) DownloadDriveFile(ctx context.Context, args DriveDownloadArgs) (*DriveDownloadResult, error) {
 	cleanID := strings.TrimSpace(args.FileID)
 	if cleanID == "" {
 		return nil, fmt.Errorf("'file_id' is required")
 	}
 
-	meta, err := fetchDriveFileMetadata(ctx, gc, args.Account, cleanID)
+	meta, err := fetchDriveFileMetadata(ctx, s.client, args.Account, cleanID)
 	if err != nil {
 		return nil, err
 	}
@@ -109,13 +111,13 @@ func (gc *GoogleClient) DownloadDriveFile(ctx context.Context, args DriveDownloa
 		return nil, err
 	}
 
-	targetPath, err := resolveDriveDownloadTarget(gc, meta.Name, cleanID, args.LocalDestinationPath, exportSpec, isWorkspaceDoc)
+	targetPath, err := resolveDriveDownloadTarget(s.client, meta.Name, cleanID, args.LocalDestinationPath, exportSpec, isWorkspaceDoc)
 	if err != nil {
 		return nil, err
 	}
 
-	downloadURL := buildDriveDownloadURL(gc.driveBaseURL(), cleanID, exportSpec, isWorkspaceDoc)
-	resp, err := gc.DoAuthorizedRawRequest(ctx, args.Account, http.MethodGet, downloadURL, AuthorizedRequestOptions{
+	downloadURL := buildDriveDownloadURL(s.client.DriveBaseURL(), cleanID, exportSpec, isWorkspaceDoc)
+	resp, err := s.client.DoAuthorizedRawRequest(ctx, args.Account, http.MethodGet, downloadURL, googleconnector.AuthorizedRequestOptions{
 		Headers:      map[string]string{"Accept": "*/*"},
 		LongTransfer: true,
 	})
@@ -125,10 +127,10 @@ func (gc *GoogleClient) DownloadDriveFile(ctx context.Context, args DriveDownloa
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s", readAPIError(resp, "Google Drive"))
+		return nil, fmt.Errorf("%s", shared.ReadAPIError(resp, "Google Drive"))
 	}
 
-	written, err := atomicWriteFromReader(targetPath, resp.Body)
+	written, err := shared.AtomicWriteFromReader(targetPath, resp.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -139,13 +141,13 @@ func (gc *GoogleClient) DownloadDriveFile(ctx context.Context, args DriveDownloa
 		MimeType:     meta.MimeType,
 		SavedPath:    targetPath,
 		BytesWritten: written,
-		SizeHuman:    formatByteSize(written),
+		SizeHuman:    shared.FormatByteSize(written),
 	}
 	if isWorkspaceDoc {
 		result.ExportedAs = exportSpec.mimeType
 	}
 	if !args.SkipVaultIndex {
-		if idxPath, idxErr := recordDownloadedFileInVault(gc, DownloadIndexRecord{
+		if idxPath, idxErr := shared.RecordDownloadedFileInVault(s.client.VaultDir(), shared.DownloadIndexRecord{
 			Section:   "Google Drive",
 			Filename:  filepath.Base(targetPath),
 			SavedPath: targetPath,
@@ -160,7 +162,7 @@ func (gc *GoogleClient) DownloadDriveFile(ctx context.Context, args DriveDownloa
 }
 
 func resolveDriveDownloadTarget(
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	fileName, fileID, destPath string,
 	exportSpec driveExportSpec,
 	isWorkspaceDoc bool,
@@ -170,19 +172,19 @@ func resolveDriveDownloadTarget(
 		defaultName = fileID
 	}
 	if isWorkspaceDoc {
-		defaultName = ensureExtension(defaultName, exportSpec.ext, true)
+		defaultName = shared.EnsureExtension(defaultName, exportSpec.ext, true)
 	}
 
-	defaultDir, err := resolveSystemDownloadsDir(client.downloadsBase, "Drive")
+	defaultDir, err := shared.ResolveSystemDownloadsDir(client.DownloadsBase(), "Drive")
 	if err != nil {
 		return "", err
 	}
-	targetPath, err := resolveDestinationFilePath(destPath, defaultDir, defaultName)
+	targetPath, err := shared.ResolveDestinationFilePath(destPath, defaultDir, defaultName)
 	if err != nil {
 		return "", err
 	}
 	if isWorkspaceDoc {
-		targetPath = ensureExtension(targetPath, exportSpec.ext, false)
+		targetPath = shared.EnsureExtension(targetPath, exportSpec.ext, false)
 	}
 	return targetPath, nil
 }
@@ -195,9 +197,9 @@ func buildDriveDownloadURL(baseURL, fileID string, exportSpec driveExportSpec, i
 	return fmt.Sprintf("%s/files/%s?alt=media", baseURL, escapedID)
 }
 
-func fetchDriveFileMetadata(ctx context.Context, client *GoogleClient, account, fileID string) (*DriveFileItem, error) {
+func fetchDriveFileMetadata(ctx context.Context, client *googleconnector.GoogleClient, account, fileID string) (*DriveFileItem, error) {
 	metaURL := fmt.Sprintf("%s/files/%s?fields=id,name,mimeType,size,webViewLink",
-		client.driveBaseURL(), url.PathEscape(fileID))
+		client.DriveBaseURL(), url.PathEscape(fileID))
 	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, metaURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch Drive metadata for %q: %w", fileID, err)
@@ -211,7 +213,7 @@ func fetchDriveFileMetadata(ctx context.Context, client *GoogleClient, account, 
 		Size        string `json:"size"`
 		WebViewLink string `json:"webViewLink"`
 	}
-	if err := decodeJSONResponse(resp, "Google Drive", &meta); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Google Drive", &meta); err != nil {
 		return nil, err
 	}
 	return &DriveFileItem{
@@ -251,8 +253,8 @@ func resolveDriveExportSpec(mimeType, requestedFormat string) (driveExportSpec, 
 }
 
 // UploadDriveFile uploads a local file via resumable upload.
-func (gc *GoogleClient) UploadDriveFile(ctx context.Context, args DriveUploadArgs) (*DriveFileItem, error) {
-	resolved, info, err := validateLocalUploadFile(args.LocalFilePath)
+func (s *Service) UploadDriveFile(ctx context.Context, args DriveUploadArgs) (*DriveFileItem, error) {
+	resolved, info, err := ValidateLocalUploadFile(args.LocalFilePath)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +275,7 @@ func (gc *GoogleClient) UploadDriveFile(ctx context.Context, args DriveUploadArg
 		targetName = filepath.Base(resolved)
 	}
 
-	sessionURL, err := initiateDriveResumableSession(ctx, gc, args.Account, driveUploadSessionSpec{
+	sessionURL, err := initiateDriveResumableSession(ctx, s.client, args.Account, driveUploadSessionSpec{
 		FileName:      targetName,
 		FolderID:      args.FolderID,
 		ContentType:   contentType,
@@ -283,11 +285,12 @@ func (gc *GoogleClient) UploadDriveFile(ctx context.Context, args DriveUploadArg
 		return nil, err
 	}
 
-	return uploadBytesToSession(ctx, gc, args.Account, sessionURL, contentType, file, info.Size())
+	return uploadBytesToSession(ctx, s.client, args.Account, sessionURL, contentType, file, info.Size())
 }
 
-func validateLocalUploadFile(localPath string) (string, os.FileInfo, error) {
-	resolved, err := expandLocalPath(localPath)
+// ValidateLocalUploadFile checks a local file is uploadable and returns its resolved path/info.
+func ValidateLocalUploadFile(localPath string) (string, os.FileInfo, error) {
+	resolved, err := shared.ExpandLocalPath(localPath)
 	if err != nil {
 		return "", nil, err
 	}
@@ -310,23 +313,23 @@ func resolveUploadMimeType(file *os.File, path, explicitMime string) (string, er
 	if _, err := file.Seek(0, 0); err != nil {
 		return "", fmt.Errorf("failed rewinding %q: %w", path, err)
 	}
-	return detectFileMimeType(path, sample[:n]), nil
+	return shared.DetectFileMimeType(path, sample[:n]), nil
 }
 
 func uploadBytesToSession(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, sessionURL, contentType string,
 	file *os.File,
 	size int64,
 ) (*DriveFileItem, error) {
-	putResp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodPut, sessionURL, AuthorizedRequestOptions{
+	putResp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodPut, sessionURL, googleconnector.AuthorizedRequestOptions{
 		Headers: map[string]string{
 			"Content-Type": contentType,
 			"Accept":       "application/json",
 		},
 		Body:                  file,
-		ExplicitContentLength: int64Ptr(size),
+		ExplicitContentLength: shared.Int64Ptr(size),
 		LongTransfer:          true,
 	})
 	if err != nil {
@@ -343,7 +346,7 @@ func uploadBytesToSession(
 		Parents      []string `json:"parents"`
 		WebViewLink  string   `json:"webViewLink"`
 	}
-	if err := decodeJSONResponse(putResp, "Google Drive upload", &raw); err != nil {
+	if err := shared.DecodeJSONResponse(putResp, "Google Drive upload", &raw); err != nil {
 		return nil, err
 	}
 
@@ -352,7 +355,7 @@ func uploadBytesToSession(
 		Name:         raw.Name,
 		MimeType:     raw.MimeType,
 		Size:         raw.Size,
-		SizeHuman:    formatByteSize(size),
+		SizeHuman:    shared.FormatByteSize(size),
 		ModifiedTime: raw.ModifiedTime,
 		Parents:      raw.Parents,
 		WebViewLink:  raw.WebViewLink,
@@ -361,7 +364,7 @@ func uploadBytesToSession(
 
 func initiateDriveResumableSession(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account string,
 	spec driveUploadSessionSpec,
 ) (string, error) {
@@ -372,9 +375,9 @@ func initiateDriveResumableSession(
 	metaBytes, _ := json.Marshal(metadata)
 
 	initEndpoint := fmt.Sprintf("%s/files?uploadType=resumable&fields=id,name,mimeType,size,modifiedTime,parents,webViewLink",
-		client.driveUploadBaseURL())
+		client.DriveUploadBaseURL())
 
-	resp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodPost, initEndpoint, AuthorizedRequestOptions{
+	resp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodPost, initEndpoint, googleconnector.AuthorizedRequestOptions{
 		Headers: map[string]string{
 			"Content-Type":            "application/json; charset=UTF-8",
 			"Accept":                  "application/json",
@@ -382,7 +385,7 @@ func initiateDriveResumableSession(
 			"X-Upload-Content-Length": fmt.Sprintf("%d", spec.ContentLength),
 		},
 		Body:                  bytes.NewReader(metaBytes),
-		ExplicitContentLength: int64Ptr(int64(len(metaBytes))),
+		ExplicitContentLength: shared.Int64Ptr(int64(len(metaBytes))),
 	})
 	if err != nil {
 		return "", fmt.Errorf("failed initiating Drive upload session: %w", err)
@@ -390,7 +393,7 @@ func initiateDriveResumableSession(
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return "", fmt.Errorf("%s", readAPIError(resp, "Google Drive upload init"))
+		return "", fmt.Errorf("%s", shared.ReadAPIError(resp, "Google Drive upload init"))
 	}
 
 	sessionURL := strings.TrimSpace(resp.Header.Get("Location"))

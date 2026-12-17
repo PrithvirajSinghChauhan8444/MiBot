@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/drive"
 	"assistant/src/tools"
 )
 
 // DriveListArgs is defined by the Google connector.
-type DriveListArgs = googleconnector.DriveListArgs
+type DriveListArgs = drive.DriveListArgs
 
 type DriveListTool struct {
-	client *googleconnector.GoogleClient
+	client *drive.Service
 }
 
-func NewDriveListTool(client *googleconnector.GoogleClient) *DriveListTool {
+func NewDriveListTool(client *drive.Service) *DriveListTool {
 	return &DriveListTool{client: client}
 }
 
@@ -41,7 +41,7 @@ func (t *DriveListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *DriveListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.DriveListArgs
+	var args drive.DriveListArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for drive_list: %v", err)), nil
@@ -59,13 +59,13 @@ func (t *DriveListTool) Execute(ctx context.Context, argsJSON string) (*tools.To
 }
 
 // DriveCreateFolderArgs is defined by the Google connector.
-type DriveCreateFolderArgs = googleconnector.DriveCreateFolderArgs
+type DriveCreateFolderArgs = drive.DriveCreateFolderArgs
 
 type DriveCreateFolderTool struct {
-	client *googleconnector.GoogleClient
+	client *drive.Service
 }
 
-func NewDriveCreateFolderTool(client *googleconnector.GoogleClient) *DriveCreateFolderTool {
+func NewDriveCreateFolderTool(client *drive.Service) *DriveCreateFolderTool {
 	return &DriveCreateFolderTool{client: client}
 }
 
@@ -90,7 +90,7 @@ func (t *DriveCreateFolderTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *DriveCreateFolderTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.DriveCreateFolderArgs
+	var args drive.DriveCreateFolderArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for drive_create_folder: %v", err)), nil
 	}
@@ -106,13 +106,13 @@ func (t *DriveCreateFolderTool) Execute(ctx context.Context, argsJSON string) (*
 }
 
 // DriveDeleteArgs is defined by the Google connector.
-type DriveDeleteArgs = googleconnector.DriveDeleteArgs
+type DriveDeleteArgs = drive.DriveDeleteArgs
 
 type DriveDeleteTool struct {
-	client *googleconnector.GoogleClient
+	client *drive.Service
 }
 
-func NewDriveDeleteTool(client *googleconnector.GoogleClient) *DriveDeleteTool {
+func NewDriveDeleteTool(client *drive.Service) *DriveDeleteTool {
 	return &DriveDeleteTool{client: client}
 }
 
@@ -137,7 +137,7 @@ func (t *DriveDeleteTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *DriveDeleteTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.DriveDeleteArgs
+	var args drive.DriveDeleteArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for drive_delete: %v", err)), nil
 	}
@@ -153,13 +153,13 @@ func (t *DriveDeleteTool) Execute(ctx context.Context, argsJSON string) (*tools.
 }
 
 // DriveGetAboutArgs is defined by the Google connector.
-type DriveGetAboutArgs = googleconnector.DriveGetAboutArgs
+type DriveGetAboutArgs = drive.DriveGetAboutArgs
 
 type DriveGetAboutTool struct {
-	client *googleconnector.GoogleClient
+	client *drive.Service
 }
 
-func NewDriveGetAboutTool(client *googleconnector.GoogleClient) *DriveGetAboutTool {
+func NewDriveGetAboutTool(client *drive.Service) *DriveGetAboutTool {
 	return &DriveGetAboutTool{client: client}
 }
 
@@ -181,7 +181,7 @@ func (t *DriveGetAboutTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *DriveGetAboutTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.DriveGetAboutArgs
+	var args drive.DriveGetAboutArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for drive_get_about: %v", err)), nil

@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailDownloadAttachmentArgs is defined by the Google connector.
-type GmailDownloadAttachmentArgs = googleconnector.GmailDownloadAttachmentArgs
+type GmailDownloadAttachmentArgs = gmail.GmailDownloadAttachmentArgs
 
 type GmailDownloadAttachmentTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailDownloadAttachmentTool(client *googleconnector.GoogleClient) *GmailDownloadAttachmentTool {
+func NewGmailDownloadAttachmentTool(client *gmail.Service) *GmailDownloadAttachmentTool {
 	return &GmailDownloadAttachmentTool{client: client}
 }
 
@@ -44,7 +44,7 @@ func (t *GmailDownloadAttachmentTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailDownloadAttachmentTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailDownloadAttachmentArgs
+	var args gmail.GmailDownloadAttachmentArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_download_attachment: %v", err)), nil
 	}

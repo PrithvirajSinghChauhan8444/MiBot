@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailReadArgs is defined by the Google connector.
-type GmailReadArgs = googleconnector.GmailReadArgs
+type GmailReadArgs = gmail.GmailReadArgs
 
 type GmailReadTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailReadTool(client *googleconnector.GoogleClient) *GmailReadTool {
+func NewGmailReadTool(client *gmail.Service) *GmailReadTool {
 	return &GmailReadTool{client: client}
 }
 
@@ -33,7 +33,7 @@ func (t *GmailReadTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailReadTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailReadArgs
+	var args gmail.GmailReadArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_read: %v", err)), nil
 	}

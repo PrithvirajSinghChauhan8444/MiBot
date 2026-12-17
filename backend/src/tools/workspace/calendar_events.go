@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/calendar"
 	"assistant/src/tools"
 )
 
 // CalendarCreateEventArgs is defined by the Google connector.
-type CalendarCreateEventArgs = googleconnector.CalendarCreateEventArgs
+type CalendarCreateEventArgs = calendar.CalendarCreateEventArgs
 
 type CalendarCreateEventTool struct {
-	client *googleconnector.GoogleClient
+	client *calendar.Service
 }
 
-func NewCalendarCreateEventTool(client *googleconnector.GoogleClient) *CalendarCreateEventTool {
+func NewCalendarCreateEventTool(client *calendar.Service) *CalendarCreateEventTool {
 	return &CalendarCreateEventTool{client: client}
 }
 
@@ -44,7 +44,7 @@ func (t *CalendarCreateEventTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *CalendarCreateEventTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.CalendarCreateEventArgs
+	var args calendar.CalendarCreateEventArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}
@@ -57,13 +57,13 @@ func (t *CalendarCreateEventTool) Execute(ctx context.Context, argsJSON string) 
 }
 
 // CalendarEditEventArgs is defined by the Google connector.
-type CalendarEditEventArgs = googleconnector.CalendarEditEventArgs
+type CalendarEditEventArgs = calendar.CalendarEditEventArgs
 
 type CalendarEditEventTool struct {
-	client *googleconnector.GoogleClient
+	client *calendar.Service
 }
 
-func NewCalendarEditEventTool(client *googleconnector.GoogleClient) *CalendarEditEventTool {
+func NewCalendarEditEventTool(client *calendar.Service) *CalendarEditEventTool {
 	return &CalendarEditEventTool{client: client}
 }
 
@@ -92,7 +92,7 @@ func (t *CalendarEditEventTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *CalendarEditEventTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.CalendarEditEventArgs
+	var args calendar.CalendarEditEventArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}
@@ -105,13 +105,13 @@ func (t *CalendarEditEventTool) Execute(ctx context.Context, argsJSON string) (*
 }
 
 // CalendarDeleteEventArgs is defined by the Google connector.
-type CalendarDeleteEventArgs = googleconnector.CalendarDeleteEventArgs
+type CalendarDeleteEventArgs = calendar.CalendarDeleteEventArgs
 
 type CalendarDeleteEventTool struct {
-	client *googleconnector.GoogleClient
+	client *calendar.Service
 }
 
-func NewCalendarDeleteEventTool(client *googleconnector.GoogleClient) *CalendarDeleteEventTool {
+func NewCalendarDeleteEventTool(client *calendar.Service) *CalendarDeleteEventTool {
 	return &CalendarDeleteEventTool{client: client}
 }
 
@@ -135,7 +135,7 @@ func (t *CalendarDeleteEventTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *CalendarDeleteEventTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.CalendarDeleteEventArgs
+	var args calendar.CalendarDeleteEventArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}
