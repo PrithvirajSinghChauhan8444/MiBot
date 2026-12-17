@@ -211,28 +211,7 @@ func BuildPlannerSystemPrompt(workers []WorkerCapability, promptFilePath string)
 		}
 	}
 
-	wsDir := filepath.Join(".config", "ai_assistant")
-	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-		wsDir = filepath.Join(home, ".config", "ai_assistant")
-	}
-	artDir := filepath.Join(wsDir, "artifacts")
-	if sysData, err := os.ReadFile("config/system.json"); err == nil {
-		var sysCfg struct {
-			WorkspaceDir string `json:"workspace_dir"`
-			ArtifactsDir string `json:"artifacts_dir"`
-		}
-		if err := json.Unmarshal(sysData, &sysCfg); err == nil {
-			if sysCfg.WorkspaceDir != "" {
-				wsDir = sysCfg.WorkspaceDir
-				if sysCfg.ArtifactsDir == "" {
-					artDir = filepath.Join(wsDir, "artifacts")
-				}
-			}
-			if sysCfg.ArtifactsDir != "" {
-				artDir = sysCfg.ArtifactsDir
-			}
-		}
-	}
+	wsDir, artDir := systemConfigPaths()
 
 	res := strings.Replace(template, "{{AVAILABLE_WORKERS}}", strings.TrimSpace(workerBullets.String()), 1)
 	res = strings.Replace(res, "{{WORKSPACE_DIR}}", wsDir, -1)
@@ -240,141 +219,37 @@ func BuildPlannerSystemPrompt(workers []WorkerCapability, promptFilePath string)
 	return res
 }
 
-// LoadCoreProfileMarkdown dynamically locates and reads the user's Memory Vault grounding (profile, rules, system info, directories) on each turn.
-func LoadCoreProfileMarkdown() string {
-	var baseDirs []string
-	if envDir := os.Getenv("AI_ASSISTANT_MEMORY_DIR"); envDir != "" {
-		baseDirs = append(baseDirs, envDir)
+// systemConfigPaths resolves workspace/artifacts dirs from config/system.json,
+// defaulting to ~/.config/ai_assistant. Shared by prompt formatting and the
+// context layer's core-profile grounding.
+func systemConfigPaths() (workspaceDir, artifactsDir string) {
+	workspaceDir = filepath.Join(".config", "ai_assistant")
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		workspaceDir = filepath.Join(home, ".config", "ai_assistant")
 	}
-	if sysData, err := os.ReadFile(filepath.Join("config", "system.json")); err == nil {
+	artifactsDir = filepath.Join(workspaceDir, "artifacts")
+	if sysData, err := os.ReadFile("config/system.json"); err == nil {
 		var sysCfg struct {
-			MemoryDir    string `json:"memory_dir"`
 			WorkspaceDir string `json:"workspace_dir"`
+			ArtifactsDir string `json:"artifacts_dir"`
 		}
 		if err := json.Unmarshal(sysData, &sysCfg); err == nil {
-			if sysCfg.MemoryDir != "" {
-				baseDirs = append(baseDirs, sysCfg.MemoryDir)
-			} else if sysCfg.WorkspaceDir != "" {
-				baseDirs = append(baseDirs, filepath.Join(sysCfg.WorkspaceDir, "Memory"))
-			}
-		}
-	}
-	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-		baseDirs = append(baseDirs, filepath.Join(home, ".config", "ai_assistant", "Memory"))
-	}
-
-	for _, dir := range baseDirs {
-		var parts []string
-		for _, spec := range []struct {
-			file         string
-			maxChars     int
-			rulePriority bool
-		}{
-			{"core_profile.md", 3000, true},
-			{"rules.md", 0, false},
-			{"profile.md", 3000, true},
-			{"system_info.md", 2500, false},
-			{"directories.md", 2500, false},
-		} {
-			p := filepath.Join(dir, spec.file)
-			if content, err := os.ReadFile(p); err == nil && len(strings.TrimSpace(string(content))) > 0 {
-				text := strings.TrimSpace(string(content))
-				if spec.maxChars > 0 && len(text) > spec.maxChars {
-					if spec.rulePriority {
-						text = compactProfileWithRulePriority(text, spec.maxChars)
-					} else {
-						text = text[:spec.maxChars] + "\n... [truncated]"
-					}
+			if sysCfg.WorkspaceDir != "" {
+				workspaceDir = sysCfg.WorkspaceDir
+				if sysCfg.ArtifactsDir == "" {
+					artifactsDir = filepath.Join(workspaceDir, "artifacts")
 				}
-				parts = append(parts, text)
+			}
+			if sysCfg.ArtifactsDir != "" {
+				artifactsDir = sysCfg.ArtifactsDir
 			}
 		}
-		if len(parts) > 0 {
-			return strings.Join(parts, "\n\n")
-		}
 	}
-	return ""
+	return workspaceDir, artifactsDir
 }
 
-func isImperativeProfileLine(line string) bool {
-	lower := strings.ToLower(line)
-	for _, marker := range []string{"never", "always", "do not", "don't", "must", "without consent", "strictly"} {
-		if strings.Contains(lower, marker) {
-			return true
-		}
-	}
-	return false
-}
-
-func compactProfileWithRulePriority(text string, maxChars int) string {
-	type entry struct {
-		heading string
-		line    string
-	}
-	var priority, normal []entry
-	currentHeading := ""
-
-	for _, raw := range strings.Split(text, "\n") {
-		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" {
-			continue
-		}
-		if strings.HasPrefix(trimmed, "#") {
-			currentHeading = trimmed
-			continue
-		}
-		if isImperativeProfileLine(trimmed) {
-			priority = append(priority, entry{heading: currentHeading, line: trimmed})
-		} else {
-			normal = append(normal, entry{heading: currentHeading, line: trimmed})
-		}
-	}
-
-	const truncNote = "\n... [truncated]"
-	budget := maxChars - len(truncNote)
-	if budget < 120 {
-		budget = maxChars
-	}
-
-	var out []string
-	used := 0
-	seen := make(map[string]bool)
-	lastHeading := ""
-	omitted := false
-
-	for _, item := range append(priority, normal...) {
-		key := strings.ToLower(item.line)
-		if seen[key] {
-			continue
-		}
-		var chunkLines []string
-		if item.heading != "" && item.heading != lastHeading {
-			chunkLines = append(chunkLines, item.heading)
-		}
-		chunkLines = append(chunkLines, item.line)
-		chunk := strings.Join(chunkLines, "\n")
-		cost := len(chunk)
-		if len(out) > 0 {
-			cost++
-		}
-		if used+cost > budget {
-			omitted = true
-			continue
-		}
-		out = append(out, chunkLines...)
-		used += cost
-		seen[key] = true
-		if item.heading != "" {
-			lastHeading = item.heading
-		}
-	}
-
-	if len(out) == 0 {
-		return text[:maxChars] + truncNote
-	}
-	res := strings.Join(out, "\n")
-	if omitted {
-		res += truncNote
-	}
-	return res
+// workspaceDirFromSystemConfig resolves only the workspace dir (see systemConfigPaths).
+func workspaceDirFromSystemConfig() string {
+	workspaceDir, _ := systemConfigPaths()
+	return workspaceDir
 }

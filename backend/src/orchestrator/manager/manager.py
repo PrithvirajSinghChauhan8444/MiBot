@@ -131,7 +131,10 @@ class ManagerAgent:
 
     def _load_all_agents_config(self) -> Dict[str, Any]:
         """Loads complete agents.json configuration."""
+        from src.config_paths import resolve_config_path
+
         candidate_paths = [
+            resolve_config_path(self.config_path),
             Path(self.config_path),
             _PROJECT_ROOT / "config" / "agents.json",
             Path("config/agents.json"),
@@ -310,80 +313,15 @@ class ManagerAgent:
 
     def _load_core_profile(self) -> str:
         """Loads User Profile, Rules, and System Audit grounding from Memory Vault on every turn."""
-        try:
-            from src.memory.engine import resolve_memory_base_dir
-            from src.memory.vault.vault_manager import VaultManager
+        from src.context.context_grounding import load_core_profile
 
-            base_dir = resolve_memory_base_dir()
-            vault = VaultManager(base_dir)
-            digest = vault.get_compact_grounding_digest(
-                include_system=True,
-                max_profile_chars=3000,
-                max_rules_chars=0,
-                max_system_chars=2500,
-                max_dirs_chars=2500,
-                max_bindings_chars=1200,
-            )
-            if digest:
-                return digest
-
-            profile_path = Path(base_dir) / "core_profile.md"
-            if profile_path.is_file():
-                content = profile_path.read_text(encoding="utf-8").strip()
-                if content:
-                    return content
-        except Exception:
-            pass
-
-        # Fallback candidate locations
-        default_mem = Path.home() / ".config" / "ai_assistant" / "Memory"
-        candidates = [
-            default_mem / "profile.md",
-            default_mem / "core_profile.md",
-        ]
-        for c in candidates:
-            if c.is_file():
-                try:
-                    content = c.read_text(encoding="utf-8").strip()
-                    if content:
-                        return content
-                except Exception:
-                    pass
-        return ""
+        return load_core_profile()
 
     def _load_active_terminal_sessions(self) -> str:
         """Discovers active persistent terminal sessions from tmux."""
-        try:
-            import subprocess
-            res = subprocess.run(
-                ["tmux", "list-sessions", "-F", "#{session_name}\t#{session_attached}"],
-                capture_output=True,
-                text=True,
-                timeout=2,
-            )
-            if res.returncode == 0 and res.stdout.strip():
-                lines = []
-                for raw in res.stdout.strip().splitlines():
-                    if not raw.strip():
-                        continue
-                    parts = raw.split("\t")
-                    name = parts[0].strip()
-                    attached = len(parts) > 1 and parts[1].strip() == "1"
-                    status = "attached" if attached else "detached"
-                    lines.append(f"- `{name}` ({status})")
-                if lines:
-                    return (
-                        "Active Terminal Sessions on Host (Authoritative):\n"
-                        + "\n".join(lines)
-                        + "\n(Policy: Prefer routing terminal tasks to an existing available session unless the user explicitly requests a new session. "
-                        "Only the sessions listed above are currently running; ignore any other session names from prior conversation turns.)"
-                    )
-        except Exception:
-            pass
-        return (
-            "Active Terminal Sessions on Host (Authoritative): None (0 active tmux sessions).\n"
-            "(Policy: Any sessions mentioned in prior conversation history are closed; do not assume they are still running.)"
-        )
+        from src.context.context_grounding import load_active_terminals
+
+        return load_active_terminals()
 
     async def plan(
         self,
@@ -399,49 +337,42 @@ class ManagerAgent:
         if not self.workers:
             raise ValueError("Cannot plan tasks: no specialist worker agents are currently enabled in config/agents.json. Please enable the required workers in config/agents.json to proceed.")
 
-        context_parts = []
+        # Neutral context layer assembles persona/env/profile/terminals/history;
+        # channel (when the bridge supplied one) now reaches the env block.
+        from src.context.context_config import load_context_config
+        from src.context.context_grounding import build_runtime_environment
+        from src.context.context_packer import build_planner_context
 
-        # Dynamically inject active Persona and Host Environment on every turn
+        persona_section = None
         try:
             from src.agents.personas import build_persona_prompt_section
-            persona_section = build_persona_prompt_section()
-            if persona_section:
-                context_parts.append(persona_section)
+
+            persona_section = build_persona_prompt_section() or None
         except Exception:
-            pass
+            persona_section = None
 
         try:
-            from src.agents.environment import build_runtime_environment_context
-            env_ctx = build_runtime_environment_context(
+            env_ctx = build_runtime_environment(
                 agent_name="ManagerAgent",
                 model_name=self.model_id,
+                channel=(context_data or {}).get("channel"),
             )
-            if env_ctx:
-                context_parts.append(env_ctx)
         except Exception:
-            pass
+            env_ctx = None
 
-        # Dynamically inject User Core Profile & Requirements on every turn
-        core_profile = self._load_core_profile()
-        if core_profile:
-            context_parts.append(f"User Core Profile & Requirements:\n{core_profile}")
-
-        # Dynamically inject live active terminal sessions on host
-        active_sessions = self._load_active_terminal_sessions()
-        if active_sessions:
-            context_parts.append(active_sessions)
-
-        if conversation_history:
-            history_str = "\n".join(
-                f"{msg.get('role', 'user')}: {msg.get('content', '')}" for msg in conversation_history
-            )
-            context_parts.append(f"Conversation History:\n{history_str}")
-        if context_data:
-            context_parts.append(f"Context: {json.dumps(context_data)}")
-
-        user_content = f"User Request: {goal}"
-        if context_parts:
-            user_content = f"{'\n\n'.join(context_parts)}\n\n{user_content}"
+        planner_payload = build_planner_context(
+            goal=goal,
+            context_data=context_data,
+            hydrated_history=conversation_history or [],
+            model_id=self.model_id,
+            config=load_context_config(),
+            system_prompt=self._system_prompt,
+            persona_section=persona_section,
+            runtime_environment=env_ctx,
+            core_profile=self._load_core_profile() or None,
+            active_terminals=self._load_active_terminal_sessions() or None,
+        )
+        user_content = planner_payload.user_prompt
 
         client_kwargs: Dict[str, Any] = {}
         if self._is_ollama_model():

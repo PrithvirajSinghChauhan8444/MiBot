@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	appctx "assistant/src/context"
 	"assistant/src/orchestrator/session"
 )
 
@@ -18,9 +19,12 @@ import (
 type PythonManagerBridge struct {
 	pythonBinary  string
 	managerScript string
+	ctxCfg        appctx.Config
 }
 
 // NewPythonManagerBridge discovers python runtime and creates the bridge.
+// A malformed context config falls back to spec defaults (planning must
+// not fail at construction time); valid configs drive the planner window.
 func NewPythonManagerBridge(pythonBinary, managerScript string) *PythonManagerBridge {
 	if pythonBinary == "" {
 		pythonBinary = findPythonBinary()
@@ -28,9 +32,11 @@ func NewPythonManagerBridge(pythonBinary, managerScript string) *PythonManagerBr
 	if managerScript == "" {
 		managerScript = findManagerScript()
 	}
+	ctxCfg, _ := appctx.LoadConfig("")
 	return &PythonManagerBridge{
 		pythonBinary:  pythonBinary,
 		managerScript: managerScript,
+		ctxCfg:        ctxCfg,
 	}
 }
 
@@ -83,10 +89,14 @@ func (p *PythonManagerBridge) Plan(ctx context.Context, goal string, contextData
 
 	var historyMaps []map[string]interface{}
 	if len(history) > 0 && len(history[0]) > 0 {
-		chatHistory := history[0]
+		chatHistory := dropTrailingGoalDuplicate(history[0], goal)
+		windowSize := p.ctxCfg.Planner.WindowSize
+		if windowSize <= 0 {
+			windowSize = appctx.PlannerWindowSize
+		}
 		startIdx := 0
-		if len(chatHistory) > 10 {
-			startIdx = len(chatHistory) - 10
+		if len(chatHistory) > windowSize {
+			startIdx = len(chatHistory) - windowSize
 		}
 		for _, msg := range chatHistory[startIdx:] {
 			historyMaps = append(historyMaps, map[string]interface{}{

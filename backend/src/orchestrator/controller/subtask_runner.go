@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	appctx "assistant/src/context"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/manifest"
 	"assistant/src/orchestrator/planner"
@@ -274,21 +275,5 @@ func (c *Controller) buildTaskPrompt(t *planner.SubTask, sched *scheduler.TaskSc
 	if strings.EqualFold(t.GetWorker(), "summarizer") {
 		return c.BuildSummarizerPrompt(userGoal, sched, "")
 	}
-
-	prompt := t.Description
-	trimmedGoal := strings.TrimSpace(userGoal)
-	if trimmedGoal != "" && !strings.EqualFold(trimmedGoal, strings.TrimSpace(t.Description)) {
-		prompt += fmt.Sprintf("\n\nOriginal User Request: %s", trimmedGoal)
-	}
-
-	depOutputs := sched.GetDependencyOutputs(t.ID)
-	if len(depOutputs) > 0 {
-		var depContext strings.Builder
-		depContext.WriteString("\n\n--- Input from Prerequisite Subtasks ---")
-		for depID, out := range depOutputs {
-			depContext.WriteString(fmt.Sprintf("\n[%s Result]:\n%s", depID, out))
-		}
-		prompt += depContext.String()
-	}
-	return prompt
+	return appctx.BuildWorkerContext(t.Description, userGoal, sched.GetDependencyOutputs(t.ID))
 }

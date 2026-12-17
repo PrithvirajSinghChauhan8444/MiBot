@@ -8,7 +8,6 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 
 from src.agents.Base.AgentHooks import AgentHooks
 from src.agents.Base.AgentValidator import AgentValidator, infer_agent_name
-from src.agents.Base.ContextBuilder import ContextBuilder
 from src.agents.Base.PromptManager import PromptManager
 from src.agents.Base.ToolRegistry import ToolRegistry
 from src.agents.contracts import (
@@ -29,6 +28,9 @@ from src.agents.engine.tool_dispatcher import (
     ToolTurnExecutionResult,
 )
 from src.agents.manifest import AgentManifest, find_agent_config, load_manifest
+from src.agents.personas import build_persona_prompt_section_or_none
+from src.context.context_grounding import compose_system_prompt
+from src.context.context_packer import build_turn_metadata, validate_identifiers
 from src.models.base import BaseLLMClient
 
 
@@ -242,10 +244,9 @@ class BaseAgent:
     ) -> AgentContext:
         local_handlers = getattr(self, "local_handlers", {})
         base_prompt = self.get_system_prompt()
-        from src.agents.environment import compose_agent_system_prompt
 
         channel = metadata.get("channel") if isinstance(metadata, dict) else None
-        effective_prompt = compose_agent_system_prompt(
+        effective_prompt = compose_system_prompt(
             base_prompt=base_prompt,
             agent_name=self.agent_name,
             model_client=self._model_client,
@@ -255,6 +256,7 @@ class BaseAgent:
             include_grounding=True,
             include_system_grounding=self._include_system_grounding,
             channel=channel,
+            persona_section=build_persona_prompt_section_or_none(),
         )
 
         from src.agents.engine.loop_guard import resolve_max_iterations
@@ -264,19 +266,22 @@ class BaseAgent:
             configured_max=self._max_iterations,
         )
 
-        return ContextBuilder.build(
-            session_id=session_id,
-            turn_id=turn_id,
-            prompt=prompt,
+        validate_identifiers(session_id, turn_id)
+        merged_metadata, handlers = build_turn_metadata(
+            self._metadata, metadata, local_handlers
+        )
+        return AgentContext(
+            session_id=session_id.strip(),
+            turn_id=turn_id.strip(),
             agent_type=self.agent_type,
+            user_prompt=prompt,
             system_prompt=effective_prompt,
-            tools=self.get_tools(),
-            history=history,
+            conversation_history=history or [],
+            available_tools=self.get_tools(),
             max_iterations=effective_max_iterations,
-            base_metadata=self._metadata,
-            override_metadata=metadata,
-            local_handlers=local_handlers,
-            attachments=attachments,
+            metadata=merged_metadata,
+            local_handlers=handlers,
+            attachments=list(attachments) if attachments else [],
         )
 
     # Validation & Diagnostics (Delegates to subsystems)

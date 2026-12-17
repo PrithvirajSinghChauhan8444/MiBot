@@ -11,7 +11,8 @@ from src.agents.contracts import (
     PipeReaderProtocol,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.environment import compose_agent_system_prompt
+from src.agents.personas import build_persona_prompt_section_or_none
+from src.context.context_grounding import compose_system_prompt
 from src.agents.github.prompts import get_github_prompt
 from src.agents.github.tools import GITHUB_TOOLS
 from src.models.base import BaseLLMClient
@@ -39,7 +40,7 @@ class GithubAgent:
         attachments: Optional[List[Dict[str, Any]]] = None,
     ) -> AgentTurnResult:
         """Runs an autonomous execution turn for the GitHub worker."""
-        effective_prompt = compose_agent_system_prompt(
+        effective_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
             agent_name="GithubAgent",
             model_client=self.model_client,
@@ -48,6 +49,7 @@ class GithubAgent:
             minimal_env=True,
             include_grounding=False,
             include_system_grounding=False,
+            persona_section=build_persona_prompt_section_or_none(),
         )
 
         ctx = AgentContext(
