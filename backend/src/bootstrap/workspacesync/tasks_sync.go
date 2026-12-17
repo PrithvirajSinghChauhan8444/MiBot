@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"assistant/src/adapters/web"
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
-func (s *Service) fetchGoogleTasks(ctx context.Context, acct workspace.AuthenticatedAccount) ([]web.SyncedTaskItem, error) {
+func (s *Service) fetchGoogleTasks(ctx context.Context, acct googleconnector.AuthenticatedAccount) ([]web.SyncedTaskItem, error) {
 	endpoint := fmt.Sprintf(
 		"%s/lists/@default/tasks?showCompleted=false&maxResults=50",
 		strings.TrimRight(s.endpoints.TasksBase, "/"),

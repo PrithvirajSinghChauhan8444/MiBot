@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"assistant/src/adapters/web"
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
-func (s *Service) fetchRecentEmails(ctx context.Context, acct workspace.AuthenticatedAccount) ([]web.SyncedEmailSummary, error) {
+func (s *Service) fetchRecentEmails(ctx context.Context, acct googleconnector.AuthenticatedAccount) ([]web.SyncedEmailSummary, error) {
 	listURL := fmt.Sprintf(
 		"%s/users/me/messages?q=%s&maxResults=8",
 		strings.TrimRight(s.endpoints.GmailBase, "/"),
@@ -104,7 +104,7 @@ func (s *Service) fetchEmailMetadata(ctx context.Context, accountEmail, msgID st
 	return summary, true
 }
 
-func (s *Service) fetchClassroomAssignments(ctx context.Context, acct workspace.AuthenticatedAccount) ([]web.SyncedAssignmentItem, error) {
+func (s *Service) fetchClassroomAssignments(ctx context.Context, acct googleconnector.AuthenticatedAccount) ([]web.SyncedAssignmentItem, error) {
 	coursesURL := fmt.Sprintf(
 		"%s/courses?courseStates=ACTIVE&pageSize=10",
 		strings.TrimRight(s.endpoints.ClassroomBase, "/"),

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"assistant/src/bridge/supervisor"
+	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
 	"assistant/src/gateway/watchers/gmail"
 	"assistant/src/mcp"
@@ -24,7 +25,6 @@ import (
 	"assistant/src/tools"
 	configtools "assistant/src/tools/config"
 	"assistant/src/tools/dispatcher"
-	"assistant/src/tools/workspace"
 )
 
 // ModelsConfig defines default, active, and fallback LLM models.
@@ -88,17 +88,27 @@ func (s *Stack) GetMCPHub() *mcp.Hub {
 
 // DefaultExternalWorkspaceDir returns the default workspace path under ~/.config/ai_assistant.
 func DefaultExternalWorkspaceDir() string {
+	if envWS := strings.TrimSpace(os.Getenv("AI_ASSISTANT_WORKSPACE_DIR")); envWS != "" {
+		return expandUserPath(envWS)
+	}
 	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
 		return filepath.Join(home, ".config", "ai_assistant")
 	}
 	return filepath.Join(".config", "ai_assistant")
 }
 
-// ResolveConfigDir locates the config directory whether invoked from repo root or backend/.
+// ResolveConfigDir locates the config directory from environment variables, configured path,
+// or repo-relative fallbacks (whether invoked from repo root or backend/).
 func ResolveConfigDir(configured string) string {
 	candidates := []string{}
+	if envCfg := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); envCfg != "" {
+		candidates = append(candidates, expandUserPath(envCfg))
+	}
+	if envWS := strings.TrimSpace(os.Getenv("AI_ASSISTANT_WORKSPACE_DIR")); envWS != "" {
+		candidates = append(candidates, filepath.Join(expandUserPath(envWS), "config"))
+	}
 	if strings.TrimSpace(configured) != "" {
-		candidates = append(candidates, configured)
+		candidates = append(candidates, expandUserPath(configured))
 	}
 	candidates = append(candidates, "config", filepath.Join("..", "config"))
 	if exe, err := os.Executable(); err == nil {
@@ -179,8 +189,8 @@ func DefaultConfig() Config {
 			},
 			AutoFallbackOnQuota: true,
 		},
-		ReadyTimeout:       15 * time.Second,
-		GracePeriod:        3 * time.Second,
+		ReadyTimeout: 15 * time.Second,
+		GracePeriod:  3 * time.Second,
 	}
 }
 
@@ -281,6 +291,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 			ProcessConfig: supervisor.ProcessConfig{
 				PythonBinary: "",
 				ModulePath:   "src.bridge.daemon",
+				Env:          buildBridgeEnv(cfg),
 			},
 			ToolExecutor: toolRegistry,
 			ReadyTimeout: cfg.ReadyTimeout,
@@ -301,11 +312,13 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 
 	// 5. Initialize Layer 2 Orchestrator
 	orch, err := orchestrator.New(orchestrator.Config{
-		Store:            store,
-		Gatekeeper:       gk,
-		Executor:         turnExecutor,
-		ArtifactsDir:     cfg.ArtifactsDir,
-		AgentsConfigPath: agentsConfigPath,
+		Store:             store,
+		Gatekeeper:        gk,
+		Executor:          turnExecutor,
+		ArtifactsDir:      cfg.ArtifactsDir,
+		AgentsConfigPath:  agentsConfigPath,
+		WorkspaceDir:      cfg.WorkspaceDir,
+		ContextConfigPath: filepath.Join(cfg.ConfigDir, "context.json"),
 	})
 	if err != nil {
 		if bridgeSup != nil {
@@ -408,7 +421,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 	// 7. Initialize proactive Gmail Watcher if enabled
 	var mailWatcher *gmail.WatcherManager
 	if cfg.EnableMailWatcher {
-		googleClient := workspace.NewGoogleClient(cfg.ConfigDir)
+		googleClient := googleconnector.NewGoogleClient(cfg.ConfigDir)
 		mailWatcher = gmail.NewWatcherManager(gmail.ManagerConfig{
 			ConfigDir:    cfg.ConfigDir,
 			Gateway:      gw,
@@ -502,4 +515,21 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 	}
 
 	return stack, cleanup, nil
+}
+
+func buildBridgeEnv(cfg Config) []string {
+	var env []string
+	setIfUnset := func(key, val string) {
+		val = strings.TrimSpace(val)
+		if val == "" || strings.TrimSpace(os.Getenv(key)) != "" {
+			return
+		}
+		if abs, err := filepath.Abs(val); err == nil {
+			val = abs
+		}
+		env = append(env, key+"="+val)
+	}
+	setIfUnset("AI_ASSISTANT_CONFIG_DIR", cfg.ConfigDir)
+	setIfUnset("AI_ASSISTANT_WORKSPACE_DIR", cfg.WorkspaceDir)
+	return env
 }

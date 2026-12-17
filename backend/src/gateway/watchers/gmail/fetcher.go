@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
 const defaultGmailAPIBase = "https://gmail.googleapis.com/gmail/v1"
@@ -22,12 +22,12 @@ var ErrHistoryExpired = errors.New("gmail history id expired")
 
 // GoogleMailFetcher implements MailFetcher and HistoryMailFetcher via the Gmail REST API.
 type GoogleMailFetcher struct {
-	client  *workspace.GoogleClient
+	client  *googleconnector.GoogleClient
 	baseURL string
 }
 
 // NewGoogleMailFetcher creates a MailFetcher backed by GoogleClient.
-func NewGoogleMailFetcher(client *workspace.GoogleClient) *GoogleMailFetcher {
+func NewGoogleMailFetcher(client *googleconnector.GoogleClient) *GoogleMailFetcher {
 	return &GoogleMailFetcher{client: client}
 }
 

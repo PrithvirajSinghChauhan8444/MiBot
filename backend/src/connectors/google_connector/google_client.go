@@ -1,4 +1,4 @@
-package workspace
+package googleconnector
 
 import (
 	"context"
@@ -76,6 +76,48 @@ func NewGoogleClient(configDir string) *GoogleClient {
 		tokens:         make(map[string]*OAuthToken),
 		client:         &http.Client{Timeout: 30 * time.Second},
 		transferClient: &http.Client{Timeout: 5 * time.Minute},
+	}
+}
+
+// APIBaseURLs overrides the Google API endpoints (empty values keep defaults).
+// Intended for tests and self-hosted proxies; production uses Google defaults.
+type APIBaseURLs struct {
+	Drive         string
+	DriveUpload   string
+	Classroom     string
+	Gmail         string
+	Calendar      string
+	VaultDir      string
+	DownloadsBase string
+}
+
+// DownloadsBase returns the configured base directory for downloaded files.
+func (gc *GoogleClient) DownloadsBase() string { return gc.downloadsBase }
+
+// VaultDir returns the configured memory-vault directory override.
+func (gc *GoogleClient) VaultDir() string { return gc.vaultDir }
+
+func (gc *GoogleClient) SetAPIBaseURLs(urls APIBaseURLs) {
+	if urls.Drive != "" {
+		gc.driveAPIBase = urls.Drive
+	}
+	if urls.DriveUpload != "" {
+		gc.driveUploadBase = urls.DriveUpload
+	}
+	if urls.Classroom != "" {
+		gc.classroomBase = urls.Classroom
+	}
+	if urls.Gmail != "" {
+		gc.gmailAPIBase = urls.Gmail
+	}
+	if urls.Calendar != "" {
+		gc.calendarAPIBase = urls.Calendar
+	}
+	if urls.VaultDir != "" {
+		gc.vaultDir = urls.VaultDir
+	}
+	if urls.DownloadsBase != "" {
+		gc.downloadsBase = urls.DownloadsBase
 	}
 }
 
@@ -402,6 +444,14 @@ func (gc *GoogleClient) loadTokenFromDiskWithPath(accountKey string) (*OAuthToke
 	}
 
 	if tokenBytes == nil {
+		known := gc.ListAuthenticatedAccounts()
+		if len(known) > 0 {
+			emails := make([]string, 0, len(known))
+			for _, acct := range known {
+				emails = append(emails, acct.Email)
+			}
+			return nil, "", fmt.Errorf("no valid token file found for %q (available authenticated accounts: %s)", accountKey, strings.Join(emails, ", "))
+		}
 		return nil, "", fmt.Errorf("no valid token file found for %q", accountKey)
 	}
 

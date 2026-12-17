@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
-	"assistant/src/tools/workspace"
 )
 
 // WatcherStatus represents the current lifecycle phase of an email watcher.
@@ -34,15 +34,15 @@ type WatchedAccount struct {
 
 // EmailSummary encapsulates normalized metadata for an incoming email.
 type EmailSummary struct {
-	ID        string    `json:"id"`
-	ThreadID  string    `json:"thread_id"`
-	Account   string    `json:"account"`
-	From      string    `json:"from"`
-	To        string    `json:"to"`
-	Subject   string    `json:"subject"`
-	Snippet   string    `json:"snippet"`
-	Date      time.Time `json:"date"`
-	Body      string    `json:"body"`
+	ID       string    `json:"id"`
+	ThreadID string    `json:"thread_id"`
+	Account  string    `json:"account"`
+	From     string    `json:"from"`
+	To       string    `json:"to"`
+	Subject  string    `json:"subject"`
+	Snippet  string    `json:"snippet"`
+	Date     time.Time `json:"date"`
+	Body     string    `json:"body"`
 }
 
 // InterceptedEmail records an email detected by the background Gmail watcher daemon.
@@ -65,7 +65,7 @@ type TokenProvider interface {
 
 // AccountVerifier validates and refreshes an account's OAuth token using Google's auth endpoints.
 type AccountVerifier interface {
-	VerifyAccount(ctx context.Context, account string) (*workspace.VerifiedAccountInfo, error)
+	VerifyAccount(ctx context.Context, account string) (*googleconnector.VerifiedAccountInfo, error)
 }
 
 // MailFetcher retrieves unread email details from an account.

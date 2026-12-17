@@ -1,4 +1,4 @@
-package workspace
+package googleconnector
 
 import (
 	"bytes"
@@ -16,13 +16,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-
-	"assistant/src/tools"
 )
 
 const maxGmailAttachmentTotalBytes = 25 * 1024 * 1024
 
 var htmlTagRegex = regexp.MustCompile(`<[^>]+>`)
+
+// RFC822MessageSpec describes an email message to compose (see BuildRFC822Message).
+type RFC822MessageSpec = rfc822MessageSpec
 
 type rfc822MessageSpec struct {
 	To              string
@@ -41,22 +42,6 @@ type gmailRawPostSpec struct {
 	Endpoint     string
 	Payload      any
 	LongTransfer bool
-}
-
-func errorToolResult(msg string) *tools.ToolResult {
-	return &tools.ToolResult{
-		IsError:  true,
-		ExitCode: 1,
-		Stderr:   msg,
-	}
-}
-
-func jsonToolResult(payload any) (*tools.ToolResult, error) {
-	out, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return errorToolResult(fmt.Sprintf("failed marshaling tool output: %v", err)), nil
-	}
-	return &tools.ToolResult{Stdout: string(out)}, nil
 }
 
 func clampPageLimit(limit, defaultLimit, maxLimit int) int {
@@ -513,4 +498,9 @@ func writeBase64AttachmentPart(writer *multipart.Writer, filename string, data [
 		}
 	}
 	return nil
+}
+
+// BuildRFC822Message composes a sanitized RFC822 email message.
+func BuildRFC822Message(spec RFC822MessageSpec) ([]byte, error) {
+	return buildRFC822Message(spec)
 }

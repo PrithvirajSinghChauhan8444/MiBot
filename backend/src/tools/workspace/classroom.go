@@ -4,119 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/url"
-	"strings"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/tools"
 )
 
-const (
-	defaultClassroomPageLimit = 20
-	maxClassroomPageLimit     = 100
-)
+// ClassroomListCoursesArgs is defined by the Google connector.
+type ClassroomListCoursesArgs = googleconnector.ClassroomListCoursesArgs
 
-// ClassroomListCoursesArgs represents arguments for classroom_list_courses.
-type ClassroomListCoursesArgs struct {
-	Account string `json:"account,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
-}
-
-// ClassroomListAssignmentsArgs represents arguments for classroom_list_assignments.
-type ClassroomListAssignmentsArgs struct {
-	Account  string `json:"account,omitempty"`
-	CourseID string `json:"course_id"`
-	Limit    int    `json:"limit,omitempty"`
-}
-
-// ClassroomGetAssignmentArgs represents arguments for classroom_get_assignment.
-type ClassroomGetAssignmentArgs struct {
-	Account      string `json:"account,omitempty"`
-	CourseID     string `json:"course_id"`
-	AssignmentID string `json:"assignment_id"`
-}
-
-// ClassroomListAnnouncementsArgs represents arguments for classroom_list_announcements.
-type ClassroomListAnnouncementsArgs struct {
-	Account  string `json:"account,omitempty"`
-	CourseID string `json:"course_id"`
-	Limit    int    `json:"limit,omitempty"`
-}
-
-// ClassroomCourseItem represents a Google Classroom course summary.
-type ClassroomCourseItem struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	Section       string `json:"section,omitempty"`
-	Description   string `json:"description,omitempty"`
-	AlternateLink string `json:"alternate_link,omitempty"`
-}
-
-// ClassroomMaterialSummary summarizes an attached material in a Classroom assignment.
-type ClassroomMaterialSummary struct {
-	Type  string `json:"type"`
-	ID    string `json:"id,omitempty"`
-	Title string `json:"title,omitempty"`
-	URL   string `json:"url,omitempty"`
-}
-
-// ClassroomAssignmentItem represents coursework assignment details.
-type ClassroomAssignmentItem struct {
-	ID            string                     `json:"id"`
-	Title         string                     `json:"title"`
-	Description   string                     `json:"description,omitempty"`
-	AlternateLink string                     `json:"alternate_link,omitempty"`
-	DueDate       string                     `json:"due_date,omitempty"`
-	MaxPoints     *float64                   `json:"max_points,omitempty"`
-	State         string                     `json:"state,omitempty"`
-	Materials     []ClassroomMaterialSummary `json:"materials,omitempty"`
-}
-
-// ClassroomAnnouncementItem represents a post or announcement in a course.
-type ClassroomAnnouncementItem struct {
-	ID            string                     `json:"id"`
-	Text          string                     `json:"text"`
-	AlternateLink string                     `json:"alternate_link,omitempty"`
-	CreationTime  string                     `json:"creation_time,omitempty"`
-	Materials     []ClassroomMaterialSummary `json:"materials,omitempty"`
-}
-
-type classroomDueDate struct {
-	Year  int `json:"year"`
-	Month int `json:"month"`
-	Day   int `json:"day"`
-}
-
-type classroomDueTime struct {
-	Hours   int `json:"hours"`
-	Minutes int `json:"minutes"`
-}
-
-func formatClassroomDue(d classroomDueDate, t classroomDueTime) string {
-	if d.Year == 0 || d.Month == 0 || d.Day == 0 {
-		return ""
-	}
-	if t.Hours == 0 && t.Minutes == 0 {
-		return fmt.Sprintf("%04d-%02d-%02d", d.Year, d.Month, d.Day)
-	}
-	return fmt.Sprintf("%04d-%02d-%02d %02d:%02d", d.Year, d.Month, d.Day, t.Hours, t.Minutes)
-}
-
-func fetchClassroomJSON(ctx context.Context, client *GoogleClient, account, endpoint string, target any) error {
-	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return fmt.Errorf("failed to query Classroom API: %w", err)
-	}
-	defer resp.Body.Close()
-	return decodeJSONResponse(resp, "Classroom", target)
-}
-
-// ClassroomListCoursesTool lists active Google Classroom courses for an account.
 type ClassroomListCoursesTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewClassroomListCoursesTool(client *GoogleClient) *ClassroomListCoursesTool {
+func NewClassroomListCoursesTool(client *googleconnector.GoogleClient) *ClassroomListCoursesTool {
 	return &ClassroomListCoursesTool{client: client}
 }
 
@@ -139,48 +39,28 @@ func (t *ClassroomListCoursesTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListCoursesTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args ClassroomListCoursesArgs
+	var args googleconnector.ClassroomListCoursesArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 		}
 	}
 
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
-	endpoint := fmt.Sprintf("%s/courses?courseStates=ACTIVE&pageSize=%d", t.client.classroomBaseURL(), limit)
-
-	var data struct {
-		Courses []struct {
-			ID                 string `json:"id"`
-			Name               string `json:"name"`
-			Section            string `json:"section"`
-			DescriptionHeading string `json:"descriptionHeading"`
-			AlternateLink      string `json:"alternateLink"`
-		} `json:"courses"`
-	}
-	if err := fetchClassroomJSON(ctx, t.client, args.Account, endpoint, &data); err != nil {
+	result, err := t.client.ListClassroomCourses(ctx, args)
+	if err != nil {
 		return errorToolResult(err.Error()), nil
 	}
-
-	courses := make([]ClassroomCourseItem, 0, len(data.Courses))
-	for _, c := range data.Courses {
-		courses = append(courses, ClassroomCourseItem{
-			ID:            c.ID,
-			Name:          c.Name,
-			Section:       c.Section,
-			Description:   c.DescriptionHeading,
-			AlternateLink: c.AlternateLink,
-		})
-	}
-	return jsonToolResult(courses)
+	return jsonToolResult(result)
 }
 
-// ClassroomListAssignmentsTool lists coursework items for a course.
+// ClassroomListAssignmentsArgs is defined by the Google connector.
+type ClassroomListAssignmentsArgs = googleconnector.ClassroomListAssignmentsArgs
+
 type ClassroomListAssignmentsTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewClassroomListAssignmentsTool(client *GoogleClient) *ClassroomListAssignmentsTool {
+func NewClassroomListAssignmentsTool(client *googleconnector.GoogleClient) *ClassroomListAssignmentsTool {
 	return &ClassroomListAssignmentsTool{client: client}
 }
 
@@ -205,60 +85,28 @@ func (t *ClassroomListAssignmentsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListAssignmentsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args ClassroomListAssignmentsArgs
+	var args googleconnector.ClassroomListAssignmentsArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 		}
 	}
 
-	courseID := strings.TrimSpace(args.CourseID)
-	if courseID == "" {
-		return errorToolResult("missing required argument: course_id"), nil
-	}
-
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
-	endpoint := fmt.Sprintf("%s/courses/%s/courseWork?pageSize=%d", t.client.classroomBaseURL(), url.PathEscape(courseID), limit)
-
-	var data struct {
-		CourseWork []struct {
-			ID            string              `json:"id"`
-			Title         string              `json:"title"`
-			Description   string              `json:"description"`
-			AlternateLink string              `json:"alternateLink"`
-			DueDate       classroomDueDate    `json:"dueDate"`
-			DueTime       classroomDueTime    `json:"dueTime"`
-			MaxPoints     *float64            `json:"maxPoints"`
-			State         string              `json:"state"`
-			Materials     []classroomMaterial `json:"materials"`
-		} `json:"courseWork"`
-	}
-	if err := fetchClassroomJSON(ctx, t.client, args.Account, endpoint, &data); err != nil {
+	result, err := t.client.ListClassroomAssignments(ctx, args)
+	if err != nil {
 		return errorToolResult(err.Error()), nil
 	}
-
-	assignments := make([]ClassroomAssignmentItem, 0, len(data.CourseWork))
-	for _, cw := range data.CourseWork {
-		assignments = append(assignments, ClassroomAssignmentItem{
-			ID:            cw.ID,
-			Title:         cw.Title,
-			Description:   cw.Description,
-			AlternateLink: cw.AlternateLink,
-			DueDate:       formatClassroomDue(cw.DueDate, cw.DueTime),
-			MaxPoints:     cw.MaxPoints,
-			State:         cw.State,
-			Materials:     summarizeClassroomMaterials(cw.Materials),
-		})
-	}
-	return jsonToolResult(assignments)
+	return jsonToolResult(result)
 }
 
-// ClassroomGetAssignmentTool retrieves detailed information for a single assignment.
+// ClassroomGetAssignmentArgs is defined by the Google connector.
+type ClassroomGetAssignmentArgs = googleconnector.ClassroomGetAssignmentArgs
+
 type ClassroomGetAssignmentTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewClassroomGetAssignmentTool(client *GoogleClient) *ClassroomGetAssignmentTool {
+func NewClassroomGetAssignmentTool(client *googleconnector.GoogleClient) *ClassroomGetAssignmentTool {
 	return &ClassroomGetAssignmentTool{client: client}
 }
 
@@ -283,85 +131,28 @@ func (t *ClassroomGetAssignmentTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomGetAssignmentTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args ClassroomGetAssignmentArgs
+	var args googleconnector.ClassroomGetAssignmentArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 		}
 	}
 
-	courseID := strings.TrimSpace(args.CourseID)
-	assignmentID := strings.TrimSpace(args.AssignmentID)
-	if courseID == "" || assignmentID == "" {
-		return errorToolResult("missing required arguments: course_id and assignment_id"), nil
-	}
-
-	item, err := fetchClassroomItemDetailsWithFallback(ctx, t.client, args.Account, courseID, assignmentID)
+	result, err := t.client.GetClassroomAssignment(ctx, args)
 	if err != nil {
 		return errorToolResult(err.Error()), nil
 	}
-	return jsonToolResult(item)
+	return jsonToolResult(result)
 }
 
-func fetchClassroomItemDetailsWithFallback(
-	ctx context.Context,
-	client *GoogleClient,
-	account, courseID, itemID string,
-) (*ClassroomAssignmentItem, error) {
-	base := client.classroomBaseURL()
-	courseEsc, itemEsc := url.PathEscape(courseID), url.PathEscape(itemID)
-	endpoints := []string{
-		fmt.Sprintf("%s/courses/%s/courseWork/%s", base, courseEsc, itemEsc),
-		fmt.Sprintf("%s/courses/%s/announcements/%s", base, courseEsc, itemEsc),
-		fmt.Sprintf("%s/courses/%s/courseWorkMaterials/%s", base, courseEsc, itemEsc),
-	}
+// ClassroomListAnnouncementsArgs is defined by the Google connector.
+type ClassroomListAnnouncementsArgs = googleconnector.ClassroomListAnnouncementsArgs
 
-	var errs []string
-	for _, endpoint := range endpoints {
-		var raw struct {
-			ID            string              `json:"id"`
-			Title         string              `json:"title"`
-			Text          string              `json:"text"`
-			Description   string              `json:"description"`
-			AlternateLink string              `json:"alternateLink"`
-			DueDate       classroomDueDate    `json:"dueDate"`
-			DueTime       classroomDueTime    `json:"dueTime"`
-			MaxPoints     *float64            `json:"maxPoints"`
-			State         string              `json:"state"`
-			Materials     []classroomMaterial `json:"materials"`
-		}
-		if err := fetchClassroomJSON(ctx, client, account, endpoint, &raw); err != nil {
-			errs = append(errs, err.Error())
-			continue
-		}
-		title := strings.TrimSpace(raw.Title)
-		desc := raw.Description
-		if title == "" {
-			title = summarizeAnnouncementTitle(raw.Text)
-			if desc == "" {
-				desc = raw.Text
-			}
-		}
-		return &ClassroomAssignmentItem{
-			ID:            raw.ID,
-			Title:         title,
-			Description:   desc,
-			AlternateLink: raw.AlternateLink,
-			DueDate:       formatClassroomDue(raw.DueDate, raw.DueTime),
-			MaxPoints:     raw.MaxPoints,
-			State:         raw.State,
-			Materials:     summarizeClassroomMaterials(raw.Materials),
-		}, nil
-	}
-	return nil, fmt.Errorf("failed fetching Classroom item %q: %s", itemID, strings.Join(errs, "; "))
-}
-
-// ClassroomListAnnouncementsTool retrieves stream posts and announcements for a course.
 type ClassroomListAnnouncementsTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewClassroomListAnnouncementsTool(client *GoogleClient) *ClassroomListAnnouncementsTool {
+func NewClassroomListAnnouncementsTool(client *googleconnector.GoogleClient) *ClassroomListAnnouncementsTool {
 	return &ClassroomListAnnouncementsTool{client: client}
 }
 
@@ -386,47 +177,16 @@ func (t *ClassroomListAnnouncementsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListAnnouncementsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args ClassroomListAnnouncementsArgs
+	var args googleconnector.ClassroomListAnnouncementsArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 		}
 	}
 
-	courseID := strings.TrimSpace(args.CourseID)
-	if courseID == "" {
-		return errorToolResult("missing required argument: course_id"), nil
-	}
-
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
-	endpoint := fmt.Sprintf("%s/courses/%s/announcements?pageSize=%d",
-		t.client.classroomBaseURL(),
-		url.PathEscape(courseID),
-		limit,
-	)
-
-	var data struct {
-		Announcements []struct {
-			ID            string              `json:"id"`
-			Text          string              `json:"text"`
-			AlternateLink string              `json:"alternateLink"`
-			CreationTime  string              `json:"creationTime"`
-			Materials     []classroomMaterial `json:"materials"`
-		} `json:"announcements"`
-	}
-	if err := fetchClassroomJSON(ctx, t.client, args.Account, endpoint, &data); err != nil {
+	result, err := t.client.ListClassroomAnnouncements(ctx, args)
+	if err != nil {
 		return errorToolResult(err.Error()), nil
 	}
-
-	announcements := make([]ClassroomAnnouncementItem, 0, len(data.Announcements))
-	for _, a := range data.Announcements {
-		announcements = append(announcements, ClassroomAnnouncementItem{
-			ID:            a.ID,
-			Text:          a.Text,
-			AlternateLink: a.AlternateLink,
-			CreationTime:  a.CreationTime,
-			Materials:     summarizeClassroomMaterials(a.Materials),
-		})
-	}
-	return jsonToolResult(announcements)
+	return jsonToolResult(result)
 }

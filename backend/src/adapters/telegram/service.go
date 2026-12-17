@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
 	"assistant/src/tools"
 	"assistant/src/tools/fs"
@@ -1028,8 +1029,8 @@ func (s *BotService) handleLoginCommand(ctx context.Context, chatID int64, userI
 		}()
 
 		authHandler := NewTelegramSessionAuthHandler(s.client, chatID)
-		workspace.RegisterSessionAuthHandler(sessionID, authHandler)
-		defer workspace.UnregisterSessionAuthHandler(sessionID)
+		googleconnector.RegisterSessionAuthHandler(sessionID, authHandler)
+		defer googleconnector.UnregisterSessionAuthHandler(sessionID)
 
 		tool := workspace.NewGoogleAuthLoginTool(s.configDir)
 		execCtx := tools.WithExecutionContext(loginCtx, tools.ExecutionContext{
@@ -1072,7 +1073,7 @@ func (s *BotService) checkPendingOAuthCallback(ctx context.Context, chatID int64
 
 func (s *BotService) checkPendingOAuthCallbackTopic(ctx context.Context, chatID int64, threadID int, text string) bool {
 	sessionID := s.sessionMgr.GetOrCreateTopicSession(chatID, threadID)
-	pending, hasPending := workspace.GetPendingAuth(sessionID)
+	pending, hasPending := googleconnector.GetPendingAuth(sessionID)
 	if !hasPending {
 		return false
 	}
@@ -1088,7 +1089,7 @@ func (s *BotService) checkPendingOAuthCallbackTopic(ctx context.Context, chatID 
 
 	_, _ = s.client.SendMessage(ctx, chatID, "🔄 <i>Processing authorization callback...</i>")
 
-	err := workspace.ForwardOAuthCallback(pending.Port, trimmed)
+	err := googleconnector.ForwardOAuthCallback(pending.Port, trimmed)
 	if err != nil {
 		_, _ = s.client.SendMessage(ctx, chatID, fmt.Sprintf("⚠️ Could not process authorization code: %v\nPlease try opening the link directly in your browser.", err))
 		return true

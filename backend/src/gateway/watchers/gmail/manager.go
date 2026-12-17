@@ -9,14 +9,14 @@ import (
 	"strings"
 	"sync"
 
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
 // ManagerConfig holds runtime options for WatcherManager.
 type ManagerConfig struct {
 	ConfigDir    string
 	Gateway      TurnDispatcher
-	GoogleClient *workspace.GoogleClient
+	GoogleClient *googleconnector.GoogleClient
 	WatcherCfg   WatcherConfig
 }
 
@@ -37,7 +37,7 @@ func NewWatcherManager(cfg ManagerConfig) *WatcherManager {
 		cfg.ConfigDir = "config"
 	}
 	if cfg.GoogleClient == nil {
-		cfg.GoogleClient = workspace.NewGoogleClient(cfg.ConfigDir)
+		cfg.GoogleClient = googleconnector.NewGoogleClient(cfg.ConfigDir)
 	}
 	return &WatcherManager{
 		cfg:            cfg,
@@ -193,7 +193,7 @@ func (m *WatcherManager) discoverAccounts(_ context.Context) []WatchedAccount {
 
 	client := m.cfg.GoogleClient
 	if client == nil {
-		client = workspace.NewGoogleClient(m.cfg.ConfigDir)
+		client = googleconnector.NewGoogleClient(m.cfg.ConfigDir)
 	}
 
 	authAccounts := client.ListAuthenticatedAccounts()

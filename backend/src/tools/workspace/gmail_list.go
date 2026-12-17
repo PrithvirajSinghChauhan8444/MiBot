@@ -4,37 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/url"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/tools"
 )
 
-const (
-	defaultGmailListLimit = 10
-	maxGmailListLimit     = 50
-)
-
-type GmailListArgs struct {
-	Account string `json:"account,omitempty"`
-	Query   string `json:"query,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
-}
-
-type GmailMessageItem struct {
-	ID       string   `json:"id"`
-	Snippet  string   `json:"snippet"`
-	Subject  string   `json:"subject"`
-	From     string   `json:"from"`
-	Date     string   `json:"date"`
-	LabelIDs []string `json:"label_ids,omitempty"`
-}
+// GmailListArgs is defined by the Google connector.
+type GmailListArgs = googleconnector.GmailListArgs
 
 type GmailListTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewGmailListTool(client *GoogleClient) *GmailListTool {
+func NewGmailListTool(client *googleconnector.GoogleClient) *GmailListTool {
 	return &GmailListTool{client: client}
 }
 
@@ -51,41 +33,19 @@ func (t *GmailListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args GmailListArgs
+	var args googleconnector.GmailListArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for gmail_list: %v", err)), nil
 		}
 	}
 
-	query := args.Query
-	if query == "" {
-		query = "in:inbox"
-	}
-	limit := clampPageLimit(args.Limit, defaultGmailListLimit, maxGmailListLimit)
-
-	listURL := fmt.Sprintf("%s/users/me/messages?q=%s&maxResults=%d",
-		t.client.gmailBaseURL(), url.QueryEscape(query), limit)
-
-	resp, err := t.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, listURL, nil)
+	result, err := t.client.ListGmailMessages(ctx, args)
 	if err != nil {
-		return errorToolResult(fmt.Sprintf("failed to query Gmail API: %v", err)), nil
-	}
-	defer resp.Body.Close()
-
-	var listData struct {
-		Messages []struct {
-			ID string `json:"id"`
-		} `json:"messages"`
-	}
-	if err := decodeJSONResponse(resp, "Gmail", &listData); err != nil {
 		return errorToolResult(err.Error()), nil
 	}
-
-	if len(listData.Messages) == 0 {
-		return &tools.ToolResult{Stdout: fmt.Sprintf("No messages found matching query: %s", query)}, nil
+	if text, ok := result.(string); ok {
+		return &tools.ToolResult{Stdout: text}, nil
 	}
-
-	items := fetchGmailMetadataSummaries(ctx, t.client, args.Account, listData.Messages)
-	return jsonToolResult(items)
+	return jsonToolResult(result)
 }

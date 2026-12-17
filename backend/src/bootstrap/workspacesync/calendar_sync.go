@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"assistant/src/adapters/web"
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
-func (s *Service) fetchCalendarEvents(ctx context.Context, acct workspace.AuthenticatedAccount) ([]web.SyncedCalendarEvent, error) {
+func (s *Service) fetchCalendarEvents(ctx context.Context, acct googleconnector.AuthenticatedAccount) ([]web.SyncedCalendarEvent, error) {
 	now := s.nowFn()
 	timeMin := now.Add(-7 * 24 * time.Hour).Truncate(24 * time.Hour).Format(time.RFC3339)
 	timeMax := now.Add(30 * 24 * time.Hour).Format(time.RFC3339)

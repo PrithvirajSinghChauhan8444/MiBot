@@ -1,49 +1,22 @@
 package workspace
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/tools"
 )
 
-// TasksListArgs defines input parameters for listing tasks.
-type TasksListArgs struct {
-	Account   string `json:"account,omitempty"`
-	TaskListID string `json:"task_list_id,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
-}
+// TasksListArgs is defined by the Google connector.
+type TasksListArgs = googleconnector.TasksListArgs
 
-// TasksCreateArgs defines input parameters for adding a new task.
-type TasksCreateArgs struct {
-	Account    string `json:"account,omitempty"`
-	TaskListID string `json:"task_list_id,omitempty"`
-	Title      string `json:"title"`
-	Notes      string `json:"notes,omitempty"`
-	Due        string `json:"due,omitempty"`
-}
-
-// TaskItem represents a single task entry.
-type TaskItem struct {
-	ID      string `json:"id"`
-	Title   string `json:"title"`
-	Status  string `json:"status"`
-	Due     string `json:"due,omitempty"`
-	Notes   string `json:"notes,omitempty"`
-	Updated string `json:"updated,omitempty"`
-}
-
-// TasksListTool lists pending items from Google Tasks.
 type TasksListTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewTasksListTool(client *GoogleClient) *TasksListTool {
+func NewTasksListTool(client *googleconnector.GoogleClient) *TasksListTool {
 	return &TasksListTool{client: client}
 }
 
@@ -67,74 +40,26 @@ func (t *TasksListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *TasksListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args TasksListArgs
+	var args googleconnector.TasksListArgs
 	if argsJSON != "" {
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}
 
-	listID := args.TaskListID
-	if listID == "" {
-		listID = "@default"
-	}
-
-	limit := args.Limit
-	if limit <= 0 {
-		limit = 10
-	} else if limit > 50 {
-		limit = 50
-	}
-
-	endpoint := fmt.Sprintf("https://tasks.googleapis.com/tasks/v1/lists/%s/tasks?showCompleted=false&maxResults=%d",
-		listID, limit)
-
-	resp, err := t.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
+	result, err := t.client.ListGoogleTasks(ctx, args)
 	if err != nil {
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: fmt.Sprintf("failed to query Tasks API: %v", err)}, nil
+		return errorToolResult(err.Error()), nil
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: fmt.Sprintf("Tasks API error (%d): %s", resp.StatusCode, string(body))}, nil
-	}
-
-	var data struct {
-		Items []struct {
-			ID      string `json:"id"`
-			Title   string `json:"title"`
-			Status  string `json:"status"`
-			Due     string `json:"due"`
-			Notes   string `json:"notes"`
-			Updated string `json:"updated"`
-		} `json:"items"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: fmt.Sprintf("failed to decode Tasks response: %v", err)}, nil
-	}
-
-	tasks := make([]TaskItem, 0, len(data.Items))
-	for _, item := range data.Items {
-		tasks = append(tasks, TaskItem{
-			ID:      item.ID,
-			Title:   item.Title,
-			Status:  item.Status,
-			Due:     item.Due,
-			Notes:   item.Notes,
-			Updated: item.Updated,
-		})
-	}
-
-	resultBytes, _ := json.MarshalIndent(tasks, "", "  ")
-	return &tools.ToolResult{Stdout: string(resultBytes)}, nil
+	return jsonToolResult(result)
 }
 
-// TasksCreateTool inserts a new to-do item into Google Tasks.
+// TasksCreateArgs is defined by the Google connector.
+type TasksCreateArgs = googleconnector.TasksCreateArgs
+
 type TasksCreateTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewTasksCreateTool(client *GoogleClient) *TasksCreateTool {
+func NewTasksCreateTool(client *googleconnector.GoogleClient) *TasksCreateTool {
 	return &TasksCreateTool{client: client}
 }
 
@@ -161,43 +86,14 @@ func (t *TasksCreateTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *TasksCreateTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args TasksCreateArgs
+	var args googleconnector.TasksCreateArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: fmt.Sprintf("invalid arguments: %v", err)}, nil
+		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}
 
-	if strings.TrimSpace(args.Title) == "" {
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: "'title' cannot be empty"}, nil
-	}
-
-	listID := args.TaskListID
-	if listID == "" {
-		listID = "@default"
-	}
-
-	payload := map[string]string{
-		"title": args.Title,
-	}
-	if args.Notes != "" {
-		payload["notes"] = args.Notes
-	}
-	if args.Due != "" {
-		payload["due"] = args.Due
-	}
-
-	bodyBytes, _ := json.Marshal(payload)
-	endpoint := fmt.Sprintf("https://tasks.googleapis.com/tasks/v1/lists/%s/tasks", listID)
-
-	resp, err := t.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	result, err := t.client.CreateGoogleTask(ctx, args)
 	if err != nil {
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: fmt.Sprintf("failed to create task: %v", err)}, nil
+		return errorToolResult(err.Error()), nil
 	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return &tools.ToolResult{IsError: true, ExitCode: 1, Stderr: fmt.Sprintf("Tasks API error (%d): %s", resp.StatusCode, string(respBody))}, nil
-	}
-
-	return &tools.ToolResult{Stdout: string(respBody)}, nil
+	return &tools.ToolResult{Stdout: result}, nil
 }

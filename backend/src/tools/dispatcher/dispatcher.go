@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	researchtools "assistant/src/agents/research/AgentTools"
+	"assistant/src/connectors/google_connector"
 	"assistant/src/mcp"
 	"assistant/src/tools"
 	"assistant/src/tools/browser"
@@ -29,7 +30,7 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
 		return fmt.Errorf("registry cannot be nil")
 	}
 
-	googleClient := workspace.NewGoogleClient(configDir)
+	googleClient := googleconnector.NewGoogleClient(configDir)
 
 	allTools := []tools.Tool{
 		// System Category

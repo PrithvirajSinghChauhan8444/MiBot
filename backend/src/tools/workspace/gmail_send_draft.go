@@ -2,31 +2,21 @@ package workspace
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"strings"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/tools"
 )
 
-type GmailSendDraftArgs struct {
-	Account     string   `json:"account,omitempty"`
-	To          string   `json:"to"`
-	Cc          string   `json:"cc,omitempty"`
-	Bcc         string   `json:"bcc,omitempty"`
-	ReplyTo     string   `json:"reply_to,omitempty"`
-	Subject     string   `json:"subject"`
-	Body        string   `json:"body,omitempty"`
-	HTMLBody    string   `json:"html_body,omitempty"`
-	Attachments []string `json:"attachments,omitempty"`
-}
+// GmailSendDraftArgs is defined by the Google connector.
+type GmailSendDraftArgs = googleconnector.GmailSendDraftArgs
 
 type GmailSendDraftTool struct {
-	client *GoogleClient
+	client *googleconnector.GoogleClient
 }
 
-func NewGmailSendDraftTool(client *GoogleClient) *GmailSendDraftTool {
+func NewGmailSendDraftTool(client *googleconnector.GoogleClient) *GmailSendDraftTool {
 	return &GmailSendDraftTool{client: client}
 }
 
@@ -43,57 +33,14 @@ func (t *GmailSendDraftTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailSendDraftTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args GmailSendDraftArgs
+	var args googleconnector.GmailSendDraftArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_send_draft: %v", err)), nil
 	}
 
-	if strings.TrimSpace(args.To) == "" || strings.TrimSpace(args.Subject) == "" {
-		return errorToolResult("'to' and 'subject' cannot be empty"), nil
-	}
-	if strings.TrimSpace(args.Body) == "" && strings.TrimSpace(args.HTMLBody) == "" {
-		return errorToolResult("either 'body' or 'html_body' must be provided"), nil
-	}
-
-	rawMsg, err := buildRFC822Message(rfc822MessageSpec{
-		To:              args.To,
-		Cc:              args.Cc,
-		Bcc:             args.Bcc,
-		ReplyTo:         args.ReplyTo,
-		Subject:         args.Subject,
-		Body:            args.Body,
-		HTMLBody:        args.HTMLBody,
-		AttachmentPaths: args.Attachments,
-	})
+	result, err := t.client.CreateGmailDraft(ctx, args)
 	if err != nil {
-		return errorToolResult(fmt.Sprintf("failed building email draft: %v", err)), nil
+		return errorToolResult(err.Error()), nil
 	}
-
-	respBytes, err := postGmailRawMessage(ctx, t.client, gmailRawPostSpec{
-		Account:  args.Account,
-		Endpoint: fmt.Sprintf("%s/users/me/drafts", t.client.gmailBaseURL()),
-		Payload: map[string]any{
-			"message": map[string]string{
-				"raw": base64.URLEncoding.EncodeToString(rawMsg),
-			},
-		},
-		LongTransfer: len(args.Attachments) > 0,
-	})
-	if err != nil {
-		return errorToolResult(fmt.Sprintf("failed to create draft: %v", err)), nil
-	}
-
-	var draftResp struct {
-		ID      string `json:"id"`
-		Message struct {
-			ID string `json:"id"`
-		} `json:"message"`
-	}
-	_ = json.Unmarshal(respBytes, &draftResp)
-
-	return &tools.ToolResult{
-		Stdout:   fmt.Sprintf("Draft created successfully. Draft ID: %s, Message ID: %s", draftResp.ID, draftResp.Message.ID),
-		ExitCode: 0,
-		IsError:  false,
-	}, nil
+	return &tools.ToolResult{Stdout: result}, nil
 }
