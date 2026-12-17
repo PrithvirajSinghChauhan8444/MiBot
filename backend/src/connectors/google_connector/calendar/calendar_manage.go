@@ -1,4 +1,4 @@
-package googleconnector
+package calendar
 
 import (
 	"bytes"
@@ -87,7 +87,7 @@ func parseEventTimestamps(startTimeISO string, durationHours float64) (string, s
 }
 
 // CreateCalendarEvent creates a calendar event and returns a JSON summary string.
-func (gc *GoogleClient) CreateCalendarEvent(ctx context.Context, args CalendarCreateEventArgs) (string, error) {
+func (s *Service) CreateCalendarEvent(ctx context.Context, args CalendarCreateEventArgs) (string, error) {
 	if strings.TrimSpace(args.Summary) == "" {
 		return "", fmt.Errorf("'summary' cannot be empty")
 	}
@@ -117,9 +117,9 @@ func (gc *GoogleClient) CreateCalendarEvent(ctx context.Context, args CalendarCr
 	}
 
 	bodyBytes, _ := json.Marshal(eventPayload)
-	endpoint := gc.calendarBaseURL() + "/calendars/primary/events"
+	endpoint := s.client.CalendarBaseURL() + "/calendars/primary/events"
 
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return "", fmt.Errorf("failed to create event: %v", err)
 	}
@@ -156,7 +156,7 @@ func (gc *GoogleClient) CreateCalendarEvent(ctx context.Context, args CalendarCr
 }
 
 // EditCalendarEvent patches an existing event and returns the API response body.
-func (gc *GoogleClient) EditCalendarEvent(ctx context.Context, args CalendarEditEventArgs) (string, error) {
+func (s *Service) EditCalendarEvent(ctx context.Context, args CalendarEditEventArgs) (string, error) {
 	if strings.TrimSpace(args.EventID) == "" {
 		return "", fmt.Errorf("'event_id' cannot be empty")
 	}
@@ -192,7 +192,7 @@ func (gc *GoogleClient) EditCalendarEvent(ctx context.Context, args CalendarEdit
 	bodyBytes, _ := json.Marshal(patchPayload)
 	endpoint := fmt.Sprintf("https://www.googleapis.com/calendar/v3/calendars/primary/events/%s", args.EventID)
 
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(bodyBytes))
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return "", fmt.Errorf("failed to edit event: %v", err)
 	}
@@ -207,13 +207,13 @@ func (gc *GoogleClient) EditCalendarEvent(ctx context.Context, args CalendarEdit
 }
 
 // DeleteCalendarEvent deletes an event by ID.
-func (gc *GoogleClient) DeleteCalendarEvent(ctx context.Context, args CalendarDeleteEventArgs) (string, error) {
+func (s *Service) DeleteCalendarEvent(ctx context.Context, args CalendarDeleteEventArgs) (string, error) {
 	if strings.TrimSpace(args.EventID) == "" {
 		return "", fmt.Errorf("'event_id' cannot be empty")
 	}
 
-	endpoint := fmt.Sprintf("%s/calendars/primary/events/%s", gc.calendarBaseURL(), args.EventID)
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
+	endpoint := fmt.Sprintf("%s/calendars/primary/events/%s", s.client.CalendarBaseURL(), args.EventID)
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to delete event: %v", err)
 	}

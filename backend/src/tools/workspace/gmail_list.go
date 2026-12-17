@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailListArgs is defined by the Google connector.
-type GmailListArgs = googleconnector.GmailListArgs
+type GmailListArgs = gmail.GmailListArgs
 
 type GmailListTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailListTool(client *googleconnector.GoogleClient) *GmailListTool {
+func NewGmailListTool(client *gmail.Service) *GmailListTool {
 	return &GmailListTool{client: client}
 }
 
@@ -33,7 +33,7 @@ func (t *GmailListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailListArgs
+	var args gmail.GmailListArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for gmail_list: %v", err)), nil

@@ -4,22 +4,20 @@ import (
 	"context"
 	"encoding/json"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/auth"
 	"assistant/src/tools"
 )
 
 // GoogleAuthLoginArgs is defined by the Google connector.
-
-// GoogleAuthLoginArgs is defined by the Google connector.
-type GoogleAuthLoginArgs = googleconnector.GoogleLoginRequest
+type GoogleAuthLoginArgs = auth.GoogleLoginRequest
 
 // GoogleAuthLoginTool is a thin reference to the connector's OAuth login flow.
 type GoogleAuthLoginTool struct {
-	client *googleconnector.GoogleClient
+	client *auth.Service
 }
 
-func NewGoogleAuthLoginTool(configDir string) *GoogleAuthLoginTool {
-	return &GoogleAuthLoginTool{client: googleconnector.NewGoogleClient(configDir)}
+func NewGoogleAuthLoginTool(client *auth.Service) *GoogleAuthLoginTool {
+	return &GoogleAuthLoginTool{client: client}
 }
 
 func (t *GoogleAuthLoginTool) Metadata() tools.ToolMetadata {
@@ -53,7 +51,7 @@ func (t *GoogleAuthLoginTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GoogleAuthLoginTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GoogleLoginRequest
+	var args auth.GoogleLoginRequest
 	if argsJSON != "" {
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}

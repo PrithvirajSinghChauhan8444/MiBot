@@ -1,6 +1,7 @@
-package googleconnector
+package calendar
 
 import (
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -75,9 +76,9 @@ type calendarUpdatedEvent struct {
 }
 
 // ListCalendarColors returns available event colors sorted by color ID.
-func (gc *GoogleClient) ListCalendarColors(ctx context.Context, args CalendarListColorsArgs) ([]CalendarColorOption, error) {
-	endpoint := fmt.Sprintf("%s/colors", gc.calendarBaseURL())
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
+func (s *Service) ListCalendarColors(ctx context.Context, args CalendarListColorsArgs) ([]CalendarColorOption, error) {
+	endpoint := fmt.Sprintf("%s/colors", s.client.CalendarBaseURL())
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch Calendar colors: %v", err)
 	}
@@ -89,7 +90,7 @@ func (gc *GoogleClient) ListCalendarColors(ctx context.Context, args CalendarLis
 			Foreground string `json:"foreground"`
 		} `json:"event"`
 	}
-	if err := decodeJSONResponse(resp, "Calendar", &colorResp); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Calendar", &colorResp); err != nil {
 		return nil, err
 	}
 
@@ -115,8 +116,8 @@ func (gc *GoogleClient) ListCalendarColors(ctx context.Context, args CalendarLis
 }
 
 // SetCalendarEventColor recolors one or more events (or clears color with 'default').
-func (gc *GoogleClient) SetCalendarEventColor(ctx context.Context, args CalendarSetEventColorArgs) (any, error) {
-	eventIDs := collectMessageIDs(args.EventID, args.EventIDs)
+func (s *Service) SetCalendarEventColor(ctx context.Context, args CalendarSetEventColorArgs) (any, error) {
+	eventIDs := shared.CollectUniqueIDs(args.EventID, args.EventIDs)
 	if len(eventIDs) == 0 {
 		return nil, fmt.Errorf("either 'event_id' or 'event_ids' is required")
 	}
@@ -143,8 +144,8 @@ func (gc *GoogleClient) SetCalendarEventColor(ctx context.Context, args Calendar
 	updated := make([]calendarUpdatedEvent, 0, len(eventIDs))
 	for _, id := range eventIDs {
 		endpoint := fmt.Sprintf("%s/calendars/%s/events/%s",
-			gc.calendarBaseURL(), url.PathEscape(calendarID), url.PathEscape(id))
-		resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(bodyBytes))
+			s.client.CalendarBaseURL(), url.PathEscape(calendarID), url.PathEscape(id))
+		resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(bodyBytes))
 		if err != nil {
 			return nil, fmt.Errorf("failed to update color for event %q: %v", id, err)
 		}
@@ -154,7 +155,7 @@ func (gc *GoogleClient) SetCalendarEventColor(ctx context.Context, args Calendar
 			Summary string `json:"summary"`
 			ColorID string `json:"colorId"`
 		}
-		decErr := decodeJSONResponse(resp, "Calendar", &ev)
+		decErr := shared.DecodeJSONResponse(resp, "Calendar", &ev)
 		resp.Body.Close()
 		if decErr != nil {
 			return nil, fmt.Errorf("failed to update color for event %q: %v", id, decErr)

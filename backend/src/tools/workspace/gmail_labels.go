@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailLabelsListArgs is defined by the Google connector.
-type GmailLabelsListArgs = googleconnector.GmailLabelsListArgs
+type GmailLabelsListArgs = gmail.GmailLabelsListArgs
 
 type GmailLabelsListTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailLabelsListTool(client *googleconnector.GoogleClient) *GmailLabelsListTool {
+func NewGmailLabelsListTool(client *gmail.Service) *GmailLabelsListTool {
 	return &GmailLabelsListTool{client: client}
 }
 
@@ -33,7 +33,7 @@ func (t *GmailLabelsListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailLabelsListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailLabelsListArgs
+	var args gmail.GmailLabelsListArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for gmail_labels_list: %v", err)), nil
@@ -51,13 +51,13 @@ func (t *GmailLabelsListTool) Execute(ctx context.Context, argsJSON string) (*to
 }
 
 // GmailLabelCreateArgs is defined by the Google connector.
-type GmailLabelCreateArgs = googleconnector.GmailLabelCreateArgs
+type GmailLabelCreateArgs = gmail.GmailLabelCreateArgs
 
 type GmailLabelCreateTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailLabelCreateTool(client *googleconnector.GoogleClient) *GmailLabelCreateTool {
+func NewGmailLabelCreateTool(client *gmail.Service) *GmailLabelCreateTool {
 	return &GmailLabelCreateTool{client: client}
 }
 
@@ -74,7 +74,7 @@ func (t *GmailLabelCreateTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailLabelCreateTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailLabelCreateArgs
+	var args gmail.GmailLabelCreateArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_label_create: %v", err)), nil
 	}
@@ -87,13 +87,13 @@ func (t *GmailLabelCreateTool) Execute(ctx context.Context, argsJSON string) (*t
 }
 
 // GmailLabelEditArgs is defined by the Google connector.
-type GmailLabelEditArgs = googleconnector.GmailLabelEditArgs
+type GmailLabelEditArgs = gmail.GmailLabelEditArgs
 
 type GmailLabelEditTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailLabelEditTool(client *googleconnector.GoogleClient) *GmailLabelEditTool {
+func NewGmailLabelEditTool(client *gmail.Service) *GmailLabelEditTool {
 	return &GmailLabelEditTool{client: client}
 }
 
@@ -110,7 +110,7 @@ func (t *GmailLabelEditTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailLabelEditTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailLabelEditArgs
+	var args gmail.GmailLabelEditArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_label_edit: %v", err)), nil
 	}
@@ -123,13 +123,13 @@ func (t *GmailLabelEditTool) Execute(ctx context.Context, argsJSON string) (*too
 }
 
 // GmailLabelDeleteArgs is defined by the Google connector.
-type GmailLabelDeleteArgs = googleconnector.GmailLabelDeleteArgs
+type GmailLabelDeleteArgs = gmail.GmailLabelDeleteArgs
 
 type GmailLabelDeleteTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailLabelDeleteTool(client *googleconnector.GoogleClient) *GmailLabelDeleteTool {
+func NewGmailLabelDeleteTool(client *gmail.Service) *GmailLabelDeleteTool {
 	return &GmailLabelDeleteTool{client: client}
 }
 
@@ -146,7 +146,7 @@ func (t *GmailLabelDeleteTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailLabelDeleteTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailLabelDeleteArgs
+	var args gmail.GmailLabelDeleteArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_label_delete: %v", err)), nil
 	}

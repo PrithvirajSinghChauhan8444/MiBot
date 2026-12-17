@@ -1,6 +1,8 @@
-package googleconnector
+package gmail
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -61,12 +63,12 @@ type gmailMessageDetail struct {
 }
 
 // ReadGmailMessage fetches and parses one Gmail message (headers, body, attachments).
-func (gc *GoogleClient) ReadGmailMessage(ctx context.Context, args GmailReadArgs) (GmailReadResult, error) {
+func (s *Service) ReadGmailMessage(ctx context.Context, args GmailReadArgs) (GmailReadResult, error) {
 	if strings.TrimSpace(args.MessageID) == "" {
 		return GmailReadResult{}, fmt.Errorf("message_id cannot be empty")
 	}
 
-	detail, err := fetchGmailMessageDetail(ctx, gc, args.Account, args.MessageID)
+	detail, err := fetchGmailMessageDetail(ctx, s.client, args.Account, args.MessageID)
 	if err != nil {
 		return GmailReadResult{}, err
 	}
@@ -106,8 +108,8 @@ func buildGmailReadResult(detail *gmailMessageDetail) GmailReadResult {
 	return result
 }
 
-func fetchGmailMessageDetail(ctx context.Context, client *GoogleClient, account, messageID string) (*gmailMessageDetail, error) {
-	endpoint := fmt.Sprintf("%s/users/me/messages/%s?format=full", client.gmailBaseURL(), url.PathEscape(strings.TrimSpace(messageID)))
+func fetchGmailMessageDetail(ctx context.Context, client *googleconnector.GoogleClient, account, messageID string) (*gmailMessageDetail, error) {
+	endpoint := fmt.Sprintf("%s/users/me/messages/%s?format=full", client.GmailBaseURL(), url.PathEscape(strings.TrimSpace(messageID)))
 	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch message: %w", err)
@@ -115,7 +117,7 @@ func fetchGmailMessageDetail(ctx context.Context, client *GoogleClient, account,
 	defer resp.Body.Close()
 
 	var detail gmailMessageDetail
-	if err := decodeJSONResponse(resp, "Gmail", &detail); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &detail); err != nil {
 		return nil, err
 	}
 	return &detail, nil
@@ -148,7 +150,7 @@ func walkGmailPayloadNode(part gmailMessagePart, fallbackPath string) (plainBody
 			Filename:     name,
 			MimeType:     part.MimeType,
 			Size:         part.Body.Size,
-			SizeHuman:    formatByteSize(part.Body.Size),
+			SizeHuman:    shared.FormatByteSize(part.Body.Size),
 		})
 	}
 

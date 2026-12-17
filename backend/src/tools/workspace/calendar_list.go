@@ -4,18 +4,18 @@ import (
 	"context"
 	"encoding/json"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/calendar"
 	"assistant/src/tools"
 )
 
 // CalendarListArgs is defined by the Google connector.
-type CalendarListArgs = googleconnector.CalendarListArgs
+type CalendarListArgs = calendar.CalendarListArgs
 
 type CalendarListTool struct {
-	client *googleconnector.GoogleClient
+	client *calendar.Service
 }
 
-func NewCalendarListTool(client *googleconnector.GoogleClient) *CalendarListTool {
+func NewCalendarListTool(client *calendar.Service) *CalendarListTool {
 	return &CalendarListTool{client: client}
 }
 
@@ -32,7 +32,7 @@ func (t *CalendarListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *CalendarListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.CalendarListArgs
+	var args calendar.CalendarListArgs
 	if argsJSON != "" {
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}

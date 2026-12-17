@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/classroom"
 	"assistant/src/tools"
 )
 
 // ClassroomListCoursesArgs is defined by the Google connector.
-type ClassroomListCoursesArgs = googleconnector.ClassroomListCoursesArgs
+type ClassroomListCoursesArgs = classroom.ClassroomListCoursesArgs
 
 type ClassroomListCoursesTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomListCoursesTool(client *googleconnector.GoogleClient) *ClassroomListCoursesTool {
+func NewClassroomListCoursesTool(client *classroom.Service) *ClassroomListCoursesTool {
 	return &ClassroomListCoursesTool{client: client}
 }
 
@@ -39,7 +39,7 @@ func (t *ClassroomListCoursesTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListCoursesTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomListCoursesArgs
+	var args classroom.ClassroomListCoursesArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
@@ -54,13 +54,13 @@ func (t *ClassroomListCoursesTool) Execute(ctx context.Context, argsJSON string)
 }
 
 // ClassroomListAssignmentsArgs is defined by the Google connector.
-type ClassroomListAssignmentsArgs = googleconnector.ClassroomListAssignmentsArgs
+type ClassroomListAssignmentsArgs = classroom.ClassroomListAssignmentsArgs
 
 type ClassroomListAssignmentsTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomListAssignmentsTool(client *googleconnector.GoogleClient) *ClassroomListAssignmentsTool {
+func NewClassroomListAssignmentsTool(client *classroom.Service) *ClassroomListAssignmentsTool {
 	return &ClassroomListAssignmentsTool{client: client}
 }
 
@@ -85,7 +85,7 @@ func (t *ClassroomListAssignmentsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListAssignmentsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomListAssignmentsArgs
+	var args classroom.ClassroomListAssignmentsArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
@@ -100,13 +100,13 @@ func (t *ClassroomListAssignmentsTool) Execute(ctx context.Context, argsJSON str
 }
 
 // ClassroomGetAssignmentArgs is defined by the Google connector.
-type ClassroomGetAssignmentArgs = googleconnector.ClassroomGetAssignmentArgs
+type ClassroomGetAssignmentArgs = classroom.ClassroomGetAssignmentArgs
 
 type ClassroomGetAssignmentTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomGetAssignmentTool(client *googleconnector.GoogleClient) *ClassroomGetAssignmentTool {
+func NewClassroomGetAssignmentTool(client *classroom.Service) *ClassroomGetAssignmentTool {
 	return &ClassroomGetAssignmentTool{client: client}
 }
 
@@ -131,7 +131,7 @@ func (t *ClassroomGetAssignmentTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomGetAssignmentTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomGetAssignmentArgs
+	var args classroom.ClassroomGetAssignmentArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
@@ -146,13 +146,13 @@ func (t *ClassroomGetAssignmentTool) Execute(ctx context.Context, argsJSON strin
 }
 
 // ClassroomListAnnouncementsArgs is defined by the Google connector.
-type ClassroomListAnnouncementsArgs = googleconnector.ClassroomListAnnouncementsArgs
+type ClassroomListAnnouncementsArgs = classroom.ClassroomListAnnouncementsArgs
 
 type ClassroomListAnnouncementsTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomListAnnouncementsTool(client *googleconnector.GoogleClient) *ClassroomListAnnouncementsTool {
+func NewClassroomListAnnouncementsTool(client *classroom.Service) *ClassroomListAnnouncementsTool {
 	return &ClassroomListAnnouncementsTool{client: client}
 }
 
@@ -177,7 +177,7 @@ func (t *ClassroomListAnnouncementsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListAnnouncementsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomListAnnouncementsArgs
+	var args classroom.ClassroomListAnnouncementsArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil

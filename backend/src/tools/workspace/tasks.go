@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/tasks"
 	"assistant/src/tools"
 )
 
 // TasksListArgs is defined by the Google connector.
-type TasksListArgs = googleconnector.TasksListArgs
+type TasksListArgs = tasks.TasksListArgs
 
 type TasksListTool struct {
-	client *googleconnector.GoogleClient
+	client *tasks.Service
 }
 
-func NewTasksListTool(client *googleconnector.GoogleClient) *TasksListTool {
+func NewTasksListTool(client *tasks.Service) *TasksListTool {
 	return &TasksListTool{client: client}
 }
 
@@ -40,7 +40,7 @@ func (t *TasksListTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *TasksListTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.TasksListArgs
+	var args tasks.TasksListArgs
 	if argsJSON != "" {
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}
@@ -53,13 +53,13 @@ func (t *TasksListTool) Execute(ctx context.Context, argsJSON string) (*tools.To
 }
 
 // TasksCreateArgs is defined by the Google connector.
-type TasksCreateArgs = googleconnector.TasksCreateArgs
+type TasksCreateArgs = tasks.TasksCreateArgs
 
 type TasksCreateTool struct {
-	client *googleconnector.GoogleClient
+	client *tasks.Service
 }
 
-func NewTasksCreateTool(client *googleconnector.GoogleClient) *TasksCreateTool {
+func NewTasksCreateTool(client *tasks.Service) *TasksCreateTool {
 	return &TasksCreateTool{client: client}
 }
 
@@ -86,7 +86,7 @@ func (t *TasksCreateTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *TasksCreateTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.TasksCreateArgs
+	var args tasks.TasksCreateArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}

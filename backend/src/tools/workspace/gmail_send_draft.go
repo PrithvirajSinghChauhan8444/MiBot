@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailSendDraftArgs is defined by the Google connector.
-type GmailSendDraftArgs = googleconnector.GmailSendDraftArgs
+type GmailSendDraftArgs = gmail.GmailSendDraftArgs
 
 type GmailSendDraftTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailSendDraftTool(client *googleconnector.GoogleClient) *GmailSendDraftTool {
+func NewGmailSendDraftTool(client *gmail.Service) *GmailSendDraftTool {
 	return &GmailSendDraftTool{client: client}
 }
 
@@ -33,7 +33,7 @@ func (t *GmailSendDraftTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailSendDraftTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailSendDraftArgs
+	var args gmail.GmailSendDraftArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for gmail_send_draft: %v", err)), nil
 	}

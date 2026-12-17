@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/classroom"
 	"assistant/src/tools"
 )
 
 // ClassroomListPostsArgs is defined by the Google connector.
-type ClassroomListPostsArgs = googleconnector.ClassroomListPostsArgs
+type ClassroomListPostsArgs = classroom.ClassroomListPostsArgs
 
 type ClassroomListPostsTool struct {
-	client *googleconnector.GoogleClient
+	client *classroom.Service
 }
 
-func NewClassroomListPostsTool(client *googleconnector.GoogleClient) *ClassroomListPostsTool {
+func NewClassroomListPostsTool(client *classroom.Service) *ClassroomListPostsTool {
 	return &ClassroomListPostsTool{client: client}
 }
 
@@ -41,7 +41,7 @@ func (t *ClassroomListPostsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *ClassroomListPostsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.ClassroomListPostsArgs
+	var args classroom.ClassroomListPostsArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for classroom_list_posts: %v", err)), nil

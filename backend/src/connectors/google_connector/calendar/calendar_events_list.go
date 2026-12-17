@@ -1,4 +1,4 @@
-package googleconnector
+package calendar
 
 import (
 	"context"
@@ -30,7 +30,7 @@ type CalendarEventItem struct {
 
 // ListCalendarEvents lists events in a window (defaults: today .. +7 days, limit 10/50).
 // Returns a human-readable string when no events match.
-func (gc *GoogleClient) ListCalendarEvents(ctx context.Context, args CalendarListArgs) (any, error) {
+func (s *Service) ListCalendarEvents(ctx context.Context, args CalendarListArgs) (any, error) {
 	timeMin := args.TimeMin
 	if timeMin == "" {
 		timeMin = time.Now().Truncate(24 * time.Hour).Format(time.RFC3339)
@@ -49,9 +49,9 @@ func (gc *GoogleClient) ListCalendarEvents(ctx context.Context, args CalendarLis
 	}
 
 	endpoint := fmt.Sprintf("%s/calendars/primary/events?timeMin=%s&timeMax=%s&maxResults=%d&singleEvents=true&orderBy=startTime",
-		gc.calendarBaseURL(), url.QueryEscape(timeMin), url.QueryEscape(timeMax), limit)
+		s.client.CalendarBaseURL(), url.QueryEscape(timeMin), url.QueryEscape(timeMax), limit)
 
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Calendar API: %v", err)
 	}

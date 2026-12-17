@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/calendar"
 	"assistant/src/tools"
 )
 
 // CalendarListColorsArgs is defined by the Google connector.
-type CalendarListColorsArgs = googleconnector.CalendarListColorsArgs
+type CalendarListColorsArgs = calendar.CalendarListColorsArgs
 
 type CalendarListColorsTool struct {
-	client *googleconnector.GoogleClient
+	client *calendar.Service
 }
 
-func NewCalendarListColorsTool(client *googleconnector.GoogleClient) *CalendarListColorsTool {
+func NewCalendarListColorsTool(client *calendar.Service) *CalendarListColorsTool {
 	return &CalendarListColorsTool{client: client}
 }
 
@@ -33,7 +33,7 @@ func (t *CalendarListColorsTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *CalendarListColorsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.CalendarListColorsArgs
+	var args calendar.CalendarListColorsArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments for calendar_list_colors: %v", err)), nil
@@ -48,13 +48,13 @@ func (t *CalendarListColorsTool) Execute(ctx context.Context, argsJSON string) (
 }
 
 // CalendarSetEventColorArgs is defined by the Google connector.
-type CalendarSetEventColorArgs = googleconnector.CalendarSetEventColorArgs
+type CalendarSetEventColorArgs = calendar.CalendarSetEventColorArgs
 
 type CalendarSetEventColorTool struct {
-	client *googleconnector.GoogleClient
+	client *calendar.Service
 }
 
-func NewCalendarSetEventColorTool(client *googleconnector.GoogleClient) *CalendarSetEventColorTool {
+func NewCalendarSetEventColorTool(client *calendar.Service) *CalendarSetEventColorTool {
 	return &CalendarSetEventColorTool{client: client}
 }
 
@@ -81,7 +81,7 @@ func (t *CalendarSetEventColorTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *CalendarSetEventColorTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.CalendarSetEventColorArgs
+	var args calendar.CalendarSetEventColorArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments for calendar_set_event_color: %v", err)), nil
 	}

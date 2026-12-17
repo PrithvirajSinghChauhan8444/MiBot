@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/auth"
 	"assistant/src/gateway"
 	"assistant/src/tools"
 	"assistant/src/tools/fs"
@@ -1032,7 +1033,7 @@ func (s *BotService) handleLoginCommand(ctx context.Context, chatID int64, userI
 		googleconnector.RegisterSessionAuthHandler(sessionID, authHandler)
 		defer googleconnector.UnregisterSessionAuthHandler(sessionID)
 
-		tool := workspace.NewGoogleAuthLoginTool(s.configDir)
+		tool := workspace.NewGoogleAuthLoginTool(auth.New(googleconnector.NewGoogleClient(s.configDir)))
 		execCtx := tools.WithExecutionContext(loginCtx, tools.ExecutionContext{
 			SessionID: sessionID,
 			TurnID:    fmt.Sprintf("login_%d", time.Now().Unix()),

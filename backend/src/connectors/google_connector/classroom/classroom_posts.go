@@ -1,6 +1,8 @@
-package googleconnector
+package classroom
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"context"
 	"fmt"
 	"net/http"
@@ -33,14 +35,14 @@ type ClassroomPostItem struct {
 }
 
 // ListClassroomPosts returns the unified posts feed (announcements + materials + assignments).
-func (gc *GoogleClient) ListClassroomPosts(ctx context.Context, args ClassroomListPostsArgs) (any, error) {
+func (s *Service) ListClassroomPosts(ctx context.Context, args ClassroomListPostsArgs) (any, error) {
 	courseID := strings.TrimSpace(args.CourseID)
 	if courseID == "" {
 		return nil, fmt.Errorf("missing required argument: course_id")
 	}
 
-	limit := clampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
-	posts, warnings, err := fetchUnifiedClassroomPosts(ctx, gc, args.Account, courseID, limit)
+	limit := shared.ClampPageLimit(args.Limit, defaultClassroomPageLimit, maxClassroomPageLimit)
+	posts, warnings, err := fetchUnifiedClassroomPosts(ctx, s.client, args.Account, courseID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +57,7 @@ func (gc *GoogleClient) ListClassroomPosts(ctx context.Context, args ClassroomLi
 
 func fetchUnifiedClassroomPosts(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, courseID string,
 	limit int,
 ) ([]ClassroomPostItem, []string, error) {
@@ -97,12 +99,12 @@ func fetchUnifiedClassroomPosts(
 
 func fetchCourseAnnouncementsAsPosts(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, courseID string,
 	limit int,
 ) ([]ClassroomPostItem, error) {
 	endpoint := fmt.Sprintf("%s/courses/%s/announcements?pageSize=%d",
-		client.classroomBaseURL(), url.PathEscape(courseID), limit)
+		client.ClassroomBaseURL(), url.PathEscape(courseID), limit)
 
 	var data struct {
 		Announcements []struct {
@@ -138,12 +140,12 @@ func fetchCourseAnnouncementsAsPosts(
 
 func fetchCourseWorkMaterialsAsPosts(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, courseID string,
 	limit int,
 ) ([]ClassroomPostItem, error) {
 	endpoint := fmt.Sprintf("%s/courses/%s/courseWorkMaterials?pageSize=%d",
-		client.classroomBaseURL(), url.PathEscape(courseID), limit)
+		client.ClassroomBaseURL(), url.PathEscape(courseID), limit)
 
 	var data struct {
 		CourseWorkMaterial []struct {
@@ -180,12 +182,12 @@ func fetchCourseWorkMaterialsAsPosts(
 
 func fetchCourseWorkAsPosts(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, courseID string,
 	limit int,
 ) ([]ClassroomPostItem, error) {
 	endpoint := fmt.Sprintf("%s/courses/%s/courseWork?pageSize=%d",
-		client.classroomBaseURL(), url.PathEscape(courseID), limit)
+		client.ClassroomBaseURL(), url.PathEscape(courseID), limit)
 
 	var data struct {
 		CourseWork []struct {
@@ -253,7 +255,7 @@ func parseClassroomTimestamp(primary, fallback string) time.Time {
 // across all categories so callers do not fail when a teacher posts under a different category.
 func fetchClassroomItemWithFallback(
 	ctx context.Context,
-	client *GoogleClient,
+	client *googleconnector.GoogleClient,
 	account, courseID string,
 	endpoints []string,
 ) (string, []classroomMaterial, error) {
@@ -271,7 +273,7 @@ func fetchClassroomItemWithFallback(
 			Description string              `json:"description"`
 			Materials   []classroomMaterial `json:"materials"`
 		}
-		decErr := decodeJSONResponse(resp, "Google Classroom", &payload)
+		decErr := shared.DecodeJSONResponse(resp, "Google Classroom", &payload)
 		resp.Body.Close()
 		if decErr != nil {
 			errs = append(errs, decErr.Error())

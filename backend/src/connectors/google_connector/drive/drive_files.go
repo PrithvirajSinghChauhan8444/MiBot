@@ -1,6 +1,8 @@
-package googleconnector
+package drive
 
 import (
+	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/internal/shared"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -57,8 +59,8 @@ type DriveGetAboutArgs struct {
 }
 
 // ListDriveFiles lists or searches Drive files.
-func (gc *GoogleClient) ListDriveFiles(ctx context.Context, args DriveListArgs) (any, error) {
-	items, err := fetchDriveFileList(ctx, gc, args)
+func (s *Service) ListDriveFiles(ctx context.Context, args DriveListArgs) (any, error) {
+	items, err := fetchDriveFileList(ctx, s.client, args)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +71,7 @@ func (gc *GoogleClient) ListDriveFiles(ctx context.Context, args DriveListArgs) 
 }
 
 // CreateDriveFolder creates a Drive folder.
-func (gc *GoogleClient) CreateDriveFolder(ctx context.Context, args DriveCreateFolderArgs) (any, error) {
+func (s *Service) CreateDriveFolder(ctx context.Context, args DriveCreateFolderArgs) (any, error) {
 	folderName := strings.TrimSpace(args.FolderName)
 	if folderName == "" {
 		return nil, fmt.Errorf("'folder_name' is required")
@@ -84,15 +86,15 @@ func (gc *GoogleClient) CreateDriveFolder(ctx context.Context, args DriveCreateF
 	}
 
 	bodyBytes, _ := json.Marshal(payload)
-	endpoint := fmt.Sprintf("%s/files?fields=id,name,mimeType,parents,webViewLink", gc.driveBaseURL())
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	endpoint := fmt.Sprintf("%s/files?fields=id,name,mimeType,parents,webViewLink", s.client.DriveBaseURL())
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Drive folder: %v", err)
 	}
 	defer resp.Body.Close()
 
 	var created DriveFileItem
-	if err := decodeJSONResponse(resp, "Google Drive", &created); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Google Drive", &created); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -102,20 +104,20 @@ func (gc *GoogleClient) CreateDriveFolder(ctx context.Context, args DriveCreateF
 }
 
 // DeleteDriveFile trashes or permanently deletes a Drive file.
-func (gc *GoogleClient) DeleteDriveFile(ctx context.Context, args DriveDeleteArgs) (any, error) {
+func (s *Service) DeleteDriveFile(ctx context.Context, args DriveDeleteArgs) (any, error) {
 	fileID := strings.TrimSpace(args.FileID)
 	if fileID == "" {
 		return nil, fmt.Errorf("'file_id' is required")
 	}
 
-	endpoint := fmt.Sprintf("%s/files/%s", gc.driveBaseURL(), url.PathEscape(fileID))
+	endpoint := fmt.Sprintf("%s/files/%s", s.client.DriveBaseURL(), url.PathEscape(fileID))
 	var resp *http.Response
 	var err error
 	if args.Permanent {
-		resp, err = gc.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
+		resp, err = s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
 	} else {
 		patchBody, _ := json.Marshal(map[string]bool{"trashed": true})
-		resp, err = gc.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(patchBody))
+		resp, err = s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(patchBody))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to delete Drive file: %v", err)
@@ -123,7 +125,7 @@ func (gc *GoogleClient) DeleteDriveFile(ctx context.Context, args DriveDeleteArg
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
-		return nil, errors.New(readAPIError(resp, "Google Drive"))
+		return nil, errors.New(shared.ReadAPIError(resp, "Google Drive"))
 	}
 
 	action := "trashed"
@@ -137,9 +139,9 @@ func (gc *GoogleClient) DeleteDriveFile(ctx context.Context, args DriveDeleteArg
 }
 
 // GetDriveAbout returns Drive user info and storage quota.
-func (gc *GoogleClient) GetDriveAbout(ctx context.Context, args DriveGetAboutArgs) (any, error) {
-	endpoint := fmt.Sprintf("%s/about?fields=storageQuota,user", gc.driveBaseURL())
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
+func (s *Service) GetDriveAbout(ctx context.Context, args DriveGetAboutArgs) (any, error) {
+	endpoint := fmt.Sprintf("%s/about?fields=storageQuota,user", s.client.DriveBaseURL())
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Drive about info: %v", err)
 	}
@@ -157,7 +159,7 @@ func (gc *GoogleClient) GetDriveAbout(ctx context.Context, args DriveGetAboutArg
 			UsageInDriveTrash string `json:"usageInDriveTrash"`
 		} `json:"storageQuota"`
 	}
-	if err := decodeJSONResponse(resp, "Google Drive", &about); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Google Drive", &about); err != nil {
 		return nil, err
 	}
 
@@ -173,11 +175,11 @@ func (gc *GoogleClient) GetDriveAbout(ctx context.Context, args DriveGetAboutArg
 			"email_address": about.User.EmailAddress,
 		},
 		"storage": map[string]any{
-			"limit":                formatByteSize(limit),
-			"usage_total":          formatByteSize(usage),
-			"usage_in_drive":       formatByteSize(inDrive),
-			"usage_in_drive_trash": formatByteSize(inTrash),
-			"free_space":           formatByteSize(free),
+			"limit":                shared.FormatByteSize(limit),
+			"usage_total":          shared.FormatByteSize(usage),
+			"usage_in_drive":       shared.FormatByteSize(inDrive),
+			"usage_in_drive_trash": shared.FormatByteSize(inTrash),
+			"free_space":           shared.FormatByteSize(free),
 			"limit_bytes":          limit,
 			"usage_bytes":          usage,
 			"free_space_bytes":     free,
@@ -185,16 +187,16 @@ func (gc *GoogleClient) GetDriveAbout(ctx context.Context, args DriveGetAboutArg
 	}, nil
 }
 
-func fetchDriveFileList(ctx context.Context, client *GoogleClient, args DriveListArgs) ([]DriveFileItem, error) {
+func fetchDriveFileList(ctx context.Context, client *googleconnector.GoogleClient, args DriveListArgs) ([]DriveFileItem, error) {
 	params := url.Values{}
-	params.Set("pageSize", strconv.Itoa(clampPageLimit(args.Limit, defaultDrivePageLimit, maxDrivePageLimit)))
+	params.Set("pageSize", strconv.Itoa(shared.ClampPageLimit(args.Limit, defaultDrivePageLimit, maxDrivePageLimit)))
 	params.Set("fields", "nextPageToken,files(id,name,mimeType,size,modifiedTime,parents,webViewLink)")
 	params.Set("orderBy", "folder,modifiedTime desc")
 	if q := buildDriveListQuery(args.Query, args.FolderID); q != "" {
 		params.Set("q", q)
 	}
 
-	endpoint := fmt.Sprintf("%s/files?%s", client.driveBaseURL(), params.Encode())
+	endpoint := fmt.Sprintf("%s/files?%s", client.DriveBaseURL(), params.Encode())
 	resp, err := client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Google Drive: %w", err)
@@ -212,7 +214,7 @@ func fetchDriveFileList(ctx context.Context, client *GoogleClient, args DriveLis
 			WebViewLink  string   `json:"webViewLink"`
 		} `json:"files"`
 	}
-	if err := decodeJSONResponse(resp, "Google Drive", &raw); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Google Drive", &raw); err != nil {
 		return nil, err
 	}
 
@@ -228,7 +230,7 @@ func fetchDriveFileList(ctx context.Context, client *GoogleClient, args DriveLis
 			WebViewLink:  f.WebViewLink,
 		}
 		if sz, err := strconv.ParseInt(f.Size, 10, 64); err == nil && sz > 0 {
-			item.SizeHuman = formatByteSize(sz)
+			item.SizeHuman = shared.FormatByteSize(sz)
 		}
 		items = append(items, item)
 	}

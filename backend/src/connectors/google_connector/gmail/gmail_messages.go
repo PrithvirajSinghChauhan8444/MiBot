@@ -1,6 +1,7 @@
-package googleconnector
+package gmail
 
 import (
+	"assistant/src/connectors/google_connector/internal/shared"
 	"context"
 	"fmt"
 	"net/http"
@@ -31,17 +32,17 @@ type GmailMessageItem struct {
 
 // ListGmailMessages returns message summaries for a Gmail query, or a
 // human-readable string when no messages match.
-func (gc *GoogleClient) ListGmailMessages(ctx context.Context, args GmailListArgs) (any, error) {
+func (s *Service) ListGmailMessages(ctx context.Context, args GmailListArgs) (any, error) {
 	query := args.Query
 	if query == "" {
 		query = "in:inbox"
 	}
-	limit := clampPageLimit(args.Limit, defaultGmailListLimit, maxGmailListLimit)
+	limit := shared.ClampPageLimit(args.Limit, defaultGmailListLimit, maxGmailListLimit)
 
 	listURL := fmt.Sprintf("%s/users/me/messages?q=%s&maxResults=%d",
-		gc.gmailBaseURL(), url.QueryEscape(query), limit)
+		s.client.GmailBaseURL(), url.QueryEscape(query), limit)
 
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, listURL, nil)
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, listURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Gmail API: %v", err)
 	}
@@ -52,7 +53,7 @@ func (gc *GoogleClient) ListGmailMessages(ctx context.Context, args GmailListArg
 			ID string `json:"id"`
 		} `json:"messages"`
 	}
-	if err := decodeJSONResponse(resp, "Gmail", &listData); err != nil {
+	if err := shared.DecodeJSONResponse(resp, "Gmail", &listData); err != nil {
 		return nil, err
 	}
 
@@ -60,6 +61,6 @@ func (gc *GoogleClient) ListGmailMessages(ctx context.Context, args GmailListArg
 		return fmt.Sprintf("No messages found matching query: %s", query), nil
 	}
 
-	items := fetchGmailMetadataSummaries(ctx, gc, args.Account, listData.Messages)
+	items := fetchGmailMetadataSummaries(ctx, s.client, args.Account, listData.Messages)
 	return items, nil
 }

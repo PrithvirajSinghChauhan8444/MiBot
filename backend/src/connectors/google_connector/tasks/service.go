@@ -1,0 +1,13 @@
+package tasks
+
+import "assistant/src/connectors/google_connector"
+
+// Service provides Google tasks operations backed by the shared Google client.
+type Service struct {
+	client *googleconnector.GoogleClient
+}
+
+// New creates a tasks service using the shared client.
+func New(client *googleconnector.GoogleClient) *Service {
+	return &Service{client: client}
+}

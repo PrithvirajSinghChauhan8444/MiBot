@@ -1,4 +1,4 @@
-package googleconnector
+package tasks
 
 import (
 	"bytes"
@@ -37,7 +37,7 @@ type TaskItem struct {
 }
 
 // ListGoogleTasks lists pending Google Tasks in a task list.
-func (gc *GoogleClient) ListGoogleTasks(ctx context.Context, args TasksListArgs) ([]TaskItem, error) {
+func (s *Service) ListGoogleTasks(ctx context.Context, args TasksListArgs) ([]TaskItem, error) {
 	listID := args.TaskListID
 	if listID == "" {
 		listID = "@default"
@@ -53,7 +53,7 @@ func (gc *GoogleClient) ListGoogleTasks(ctx context.Context, args TasksListArgs)
 	endpoint := fmt.Sprintf("https://tasks.googleapis.com/tasks/v1/lists/%s/tasks?showCompleted=false&maxResults=%d",
 		listID, limit)
 
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query Tasks API: %v", err)
 	}
@@ -95,7 +95,7 @@ func (gc *GoogleClient) ListGoogleTasks(ctx context.Context, args TasksListArgs)
 }
 
 // CreateGoogleTask inserts a new Google Task and returns the API response body.
-func (gc *GoogleClient) CreateGoogleTask(ctx context.Context, args TasksCreateArgs) (string, error) {
+func (s *Service) CreateGoogleTask(ctx context.Context, args TasksCreateArgs) (string, error) {
 	if strings.TrimSpace(args.Title) == "" {
 		return "", fmt.Errorf("'title' cannot be empty")
 	}
@@ -118,7 +118,7 @@ func (gc *GoogleClient) CreateGoogleTask(ctx context.Context, args TasksCreateAr
 	bodyBytes, _ := json.Marshal(payload)
 	endpoint := fmt.Sprintf("https://tasks.googleapis.com/tasks/v1/lists/%s/tasks", listID)
 
-	resp, err := gc.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return "", fmt.Errorf("failed to create task: %v", err)
 	}

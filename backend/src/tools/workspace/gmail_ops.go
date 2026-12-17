@@ -5,18 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"assistant/src/connectors/google_connector"
+	"assistant/src/connectors/google_connector/gmail"
 	"assistant/src/tools"
 )
 
 // GmailReplyArgs is defined by the Google connector.
-type GmailReplyArgs = googleconnector.GmailReplyArgs
+type GmailReplyArgs = gmail.GmailReplyArgs
 
 type GmailReplyTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailReplyTool(client *googleconnector.GoogleClient) *GmailReplyTool {
+func NewGmailReplyTool(client *gmail.Service) *GmailReplyTool {
 	return &GmailReplyTool{client: client}
 }
 
@@ -45,7 +45,7 @@ func (t *GmailReplyTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailReplyTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailReplyArgs
+	var args gmail.GmailReplyArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}
@@ -58,13 +58,13 @@ func (t *GmailReplyTool) Execute(ctx context.Context, argsJSON string) (*tools.T
 }
 
 // GmailCheckUnreadArgs is defined by the Google connector.
-type GmailCheckUnreadArgs = googleconnector.GmailCheckUnreadArgs
+type GmailCheckUnreadArgs = gmail.GmailCheckUnreadArgs
 
 type GmailCheckUnreadTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailCheckUnreadTool(client *googleconnector.GoogleClient) *GmailCheckUnreadTool {
+func NewGmailCheckUnreadTool(client *gmail.Service) *GmailCheckUnreadTool {
 	return &GmailCheckUnreadTool{client: client}
 }
 
@@ -87,7 +87,7 @@ func (t *GmailCheckUnreadTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailCheckUnreadTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailCheckUnreadArgs
+	var args gmail.GmailCheckUnreadArgs
 	if argsJSON != "" {
 		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 			return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
@@ -105,13 +105,13 @@ func (t *GmailCheckUnreadTool) Execute(ctx context.Context, argsJSON string) (*t
 }
 
 // GmailSendArgs is defined by the Google connector.
-type GmailSendArgs = googleconnector.GmailSendArgs
+type GmailSendArgs = gmail.GmailSendArgs
 
 type GmailSendTool struct {
-	client *googleconnector.GoogleClient
+	client *gmail.Service
 }
 
-func NewGmailSendTool(client *googleconnector.GoogleClient) *GmailSendTool {
+func NewGmailSendTool(client *gmail.Service) *GmailSendTool {
 	return &GmailSendTool{client: client}
 }
 
@@ -142,7 +142,7 @@ func (t *GmailSendTool) Metadata() tools.ToolMetadata {
 }
 
 func (t *GmailSendTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args googleconnector.GmailSendArgs
+	var args gmail.GmailSendArgs
 	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
 		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
 	}

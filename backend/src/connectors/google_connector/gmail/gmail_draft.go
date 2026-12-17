@@ -1,4 +1,4 @@
-package googleconnector
+package gmail
 
 import (
 	"context"
@@ -21,7 +21,7 @@ type GmailSendDraftArgs struct {
 }
 
 // CreateGmailDraft creates a Gmail draft (not sent) and returns a confirmation string.
-func (gc *GoogleClient) CreateGmailDraft(ctx context.Context, args GmailSendDraftArgs) (string, error) {
+func (s *Service) CreateGmailDraft(ctx context.Context, args GmailSendDraftArgs) (string, error) {
 	if strings.TrimSpace(args.To) == "" || strings.TrimSpace(args.Subject) == "" {
 		return "", fmt.Errorf("'to' and 'subject' cannot be empty")
 	}
@@ -43,9 +43,9 @@ func (gc *GoogleClient) CreateGmailDraft(ctx context.Context, args GmailSendDraf
 		return "", fmt.Errorf("failed building email draft: %v", err)
 	}
 
-	respBytes, err := postGmailRawMessage(ctx, gc, gmailRawPostSpec{
+	respBytes, err := postGmailRawMessage(ctx, s.client, gmailRawPostSpec{
 		Account:  args.Account,
-		Endpoint: fmt.Sprintf("%s/users/me/drafts", gc.gmailBaseURL()),
+		Endpoint: fmt.Sprintf("%s/users/me/drafts", s.client.GmailBaseURL()),
 		Payload: map[string]any{
 			"message": map[string]string{
 				"raw": base64.URLEncoding.EncodeToString(rawMsg),
