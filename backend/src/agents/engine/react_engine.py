@@ -22,6 +22,14 @@ from src.agents.contracts import (
 )
 from src.agents.engine.loop_guard import LoopFailureTracker, resolve_max_iterations
 from src.agents.engine.tool_dispatcher import ToolDispatcher
+from src.agents.manager_tools import ASK_MANAGER_TOOL
+from src.context.context_config import load_context_config
+from src.context.context_trimmer import (
+    resolve_message_window,
+    shorten_context,
+    trim_message_window,
+    truncate_tool_output,
+)
 from src.models.base import BaseLLMClient
 from src.models.types import ToolCallChunk
 
@@ -32,7 +40,7 @@ WORKER_SCOPE_RULE = (
     "### Worker Scope Rule\n"
     "- Focus strictly on your assigned subtask and only perform actions supported by your available tools.\n"
     "- Ignore any part of the `Original User Request` that is outside your capabilities or assigned to another worker—do not attempt it, mention it, or apologize for lacking tools for it.\n"
-    "- Only if your assigned subtask itself cannot be completed with your available tools, state that concisely."
+    "- If your assigned subtask is blocked by missing information, unclear scope, or a capability you don't have, call `ask_manager` with the specific question and what you tried, then follow the manager's guidance within your subtask. Only if it still cannot be completed after that, state that concisely."
 )
 
 
@@ -185,6 +193,14 @@ class ReActEngine:
             if h_name not in self.tool_dispatcher.local_handlers:
                 self.tool_dispatcher.register_handler(h_name, h_fn)
 
+    def _attach_manager_tool(self, effective_tools: List[Any], worker_id: str) -> None:
+        """Exposes ask_manager (GO_NATIVE over the bridge) so a blocked worker can consult the manager."""
+        if worker_id == "summarizer" or not hasattr(self.pipe_emitter, "emit_tool_call"):
+            return
+        if ASK_MANAGER_TOOL.name not in {t.name for t in effective_tools}:
+            effective_tools.append(ASK_MANAGER_TOOL)
+        self.tool_dispatcher.register_tool_definition(ASK_MANAGER_TOOL)
+
     @staticmethod
     def _apply_worker_scope_rule(ctx: AgentContext, worker_id: str) -> AgentContext:
         """Ensures specialist workers stay scoped to their assigned subtask and tools."""
@@ -201,6 +217,7 @@ class ReActEngine:
         worker_id = (ctx.agent_type.value if hasattr(ctx.agent_type, "value") else str(ctx.agent_type)).lower()
         ctx = self._apply_worker_scope_rule(ctx, worker_id)
         ctx, effective_tools, skills_used = self._prepare_skills(ctx, worker_id)
+        self._attach_manager_tool(effective_tools, worker_id)
         if skills_used and hasattr(self.pipe_emitter, "emit_thought"):
             try:
                 await self.pipe_emitter.emit_thought(
@@ -222,10 +239,12 @@ class ReActEngine:
             "tokens_streamed": 0,
         }
 
-        messages = _build_initial_messages(
+        context_config = load_context_config()
+        messages = shorten_context(
             ctx.conversation_history,
             ctx.user_prompt,
             attachments=ctx.attachments,
+            config=context_config,
         )
 
         tool_schemas = [t.to_dict() for t in effective_tools] if effective_tools else None
@@ -242,13 +261,10 @@ class ReActEngine:
                     _active_workers[worker_id]["current_iteration"] = iterations
 
                 # 2C: Turn-aligned sliding-window context guardrail to prevent overflow without orphaning tool results
-                raw_window = ctx.metadata.get("max_messages_window", 20) if isinstance(ctx.metadata, dict) else 20
-                try:
-                    window_limit = max(6, int(raw_window))
-                except (TypeError, ValueError):
-                    window_limit = 20
+                raw_window = ctx.metadata.get("max_messages_window") if isinstance(ctx.metadata, dict) else None
+                window_limit = resolve_message_window(raw_window, context_config)
                 if len(messages) > window_limit:
-                    messages = _trim_messages_to_window(messages, max_messages=window_limit)
+                    messages = trim_message_window(messages, max_messages=window_limit, config=context_config)
 
                 step_text, tool_chunks = await self._stream_model_turn(ctx, messages, tool_schemas)
                 if step_text:
@@ -543,12 +559,7 @@ class ReActEngine:
                     pass
 
             # 2C: Truncate oversized tool output to avoid context overflow
-            max_output_chars = 12000
-            if len(sanitized_output) > max_output_chars:
-                sanitized_output = (
-                    sanitized_output[:max_output_chars]
-                    + f"\n\n[Output truncated: exceeded {max_output_chars} characters limit. Use targeted file/data slicing to inspect specific portions.]"
-                )
+            sanitized_output = truncate_tool_output(sanitized_output)
 
             if tracker is not None:
                 advisory = tracker.record_and_advise(intent.tool_name, intent.arguments, tool_res)
@@ -585,91 +596,6 @@ class ReActEngine:
         self, ctx: AgentContext, remote_intents: List[ToolCallIntent]
     ) -> List[ToolCallResult]:
         return await self.tool_dispatcher.execute_intents(remote_intents, ctx)
-
-
-def _trim_messages_to_window(
-    messages: List[Dict[str, Any]], max_messages: int = 20
-) -> List[Dict[str, Any]]:
-    """Keeps the initial user message plus the newest turn-aligned suffix within max_messages.
-
-    Never starts the retained tail on a `tool` message so assistant tool_calls and
-    their corresponding tool outputs remain paired.
-    """
-    if len(messages) <= max_messages:
-        return messages
-
-    tail_budget = max(1, max_messages - 1)
-    start_idx = len(messages) - tail_budget
-    while start_idx < len(messages) and messages[start_idx].get("role") == "tool":
-        start_idx += 1
-
-    if start_idx >= len(messages):
-        return [messages[0]]
-    return [messages[0]] + messages[start_idx:]
-
-
-def _build_user_turn_message(
-    content: str,
-    attachments: Optional[List[Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
-    """Constructs the initial user message, attaching multimodal specs only when present."""
-    msg: Dict[str, Any] = {"role": "user", "content": content}
-    if attachments:
-        msg["attachments"] = list(attachments)
-    return msg
-
-
-def _format_history_attachments(raw_attachments: Any) -> str:
-    """Formats historical attachment names for compact read-only reference."""
-    if not isinstance(raw_attachments, list) or not raw_attachments:
-        return ""
-    names: List[str] = []
-    for item in raw_attachments:
-        if isinstance(item, dict):
-            label = item.get("filename") or item.get("path") or item.get("url") or "attachment"
-            names.append(str(label))
-    return f" [attachments: {', '.join(names)}]" if names else ""
-
-
-def _build_initial_messages(
-    history: List[Dict[str, Any]],
-    user_prompt: str,
-    max_turns: int = 6,
-    attachments: Optional[List[Dict[str, Any]]] = None,
-) -> List[Dict[str, Any]]:
-    """Packages prior conversation history as read-only reference instead of raw assistant turns.
-
-    Keeps the most recent 2 turns up to 1500 chars (600 chars for older turns) so follow-up
-    references stay resolvable while preventing smaller models from re-answering earlier turns.
-    """
-    if not history:
-        return [_build_user_turn_message(user_prompt, attachments)]
-
-    recent = history[-max_turns:]
-    ref_lines: List[str] = []
-    recent_cutoff = max(0, len(recent) - 2)
-    for idx, msg in enumerate(recent):
-        role = str(msg.get("role", "unknown")).strip()
-        content = str(msg.get("content", "")).strip()
-        att_note = _format_history_attachments(msg.get("attachments"))
-        if not content and not att_note:
-            continue
-        char_limit = 1500 if idx >= recent_cutoff else 600
-        if len(content) > char_limit:
-            content = content[: char_limit - 3] + "..."
-        ref_lines.append(f"- [{role}]: {content}{att_note}")
-
-    if not ref_lines:
-        return [_build_user_turn_message(user_prompt, attachments)]
-
-    packaged_prompt = (
-        "[Prior Conversation Reference — READ ONLY. Do NOT repeat, mimic, or re-answer "
-        "previous turns. Use this context to resolve references for the Current Subtask below.]\n"
-        + "\n".join(ref_lines)
-        + "\n\n[Current Subtask — Complete this end-to-end before replying]\n"
-        + user_prompt
-    )
-    return [_build_user_turn_message(packaged_prompt, attachments)]
 
 
 async def run_worker_agent(

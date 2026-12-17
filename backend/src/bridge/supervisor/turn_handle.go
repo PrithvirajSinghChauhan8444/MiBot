@@ -13,6 +13,7 @@ type TurnHandle struct {
 	turnID       string
 	ctx          context.Context
 	confirmHook  ToolConfirmationHandler
+	managerHook  ManagerConsultHandler
 	tokenCh      chan string
 	thoughtCh    chan string
 	toolCallCh   chan protocol.ToolCallPayload
@@ -39,6 +40,7 @@ func NewTurnHandleWithOptions(sessionID, turnID string, ctx context.Context, opt
 		turnID:       turnID,
 		ctx:          ctx,
 		confirmHook:  opts.ConfirmationHandler,
+		managerHook:  opts.ManagerConsultHandler,
 		tokenCh:      make(chan string, 128),
 		thoughtCh:    make(chan string, 64),
 		toolCallCh:   make(chan protocol.ToolCallPayload, 64),
@@ -62,6 +64,14 @@ func (h *TurnHandle) ConfirmationHandler() ToolConfirmationHandler {
 		return nil
 	}
 	return h.confirmHook
+}
+
+// ManagerConsultHandler returns the optional per-turn worker→manager consult hook.
+func (h *TurnHandle) ManagerConsultHandler() ManagerConsultHandler {
+	if h == nil {
+		return nil
+	}
+	return h.managerHook
 }
 
 // SessionID returns the identifier of the conversation session.

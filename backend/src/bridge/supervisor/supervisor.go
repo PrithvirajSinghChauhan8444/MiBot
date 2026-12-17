@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,9 +17,9 @@ import (
 )
 
 var (
-	ErrSupervisorNotStarted = errors.New("supervisor is not started")
+	ErrSupervisorNotStarted   = errors.New("supervisor is not started")
 	ErrReadyHandshakeTimedOut = errors.New("timed out waiting for ready handshake from python daemon")
-	ErrTurnNotFound         = errors.New("turn handle not found")
+	ErrTurnNotFound           = errors.New("turn handle not found")
 )
 
 // ToolExecutor executes native tools on behalf of the supervisor.
@@ -266,7 +267,14 @@ func (s *Supervisor) executeToolCallConcurrently(sessionID, turnID string, call 
 	}
 
 	startTime := time.Now()
-	res, execErr := s.executeToolWithConfirmation(handle, sessionID, turnID, call, string(argsBytes))
+	var res *tools.ToolResult
+	var execErr error
+	if strings.EqualFold(call.ToolName, ManagerConsultToolName) {
+		// Worker→manager consultation: answered by the per-turn manager hook, never the tool registry.
+		res, execErr = s.executeManagerConsult(handle, sessionID, turnID, call)
+	} else {
+		res, execErr = s.executeToolWithConfirmation(handle, sessionID, turnID, call, string(argsBytes))
+	}
 	duration := time.Since(startTime).Milliseconds()
 
 	s.publishToolResult(handle, sessionID, turnID, buildToolResultPayload(call, res, execErr, duration))
