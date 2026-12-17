@@ -327,6 +327,10 @@ class VaultManager:
         if rules_md:
             sections.append(self._truncate_block(rules_md, max_rules_chars, "rules.md"))
 
+        accounts_md = self.get_optional_markdown("accounts.md")
+        if accounts_md:
+            sections.append(self._truncate_block(accounts_md, 1000, "accounts.md"))
+
         profile_md = self.get_optional_markdown("profile.md")
         if profile_md:
             sections.append(

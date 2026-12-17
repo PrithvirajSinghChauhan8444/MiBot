@@ -5,10 +5,15 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
-from dotenv import load_dotenv
+import json
 
-load_dotenv("config/.env")
-load_dotenv(".env")
+from src.config_paths import (
+    default_external_workspace_dir,
+    load_config_dotenv,
+    resolve_config_path,
+)
+
+load_config_dotenv()
 
 from src.agents.contracts import MemoryEngineProtocol
 from src.memory.contracts import (
@@ -37,40 +42,26 @@ def resolve_memory_base_dir(base_dir: Optional[str] = None) -> str:
     if env_dir:
         return os.path.abspath(os.path.expanduser(os.path.expandvars(env_dir)))
 
-    try:
-        from src.agents.factory import load_system_config
-        cfg = load_system_config()
-        if "memory_dir" in cfg and cfg["memory_dir"]:
-            return os.path.abspath(os.path.expanduser(os.path.expandvars(cfg["memory_dir"])))
-        if "workspace_dir" in cfg and cfg["workspace_dir"]:
-            return os.path.abspath(
-                os.path.expanduser(os.path.expandvars(os.path.join(cfg["workspace_dir"], "Memory")))
-            )
-    except Exception:
-        pass
+    cfg = load_memory_config()
+    if "memory_dir" in cfg and cfg["memory_dir"]:
+        return os.path.abspath(os.path.expanduser(os.path.expandvars(cfg["memory_dir"])))
+    if "workspace_dir" in cfg and cfg["workspace_dir"]:
+        return os.path.abspath(
+            os.path.expanduser(os.path.expandvars(os.path.join(cfg["workspace_dir"], "Memory")))
+        )
 
-    return os.path.abspath(os.path.expanduser(DEFAULT_MEMORY_BASE_DIR))
+    return str(default_external_workspace_dir() / "Memory")
 
 
 def load_memory_config() -> Dict[str, Any]:
-    """Loads system configuration for memory layer from config/system.json with local overrides."""
-    try:
-        from src.agents.factory import load_system_config
-        return load_system_config()
-    except Exception:
-        candidates = [
-            "config/system.json",
-            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "config", "system.json"),
-        ]
-        for c in candidates:
-            if os.path.isfile(c):
-                try:
-                    import json
-                    with open(c, "r", encoding="utf-8") as f:
-                        return json.load(f)
-                except Exception:
-                    pass
-        return {}
+    """Loads system configuration for memory layer from resolved config/system.json."""
+    cfg_path = resolve_config_path("config/system.json")
+    if cfg_path.is_file():
+        try:
+            return json.loads(cfg_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            pass
+    return {}
 
 
 class MemoryEngine(MemoryEngineProtocol):
