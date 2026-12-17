@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"assistant/src/adapters/web"
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
 // Client abstracts authenticated Google Workspace HTTP calls for testability.
 type Client interface {
-	ListAuthenticatedAccounts() []workspace.AuthenticatedAccount
+	ListAuthenticatedAccounts() []googleconnector.AuthenticatedAccount
 	DoAuthorizedRequest(ctx context.Context, account, method, targetURL string, body io.Reader) (*http.Response, error)
 }
 
@@ -49,7 +49,7 @@ type Service struct {
 // NewService constructs a Service backed by GoogleClient reading from configDir.
 func NewService(configDir string) *Service {
 	return &Service{
-		client:    workspace.NewGoogleClient(configDir),
+		client:    googleconnector.NewGoogleClient(configDir),
 		endpoints: defaultEndpoints(),
 		nowFn:     time.Now,
 	}
@@ -101,7 +101,7 @@ func (s *Service) SyncWorkspace(ctx context.Context) (*web.WorkspaceSyncSnapshot
 	var wg sync.WaitGroup
 	for idx, acct := range accounts {
 		wg.Add(1)
-		go func(i int, account workspace.AuthenticatedAccount) {
+		go func(i int, account googleconnector.AuthenticatedAccount) {
 			defer wg.Done()
 			res, events, tasks, assignments, emails := s.syncAccount(ctx, account)
 			collectMu.Lock()
@@ -130,7 +130,7 @@ func (s *Service) storeSnapshot(snap *web.WorkspaceSyncSnapshot) {
 
 func (s *Service) syncAccount(
 	ctx context.Context,
-	acct workspace.AuthenticatedAccount,
+	acct googleconnector.AuthenticatedAccount,
 ) (
 	web.AccountSyncResult,
 	[]web.SyncedCalendarEvent,

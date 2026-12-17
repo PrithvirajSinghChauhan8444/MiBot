@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
 	"assistant/src/tools/fs"
-	"assistant/src/tools/workspace"
 )
 
 // TurnRunner executes a single turn lifecycle between Gateway and a Telegram chat.
@@ -101,8 +101,8 @@ func (r *TurnRunner) Run(ctx context.Context) error {
 	// Register session auth handler so google_auth_login delivers live authorization links
 	// directly to this Telegram chat with interactive inline action buttons.
 	authHandler := NewTelegramSessionAuthHandler(r.client, r.chatID)
-	workspace.RegisterSessionAuthHandler(r.sessionID, authHandler)
-	defer workspace.UnregisterSessionAuthHandler(r.sessionID)
+	googleconnector.RegisterSessionAuthHandler(r.sessionID, authHandler)
+	defer googleconnector.UnregisterSessionAuthHandler(r.sessionID)
 
 	rawReq := gateway.InboundTurnRequest{
 		SessionID: r.sessionID,

@@ -6,7 +6,7 @@ import (
 	"html"
 	"strings"
 
-	"assistant/src/tools/workspace"
+	"assistant/src/connectors/google_connector"
 )
 
 // TelegramSessionAuthHandler delivers Google OAuth authentication links directly to the user's
@@ -26,7 +26,7 @@ func NewTelegramSessionAuthHandler(client BotClient, chatID int64) *TelegramSess
 
 // OnAuthRequired sends a rich message to Telegram containing the direct authorization link
 // and an inline button to open the Google login screen in browser.
-func (h *TelegramSessionAuthHandler) OnAuthRequired(ctx context.Context, notif workspace.AuthNotification) error {
+func (h *TelegramSessionAuthHandler) OnAuthRequired(ctx context.Context, notif googleconnector.AuthNotification) error {
 	if h == nil || h.client == nil {
 		return fmt.Errorf("telegram auth handler not initialized")
 	}
@@ -93,7 +93,7 @@ func (h *TelegramSessionAuthHandler) OnAuthFailed(ctx context.Context, account s
 }
 
 // FormatAuthRequiredHTML renders an authorization prompt for Telegram.
-func FormatAuthRequiredHTML(notif workspace.AuthNotification) string {
+func FormatAuthRequiredHTML(notif googleconnector.AuthNotification) string {
 	var sb strings.Builder
 	sb.WriteString("🔐 <b>Google Workspace Authorization Required</b>\n")
 	sb.WriteString("━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
