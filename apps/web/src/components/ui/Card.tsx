@@ -21,10 +21,10 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-[24px] bg-white ${
+      className={`rounded-[22px] border border-[#E8E8F2] bg-white ${
         interactive
-          ? 'transition-all duration-150 hover:shadow-[0_6px_22px_rgba(15,23,42,0.042),0_1px_3px_rgba(15,23,42,0.015)]'
-          : 'shadow-[0_2px_14px_rgba(15,23,42,0.024),0_1px_2px_rgba(15,23,42,0.015)]'
+          ? 'me2-card-lift shadow-[0_2px_12px_rgba(20,23,31,0.025)]'
+          : 'shadow-[0_2px_14px_rgba(20,23,31,0.025),0_1px_2px_rgba(20,23,31,0.015)]'
       } ${PADDING_MAP[padding]} ${className}`}
       {...rest}
     >

@@ -1,38 +1,94 @@
-import React from 'react';
-import { BookOpen, Mail, RefreshCw, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { BookOpen, CheckSquare, Mail, RefreshCw, Sparkles } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import { CalendarWidget } from '../daily/CalendarWidget';
+import { DailyCalendarPanel } from '../daily/DailyCalendarPanel';
 import { TasksWidget } from '../daily/TasksWidget';
-import { CourseWorkloadCard } from './CourseWorkloadCard';
+
+const PAGE_SIZE = 10;
+type ScheduleSideTab = 'deadlines' | 'tasks' | 'mail';
 
 export const ScheduleView: React.FC = () => {
   const {
     assignments,
     syncedEmails,
+    tasks,
     workspaceSyncAccounts,
     submitPrompt,
     lastGoogleSyncLabel,
     syncGoogleWorkspace,
   } = useWorkspace();
 
+  const [sideTab, setSideTab] = useState<ScheduleSideTab>('deadlines');
+  const [assignmentsLimit, setAssignmentsLimit] = useState(PAGE_SIZE);
+  const [emailsLimit, setEmailsLimit] = useState(PAGE_SIZE);
+
+  const isSyncing = lastGoogleSyncLabel === 'Syncing…';
+  const dueSoonCount = assignments.filter((a) => a.status === 'due_soon').length;
+  const upcomingCount = assignments.filter((a) => a.status === 'upcoming').length;
+  const doneCount = assignments.filter((a) => a.status === 'submitted').length;
+  const openTaskCount = tasks.filter((t) => !t.completed).length;
+
+  const visibleAssignments = assignments.slice(0, assignmentsLimit);
+  const remainingAssignments = Math.max(
+    0,
+    assignments.length - visibleAssignments.length
+  );
+
+  const visibleEmails = syncedEmails.slice(0, emailsLimit);
+  const remainingEmails = Math.max(
+    0,
+    syncedEmails.length - visibleEmails.length
+  );
+
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-[#F8F9FB] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
-      <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-end justify-between gap-4">
+    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1200px] flex-col gap-3.5">
+        {/* Header */}
+        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#12151C] sm:text-2xl">
-              Schedule, Tasks & Courses
+            <h1 className="text-xl font-bold tracking-tight text-[#14171F] sm:text-2xl">
+              Schedule &amp; Courses
             </h1>
-            <p className="mt-1 text-sm text-[#545B68]">
-              Manage Google Calendar events, personal Tasks checklists, and Classroom deadlines in one calm view.
+            <p className="mt-0.5 text-xs text-[#767C8E]">
+              Events, coursework deadlines, tasks, and synced mail in one viewport.
             </p>
           </div>
+
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={syncGoogleWorkspace}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {workspaceSyncAccounts.map((acct) => (
+              <div
+                key={acct.email}
+                className="hidden items-center gap-1.5 rounded-full border border-[#E6E6F0] bg-white px-2.5 py-1 text-[11px] text-[#4E5466] sm:inline-flex"
+              >
+                <span className="max-w-[140px] truncate font-medium text-[#14171F]">
+                  {acct.email}
+                </span>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    acct.calendar_ok && acct.tasks_ok
+                      ? 'bg-[#116B45]'
+                      : 'bg-[#F5B82E]'
+                  }`}
+                  title="Sync status"
+                />
+              </div>
+            ))}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={syncGoogleWorkspace}
+              disabled={isSyncing}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-[#5B4AE6] ${
+                  isSyncing ? 'animate-spin' : ''
+                }`}
+                aria-hidden="true"
+              />
               <span className="tabular-nums">{lastGoogleSyncLabel}</span>
             </Button>
             <Button
@@ -45,144 +101,218 @@ export const ScheduleView: React.FC = () => {
                 )
               }
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <Sparkles
+                className="h-3.5 w-3.5 text-[#F5B82E]"
+                aria-hidden="true"
+              />
               Plan my week
             </Button>
           </div>
         </header>
 
-        <CourseWorkloadCard assignments={assignments} />
-
-        {workspaceSyncAccounts.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {workspaceSyncAccounts.map((acct) => (
-              <div
-                key={acct.email}
-                className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#E5E8EE] bg-white px-2.5 py-1.5 text-[11px] text-[#545B68]"
-              >
-                <span className="font-medium text-[#12151C]">{acct.email}</span>
-                <Badge tone={acct.calendar_ok ? 'emerald' : 'amber'}>
-                  Cal
-                </Badge>
-                <Badge tone={acct.tasks_ok ? 'emerald' : 'amber'}>Tasks</Badge>
-                <Badge tone={acct.mail_ok ? 'emerald' : 'amber'}>Mail</Badge>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <CalendarWidget />
-          <TasksWidget />
-        </div>
-
-        {/* Google Classroom Assignments */}
-        <Card className="mt-5 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[#4B42B2]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#12151C]">
-                Google Classroom Coursework
-              </h2>
-            </div>
-            <Badge tone="neutral">University Gmail synced</Badge>
+        {/* Split-Pane Workspace (Zero Page Scroll) */}
+        <div
+          className="me2-animate-stagger grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12"
+          style={{ animationDelay: '45ms' }}
+        >
+          {/* Left: Interactive 24h Calendar */}
+          <div className="flex min-h-0 flex-col lg:col-span-8">
+            <DailyCalendarPanel />
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-            {assignments.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col justify-between rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] p-3.5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[11px] font-medium text-[#545B68]">
-                      {item.courseName}
-                    </span>
-                    <Badge
-                      tone={
-                        item.status === 'due_soon'
-                          ? 'amber'
-                          : item.status === 'submitted'
-                          ? 'emerald'
-                          : 'neutral'
-                      }
-                    >
-                      {item.dueLabel}
-                    </Badge>
-                  </div>
-                  <h3 className="mt-2 text-xs font-semibold leading-snug text-[#12151C]">
-                    {item.title}
-                  </h3>
-                </div>
-
-                {item.status !== 'submitted' && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="mt-3 w-full"
-                    onClick={() =>
-                      submitPrompt(
-                        `Help me break down "${item.title}" for ${item.courseName} due ${item.dueLabel} and schedule prep time.`,
-                        'productivity'
-                      )
-                    }
-                  >
-                    Prepare checklist
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {syncedEmails.length > 0 && (
-          <Card className="mt-5 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#4B42B2]" aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-[#12151C]">
-                  Synced Inbox Highlights
-                </h2>
-              </div>
-              <Badge tone="neutral">{syncedEmails.length} messages</Badge>
-            </div>
-            <div className="mt-3 divide-y divide-[#EEF1F5]">
-              {syncedEmails.slice(0, 6).map((mail) => (
-                <div
-                  key={mail.id}
-                  className="flex flex-wrap items-start justify-between gap-2 py-2.5"
+          {/* Right: Tabbed Courses / Tasks / Synced Mail */}
+          <div className="flex min-h-0 flex-col gap-2.5 lg:col-span-4">
+            <div className="flex shrink-0 items-center justify-between">
+              <div className="inline-flex rounded-full border border-[#E6E6F0] bg-white p-0.5 shadow-[0_1px_3px_rgba(20,23,31,0.03)]">
+                <button
+                  type="button"
+                  onClick={() => setSideTab('deadlines')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                    sideTab === 'deadlines'
+                      ? 'bg-[#5B4AE6] text-white shadow-[0_1px_4px_rgba(91,74,230,0.28)]'
+                      : 'text-[#4E5466] hover:text-[#14171F]'
+                  }`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      {mail.unread && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[#4B42B2]" />
-                      )}
-                      <span className="truncate text-xs font-semibold text-[#12151C]">
-                        {mail.subject || '(No subject)'}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-[#545B68]">
-                      {mail.from} · {mail.account}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      submitPrompt(
-                        `Summarize and help me respond to email "${mail.subject}" from ${mail.from} on ${mail.account}.`,
-                        'productivity'
-                      )
-                    }
-                  >
-                    Draft reply
-                  </Button>
-                </div>
-              ))}
+                  <BookOpen className="h-3 w-3" aria-hidden="true" />
+                  <span>Deadlines</span>
+                  <span className="tabular-nums opacity-80">
+                    {assignments.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSideTab('tasks')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                    sideTab === 'tasks'
+                      ? 'bg-[#5B4AE6] text-white shadow-[0_1px_4px_rgba(91,74,230,0.28)]'
+                      : 'text-[#4E5466] hover:text-[#14171F]'
+                  }`}
+                >
+                  <CheckSquare className="h-3 w-3" aria-hidden="true" />
+                  <span>Tasks</span>
+                  <span className="tabular-nums opacity-80">{openTaskCount}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSideTab('mail')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                    sideTab === 'mail'
+                      ? 'bg-[#5B4AE6] text-white shadow-[0_1px_4px_rgba(91,74,230,0.28)]'
+                      : 'text-[#4E5466] hover:text-[#14171F]'
+                  }`}
+                >
+                  <Mail className="h-3 w-3" aria-hidden="true" />
+                  <span>Mail</span>
+                  <span className="tabular-nums opacity-80">
+                    {syncedEmails.length}
+                  </span>
+                </button>
+              </div>
             </div>
-          </Card>
-        )}
+
+            {sideTab === 'tasks' ? (
+              <TasksWidget className="min-h-0 flex-1" />
+            ) : sideTab === 'deadlines' ? (
+              <Card
+                padding="md"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white"
+              >
+                <div className="flex shrink-0 items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-[#14171F]">
+                    Coursework &amp; Deadlines
+                  </h2>
+                  <div className="flex items-center gap-1 text-[10.5px] font-medium tabular-nums">
+                    {dueSoonCount > 0 && (
+                      <Badge tone="amber">{dueSoonCount} soon</Badge>
+                    )}
+                    <Badge tone="iris">{upcomingCount} open</Badge>
+                    {doneCount > 0 && (
+                      <Badge tone="emerald">{doneCount} done</Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+                  {isSyncing && visibleAssignments.length === 0 ? (
+                    <div className="space-y-2">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="me2-skeleton h-12 rounded-2xl" />
+                      ))}
+                    </div>
+                  ) : visibleAssignments.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#E6E6F0] bg-[#F7F7FB] px-3 py-5 text-center text-xs text-[#767C8E]">
+                      No coursework deadlines synced.
+                    </div>
+                  ) : (
+                    <>
+                      {visibleAssignments.map((item) => (
+                        <div
+                          key={item.id}
+                          className="me2-interactive-row flex items-center justify-between gap-2 rounded-2xl bg-[#F7F7FB] px-3 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[#14171F]">
+                              {item.title}
+                            </div>
+                            <div className="truncate text-[11px] text-[#767C8E]">
+                              {item.courseName} · {item.dueLabel}
+                            </div>
+                          </div>
+                          <Badge
+                            tone={
+                              item.status === 'due_soon'
+                                ? 'amber'
+                                : item.status === 'submitted'
+                                ? 'emerald'
+                                : 'neutral'
+                            }
+                          >
+                            {item.status === 'due_soon'
+                              ? 'Due Soon'
+                              : item.status === 'submitted'
+                              ? 'Done'
+                              : 'Upcoming'}
+                          </Badge>
+                        </div>
+                      ))}
+                      {remainingAssignments > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAssignmentsLimit((prev) => prev + PAGE_SIZE)
+                          }
+                          className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-[#E6E6F0] bg-white py-1.5 text-[11px] font-semibold text-[#5B4AE6] hover:bg-[#F8F7FE] cursor-pointer"
+                        >
+                          Load {Math.min(PAGE_SIZE, remainingAssignments)} more (
+                          {remainingAssignments} left)
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </Card>
+            ) : (
+              <Card
+                padding="md"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white"
+              >
+                <div className="flex shrink-0 items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-[#14171F]">
+                    Synced Inbox Highlights
+                  </h2>
+                  <Badge tone="neutral">{syncedEmails.length} messages</Badge>
+                </div>
+
+                <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+                  {isSyncing && visibleEmails.length === 0 ? (
+                    <div className="space-y-2">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="me2-skeleton h-12 rounded-2xl" />
+                      ))}
+                    </div>
+                  ) : visibleEmails.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[#E6E6F0] bg-[#F7F7FB] px-3 py-5 text-center text-xs text-[#767C8E]">
+                      No synced emails available right now.
+                    </div>
+                  ) : (
+                    <>
+                      {visibleEmails.map((mail) => (
+                        <div
+                          key={mail.id}
+                          className="me2-interactive-row flex items-center justify-between gap-2 rounded-2xl bg-[#FAF8F4] px-3 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[#14171F]">
+                              {mail.subject || '(No subject)'}
+                            </div>
+                            <div className="truncate text-[11px] text-[#767C8E]">
+                              {mail.from}
+                            </div>
+                          </div>
+                          <Badge tone={mail.unread ? 'amber' : 'neutral'}>
+                            {mail.unread ? 'Unread' : 'Read'}
+                          </Badge>
+                        </div>
+                      ))}
+                      {remainingEmails > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEmailsLimit((prev) => prev + PAGE_SIZE)
+                          }
+                          className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-[#E6E6F0] bg-white py-1.5 text-[11px] font-semibold text-[#5B4AE6] hover:bg-[#F8F7FE] cursor-pointer"
+                        >
+                          Load {Math.min(PAGE_SIZE, remainingEmails)} older (
+                          {remainingEmails} left)
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </Card>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -32,9 +32,9 @@ interface SidebarNavProps {
 
 const SIDEBAR_SURFACE = {
   desktop:
-    'border-white/75 bg-[linear-gradient(158deg,rgba(255,255,255,0.52)_0%,rgba(244,249,240,0.36)_46%,rgba(219,232,219,0.44)_100%)] shadow-[0_24px_60px_-18px_rgba(24,35,28,0.34),inset_0_1px_0_rgba(255,255,255,0.82)]',
+    'border-white/80 bg-[linear-gradient(160deg,rgba(255,255,255,0.68)_0%,rgba(244,243,253,0.48)_50%,rgba(232,229,250,0.52)_100%)] shadow-[0_24px_60px_-18px_rgba(20,23,31,0.22),inset_0_1px_0_rgba(255,255,255,0.88)]',
   drawer:
-    'border-white/80 bg-[linear-gradient(158deg,rgba(252,252,247,0.92)_0%,rgba(240,247,236,0.88)_46%,rgba(225,237,225,0.92)_100%)] shadow-[0_24px_60px_-18px_rgba(24,35,28,0.34),inset_0_1px_0_rgba(255,255,255,0.82)]',
+    'border-white/85 bg-[linear-gradient(160deg,rgba(255,255,255,0.94)_0%,rgba(244,243,253,0.9)_50%,rgba(235,232,251,0.94)_100%)] shadow-[0_24px_60px_-18px_rgba(20,23,31,0.24),inset_0_1px_0_rgba(255,255,255,0.88)]',
 } as const;
 
 interface NavItemConfig {
@@ -225,15 +225,15 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         type="button"
         onClick={() => handleNavClick(item.id)}
         aria-current={active ? 'page' : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[14px] transition-all duration-150 cursor-pointer ${
+        className={`flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[14px] transition-all duration-150 active:scale-[0.98] cursor-pointer ${
           active
-            ? 'bg-white/95 font-semibold text-[#18231C] shadow-[0_3px_12px_rgba(24,35,28,0.07)]'
-            : 'font-medium text-[#46564C] hover:bg-white/45 hover:text-[#18231C]'
+            ? 'bg-white font-semibold text-[#14171F] shadow-[0_3px_12px_rgba(91,74,230,0.10),0_1px_2px_rgba(20,23,31,0.04)]'
+            : 'font-medium text-[#4E5466] hover:translate-x-[2px] hover:bg-white/60 hover:text-[#14171F]'
         }`}
       >
         <Icon
-          className={`h-[17px] w-[17px] shrink-0 ${
-            active ? 'text-[#1E3B2B]' : 'text-[#6B7A70]'
+          className={`h-[17px] w-[17px] shrink-0 transition-colors ${
+            active ? 'text-[#5B4AE6]' : 'text-[#767C8E]'
           }`}
           strokeWidth={1.8}
           aria-hidden="true"
@@ -241,7 +241,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <span className="flex-1 truncate text-left">{item.label}</span>
 
         {item.badge !== undefined && (
-          <span className="ml-1 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#1E3B2B] px-1.5 text-[10px] font-semibold tabular-nums text-white shadow-[0_1px_3px_rgba(30,59,43,0.25)]">
+          <span className="ml-1 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[#5B4AE6] px-1.5 text-[10px] font-semibold tabular-nums text-white shadow-[0_2px_6px_rgba(91,74,230,0.32)]">
             {item.badge}
           </span>
         )}
@@ -272,7 +272,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           className="flex items-center gap-2.5 text-left cursor-pointer"
         >
           <Me2Emblem variant="mark" className="h-8 w-8" />
-          <span className="text-[19px] font-bold tracking-[-0.02em] text-[#18231C]">
+          <span className="text-[19px] font-bold tracking-[-0.02em] text-[#14171F]">
             Me2
           </span>
         </button>
@@ -289,7 +289,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             }}
             title="New chat"
             aria-label="New chat"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#1E3B2B] text-white shadow-[0_3px_10px_rgba(30,59,43,0.24)] transition-all hover:bg-[#162C20] active:scale-95 cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#5B4AE6] text-white shadow-[0_3px_12px_rgba(91,74,230,0.30)] transition-all hover:bg-[#4B3BC8] active:scale-95 cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -299,7 +299,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               type="button"
               onClick={onCloseMobile}
               aria-label="Close navigation"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#4E5B53] transition-colors hover:bg-white/60 lg:hidden cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#4E5466] transition-colors hover:bg-white/60 lg:hidden cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -317,7 +317,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
 
         {/* Quick Helpers — estate-style cards with icon tiles */}
-        <div className="border-t border-[#18231C]/[0.07] pt-1 pb-2">
+        <div className="border-t border-[#14171F]/[0.07] pt-1 pb-2">
           {renderCollapsibleHeader('Quick Helpers', helpersOpen, () =>
             setHelpersOpen((prev) => !prev)
           )}
@@ -329,16 +329,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   key={helper.id}
                   type="button"
                   onClick={() => handleQuickHelper(helper.id)}
-                  className="group flex w-full items-center gap-2.5 rounded-[14px] px-2 py-1.5 text-left transition-colors duration-150 hover:bg-white/45 cursor-pointer"
+                  className="group flex w-full items-center gap-2.5 rounded-[14px] px-2 py-1.5 text-left transition-colors duration-150 hover:bg-white/60 cursor-pointer"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-white/70 bg-white/80 shadow-[0_2px_6px_rgba(24,35,28,0.06)] transition-colors group-hover:bg-white">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-white/80 bg-white/90 shadow-[0_2px_6px_rgba(20,23,31,0.06)] transition-transform duration-150 group-hover:scale-[1.04] group-hover:bg-white">
                     <HelperAvatar helperId={helper.id} size="md" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold leading-tight text-[#223227]">
+                    <span className="block truncate text-[13px] font-semibold leading-tight text-[#14171F]">
                       {helper.label}
                     </span>
-                    <span className="mt-0.5 block truncate text-[11px] font-medium leading-tight text-[#78857B]">
+                    <span className="mt-0.5 block truncate text-[11px] font-medium leading-tight text-[#767C8E]">
                       {helper.meta}
                     </span>
                   </span>
@@ -349,7 +349,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
 
         {/* AI & System */}
-        <div className="border-t border-[#18231C]/[0.07] pt-1 pb-2">
+        <div className="border-t border-[#14171F]/[0.07] pt-1 pb-2">
           {renderCollapsibleHeader('AI & System', systemOpen, () =>
             setSystemOpen((prev) => !prev)
           )}
@@ -365,11 +365,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
 
         {/* Recents / Chat History */}
-        <div className="border-t border-[#18231C]/[0.07] pt-1 pb-4">
+        <div className="border-t border-[#14171F]/[0.07] pt-1 pb-4">
           {renderStaticHeader(
             'Recents',
             <div className="flex items-center gap-1">
-              <span className="rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#415246]">
+              <span className="rounded-full bg-white/75 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#4E5466]">
                 {visibleSessions.length}
               </span>
               <button
@@ -382,7 +382,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 }}
                 title="Expand chat history"
                 aria-label="Expand chat history"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-[#78857B] transition-colors hover:bg-white/65 hover:text-[#18231C] cursor-pointer"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-[#767C8E] transition-colors hover:bg-white/75 hover:text-[#14171F] cursor-pointer"
               >
                 <Maximize2 className="h-3 w-3" />
               </button>
@@ -391,7 +391,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
           <div className="relative mb-2 px-1">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[#78857B]"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[#767C8E]"
               aria-hidden="true"
             />
             <input
@@ -400,13 +400,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               onChange={(e) => setHistorySearch(e.target.value)}
               placeholder="Search chats"
               aria-label="Search chat history"
-              className="h-8 w-full rounded-[11px] border border-white/60 bg-white/55 pr-2.5 pl-8 text-[12px] text-[#18231C] placeholder:text-[#78857B] backdrop-blur-sm transition-colors focus:bg-white/95 focus:outline-none focus:ring-1 focus:ring-[#AFC3B2]"
+              className="h-8 w-full rounded-[11px] border border-white/70 bg-white/60 pr-2.5 pl-8 text-[12px] text-[#14171F] placeholder:text-[#767C8E] backdrop-blur-sm transition-colors focus:bg-white/95 focus:outline-none focus:ring-1 focus:ring-[#B8B1F4]"
             />
           </div>
 
           <div className="space-y-0.5 pb-1">
             {visibleSessions.length === 0 ? (
-              <div className="rounded-2xl px-3 py-4 text-center text-[11.5px] text-[#78857B]">
+              <div className="rounded-2xl px-3 py-4 text-center text-[11.5px] text-[#767C8E]">
                 No matching chats.
               </div>
             ) : (
@@ -422,30 +422,30 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     onClick={() => handleSelectHistorySession(session.id)}
                     className={`group flex w-full flex-col rounded-[12px] px-2.5 py-2 text-left transition-all duration-150 cursor-pointer ${
                       isActive
-                        ? 'bg-white/95 shadow-[0_3px_12px_rgba(24,35,28,0.06)]'
-                        : 'hover:bg-white/45'
+                        ? 'bg-white shadow-[0_3px_12px_rgba(91,74,230,0.08)]'
+                        : 'hover:bg-white/55'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-1.5">
-                      <span className="truncate text-[13px] font-semibold text-[#18231C]">
+                      <span className="truncate text-[13px] font-semibold text-[#14171F]">
                         {session.title}
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
                         {session.status === 'needs_approval' && (
                           <span
-                            className="h-1.5 w-1.5 rounded-full bg-[#D9820B]"
+                            className="h-1.5 w-1.5 rounded-full bg-[#F5B82E]"
                             title="Needs 1-click approval"
                           />
                         )}
                         {session.pinned && (
                           <Pin
-                            className="h-3 w-3 text-[#78857B]"
+                            className="h-3 w-3 text-[#767C8E]"
                             aria-hidden="true"
                           />
                         )}
                       </div>
                     </div>
-                    <p className="mt-0.5 w-full truncate text-[11px] text-[#78857B]">
+                    <p className="mt-0.5 w-full truncate text-[11px] text-[#767C8E]">
                       {session.preview}
                     </p>
                   </button>
@@ -456,33 +456,33 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         </div>
       </div>
 
-      {/* Account / profile — pinned to the bottom like the reference */}
-      <div className="relative mt-1 border-t border-[#18231C]/[0.07] pt-2.5">
+        {/* Account / profile — pinned to the bottom */}
+      <div className="relative mt-1 border-t border-[#14171F]/[0.07] pt-2.5">
         <button
           type="button"
           onClick={handleOpenProfile}
           title={`${config.userName} · ${safetyLabel}`}
-          className="group flex w-full items-center gap-2.5 rounded-[16px] border border-white/65 bg-white/80 p-2 pr-2.5 text-left shadow-[0_2px_10px_rgba(24,35,28,0.05)] backdrop-blur-md transition-all hover:bg-white cursor-pointer"
+          className="group flex w-full items-center gap-2.5 rounded-[16px] border border-white/75 bg-white/85 p-2 pr-2.5 text-left shadow-[0_2px_10px_rgba(20,23,31,0.05)] backdrop-blur-md transition-all hover:bg-white cursor-pointer"
         >
-          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D8EAD9] text-[11.5px] font-bold text-[#1E3B2B]">
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEECFC] text-[11.5px] font-bold text-[#4B3BC8]">
             {initials}
             <span
-              className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#2E7D32]"
+              className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#116B45]"
               aria-hidden="true"
             />
           </span>
 
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold leading-tight text-[#18231C]">
+            <span className="block truncate text-[13px] font-semibold leading-tight text-[#14171F]">
               {config.userName}
             </span>
-            <span className="mt-0.5 block truncate text-[10.5px] leading-tight text-[#78857B]">
+            <span className="mt-0.5 block truncate text-[10.5px] leading-tight text-[#767C8E]">
               {safetyLabel} · {config.userHandle}
             </span>
           </span>
 
           <ChevronsUpDown
-            className="h-4 w-4 shrink-0 text-[#78857B] transition-colors group-hover:text-[#18231C]"
+            className="h-4 w-4 shrink-0 text-[#767C8E] transition-colors group-hover:text-[#14171F]"
             aria-hidden="true"
           />
         </button>

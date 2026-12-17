@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -7,6 +7,7 @@ import {
   Play,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -15,32 +16,12 @@ import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { USE_MOCKS } from '../../api/client';
 import { DAILY_ROUTINES } from '../../data/mockRoutines';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import { DailyCalendarPanel } from './DailyCalendarPanel';
+import { DailyAgendaCard } from './DailyAgendaCard';
 import { TasksWidget } from './TasksWidget';
 import { WeatherWidget } from './WeatherWidget';
 
-const ROUTINE_TONES = [
-  {
-    card: 'bg-[#F0F5F0] hover:bg-[#E3EFE4]',
-    play: 'bg-[#E3EFE4] text-[#1E3B2B] group-hover:bg-[#1E3B2B] group-hover:text-white',
-    title: 'text-[#18231C]',
-  },
-  {
-    card: 'bg-[#F2F7F4] hover:bg-[#E4EFE8]',
-    play: 'bg-[#E4EFE8] text-[#2F5E44] group-hover:bg-[#2F5E44] group-hover:text-white',
-    title: 'text-[#18231C]',
-  },
-  {
-    card: 'bg-[#FAF5EB] hover:bg-[#F4EAD8]',
-    play: 'bg-[#F4EAD8] text-[#8B5E24] group-hover:bg-[#8B5E24] group-hover:text-white',
-    title: 'text-[#4A3212]',
-  },
-  {
-    card: 'bg-[#F0F5F0] hover:bg-[#E3EFE4]',
-    play: 'bg-[#E3EFE4] text-[#1E3B2B] group-hover:bg-[#1E3B2B] group-hover:text-white',
-    title: 'text-[#18231C]',
-  },
-];
+const PAGE_SIZE = 10;
+type SecondaryTab = 'inbox' | 'deadlines' | 'routines';
 
 export const DailyHubView: React.FC = () => {
   const {
@@ -48,6 +29,7 @@ export const DailyHubView: React.FC = () => {
     pendingApprovalCount,
     setActiveRoute,
     config,
+    tasks,
     assignments,
     notifications,
     scheduleEvents,
@@ -55,6 +37,11 @@ export const DailyHubView: React.FC = () => {
     syncGoogleWorkspace,
   } = useWorkspace();
 
+  const [secondaryTab, setSecondaryTab] = useState<SecondaryTab>('deadlines');
+  const [inboxLimit, setInboxLimit] = useState(PAGE_SIZE);
+  const [deadlinesLimit, setDeadlinesLimit] = useState(PAGE_SIZE);
+
+  const isSyncing = lastGoogleSyncLabel === 'Syncing…';
   const firstName = config.userName.trim().split(' ')[0] || 'there';
   const todayBadge = USE_MOCKS
     ? 'Sat, Dec 6'
@@ -63,25 +50,66 @@ export const DailyHubView: React.FC = () => {
         month: 'short',
         day: 'numeric',
       });
+
   const inboxNotifications = notifications.filter((n) => n.kind === 'inbox');
+  const openTaskCount = tasks.filter((t) => !t.completed).length;
+  const inboxCount = USE_MOCKS ? 2 : inboxNotifications.length;
+
+  const visibleInbox = inboxNotifications.slice(0, inboxLimit);
+  const remainingInbox = Math.max(0, inboxNotifications.length - visibleInbox.length);
+
+  const visibleDeadlines = assignments.slice(0, deadlinesLimit);
+  const remainingDeadlines = Math.max(0, assignments.length - visibleDeadlines.length);
+
+  const routines = USE_MOCKS
+    ? DAILY_ROUTINES
+    : scheduleEvents.slice(0, 6).map((ev) => ({
+        id: ev.id,
+        title: ev.title,
+        helper: 'productivity' as const,
+        estimatedTime: ev.timeRange,
+        prompt: `Run scheduled routine: ${ev.title}`,
+      }));
 
   return (
-    <section className="me2-scroll flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#ECEEE9] px-4 py-3.5 sm:px-5 lg:overflow-hidden lg:bg-transparent lg:px-1 lg:py-1">
-      <div className="mx-auto flex w-full max-w-[1360px] min-h-0 flex-1 flex-col gap-3.5">
-        {/* Compact Header */}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold tracking-tight text-[#18231C] sm:text-2xl">
-              Good afternoon, {firstName}
-            </h1>
-            <span className="hidden rounded-full bg-[#E3EFE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E3B2B] sm:inline-flex">
-              {todayBadge}
-            </span>
+    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1200px] flex-col gap-3.5">
+        {/* Zone 1: Compact Editorial Header */}
+        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-[#14171F] sm:text-2xl">
+                Good afternoon, {firstName}
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD9FB] bg-[#EEECFC] px-2.5 py-0.5 text-[11px] font-semibold text-[#4B3BC8]">
+                <Sparkles
+                  className="me2-sparkle-pulse h-3 w-3 text-[#F5B82E]"
+                  aria-hidden="true"
+                />
+                {todayBadge}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[#767C8E] tabular-nums">
+              {scheduleEvents.length} scheduled · {openTaskCount} open{' '}
+              {openTaskCount === 1 ? 'task' : 'tasks'} · {inboxCount} inbox{' '}
+              {inboxCount === 1 ? 'highlight' : 'highlights'}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={syncGoogleWorkspace}>
-              <RefreshCw className="h-3.5 w-3.5 text-[#2F5E44]" aria-hidden="true" />
+            <WeatherWidget variant="pill" />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={syncGoogleWorkspace}
+              disabled={isSyncing}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-[#5B4AE6] ${
+                  isSyncing ? 'animate-spin' : ''
+                }`}
+                aria-hidden="true"
+              />
               <span className="tabular-nums">{lastGoogleSyncLabel}</span>
             </Button>
             {pendingApprovalCount > 0 && (
@@ -99,231 +127,271 @@ export const DailyHubView: React.FC = () => {
           </div>
         </header>
 
-        {/* Full-Height Balanced Bento Grid */}
-        <div className="grid grid-cols-1 gap-3.5 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
-          {/* Left Column (8 cols): Calendar (top) + Inbox & Deadlines Bento Row (bottom) */}
-          <div className="flex flex-col gap-3.5 lg:min-h-0 lg:col-span-8">
-            <DailyCalendarPanel />
+        {/* Zone 2: Viewport-Locked Bento Grid (Zero Page Scroll) */}
+        <div
+          className="me2-animate-stagger grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12"
+          style={{ animationDelay: '45ms' }}
+        >
+          {/* Left: Agenda / Full Calendar */}
+          <div className="flex min-h-0 flex-col lg:col-span-7">
+            <DailyAgendaCard />
+          </div>
 
-            {/* Bottom Bento Row filling space cleanly */}
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:min-h-0 lg:flex-1">
-              {/* Inbox Highlights */}
-              <Card
-                padding="sm"
-                className="flex flex-col justify-between bg-gradient-to-br from-[#FFFBF5] via-white to-white"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#FFF3E0] text-[#E65100]">
-                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                      <h2 className="text-sm font-bold text-[#7C2D12]">
-                        {USE_MOCKS ? 'Urgent Inbox' : 'Inbox Highlights'}
-                      </h2>
-                    </div>
-                    <Badge tone={USE_MOCKS || inboxNotifications.length > 0 ? 'amber' : 'neutral'}>
-                      {USE_MOCKS
-                        ? '2 urgent'
-                        : `${inboxNotifications.length} alert${inboxNotifications.length === 1 ? '' : 's'}`}
-                    </Badge>
-                  </div>
+          {/* Right: Tasks (flex-1) + Tabbed Secondary Panel (fixed compact height) */}
+          <div className="flex min-h-0 flex-col gap-3.5 lg:col-span-5">
+            <TasksWidget showFullLink className="min-h-0 flex-1" />
 
-                  <div className="mt-2.5 space-y-1.5">
-                    {USE_MOCKS ? (
+            <Card
+              padding="md"
+              className="flex h-[220px] shrink-0 flex-col overflow-hidden bg-white"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2">
+                <div className="inline-flex rounded-full border border-[#E6E6F0] bg-[#F7F7FB] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSecondaryTab('deadlines')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                      secondaryTab === 'deadlines'
+                        ? 'bg-white text-[#14171F] shadow-[0_1px_2px_rgba(20,23,31,0.06)]'
+                        : 'text-[#767C8E] hover:text-[#14171F]'
+                    }`}
+                  >
+                    <BookOpen className="h-3 w-3 text-[#5B4AE6]" aria-hidden="true" />
+                    <span>Deadlines</span>
+                    <span className="tabular-nums text-[10px] text-[#767C8E]">
+                      {assignments.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSecondaryTab('inbox')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                      secondaryTab === 'inbox'
+                        ? 'bg-white text-[#14171F] shadow-[0_1px_2px_rgba(20,23,31,0.06)]'
+                        : 'text-[#767C8E] hover:text-[#14171F]'
+                    }`}
+                  >
+                    <Mail className="h-3 w-3 text-[#B45309]" aria-hidden="true" />
+                    <span>Inbox</span>
+                    <span className="tabular-nums text-[10px] text-[#767C8E]">
+                      {inboxCount}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSecondaryTab('routines')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                      secondaryTab === 'routines'
+                        ? 'bg-white text-[#14171F] shadow-[0_1px_2px_rgba(20,23,31,0.06)]'
+                        : 'text-[#767C8E] hover:text-[#14171F]'
+                    }`}
+                  >
+                    <Play className="h-3 w-3 text-[#5B4AE6]" aria-hidden="true" />
+                    <span>Routines</span>
+                    <span className="tabular-nums text-[10px] text-[#767C8E]">
+                      {routines.length}
+                    </span>
+                  </button>
+                </div>
+
+                {secondaryTab === 'deadlines' ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveRoute('schedule')}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B4AE6] hover:text-[#4B3BC8] cursor-pointer"
+                  >
+                    <span>All</span>
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : secondaryTab === 'inbox' ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      submitPrompt(
+                        'Summarize my urgent emails today and show any pending reply drafts.',
+                        'productivity'
+                      )
+                    }
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B4AE6] hover:text-[#4B3BC8] cursor-pointer"
+                  >
+                    <span>Triage</span>
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span className="text-[10.5px] font-medium text-[#767C8E]">
+                    1-click run
+                  </span>
+                )}
+              </div>
+
+              <div className="me2-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+                {secondaryTab === 'deadlines' && (
+                  <>
+                    {isSyncing && visibleDeadlines.length === 0 ? (
+                      <div className="space-y-2">
+                        {[0, 1].map((i) => (
+                          <div key={i} className="me2-skeleton h-11 rounded-xl" />
+                        ))}
+                      </div>
+                    ) : visibleDeadlines.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#E6E6F0] bg-[#F7F7FB] px-3 py-4 text-xs text-[#767C8E]">
+                        No upcoming deadlines synced.
+                      </div>
+                    ) : (
                       <>
-                        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2">
+                        {visibleDeadlines.map((item) => (
+                          <div
+                            key={item.id}
+                            className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#F7F7FB] px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#14171F]">
+                                {item.title}
+                              </div>
+                              <div className="truncate text-[10.5px] text-[#767C8E]">
+                                {item.courseName} · {item.dueLabel}
+                              </div>
+                            </div>
+                            <Badge
+                              tone={
+                                item.status === 'due_soon'
+                                  ? 'amber'
+                                  : item.status === 'submitted'
+                                  ? 'emerald'
+                                  : 'neutral'
+                              }
+                            >
+                              {item.status === 'due_soon'
+                                ? 'Due Soon'
+                                : item.status === 'submitted'
+                                ? 'Done'
+                                : 'Upcoming'}
+                            </Badge>
+                          </div>
+                        ))}
+                        {remainingDeadlines > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeadlinesLimit((prev) => prev + PAGE_SIZE)
+                            }
+                            className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-[#E6E6F0] bg-white py-1.5 text-[11px] font-semibold text-[#5B4AE6] hover:bg-[#F8F7FE] cursor-pointer"
+                          >
+                            Load {Math.min(PAGE_SIZE, remainingDeadlines)} more (
+                            {remainingDeadlines} left)
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {secondaryTab === 'inbox' && (
+                  <>
+                    {isSyncing && visibleInbox.length === 0 && !USE_MOCKS ? (
+                      <div className="space-y-2">
+                        {[0, 1].map((i) => (
+                          <div key={i} className="me2-skeleton h-11 rounded-xl" />
+                        ))}
+                      </div>
+                    ) : USE_MOCKS ? (
+                      <>
+                        <div className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F4] px-3 py-2">
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#141829]">
+                            <div className="truncate text-xs font-semibold text-[#14171F]">
                               Prof. Miller · Final Submission
                             </div>
-                            <div className="truncate text-[11px] text-[#6B728E]">
+                            <div className="truncate text-[10.5px] text-[#767C8E]">
                               Confirmation reply draft ready
                             </div>
                           </div>
                           <Badge tone="iris">Draft</Badge>
                         </div>
-                        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2">
+                        <div className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F4] px-3 py-2">
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#141829]">
+                            <div className="truncate text-xs font-semibold text-[#14171F]">
                               City Power · Electricity Bill
                             </div>
-                            <div className="truncate text-[11px] text-[#6B728E]">
+                            <div className="truncate text-[10.5px] text-[#767C8E]">
                               $64.20 · Reminder added
                             </div>
                           </div>
                           <Badge tone="amber">Due Dec 3</Badge>
                         </div>
                       </>
-                    ) : inboxNotifications.length === 0 ? (
-                      <div className="rounded-2xl bg-[#FFF7ED]/50 px-3 py-3 text-xs text-[#6B728E]">
-                        No inbox alerts yet. Click &ldquo;Triage inbox with Me2&rdquo; to check unread mail.
+                    ) : visibleInbox.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#E6E6F0] bg-[#F7F7FB] px-3 py-4 text-xs text-[#767C8E]">
+                        No inbox alerts yet. Click &ldquo;Triage&rdquo; to check unread mail.
                       </div>
                     ) : (
-                      inboxNotifications.slice(0, 2).map((notif) => (
-                        <div
-                          key={notif.id}
-                          className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED]/70 px-3 py-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#141829]">
-                              {notif.title}
+                      <>
+                        {visibleInbox.map((notif) => (
+                          <div
+                            key={notif.id}
+                            className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F4] px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#14171F]">
+                                {notif.title}
+                              </div>
+                              <div className="truncate text-[10.5px] text-[#767C8E]">
+                                {notif.description}
+                              </div>
                             </div>
-                            <div className="truncate text-[11px] text-[#6B728E]">
-                              {notif.description}
+                            <Badge tone={notif.unread ? 'amber' : 'neutral'}>
+                              {notif.timeAgo}
+                            </Badge>
+                          </div>
+                        ))}
+                        {remainingInbox > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setInboxLimit((prev) => prev + PAGE_SIZE)}
+                            className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-[#E6E6F0] bg-white py-1.5 text-[11px] font-semibold text-[#5B4AE6] hover:bg-[#F8F7FE] cursor-pointer"
+                          >
+                            Load {Math.min(PAGE_SIZE, remainingInbox)} older (
+                            {remainingInbox} left)
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
+                {secondaryTab === 'routines' && (
+                  <>
+                    {routines.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#E6E6F0] bg-[#F7F7FB] px-3 py-4 text-xs text-[#767C8E]">
+                        No quick routines configured.
+                      </div>
+                    ) : (
+                      routines.map((routine) => (
+                        <button
+                          key={routine.id}
+                          type="button"
+                          onClick={() => submitPrompt(routine.prompt, routine.helper)}
+                          className="me2-interactive-row group flex w-full items-center justify-between gap-2 rounded-xl border border-transparent bg-[#F7F7FB] px-3 py-2 text-left hover:border-[#DDD9FB] hover:bg-[#F3F2FC] cursor-pointer"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <HelperAvatar helperId={routine.helper} size="xs" />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#14171F]">
+                                {routine.title}
+                              </div>
+                              <div className="mt-0.5 flex items-center gap-1 text-[10.5px] tabular-nums text-[#767C8E]">
+                                <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                                {routine.estimatedTime}
+                              </div>
                             </div>
                           </div>
-                          <Badge tone={notif.unread ? 'amber' : 'neutral'}>
-                            {notif.timeAgo}
-                          </Badge>
-                        </div>
+                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EEECFC] text-[#5B4AE6] transition-colors group-hover:bg-[#5B4AE6] group-hover:text-white">
+                            <Play className="h-2.5 w-2.5" aria-hidden="true" />
+                          </span>
+                        </button>
                       ))
                     )}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    submitPrompt(
-                      'Summarize my urgent emails today and show any pending reply drafts.',
-                      'productivity'
-                    )
-                  }
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#B45309] hover:text-[#7C2D12] cursor-pointer"
-                >
-                  <span>Triage inbox with Me2</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Card>
-
-              {/* Coursework & Deadlines */}
-              <Card
-                padding="sm"
-                className="flex flex-col justify-between bg-gradient-to-br from-[#F4F8F4] via-white to-white"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#E3EFE4] text-[#1E3B2B]">
-                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                      <h2 className="text-sm font-bold text-[#18231C]">
-                        Upcoming Deadlines
-                      </h2>
-                    </div>
-                    <Badge tone="emerald">{assignments.length} items</Badge>
-                  </div>
-
-                  <div className="mt-2.5 space-y-1.5">
-                    {assignments.slice(0, 2).map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl bg-[#F3F6F2] px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-[#18231C]">
-                            {item.title}
-                          </div>
-                          <div className="truncate text-[11px] text-[#5B6860]">
-                            {item.courseName} · {item.dueLabel}
-                          </div>
-                        </div>
-                        <Badge
-                          tone={
-                            item.status === 'due_soon'
-                              ? 'amber'
-                              : item.status === 'submitted'
-                              ? 'emerald'
-                              : 'neutral'
-                          }
-                        >
-                          {item.status === 'due_soon'
-                            ? 'Due Soon'
-                            : item.status === 'submitted'
-                            ? 'Done'
-                            : 'Upcoming'}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveRoute('schedule')}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1E3B2B] hover:text-[#2F5E44] cursor-pointer"
-                >
-                  <span>View all deadlines</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Card>
-            </div>
-          </div>
-
-          {/* Right Column (4 cols): Weather postcard + Tasks (flex-1) + Quick Routines */}
-          <div className="flex flex-col gap-3.5 lg:min-h-0 lg:col-span-4">
-            <div className="shrink-0">
-              <WeatherWidget />
-            </div>
-
-            <div className="lg:min-h-0 lg:flex-1">
-              <TasksWidget showFullLink />
-            </div>
-
-            <Card
-              padding="sm"
-              className="shrink-0 bg-white"
-            >
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#18231C]">
-                  Quick Routines
-                </h2>
-                <span className="text-[11px] font-medium text-[#6E7B73]">
-                  1-click run
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {(USE_MOCKS
-                  ? DAILY_ROUTINES
-                  : scheduleEvents.slice(0, 4).map((ev) => ({
-                      id: ev.id,
-                      title: ev.title,
-                      helper: 'productivity' as const,
-                      estimatedTime: ev.timeRange,
-                      prompt: `Run scheduled routine: ${ev.title}`,
-                    }))
-                ).map((routine, idx) => {
-                  const tone = ROUTINE_TONES[idx % ROUTINE_TONES.length];
-                  return (
-                    <button
-                      key={routine.id}
-                      type="button"
-                      onClick={() => submitPrompt(routine.prompt, routine.helper)}
-                      className={`group flex items-center justify-between gap-1.5 rounded-2xl px-2.5 py-2 text-left transition-colors cursor-pointer ${tone.card}`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <HelperAvatar helperId={routine.helper} size="xs" />
-                        <div className="min-w-0">
-                          <div
-                            className={`line-clamp-2 text-[11px] font-semibold leading-tight ${tone.title}`}
-                          >
-                            {routine.title}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1 text-[10px] tabular-nums text-[#545B68]">
-                            <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                            {routine.estimatedTime}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors ${tone.play}`}
-                      >
-                        <Play className="h-2.5 w-2.5" aria-hidden="true" />
-                      </span>
-                    </button>
-                  );
-                })}
+                  </>
+                )}
               </div>
             </Card>
           </div>
