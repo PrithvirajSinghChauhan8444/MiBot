@@ -12,7 +12,7 @@ from src.agents.contracts import (
     PipeReaderProtocol,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.environment import build_runtime_environment_context
+from src.context.context_grounding import build_runtime_environment
 from src.agents.personas import build_persona_prompt_section
 from src.agents.system.prompts import get_system_prompt
 from src.agents.system.tools import SYSTEM_TOOLS
@@ -45,7 +45,7 @@ class SystemAgent:
             getattr(self.model_client, "model_name", None)
             or getattr(self.model_client, "model_id", None)
         )
-        env_context = build_runtime_environment_context(
+        env_context = build_runtime_environment(
             agent_name="SystemAgent",
             model_name=model_name,
             session_id=session_id,

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	appctx "assistant/src/context"
 	"assistant/src/orchestrator/session"
 
 	"github.com/google/uuid"
@@ -74,14 +75,20 @@ func (m *ManagerAgent) Plan(ctx context.Context, goal string, contextData map[st
 		return plan, nil
 	}
 
+	ctxCfg, cfgErr := appctx.LoadConfig("")
+	if cfgErr != nil {
+		return nil, fmt.Errorf("load context config: %w", cfgErr)
+	}
+
 	sysPrompt := BuildPlannerSystemPrompt(m.workers, m.promptFilePath)
 	userPrompt := fmt.Sprintf("User Request: %s", goal)
+	chatHistory = dropTrailingGoalDuplicate(chatHistory, goal)
 	if len(chatHistory) > 0 {
 		var histBuilder strings.Builder
 		histBuilder.WriteString("Conversation History:\n")
 		startIdx := 0
-		if len(chatHistory) > 10 {
-			startIdx = len(chatHistory) - 10
+		if ctxCfg.Planner.WindowSize > 0 && len(chatHistory) > ctxCfg.Planner.WindowSize {
+			startIdx = len(chatHistory) - ctxCfg.Planner.WindowSize
 		}
 		for _, msg := range chatHistory[startIdx:] {
 			histBuilder.WriteString(fmt.Sprintf("%s: %s\n", msg.Role, msg.Content))
@@ -93,7 +100,7 @@ func (m *ManagerAgent) Plan(ctx context.Context, goal string, contextData map[st
 		userPrompt = fmt.Sprintf("Context: %s\n\n%s", string(ctxBytes), userPrompt)
 	}
 
-	coreProfile := LoadCoreProfileMarkdown()
+	coreProfile := appctx.LoadCoreProfile(ctxCfg, workspaceDirFromSystemConfig())
 	if coreProfile != "" {
 		userPrompt = fmt.Sprintf("User Core Profile & Requirements:\n%s\n\n%s", coreProfile, userPrompt)
 	}
@@ -113,6 +120,19 @@ func (m *ManagerAgent) Plan(ctx context.Context, goal string, contextData map[st
 		return nil, normErr
 	}
 	return &plan, nil
+}
+
+// dropTrailingGoalDuplicate removes a trailing history message that exactly
+// repeats the current goal, so it is not presented twice (history + request).
+func dropTrailingGoalDuplicate(history []session.ChatMessage, goal string) []session.ChatMessage {
+	if len(history) == 0 {
+		return history
+	}
+	last := history[len(history)-1]
+	if last.Role == "user" && strings.TrimSpace(last.Content) == strings.TrimSpace(goal) {
+		return history[:len(history)-1]
+	}
+	return history
 }
 
 func (m *ManagerAgent) validateAndNormalizePlan(plan *TaskPlan, originalGoal string) error {

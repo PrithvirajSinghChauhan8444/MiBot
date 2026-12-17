@@ -16,11 +16,11 @@ var (
 
 // TaskScheduler walks the TaskPlan DAG, determines ready tasks, and enforces concurrency limits.
 type TaskScheduler struct {
-	mu                 sync.RWMutex
-	plan               *planner.TaskPlan
-	allowParallel      bool
-	maxParallel        int
-	autoHealDeadlocks  bool
+	mu                sync.RWMutex
+	plan              *planner.TaskPlan
+	allowParallel     bool
+	maxParallel       int
+	autoHealDeadlocks bool
 }
 
 // Config holds configuration parameters for the TaskScheduler.

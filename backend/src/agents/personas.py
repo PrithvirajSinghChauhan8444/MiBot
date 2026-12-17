@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -50,9 +51,11 @@ def resolve_personas_dir(personas_dir: Optional[str | Path] = None) -> Path:
     """Resolves the directory containing persona markdown files."""
     if personas_dir is not None:
         return Path(personas_dir)
-    cwd_dir = Path("config/personas")
-    if cwd_dir.is_dir():
-        return cwd_dir
+    from src.config_paths import resolve_config_dir
+
+    cfg_personas = resolve_config_dir() / "personas"
+    if cfg_personas.is_dir():
+        return cfg_personas
     return _PROJECT_ROOT / "config" / "personas"
 
 
@@ -60,9 +63,11 @@ def resolve_system_config_path(config_path: Optional[str | Path] = None) -> Path
     """Resolves path to config/system.json."""
     if config_path is not None:
         return Path(config_path)
-    cwd_cfg = Path("config/system.json")
-    if cwd_cfg.is_file():
-        return cwd_cfg
+    from src.config_paths import resolve_config_path
+
+    resolved = resolve_config_path("config/system.json")
+    if resolved.is_file():
+        return resolved
     return _PROJECT_ROOT / "config" / "system.json"
 
 
@@ -246,3 +251,17 @@ def build_persona_prompt_section(
     if not instruction:
         return ""
     return f"### Active Persona (`{resolved_id}`)\n{instruction}"
+
+
+def build_persona_prompt_section_or_none() -> Optional[str]:
+    """Returns the persona prompt section, or None when it cannot be built.
+
+    Prompt-assembly callers treat persona as optional enrichment: a persona
+    failure must never fail a turn, so errors are logged to stderr here
+    (single owner) instead of forcing every caller into try/except.
+    """
+    try:
+        return build_persona_prompt_section() or None
+    except Exception as err:
+        sys.stderr.write(f"[personas] Warning: persona section unavailable: {err}\n")
+        return None

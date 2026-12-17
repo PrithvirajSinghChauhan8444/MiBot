@@ -2,7 +2,9 @@ package orchestrator
 
 import (
 	"errors"
+	"fmt"
 
+	appctx "assistant/src/context"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/controller"
 	"assistant/src/orchestrator/planner"
@@ -22,13 +24,15 @@ type Orchestrator = Host
 
 // Config holds configuration parameters for initializing the Layer 2 Host and Controller.
 type Config struct {
-	Store            session.Store
-	Gatekeeper       *safety.Gatekeeper
-	Manager          *planner.ManagerAgent
-	PromptFilePath   string
-	Executor         TurnExecutor
-	ArtifactsDir     string
-	AgentsConfigPath string
+	Store             session.Store
+	Gatekeeper        *safety.Gatekeeper
+	Manager           *planner.ManagerAgent
+	PromptFilePath    string
+	Executor          TurnExecutor
+	ArtifactsDir      string
+	AgentsConfigPath  string
+	WorkspaceDir      string
+	ContextConfigPath string
 }
 
 // New creates and wires the Host (Part 1) with the Controller (Part 2).
@@ -37,7 +41,15 @@ func New(cfg Config) (*Host, error) {
 		return nil, ErrNilStore
 	}
 
-	spill := NewArtifactSpillover(cfg.ArtifactsDir, DefaultSpilloverThresholdBytes)
+	ctxCfg, err := appctx.LoadConfig(cfg.ContextConfigPath)
+	if err != nil {
+		return nil, fmt.Errorf("load context config: %w", err)
+	}
+	spillDir := cfg.ArtifactsDir
+	if spillDir == "" && cfg.WorkspaceDir != "" {
+		spillDir = appctx.ResolveTemplatePath(ctxCfg.Spillover.ArtifactsDir, cfg.WorkspaceDir)
+	}
+	spill := appctx.NewSpiller(spillDir, ctxCfg.Spillover.ThresholdBytes, ctxCfg.Spillover.PreviewLines)
 	exec := cfg.Executor
 	if exec == nil {
 		exec = NewStandaloneExecutor()
@@ -55,8 +67,11 @@ func New(cfg Config) (*Host, error) {
 
 	// Part 1: Host (SQLite Session Store, Message History, Checkpoints)
 	host, err := NewHost(HostConfig{
-		Store:      cfg.Store,
-		Controller: ctrl,
+		Store:             cfg.Store,
+		Controller:        ctrl,
+		ContextConfig:     &ctxCfg,
+		ContextConfigPath: cfg.ContextConfigPath,
+		WorkspaceDir:      cfg.WorkspaceDir,
 	})
 	if err != nil {
 		return nil, err

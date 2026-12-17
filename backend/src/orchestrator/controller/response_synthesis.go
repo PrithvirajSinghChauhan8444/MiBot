@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	appctx "assistant/src/context"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/manifest"
 	"assistant/src/orchestrator/planner"
@@ -234,32 +235,17 @@ func (c *Controller) BuildSummarizerPrompt(
 	sched *scheduler.TaskScheduler,
 	rawAccumulated string,
 ) string {
-	var sb strings.Builder
-	sb.WriteString("User Primary Goal:\n")
-	sb.WriteString(userGoal)
-	sb.WriteString("\n\nExecution Results:\n")
-
 	subtasks := sched.GetSubtasks()
-	if len(subtasks) > 0 {
-		for _, st := range subtasks {
-			if strings.EqualFold(st.GetWorker(), "summarizer") {
-				continue
-			}
-			sb.WriteString(fmt.Sprintf("- Subtask %s (@%s): %s\n", st.ID, st.GetWorker(), st.Description))
-			sb.WriteString(fmt.Sprintf("  Status: %s\n", st.Status))
-			if st.Output != "" {
-				sb.WriteString(fmt.Sprintf("  Output: %s\n", st.Output))
-			}
-			if st.Error != "" {
-				sb.WriteString(fmt.Sprintf("  Error: %s\n", st.Error))
-			}
-		}
-	} else if strings.TrimSpace(rawAccumulated) != "" {
-		sb.WriteString(rawAccumulated)
-		sb.WriteString("\n")
-	} else {
-		sb.WriteString("Tasks executed successfully with no textual output.\n")
+	summaries := make([]appctx.SummarizerSubtask, 0, len(subtasks))
+	for _, st := range subtasks {
+		summaries = append(summaries, appctx.SummarizerSubtask{
+			ID:          st.ID,
+			Worker:      st.GetWorker(),
+			Description: st.Description,
+			Status:      string(st.Status),
+			Output:      st.Output,
+			Error:       st.Error,
+		})
 	}
-
-	return sb.String()
+	return appctx.BuildSummarizerPrompt(userGoal, summaries, rawAccumulated)
 }

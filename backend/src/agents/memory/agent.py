@@ -14,7 +14,8 @@ from src.agents.contracts import (
     ToolDefinition,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.environment import compose_agent_system_prompt
+from src.agents.personas import build_persona_prompt_section_or_none
+from src.context.context_grounding import compose_system_prompt
 from src.agents.memory.prompts import (
     MEMORY_AGENT_PROMPT,
     get_memory_prompt,
@@ -61,7 +62,7 @@ class MemoryAgent:
         """Runs an autonomous execution turn for the memory worker."""
         active_memory = memory_engine or self.memory_engine
 
-        full_system_prompt = compose_agent_system_prompt(
+        full_system_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
             agent_name="MemoryAgent",
             model_client=self.model_client,
@@ -70,6 +71,7 @@ class MemoryAgent:
             minimal_env=True,
             include_grounding=True,
             include_system_grounding=False,
+            persona_section=build_persona_prompt_section_or_none(),
         )
 
         ctx = AgentContext(

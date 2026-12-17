@@ -326,14 +326,18 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
             )
 
         if target_agent == "manager":
+            from src.context.context_grounding import turn_channel_scope
             from src.orchestrator.manager.manager import ManagerAgent
+
             mgr = ManagerAgent()
-            plan = await mgr.plan(
-                goal=prompt,
-                context_data=turn_context or None,
-                conversation_history=history,
-            )
+            with turn_channel_scope(channel):
+                plan = await mgr.plan(
+                    goal=prompt,
+                    context_data=turn_context or None,
+                    conversation_history=history,
+                )
             import json
+
             plan_str = json.dumps(plan)
             return AgentTurnResult(status="success", final_response=plan_str)
 
@@ -350,7 +354,8 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
                 completion_tokens=0,
             )
 
-        from src.agents.environment import turn_channel_scope
+        from src.context.context_grounding import turn_channel_scope
+
         worker = create_agent(target_agent, config=agents_cfg)
         with turn_channel_scope(channel):
             return await worker.execute_turn(

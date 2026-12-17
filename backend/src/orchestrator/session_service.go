@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	appctx "assistant/src/context"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/session"
 )
@@ -45,7 +46,7 @@ func buildCreateSessionPatch(req gateway.CreateSessionRequest) *session.SessionP
 		changed = true
 	}
 	if req.WorkingState != nil {
-		wsJSON := encodeWorkingState(fromGatewayWorkingState(*req.WorkingState))
+		wsJSON := appctx.EncodeWorkingState(toContextWorkingState(*req.WorkingState))
 		patch.WorkingStateJSON = &wsJSON
 		changed = true
 	}
@@ -145,9 +146,7 @@ func (h *Host) resolveSessionForSwitch(ctx context.Context, req gateway.SwitchSe
 }
 
 func (h *Host) hydrateSwitchResult(ctx context.Context, sess *session.Session, historyLimit int) (*gateway.SessionSwitchResult, error) {
-	if compacted, err := compactHistoryIfNeeded(ctx, h.store, sess); err == nil && compacted != nil {
-		sess = compacted
-	}
+	sess = h.summarizeSession(ctx, sess)
 
 	detail, err := h.buildSessionDetail(ctx, sess, historyLimit)
 	if err != nil {
@@ -176,7 +175,10 @@ func (h *Host) hydrateSwitchResult(ctx context.Context, sess *session.Session, h
 
 func (h *Host) buildSessionDetail(ctx context.Context, sess *session.Session, historyLimit int) (*gateway.SessionDetail, error) {
 	if historyLimit <= 0 {
-		historyLimit = defaultHistoryWindow
+		historyLimit = h.ctxCfg.Session.DefaultHistoryWindow
+		if historyLimit <= 0 {
+			historyLimit = appctx.DefaultHistoryWindow
+		}
 	}
 	history, err := h.store.GetSessionHistory(ctx, sess.SessionID, historyLimit)
 	if err != nil {
@@ -191,7 +193,7 @@ func (h *Host) buildSessionDetail(ctx context.Context, sess *session.Session, hi
 	return &gateway.SessionDetail{
 		Session:            toGatewaySessionInfo(sess, len(gwCheckpoints)),
 		History:            toGatewayMessages(history),
-		WorkingState:       toGatewayWorkingState(parseWorkingState(sess.WorkingStateJSON)),
+		WorkingState:       toGatewayWorkingStateFromContext(appctx.ParseWorkingState(sess.WorkingStateJSON)),
 		PendingCheckpoints: gwCheckpoints,
 	}, nil
 }
@@ -220,16 +222,16 @@ func (h *Host) ArchiveSession(ctx context.Context, sessionID string) error {
 
 // DeleteSession permanently deletes a session and its associated records.
 func (h *Host) DeleteSession(ctx context.Context, sessionID string) error {
-	return translateSessionErr(h.store.DeleteSession(ctx, sessionID))
+	return translateSessionErr(h.ctxSvc.DeleteContext(ctx, sessionID))
 }
 
 // ForkSession clones an existing session's preserved context and history into a new session.
 func (h *Host) ForkSession(ctx context.Context, req gateway.ForkSessionRequest) (*gateway.SessionInfo, error) {
-	forked, err := h.store.ForkSession(ctx, req.SourceSessionID, req.NewSessionID, req.UserID, req.Channel, req.UpToMessageID)
+	forkedCtx, err := h.ctxSvc.ForkContext(ctx, req.SourceSessionID, req.NewSessionID, req.UserID, string(req.Channel), req.UpToMessageID)
 	if err != nil {
 		return nil, translateSessionErr(err)
 	}
-	info := toGatewaySessionInfo(forked, 0)
+	info := toGatewaySessionInfo(toSessionSession(forkedCtx), 0)
 	return &info, nil
 }
 
@@ -240,7 +242,7 @@ func (h *Host) SaveSessionState(ctx context.Context, sessionID string, update ga
 		return nil, translateSessionErr(err)
 	}
 
-	patch := buildStateUpdatePatch(existing, update)
+	patch := h.buildStateUpdatePatch(existing, update)
 	updated, err := h.store.UpdateSession(ctx, sessionID, patch)
 	if err != nil {
 		return nil, translateSessionErr(err)
@@ -250,7 +252,7 @@ func (h *Host) SaveSessionState(ctx context.Context, sessionID string, update ga
 	return &info, nil
 }
 
-func buildStateUpdatePatch(existing *session.Session, update gateway.SessionStateUpdate) session.SessionPatch {
+func (h *Host) buildStateUpdatePatch(existing *session.Session, update gateway.SessionStateUpdate) session.SessionPatch {
 	var patch session.SessionPatch
 	if update.Title != nil {
 		clean := strings.TrimSpace(*update.Title)
@@ -269,9 +271,9 @@ func buildStateUpdatePatch(existing *session.Session, update gateway.SessionStat
 		patch.Summary = &summary
 	}
 	if update.WorkingState != nil {
-		current := parseWorkingState(existing.WorkingStateJSON)
-		merged := mergeWorkingState(current, fromGatewayWorkingState(*update.WorkingState))
-		wsJSON := encodeWorkingState(merged)
+		current := appctx.ParseWorkingState(existing.WorkingStateJSON)
+		merged := appctx.MergeWorkingStateWithConfig(current, toContextWorkingState(*update.WorkingState), h.ctxCfg.WorkingState)
+		wsJSON := appctx.EncodeWorkingState(merged)
 		patch.WorkingStateJSON = &wsJSON
 	}
 	return patch
@@ -338,7 +340,7 @@ func toGatewaySessionInfo(sess *session.Session, pendingApprovals int) gateway.S
 	if status == "" {
 		status = gateway.SessionStatusActive
 	}
-	ws := parseWorkingState(sess.WorkingStateJSON)
+	ws := appctx.ParseWorkingState(sess.WorkingStateJSON)
 	return gateway.SessionInfo{
 		SessionID:        sess.SessionID,
 		UserID:           sess.UserID,
@@ -372,30 +374,6 @@ func toGatewayMessages(msgs []session.ChatMessage) []gateway.SessionMessage {
 		})
 	}
 	return out
-}
-
-func toGatewayWorkingState(ws session.SessionWorkingState) gateway.SessionWorkingState {
-	return gateway.SessionWorkingState{
-		WorkingDir:      ws.WorkingDir,
-		ActiveGoal:      ws.ActiveGoal,
-		KeyDecisions:    append([]string(nil), ws.KeyDecisions...),
-		OpenTasks:       append([]string(nil), ws.OpenTasks...),
-		RecentArtifacts: append([]string(nil), ws.RecentArtifacts...),
-		Metadata:        cloneStringMap(ws.Metadata),
-		UpdatedAt:       ws.UpdatedAt,
-	}
-}
-
-func fromGatewayWorkingState(ws gateway.SessionWorkingState) session.SessionWorkingState {
-	return session.SessionWorkingState{
-		WorkingDir:      ws.WorkingDir,
-		ActiveGoal:      ws.ActiveGoal,
-		KeyDecisions:    append([]string(nil), ws.KeyDecisions...),
-		OpenTasks:       append([]string(nil), ws.OpenTasks...),
-		RecentArtifacts: append([]string(nil), ws.RecentArtifacts...),
-		Metadata:        cloneStringMap(ws.Metadata),
-		UpdatedAt:       ws.UpdatedAt,
-	}
 }
 
 func cloneStringMap(in map[string]string) map[string]string {

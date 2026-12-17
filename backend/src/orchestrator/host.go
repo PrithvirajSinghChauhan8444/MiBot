@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
+	appctx "assistant/src/context"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/controller"
 	"assistant/src/orchestrator/safety"
@@ -28,12 +30,20 @@ type Host struct {
 	store       session.Store
 	controller  *controller.Controller
 	pendingHITL sync.Map
+
+	// Context layer (src/context): session lifecycle, compaction, hydration.
+	ctxStore appctx.SessionStore
+	ctxSvc   *appctx.Service
+	ctxCfg   appctx.Config
 }
 
 // HostConfig holds parameters for constructing the Host.
 type HostConfig struct {
-	Store      session.Store
-	Controller *controller.Controller
+	Store             session.Store
+	Controller        *controller.Controller
+	ContextConfig     *appctx.Config
+	ContextConfigPath string
+	WorkspaceDir      string
 }
 
 // NewHost creates a new Host backed by a SQLite session store and an Orchestrator Controller.
@@ -42,9 +52,24 @@ func NewHost(cfg HostConfig) (*Host, error) {
 		return nil, ErrNilStore
 	}
 
+	var ctxCfg appctx.Config
+	if cfg.ContextConfig != nil {
+		ctxCfg = *cfg.ContextConfig
+	} else {
+		loaded, err := appctx.LoadConfig(cfg.ContextConfigPath)
+		if err != nil {
+			return nil, fmt.Errorf("load context config: %w", err)
+		}
+		ctxCfg = loaded
+	}
+	ctxStore := newSessionStoreAdapter(cfg.Store)
+
 	h := &Host{
 		store:      cfg.Store,
 		controller: cfg.Controller,
+		ctxStore:   ctxStore,
+		ctxSvc:     appctx.NewService(ctxStore, ctxCfg),
+		ctxCfg:     ctxCfg,
 	}
 
 	if h.controller != nil {
@@ -70,11 +95,12 @@ func (h *Host) ExecuteTurn(
 ) error {
 	turnID := fmt.Sprintf("turn_%d_%s", time.Now().UnixMilli(), uuid.New().String()[:6])
 
-	// 1. Resolve or create persistent session in SQLite
-	sess, err := h.store.GetOrCreateSession(ctx, req.SessionID, req.UserID, req.Channel)
+	// 1. Resolve or create persistent session (context layer derives the title)
+	sessCtx, err := h.ctxSvc.CreateContext(ctx, req.SessionID, req.UserID, string(req.Channel), req.Prompt)
 	if err != nil {
 		return fmt.Errorf("session store failed: %w", err)
 	}
+	sess := toSessionSession(sessCtx)
 	sess = h.prepareSessionForTurn(ctx, sess, turnID, req.Prompt)
 
 	// 2. Persist user message to SQLite
@@ -84,7 +110,7 @@ func (h *Host) ExecuteTurn(
 			attachmentsJSON = string(rawAtt)
 		}
 	}
-	userMsg := session.ChatMessage{
+	userMsg := appctx.ChatMessage{
 		SessionID:       sess.SessionID,
 		TurnID:          turnID,
 		Role:            "user",
@@ -93,19 +119,22 @@ func (h *Host) ExecuteTurn(
 		AttachmentsJSON: attachmentsJSON,
 		CreatedAt:       time.Now().UTC(),
 	}
-	if err := h.store.AppendMessage(ctx, userMsg); err != nil {
+	if err := h.ctxSvc.AppendTurn(ctx, sess.SessionID, userMsg); err != nil {
 		return fmt.Errorf("failed to record user message: %w", err)
 	}
 
 	// 3. Load and hydrate conversation history with preserved session context
-	if compacted, cmpErr := compactHistoryIfNeeded(ctx, h.store, sess); cmpErr == nil && compacted != nil {
-		sess = compacted
-	}
-	rawHistory, err := h.store.GetSessionHistory(ctx, sess.SessionID, defaultHistoryWindow)
+	sess = h.summarizeSession(ctx, sess)
+	found, err := h.ctxSvc.FindContext(ctx, appctx.FindContextQuery{SessionID: sess.SessionID})
 	if err != nil {
 		return fmt.Errorf("failed to load session history: %w", err)
 	}
-	hydratedHistory := buildHydratedHistory(sess, rawHistory)
+	hydratedHistory := appctx.HydrateHistory(toContextSession(sess), found.Messages, appctx.HydrateOptions{
+		CurrentPrompt:     req.Prompt,
+		CurrentTurnID:     turnID,
+		Deduplicate:       h.ctxCfg.Session.DeduplicateCurrentPrompt,
+		PlannerWindowSize: h.ctxCfg.Planner.WindowSize,
+	})
 
 	targetAgent := req.TargetAgent
 	if strings.TrimSpace(targetAgent) == "" && sess.ActiveAgent != "" && sess.ActiveAgent != "auto" {
@@ -137,7 +166,7 @@ func (h *Host) ExecuteTurn(
 		TargetAgent:         targetAgent,
 		Trigger:             req.Trigger,
 		AllowedCapabilities: req.AllowedCapabilities,
-		History:             hydratedHistory,
+		History:             toSessionMessages(hydratedHistory),
 	}
 
 	assistantReply, err := h.controller.Orchestrate(ctx, turnCtx, eventCh)
@@ -156,19 +185,33 @@ func (h *Host) ExecuteTurn(
 	if err := h.persistAssistantResponse(persistCtx, sess.SessionID, turnID, assistantReply); err != nil {
 		return err
 	}
-	capturePostTurnState(persistCtx, h.store, sess, turnID, req.Prompt, assistantReply)
+	if err := appctx.CapturePostTurnState(persistCtx, h.ctxStore, toContextSession(sess), turnID, req.Prompt, assistantReply, h.ctxCfg); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to capture post-turn context state: %v\n", err)
+	}
 	return nil
 }
 
-func (h *Host) prepareSessionForTurn(ctx context.Context, sess *session.Session, turnID, prompt string) *session.Session {
+// summarizeSession runs rolling compaction via the context layer, keeping
+// the uncompacted session when compaction fails (historical host behavior:
+// a compaction error must never fail the turn).
+func (h *Host) summarizeSession(ctx context.Context, sess *session.Session) *session.Session {
+	if sess == nil {
+		return nil
+	}
+	updated, err := appctx.SummarizeContext(ctx, h.ctxStore, toContextSession(sess), h.ctxCfg)
+	if err != nil || updated == nil {
+		return sess
+	}
+	return toSessionSession(updated)
+}
+
+// prepareSessionForTurn stamps the turn ID and reactivates paused sessions.
+// Title derivation moved to context.CreateContext.
+func (h *Host) prepareSessionForTurn(ctx context.Context, sess *session.Session, turnID, _ string) *session.Session {
 	if sess == nil {
 		return nil
 	}
 	patch := session.SessionPatch{LastTurnID: &turnID}
-	if sess.Title == "" && prompt != "" {
-		title := deriveSessionTitle(prompt)
-		patch.Title = &title
-	}
 	if sess.Status == session.SessionStatusPaused {
 		active := session.SessionStatusActive
 		patch.Status = &active
@@ -206,11 +249,11 @@ func (h *Host) RequestHITLDecision(ctx context.Context, req controller.HITLReque
 		}
 	}
 
-	cp := session.Checkpoint{
+	cp := appctx.Checkpoint{
 		RequestID:       requestID,
 		SessionID:       req.SessionID,
-		Status:          session.CheckpointPendingApproval,
-		TriggerType:     gateway.TriggerInteractive,
+		Status:          appctx.CheckpointPendingApproval,
+		TriggerType:     string(gateway.TriggerInteractive),
 		TargetAgent:     "Manager",
 		PendingToolName: req.ToolName,
 		PendingToolArgs: req.ArgsJSON,
@@ -218,7 +261,7 @@ func (h *Host) RequestHITLDecision(ctx context.Context, req controller.HITLReque
 		CreatedAt:       time.Now().UTC(),
 		UpdatedAt:       time.Now().UTC(),
 	}
-	if err := h.store.SaveCheckpoint(ctx, cp); err != nil {
+	if err := h.ctxSvc.SaveCheckpoint(ctx, cp); err != nil {
 		return gateway.HITLResponse{}, fmt.Errorf("failed to save checkpoint: %w", err)
 	}
 
@@ -248,7 +291,7 @@ func (h *Host) RequestHITLDecision(ctx context.Context, req controller.HITLReque
 
 	select {
 	case <-ctx.Done():
-		_ = h.store.UpdateCheckpointStatus(context.Background(), requestID, session.CheckpointCancelled)
+		_ = h.ctxSvc.ResolveCheckpoint(context.Background(), requestID, appctx.CheckpointCancelled)
 		return gateway.HITLResponse{}, ctx.Err()
 	case resp := <-respCh:
 		auditStatus := "HITL_APPROVED"
@@ -278,14 +321,14 @@ func (h *Host) ValidateCheckpointPending(ctx context.Context, requestID string) 
 	if h.HasPendingHITL(requestID) {
 		return nil
 	}
-	cp, err := h.store.GetCheckpoint(ctx, requestID)
+	cp, err := h.ctxSvc.GetCheckpoint(ctx, requestID)
 	if err != nil {
 		if errors.Is(err, session.ErrCheckpointNotFound) {
 			return ErrPendingApprovalNotFound
 		}
 		return fmt.Errorf("failed to retrieve checkpoint %q: %w", requestID, err)
 	}
-	if cp.Status != session.CheckpointPendingApproval {
+	if cp.Status != appctx.CheckpointPendingApproval {
 		return ErrPendingApprovalNotFound
 	}
 	return nil
@@ -310,25 +353,25 @@ func (h *Host) ResumeFromCheckpoint(
 	}
 
 	// Process reboot / offline checkpoint: query SQLite
-	cp, err := h.store.GetCheckpoint(ctx, requestID)
+	cp, err := h.ctxSvc.GetCheckpoint(ctx, requestID)
 	if err != nil {
 		if errors.Is(err, session.ErrCheckpointNotFound) {
 			return ErrPendingApprovalNotFound
 		}
 		return fmt.Errorf("failed to retrieve checkpoint %q: %w", requestID, err)
 	}
-	if cp.Status != session.CheckpointPendingApproval {
+	if cp.Status != appctx.CheckpointPendingApproval {
 		return ErrPendingApprovalNotFound
 	}
 
 	auditStatus := "HITL_APPROVED"
-	newStatus := session.CheckpointResumed
+	newStatus := appctx.CheckpointResumed
 	if !approved {
 		auditStatus = "HITL_REJECTED"
-		newStatus = session.CheckpointCancelled
+		newStatus = appctx.CheckpointCancelled
 	}
 
-	_ = h.store.UpdateCheckpointStatus(ctx, requestID, newStatus)
+	_ = h.ctxSvc.ResolveCheckpoint(ctx, requestID, newStatus)
 	_ = h.store.RecordToolAudit(ctx, session.ToolAuditEntry{
 		SessionID: cp.SessionID,
 		TurnID:    requestID,
@@ -396,11 +439,11 @@ func (h *Host) SubmitHITLResponse(ctx context.Context, resp gateway.HITLResponse
 		return errors.New("internal error: invalid HITL channel type in registry")
 	}
 
-	status := session.CheckpointResumed
+	status := appctx.CheckpointResumed
 	if !resp.Approved {
-		status = session.CheckpointCancelled
+		status = appctx.CheckpointCancelled
 	}
-	_ = h.store.UpdateCheckpointStatus(ctx, resp.RequestID, status)
+	_ = h.ctxSvc.ResolveCheckpoint(ctx, resp.RequestID, status)
 
 	select {
 	case ch <- resp:
@@ -416,7 +459,7 @@ func (h *Host) persistAssistantResponse(ctx context.Context, sessionID, turnID, 
 	}
 	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
-	return h.store.AppendMessage(persistCtx, session.ChatMessage{
+	return h.ctxSvc.AppendTurn(persistCtx, sessionID, appctx.ChatMessage{
 		SessionID: sessionID,
 		TurnID:    turnID,
 		Role:      "assistant",

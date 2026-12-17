@@ -11,7 +11,8 @@ from src.agents.contracts import (
     PipeReaderProtocol,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.environment import compose_agent_system_prompt
+from src.agents.personas import build_persona_prompt_section_or_none
+from src.context.context_grounding import compose_system_prompt
 from src.agents.productivity.prompts import PRODUCTIVITY_AGENT_PROMPT, get_productivity_prompt
 from src.agents.productivity.tools import PRODUCTIVITY_TOOLS
 from src.models.base import BaseLLMClient
@@ -39,7 +40,7 @@ class ProductivityAgent:
         attachments: Optional[List[Dict[str, Any]]] = None,
     ) -> AgentTurnResult:
         """Runs an autonomous execution turn for the productivity worker."""
-        full_system_prompt = compose_agent_system_prompt(
+        full_system_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
             agent_name="ProductivityAgent",
             model_client=self.model_client,
@@ -48,6 +49,7 @@ class ProductivityAgent:
             minimal_env=True,
             include_grounding=True,
             include_system_grounding=False,
+            persona_section=build_persona_prompt_section_or_none(),
         )
 
         ctx = AgentContext(
