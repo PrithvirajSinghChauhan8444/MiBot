@@ -26,7 +26,9 @@ class ThinkingOptions:
 
 def load_models_settings(config_path: str = _DEFAULT_SYSTEM_CONFIG_PATH) -> Dict[str, Any]:
     """Reads the 'models' section from system.json without importing higher layers."""
-    path = Path(config_path)
+    from src.config_paths import resolve_config_path
+
+    path = resolve_config_path(config_path)
     if not path.is_file():
         return {}
     try:

@@ -19,7 +19,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "port": {"type": "integer", "description": "Local callback port (default: 9915)", "default": 9915},
                 "force_verify": {"type": "boolean", "description": "If true, bypasses the existing-account verification check and forces a fresh OAuth login flow (default: false)", "default": False},
             },
@@ -36,7 +36,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "query": {"type": "string", "description": "Gmail query (e.g. 'is:unread', default: 'in:inbox')", "default": "in:inbox"},
                 "limit": {"type": "integer", "description": "Maximum emails to retrieve (default: 10)", "default": 10},
             },
@@ -51,7 +51,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "message_id": {"type": "string", "description": "Gmail message ID returned from gmail_list"},
             },
             "required": ["message_id"],
@@ -66,7 +66,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "message_id": {"type": "string", "description": "Gmail message ID containing the attachment(s)"},
                 "attachment_id": {"type": "string", "description": "Optional specific attachment ID from gmail_read"},
                 "filename": {"type": "string", "description": "Optional attachment filename filter"},
@@ -85,7 +85,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "limit": {"type": "integer", "description": "Maximum unread emails to retrieve (default: 5)", "default": 5},
             },
         },
@@ -99,7 +99,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "to": {"type": "string", "description": "Recipient email address (comma-separated for multiple)"},
                 "cc": {"type": "string", "description": "Optional CC recipient email address(es)"},
                 "bcc": {"type": "string", "description": "Optional BCC recipient email address(es)"},
@@ -121,7 +121,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "message_id": {"type": "string", "description": "Original Gmail message ID to reply to"},
                 "cc": {"type": "string", "description": "Optional CC recipient email address(es)"},
                 "bcc": {"type": "string", "description": "Optional BCC recipient email address(es)"},
@@ -141,7 +141,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "to": {"type": "string", "description": "Recipient email address (comma-separated for multiple)"},
                 "cc": {"type": "string", "description": "Optional CC recipient email address(es)"},
                 "bcc": {"type": "string", "description": "Optional BCC recipient email address(es)"},
@@ -163,7 +163,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "label_id": {"type": "string", "description": "Optional specific label ID to inspect (includes message/thread counts)"},
                 "label_name": {"type": "string", "description": "Optional label name to inspect (resolved to label_id automatically)"},
             },
@@ -178,7 +178,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "name": {"type": "string", "description": "Display name of the new label/tag (supports nested paths like 'Projects/Alpha')"},
                 "label_list_visibility": {"type": "string", "enum": ["labelShow", "labelShowIfUnread", "labelHide"], "description": "Visibility in Gmail label list"},
                 "message_list_visibility": {"type": "string", "enum": ["show", "hide"], "description": "Visibility in Gmail message list"},
@@ -197,7 +197,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "label_id": {"type": "string", "description": "ID of the label to edit"},
                 "label_name": {"type": "string", "description": "Current name of the label to edit (used if label_id is omitted)"},
                 "name": {"type": "string", "description": "New display name for the label"},
@@ -217,7 +217,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "label_id": {"type": "string", "description": "ID of the user label to delete"},
                 "label_name": {"type": "string", "description": "Name of the user label to delete (used if label_id is omitted)"},
             },
@@ -232,7 +232,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "message_id": {"type": "string", "description": "Single Gmail message ID to modify"},
                 "message_ids": {"type": "array", "items": {"type": "string"}, "description": "Multiple Gmail message IDs to batch-modify"},
                 "thread_id": {"type": "string", "description": "Gmail thread ID to modify (cannot be combined with message_id/message_ids)"},
@@ -252,7 +252,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "time_min": {"type": "string", "description": "RFC3339 timestamp start filter (default: start of today)"},
                 "time_max": {"type": "string", "description": "RFC3339 timestamp end filter (default: 7 days ahead)"},
                 "limit": {"type": "integer", "description": "Maximum events to return (default: 10)", "default": 10},
@@ -268,7 +268,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "summary": {"type": "string", "description": "Title or summary of the event"},
                 "start_time": {"type": "string", "description": "ISO/RFC3339 start timestamp (e.g. '2026-11-14T10:00:00Z')"},
                 "duration_hours": {"type": "number", "description": "Duration in hours (default: 1.0)", "default": 1.0},
@@ -287,7 +287,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "event_id": {"type": "string", "description": "Google Calendar event ID to modify"},
                 "summary": {"type": "string", "description": "Updated event summary/title"},
                 "start_time": {"type": "string", "description": "Updated start timestamp"},
@@ -307,7 +307,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "event_id": {"type": "string", "description": "Google Calendar event ID to delete"},
             },
             "required": ["event_id"],
@@ -322,7 +322,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
             },
         },
     ),
@@ -335,7 +335,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails)."},
                 "calendar_id": {"type": "string", "description": "Calendar ID (default: 'primary')"},
                 "event_id": {"type": "string", "description": "Single Google Calendar event ID to recolor"},
                 "event_ids": {"type": "array", "items": {"type": "string"}, "description": "Multiple Google Calendar event IDs to recolor in one call"},
@@ -355,7 +355,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "task_list_id": {"type": "string", "description": "Optional task list ID (defaults to '@default')"},
                 "limit": {"type": "integer", "description": "Maximum tasks to return (default: 10)", "default": 10},
             },
@@ -370,7 +370,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "task_list_id": {"type": "string", "description": "Optional task list ID (defaults to '@default')"},
                 "title": {"type": "string", "description": "Title of the task to add"},
                 "notes": {"type": "string", "description": "Optional notes or details"},
@@ -488,7 +488,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "limit": {"type": "integer", "description": "Maximum courses to retrieve (default: 20)", "default": 20},
             },
         },
@@ -502,7 +502,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "course_id": {"type": "string", "description": "Google Classroom course ID"},
                 "limit": {"type": "integer", "description": "Maximum total posts to return (default: 20)", "default": 20},
             },
@@ -518,7 +518,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "course_id": {"type": "string", "description": "Google Classroom course ID"},
                 "limit": {"type": "integer", "description": "Maximum assignments to return (default: 20)", "default": 20},
             },
@@ -534,7 +534,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "course_id": {"type": "string", "description": "Google Classroom course ID"},
                 "assignment_id": {"type": "string", "description": "Coursework assignment ID"},
             },
@@ -550,7 +550,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
         parameters={
             "type": "object",
             "properties": {
-                "account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com'). Choose the matching email from the connected accounts in the user profile context."},
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
                 "course_id": {"type": "string", "description": "Google Classroom course ID"},
                 "limit": {"type": "integer", "description": "Maximum announcements to retrieve (default: 20)", "default": 20},
             },

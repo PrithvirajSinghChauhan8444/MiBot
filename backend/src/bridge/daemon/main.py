@@ -6,14 +6,12 @@ import signal
 import sys
 from typing import Optional
 
-from dotenv import load_dotenv
-
 from src.bridge.daemon.bridge import AgentRunner, PythonBridgeDaemon
 from src.bridge.daemon.transport import AsyncNDJSONTransport
+from src.config_paths import load_config_dotenv
 from src.memory.engine import MemoryEngine
 
-load_dotenv("config/.env")
-load_dotenv(".env")
+load_config_dotenv()
 
 
 async def run_daemon(agent_runner: Optional[AgentRunner] = None) -> None:

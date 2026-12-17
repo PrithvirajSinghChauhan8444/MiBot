@@ -38,28 +38,35 @@ _STATIC_AGENT_CLASSES: Dict[str, type] = {
 }
 
 
+from src.config_paths import (
+    default_external_workspace_dir as _default_external_workspace_dir,
+    resolve_config_path,
+)
+
+
 def load_agents_config(config_path: str = "config/agents.json") -> Dict[str, Any]:
     """Loads configuration for agents from JSON."""
-    if not os.path.exists(config_path):
+    resolved = resolve_config_path(config_path)
+    if not resolved.is_file():
         return {}
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
-            content = f.read().strip()
-            if not content:
-                return {}
-            return json.loads(content)
+        content = resolved.read_text(encoding="utf-8").strip()
+        if not content:
+            return {}
+        return json.loads(content)
     except (json.JSONDecodeError, OSError):
         return {}
 
 
 def default_external_workspace_dir() -> str:
-    """Returns the default external workspace path under ~/.config/ai_assistant."""
-    return os.path.join(os.path.expanduser("~"), ".config", "ai_assistant")
+    """Returns the external workspace path from env or ~/.config/ai_assistant."""
+    return str(_default_external_workspace_dir())
 
 
 def load_system_config(config_path: str = "config/system.json") -> Dict[str, Any]:
     """Loads system configuration (workspace paths, limits, etc.) from JSON."""
-    if not os.path.exists(config_path):
+    resolved = resolve_config_path(config_path)
+    if not resolved.is_file():
         ws = default_external_workspace_dir()
         return {
             "workspace_dir": ws,
@@ -69,8 +76,7 @@ def load_system_config(config_path: str = "config/system.json") -> Dict[str, Any
             "allowed_access_roots": [ws],
         }
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        return json.loads(resolved.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return {}
 
