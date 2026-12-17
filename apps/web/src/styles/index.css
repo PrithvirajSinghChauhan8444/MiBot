@@ -40,32 +40,34 @@
   --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #e5e8e1;
+  --color-canvas: #eceaf6;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f4f5f1;
-  --color-surface-muted: #e6ebe4;
-  --color-surface-card-slate: #d8e0d6;
+  --color-surface-subtle: #f7f7fb;
+  --color-surface-muted: #eeecfc;
+  --color-surface-card-slate: #e4e2f4;
 
-  --color-ink: #18231c;
-  --color-ink-secondary: #4e5b53;
-  --color-ink-muted: #6e7b73;
+  --color-ink: #14171f;
+  --color-ink-secondary: #4e5466;
+  --color-ink-muted: #767c8e;
 
-  --color-border: #e2e6df;
-  --color-border-strong: #cdd5ca;
+  --color-border: #e6e6f0;
+  --color-border-strong: #d2d1e4;
 
-  --color-obsidian: #1e3b2b;
-  --color-obsidian-hover: #162c20;
+  --color-obsidian: #14171f;
+  --color-obsidian-hover: #222736;
 
-  --color-iris: #2f5e44;
-  --color-iris-soft: #e3efe4;
-  --color-teal: #3d6e55;
-  --color-teal-soft: #e6f0ea;
-  --color-amber-soft: #faf2e4;
-  --color-amber-ink: #9a6b2f;
-  --color-emerald-soft: #e3efe4;
-  --color-emerald-ink: #1e4d33;
-  --color-rose-soft: #fbecec;
-  --color-rose-ink: #a63a3a;
+  --color-iris: #5b4ae6;
+  --color-iris-soft: #eeecfc;
+  --color-gold: #f5b82e;
+  --color-gold-soft: #fef6dc;
+  --color-teal: #3d7a6e;
+  --color-teal-soft: #e6f4f1;
+  --color-amber-soft: #fef3dc;
+  --color-amber-ink: #9a5d07;
+  --color-emerald-soft: #e6f6ee;
+  --color-emerald-ink: #116b45;
+  --color-rose-soft: #fdeceb;
+  --color-rose-ink: #a62626;
 }
 
 @layer base {
@@ -81,12 +83,12 @@
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    caret-color: var(--color-obsidian);
+    caret-color: var(--color-iris);
   }
 
   ::selection {
-    background-color: #d6e8d8;
-    color: #18231c;
+    background-color: #dcd8fc;
+    color: #14171f;
   }
 
   :focus-visible {
@@ -95,14 +97,14 @@
   }
 }
 
-/* Botanical Sage & Warm Oat Cream canvas */
+/* Pip Iris, Warm Porcelain & Starlight Gold ambient canvas */
 .me2-colorful-canvas {
-  background-color: #dde3da;
+  background-color: #eceaf6;
   background-image:
-    radial-gradient(at 15% 8%, rgba(246, 228, 198, 0.55) 0px, transparent 52%),
-    radial-gradient(at 88% 12%, rgba(236, 224, 200, 0.48) 0px, transparent 48%),
-    radial-gradient(at 80% 88%, rgba(164, 196, 172, 0.45) 0px, transparent 54%),
-    radial-gradient(at 16% 85%, rgba(182, 208, 186, 0.45) 0px, transparent 52%);
+    radial-gradient(at 12% 10%, rgba(196, 189, 250, 0.45) 0px, transparent 52%),
+    radial-gradient(at 88% 12%, rgba(250, 232, 188, 0.42) 0px, transparent 48%),
+    radial-gradient(at 82% 88%, rgba(206, 200, 252, 0.38) 0px, transparent 54%),
+    radial-gradient(at 16% 85%, rgba(244, 234, 214, 0.42) 0px, transparent 52%);
 }
 
 /* Refined, subtle scrollbar aligned with the porcelain palette */
@@ -145,18 +147,18 @@
 
 @keyframes me2-view-enter {
   from {
-    opacity: 0.82;
-    transform: translateY(6px);
+    opacity: 0;
+    transform: translateY(8px) scale(0.994);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes me2-message-enter {
   from {
-    opacity: 0.78;
+    opacity: 0.72;
     transform: translateY(8px);
   }
   to {
@@ -167,8 +169,43 @@
 
 @keyframes me2-popover-enter {
   from {
-    opacity: 0.65;
-    transform: translateY(6px) scale(0.985);
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes me2-sparkle-pulse {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes me2-check-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes me2-panel-switch {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
   }
   to {
     opacity: 1;
@@ -219,11 +256,75 @@
 }
 
 .me2-animate-view {
-  animation: me2-view-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-view-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .me2-animate-stagger {
-  animation: me2-view-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-view-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.me2-card-lift {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    background-color 180ms ease;
+}
+
+.me2-card-lift:hover {
+  transform: translateY(-2px);
+  border-color: #d4d0f8;
+  box-shadow:
+    0 10px 28px -6px rgba(91, 74, 230, 0.1),
+    0 2px 6px rgba(20, 23, 31, 0.03);
+}
+
+.me2-sparkle-pulse {
+  animation: me2-sparkle-pulse 2.6s ease-in-out infinite;
+}
+
+.me2-progress-fill {
+  transition: width 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.me2-check-pop {
+  animation: me2-check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.me2-panel-switch {
+  animation: me2-panel-switch 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.me2-interactive-row {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.me2-interactive-row:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px -2px rgba(91, 74, 230, 0.1);
+}
+
+.me2-interactive-row:active {
+  transform: scale(0.985);
+}
+
+@keyframes me2-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.me2-skeleton {
+  background: linear-gradient(90deg, #f3f2fa 25%, #e8e6f8 50%, #f3f2fa 75%);
+  background-size: 200% 100%;
+  animation: me2-shimmer 1.5s ease-in-out infinite;
 }
 
 .me2-animate-message {
@@ -378,6 +479,42 @@
   }
 }
 
+@keyframes me2-pip-svg-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(-0.8deg);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.02, 0.98) rotate(0.8deg);
+  }
+}
+
+@keyframes me2-pip-svg-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  15% {
+    transform: translateY(3px) scale(1.06, 0.92) rotate(-2deg);
+  }
+  45% {
+    transform: translateY(-14px) scale(0.95, 1.07) rotate(3deg);
+  }
+  70% {
+    transform: translateY(2px) scale(1.04, 0.95) rotate(-1deg);
+  }
+}
+
+.me2-pip-svg-breathe {
+  animation: me2-pip-svg-breathe 2.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.me2-pip-svg-hop {
+  animation: me2-pip-svg-hop 820ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: center bottom;
+}
+
 .me2-pip-float {
   animation: me2-pip-float 2.8s ease-in-out infinite;
   transform-origin: center bottom;
@@ -432,7 +569,9 @@
   .me2-pip-float-active,
   .me2-pip-motion-idle,
   .me2-pip-motion-active,
-  .me2-pip-motion-alert {
+  .me2-pip-motion-alert,
+  .me2-pip-svg-breathe,
+  .me2-pip-svg-hop {
     animation: none;
   }
 

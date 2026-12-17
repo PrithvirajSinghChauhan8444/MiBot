@@ -34,7 +34,7 @@ export const AppShell: React.FC = () => {
   const viewKey =
     historyMode === 'expanded' ? 'expanded-history' : activeRoute;
 
-  const showRightChatPanel =
+  const showFloatingChat =
     activeRoute !== 'home' || historyMode === 'expanded';
 
   const renderCenterSurface = () => {
@@ -78,11 +78,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         {/* Fluid Center Workspace */}
-        <main
-          className={`relative flex min-w-0 flex-1 flex-col overflow-hidden backdrop-blur-xl lg:my-3 lg:mr-3 lg:rounded-[30px] lg:shadow-[0_12px_40px_rgba(24,35,28,0.08)] ${
-            showRightChatPanel ? 'bg-[#ECEEE9]/95' : 'bg-[#F5F6F2]/95'
-          }`}
-        >
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden border border-white/80 bg-[#FAFAFD]/95 backdrop-blur-xl lg:my-3 lg:mr-3 lg:rounded-[28px] lg:shadow-[0_14px_44px_rgba(20,23,31,0.07)]">
           {(backendError || showStreamBanner) && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E8EE] bg-white/90 px-4 py-2 text-xs">
               <div className="flex min-w-0 items-center gap-2">
@@ -117,23 +113,15 @@ export const AppShell: React.FC = () => {
               )}
             </div>
           )}
-          <div
-            className={`flex min-h-0 flex-1 ${
-              showRightChatPanel
-                ? 'lg:gap-4 lg:px-5 lg:pt-4 lg:pb-4'
-                : 'lg:pt-1'
-            }`}
-          >
+          <div className="flex min-h-0 flex-1">
             <div
               key={viewKey}
-              className={`me2-animate-view flex min-w-0 flex-1 flex-col ${
-                showRightChatPanel ? 'overflow-hidden lg:rounded-[24px]' : ''
-              }`}
+              className="me2-animate-view flex min-w-0 flex-1 flex-col overflow-hidden"
             >
               {renderCenterSurface()}
             </div>
-            {showRightChatPanel && <RightChatPanel />}
           </div>
+          {showFloatingChat && <RightChatPanel />}
         </main>
       </div>
 

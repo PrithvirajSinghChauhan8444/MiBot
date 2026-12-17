@@ -5,7 +5,6 @@ import {
   ChevronRight,
   MapPin,
   Plus,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -15,7 +14,6 @@ import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { CalendarColorName, ScheduleEvent } from '../../types/memory';
 
-type CalendarFilterTab = 'all' | 'events' | 'meetings' | 'tasks';
 type CalendarViewMode = 'day' | 'week' | 'month';
 type EventTone = 'mint' | 'sky' | 'indigo' | 'amber' | 'rose';
 
@@ -76,9 +74,10 @@ const MONTH_SHORT = [
   'Nov',
   'Dec',
 ];
-const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_HEIGHT = 44;
 const FIRST_HOUR = HOURS[0];
+const DEFAULT_SCROLL_HOUR = 8;
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEKDAY_LONG = [
@@ -131,13 +130,6 @@ const TONE_STYLES: Record<
     ink: 'text-[#7C3A34]',
   },
 };
-
-const FILTER_TABS: { id: CalendarFilterTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'events', label: 'Events' },
-  { id: 'meetings', label: 'Meetings' },
-  { id: 'tasks', label: 'Tasks' },
-];
 
 const COLOR_SWATCHES: {
   id: CalendarColorName;
@@ -235,6 +227,7 @@ const REFERENCE_WEEK_EVENTS: PositionedEvent[] = [
 ];
 
 function formatHourLabel(hour: number): string {
+  if (hour === 0) return '12 AM';
   if (hour === 12) return '12 PM';
   if (hour > 12) return `${hour - 12} PM`;
   return `${hour} AM`;
@@ -258,7 +251,7 @@ function parseClockTime(value: string): number | null {
 function parseStartHour(timeRange: string): number {
   const parsed = parseClockTime(splitTimeRange(timeRange)[0]);
   if (parsed == null) return 9;
-  return Math.max(FIRST_HOUR, Math.min(FIRST_HOUR + 8.75, parsed));
+  return Math.max(FIRST_HOUR, Math.min(23.75, parsed));
 }
 
 function parseDurationHours(timeRange: string): number {
@@ -330,9 +323,7 @@ function eventWord(count: number): string {
 export const DailyCalendarPanel: React.FC = () => {
   const { scheduleEvents, addScheduleEvent, deleteScheduleEvent } = useWorkspace();
 
-  const [filterTab, setFilterTab] = useState<CalendarFilterTab>('all');
   const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
-  const [searchQuery, setSearchQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState({
     year: TODAY_YEAR,
@@ -373,19 +364,7 @@ export const DailyCalendarPanel: React.FC = () => {
     return USE_MOCKS ? [...userPositioned, ...REFERENCE_WEEK_EVENTS] : userPositioned;
   }, [scheduleEvents]);
 
-  const filteredEvents = useMemo(() => {
-    return allEvents.filter((ev) => {
-      if (filterTab !== 'all' && ev.category !== filterTab) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          ev.title.toLowerCase().includes(q) ||
-          (ev.location?.toLowerCase().includes(q) ?? false)
-        );
-      }
-      return true;
-    });
-  }, [allEvents, filterTab, searchQuery]);
+  const filteredEvents = allEvents;
 
   const visibleYear = visibleMonth.year;
   const visibleMonthIndex = visibleMonth.month;
@@ -550,6 +529,17 @@ export const DailyCalendarPanel: React.FC = () => {
   };
 
   useEffect(() => {
+    if (viewMode !== 'week') return;
+    const scroller = weekScrollRef.current;
+    if (!scroller || scroller.dataset.didInitialScroll === '1') return;
+    scroller.dataset.didInitialScroll = '1';
+    const targetHour = USE_MOCKS
+      ? DEFAULT_SCROLL_HOUR
+      : Math.max(0, Math.min(18, NOW.getHours() - 2));
+    scroller.scrollTop = (targetHour - FIRST_HOUR) * HOUR_HEIGHT;
+  }, [viewMode]);
+
+  useEffect(() => {
     if (revealHour == null) return;
     if (viewMode !== 'week') {
       setRevealHour(null);
@@ -585,31 +575,8 @@ export const DailyCalendarPanel: React.FC = () => {
     setViewMode('day');
   };
 
-  const renderFilterChips = () => (
-    <div className="flex items-center gap-1">
-      {FILTER_TABS.map((tab) => {
-        const active = filterTab === tab.id;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setFilterTab(tab.id)}
-            aria-pressed={active}
-            className={`h-6 rounded-full px-2 text-[10.5px] font-semibold transition-colors duration-150 cursor-pointer sm:px-2.5 ${
-              active
-                ? 'bg-[#E3EFE4] text-[#1E3B2B]'
-                : 'text-[#6B7A70] hover:bg-[#F1F4EE] hover:text-[#18231C]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-
   const renderViewSwitch = () => (
-    <div className="inline-flex shrink-0 rounded-[9px] border border-[#E5E9E0] bg-[#F5F6F2] p-0.5">
+    <div className="inline-flex shrink-0 rounded-[9px] border border-[#E6E6F0] bg-[#F7F7FB] p-0.5">
       {(['day', 'week', 'month'] as const).map((mode) => {
         const active = viewMode === mode;
         return (
@@ -620,8 +587,8 @@ export const DailyCalendarPanel: React.FC = () => {
             aria-pressed={active}
             className={`h-6 rounded-[7px] px-2 text-[10px] font-semibold capitalize transition-all duration-150 cursor-pointer ${
               active
-                ? 'bg-white text-[#18231C] shadow-[0_1px_3px_rgba(24,35,28,0.08)]'
-                : 'text-[#6B7A70] hover:text-[#18231C]'
+                ? 'bg-white text-[#14171F] shadow-[0_1px_3px_rgba(20,23,31,0.08)]'
+                : 'text-[#767C8E] hover:text-[#14171F]'
             }`}
           >
             {mode}
@@ -632,8 +599,8 @@ export const DailyCalendarPanel: React.FC = () => {
   );
 
   const renderWeekStrip = () => (
-    <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-y border-[#18231C]/[0.07] bg-[#FBFCF8]">
-      <div className="border-r border-[#18231C]/[0.04]" />
+    <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-y border-[#E6E6F0] bg-[#FAFAFD]">
+      <div className="border-r border-[#F0F0F7]" />
       {weekDays.map((day, idx) => (
         <button
           key={day.num}
@@ -642,22 +609,22 @@ export const DailyCalendarPanel: React.FC = () => {
           onClick={() => setSelectedDay(day.num)}
           aria-label={`Select ${WEEKDAY_LONG[idx]}, ${monthName} ${day.num}`}
           aria-current={day.isToday ? 'date' : undefined}
-          className={`group flex min-w-0 flex-col items-center justify-center gap-0.5 border-r border-[#18231C]/[0.04] py-1.5 transition-colors last:border-r-0 ${
+          className={`group flex min-w-0 flex-col items-center justify-center gap-0.5 border-r border-[#F0F0F7] py-1.5 transition-colors last:border-r-0 ${
             day.inMonth
-              ? 'cursor-pointer hover:bg-white/70'
+              ? 'cursor-pointer hover:bg-white'
               : 'cursor-default opacity-40'
           }`}
         >
-          <span className="text-[8.5px] font-semibold uppercase tracking-[0.08em] text-[#6B7A70]">
+          <span className="text-[8.5px] font-semibold uppercase tracking-[0.08em] text-[#767C8E]">
             {day.weekdayShort}
           </span>
           <span
-            className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums transition-colors ${
+            className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums transition-all ${
               day.isToday
-                ? 'bg-[#1E3B2B] text-white shadow-[0_2px_6px_rgba(30,59,43,0.25)]'
+                ? 'bg-[#5B4AE6] text-white shadow-[0_2px_8px_rgba(91,74,230,0.32)]'
                 : day.isSelected
-                ? 'bg-[#E3EFE4] text-[#1E3B2B]'
-                : 'text-[#18231C] group-hover:bg-white'
+                ? 'bg-[#EEECFC] text-[#4B3BC8]'
+                : 'text-[#14171F] group-hover:bg-[#F3F2FC]'
             }`}
           >
             {day.num}
@@ -678,7 +645,7 @@ export const DailyCalendarPanel: React.FC = () => {
   const renderWeekGrid = () => (
     <div
       ref={weekScrollRef}
-      className="me2-scroll h-[350px] overflow-auto xl:h-[394px]"
+      className="me2-scroll min-h-0 flex-1 overflow-auto"
       data-calendar-scroll
     >
       <div className="min-w-[460px]">
@@ -690,11 +657,11 @@ export const DailyCalendarPanel: React.FC = () => {
           style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}
         >
           {/* Time axis */}
-          <div className="border-r border-[#F0F2EC] bg-[#FCFDFA]">
+          <div className="border-r border-[#F0F0F7] bg-[#FAFAFD]">
             {HOURS.map((hr) => (
               <div
                 key={hr}
-                className="flex items-start justify-end pr-1.5 pt-0.5 text-[9px] font-medium tabular-nums text-[#6B7A70]"
+                className="flex items-start justify-end pr-1.5 pt-0.5 text-[9px] font-medium tabular-nums text-[#767C8E]"
                 style={{ height: `${HOUR_HEIGHT}px` }}
               >
                 {formatHourLabel(hr)}
@@ -705,17 +672,18 @@ export const DailyCalendarPanel: React.FC = () => {
           {/* Day columns */}
           {weekDays.map((day) => {
             const isToday = day.isToday;
+            const gridTotalHeight = HOURS.length * HOUR_HEIGHT;
             return (
               <div
                 key={day.num}
-                className={`relative border-r border-[#F1F3ED] last:border-r-0 ${
-                  isToday ? 'bg-[#F8FAF4]' : 'bg-white'
+                className={`relative overflow-hidden border-r border-[#F0F0F7] last:border-r-0 ${
+                  isToday ? 'bg-[#F8F7FE]' : 'bg-white'
                 }`}
               >
                 {HOURS.map((hr) => (
                   <div
                     key={hr}
-                    className="border-b border-[#F3F5EF] last:border-b-0"
+                    className="border-b border-[#F4F4FA] last:border-b-0"
                     style={{ height: `${HOUR_HEIGHT}px` }}
                   />
                 ))}
@@ -724,19 +692,30 @@ export const DailyCalendarPanel: React.FC = () => {
                   <div
                     className="pointer-events-none absolute right-0 left-0 z-20 flex items-center"
                     style={{
-                      top: `${(11.4 - FIRST_HOUR) * HOUR_HEIGHT}px`,
+                      top: `${
+                        ((USE_MOCKS
+                          ? 11.4
+                          : NOW.getHours() + NOW.getMinutes() / 60) -
+                          FIRST_HOUR) *
+                        HOUR_HEIGHT
+                      }px`,
                     }}
                   >
-                    <span className="-ml-1 h-1.5 w-1.5 rounded-full bg-[#1E3B2B]" />
-                    <div className="h-px flex-1 bg-[#1E3B2B]/35" />
+                    <span className="-ml-1 h-2 w-2 rounded-full bg-[#5B4AE6] shadow-[0_0_6px_rgba(91,74,230,0.45)]" />
+                    <div className="h-[1.5px] flex-1 bg-[#5B4AE6]/55" />
                   </div>
                 )}
 
                 {day.events.map((ev) => {
-                  const topPx = (ev.startHour - FIRST_HOUR) * HOUR_HEIGHT + 2;
-                  const heightPx = Math.max(
-                    30,
-                    ev.durationHours * HOUR_HEIGHT - 4
+                  const rawTop = (ev.startHour - FIRST_HOUR) * HOUR_HEIGHT + 2;
+                  const topPx = Math.max(
+                    2,
+                    Math.min(rawTop, gridTotalHeight - 36)
+                  );
+                  const maxAllowedHeight = Math.max(30, gridTotalHeight - topPx - 2);
+                  const heightPx = Math.min(
+                    maxAllowedHeight,
+                    Math.max(30, ev.durationHours * HOUR_HEIGHT - 4)
                   );
                   const tone = TONE_STYLES[ev.tone];
 
@@ -745,7 +724,7 @@ export const DailyCalendarPanel: React.FC = () => {
                       key={ev.id}
                       style={{ top: `${topPx}px`, height: `${heightPx}px` }}
                       title={ev.title}
-                      className={`group absolute right-[3px] left-[3px] z-10 flex flex-col overflow-hidden rounded-[9px] px-1.5 py-1 transition-all duration-150 hover:z-20 hover:shadow-[0_4px_12px_rgba(24,35,28,0.12)] ${tone.surface} ${tone.ink}`}
+                      className={`me2-interactive-row group absolute right-[3px] left-[3px] z-10 flex flex-col overflow-hidden rounded-[9px] px-1.5 py-1 hover:z-20 ${tone.surface} ${tone.ink}`}
                     >
                       <div
                         className={`flex items-center gap-1 text-[8.5px] font-semibold leading-none ${
@@ -800,48 +779,42 @@ export const DailyCalendarPanel: React.FC = () => {
     <div className="me2-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <h3 className="text-[14px] font-bold tracking-tight text-[#18231C]">
+          <h3 className="text-[14px] font-bold tracking-tight text-[#14171F]">
             {selectedDayLabel}
           </h3>
-          <p className="mt-0.5 text-[10.5px] font-medium text-[#6B7A70]">
+          <p className="mt-0.5 text-[10.5px] font-medium text-[#767C8E]">
             {isSelectedToday ? 'Today · ' : ''}
             {dayEvents.length} {eventWord(dayEvents.length)} scheduled
           </p>
         </div>
         {isSelectedToday && (
-          <span className="rounded-full bg-[#E3EFE4] px-2 py-0.5 text-[9.5px] font-semibold text-[#1E3B2B]">
+          <span className="rounded-full bg-[#EEECFC] px-2 py-0.5 text-[9.5px] font-semibold text-[#4B3BC8]">
             Today
           </span>
         )}
       </div>
 
       {dayEvents.length === 0 ? (
-        <div className="mt-3 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#DDE5D7] bg-[#FAFBF7] px-4 py-7 text-center">
+        <div className="mt-3 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#DDD9FB] bg-[#FAFAFD] px-4 py-7 text-center">
           <CalendarDays
-            className="h-5 w-5 text-[#8A968D]"
+            className="h-5 w-5 text-[#767C8E]"
             aria-hidden="true"
           />
-          <p className="mt-2 text-[12px] font-semibold text-[#18231C]">
-            {searchQuery.trim()
-              ? 'No events match your search'
-              : 'Nothing scheduled yet'}
+          <p className="mt-2 text-[12px] font-semibold text-[#14171F]">
+            Nothing scheduled yet
           </p>
-          <p className="mt-0.5 text-[10.5px] text-[#6B7A70]">
-            {searchQuery.trim()
-              ? 'Try another title, place, or filter.'
-              : 'Keep the day open or add a plan.'}
+          <p className="mt-0.5 text-[10.5px] text-[#767C8E]">
+            Keep the day open or add a plan.
           </p>
-          {!searchQuery.trim() && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-3"
-              onClick={openAddForm}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add event
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            onClick={openAddForm}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Add event
+          </Button>
         </div>
       ) : (
         <div className="mt-3 space-y-1.5">
@@ -924,7 +897,7 @@ export const DailyCalendarPanel: React.FC = () => {
     });
 
     return (
-      <div className="flex h-[350px] flex-col px-3 pt-2 pb-3 xl:h-[394px]">
+      <div className="flex min-h-0 flex-1 flex-col px-3 pt-2 pb-3">
         <div className="grid shrink-0 grid-cols-7 pb-1 text-center text-[8.5px] font-semibold uppercase tracking-[0.08em] text-[#8A968D]">
           {WEEKDAY_SHORT.map((day) => (
             <span key={day}>{day}</span>
@@ -953,17 +926,17 @@ export const DailyCalendarPanel: React.FC = () => {
                 onClick={() => handleMonthDayClick(cell.num)}
                 aria-label={`Open ${WEEKDAY_LONG[(cell.num - 1) % 7]}, ${monthName} ${cell.num}`}
                 aria-current={cell.isToday ? 'date' : undefined}
-                className={`flex min-h-[46px] cursor-pointer flex-col overflow-hidden rounded-[8px] border p-1 text-left transition-colors duration-150 hover:border-[#CFDCCB] hover:bg-[#FAFBF7] ${
+                className={`flex min-h-[46px] cursor-pointer flex-col overflow-hidden rounded-[8px] border p-1 text-left transition-colors duration-150 hover:border-[#D2D1E4] hover:bg-[#FAFAFD] ${
                   cell.isToday
-                    ? 'border-[#BFD3BF] bg-[#F3F8EF]'
-                    : 'border-[#ECEFE7] bg-white'
+                    ? 'border-[#C7C2F6] bg-[#F5F4FE]'
+                    : 'border-[#E6E6F0] bg-white'
                 }`}
               >
                 <span
                   className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ${
                     cell.isToday
-                      ? 'bg-[#1E3B2B] text-white'
-                      : 'text-[#3C4D42]'
+                      ? 'bg-[#5B4AE6] text-white'
+                      : 'text-[#4E5466]'
                   }`}
                 >
                   {cell.num}
@@ -999,32 +972,32 @@ export const DailyCalendarPanel: React.FC = () => {
   return (
     <Card
       padding="none"
-      className="relative flex flex-col overflow-hidden bg-white"
+      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-white"
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-2">
+      {/* Single-Row Clean Header */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E6E6F0] px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#E7EFE4] text-[#1E3B2B] ring-1 ring-white/70">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EEECFC] text-[#5B4AE6] ring-1 ring-[#DDD9FB]">
             <CalendarDays className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <div className="flex items-baseline gap-1.5">
-              <h2 className="truncate text-[16px] font-bold tracking-tight text-[#18231C]">
+              <h2 className="truncate text-[15px] font-bold tracking-tight text-[#14171F]">
                 {monthName}
               </h2>
-              <span className="text-[10.5px] font-semibold text-[#6B7A70]">
+              <span className="text-[10.5px] font-semibold text-[#767C8E]">
                 {visibleYear}
               </span>
             </div>
-            <p className="mt-0.5 truncate text-[10.5px] font-medium tabular-nums text-[#6B7A70]">
+            <p className="truncate text-[10.5px] font-medium tabular-nums text-[#767C8E]">
               <span className="hidden sm:inline">{summary}</span>
               <span className="sm:hidden">{compactSummary}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div className="flex items-center rounded-[10px] border border-[#E2E7DD] bg-white/85 p-0.5 shadow-[0_1px_2px_rgba(24,35,28,0.03)]">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <div className="flex items-center rounded-[9px] border border-[#E6E6F0] bg-white p-0.5 shadow-[0_1px_2px_rgba(20,23,31,0.03)]">
             <button
               type="button"
               onClick={goPrev}
@@ -1036,14 +1009,14 @@ export const DailyCalendarPanel: React.FC = () => {
                   ? 'Previous day'
                   : 'Previous week'
               }
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] text-[#6B7A70] transition-colors hover:bg-[#F1F4EE] hover:text-[#18231C] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[#767C8E] transition-colors hover:bg-[#F7F7FB] hover:text-[#14171F] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={goToday}
-              className="h-6 rounded-[7px] px-2 text-[10px] font-semibold text-[#3C4D42] transition-colors hover:bg-[#F1F4EE] hover:text-[#18231C] cursor-pointer"
+              className="h-6 rounded-[6px] px-2 text-[10.5px] font-semibold text-[#4E5466] transition-colors hover:bg-[#F7F7FB] hover:text-[#14171F] cursor-pointer"
             >
               Today
             </button>
@@ -1058,11 +1031,13 @@ export const DailyCalendarPanel: React.FC = () => {
                   ? 'Next day'
                   : 'Next week'
               }
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] text-[#6B7A70] transition-colors hover:bg-[#F1F4EE] hover:text-[#18231C] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[#767C8E] transition-colors hover:bg-[#F7F7FB] hover:text-[#14171F] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
             >
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
+
+          {renderViewSwitch()}
 
           <Button
             variant="primary"
@@ -1077,33 +1052,9 @@ export const DailyCalendarPanel: React.FC = () => {
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             <span className="hidden sm:inline">
-              {showAdd ? 'Close' : 'New event'}
+              {showAdd ? 'Close' : 'Event'}
             </span>
-            <span className="sm:hidden">{showAdd ? 'Close' : 'New'}</span>
           </Button>
-        </div>
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[#18231C]/[0.06] px-3.5 py-2">
-        {renderFilterChips()}
-
-        <div className="flex items-center gap-1.5">
-          <div className="relative hidden sm:block">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-[#8A968D]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search"
-              aria-label="Search calendar events"
-              className="h-7 w-[96px] rounded-full border border-transparent bg-[#F3F5F0] pr-2.5 pl-7 text-[10.5px] text-[#18231C] placeholder:text-[#6B7A70] transition-all focus:w-[124px] focus:bg-white focus:ring-1 focus:ring-[#BFD3BF] focus:outline-none"
-            />
-          </div>
-          {renderViewSwitch()}
         </div>
       </div>
 
@@ -1115,17 +1066,17 @@ export const DailyCalendarPanel: React.FC = () => {
             if (e.key === 'Escape') setShowAdd(false);
           }}
           aria-label="New event"
-          className="me2-animate-popover absolute top-[54px] right-3 z-30 w-[min(320px,calc(100%-1.5rem))] rounded-2xl border border-[#E2E7DD] bg-white p-3 shadow-[0_16px_40px_-12px_rgba(24,35,28,0.28)]"
+          className="me2-animate-popover absolute top-[54px] right-3 z-30 w-[min(320px,calc(100%-1.5rem))] rounded-2xl border border-[#DDD9FB] bg-white p-3 shadow-[0_16px_40px_-12px_rgba(20,23,31,0.22)]"
         >
           <div className="flex items-center justify-between pb-2">
-            <h3 className="text-[12px] font-bold text-[#18231C]">
+            <h3 className="text-[12px] font-bold text-[#14171F]">
               New event
             </h3>
             <button
               type="button"
               onClick={() => setShowAdd(false)}
               aria-label="Close new event form"
-              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#6B7A70] transition-colors hover:bg-[#F1F4EE] hover:text-[#18231C] cursor-pointer"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#767C8E] transition-colors hover:bg-[#F7F7FB] hover:text-[#14171F] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1138,12 +1089,12 @@ export const DailyCalendarPanel: React.FC = () => {
             placeholder="Event title"
             aria-label="Event title"
             autoFocus
-            className="h-8 w-full rounded-[9px] border border-[#E3E8DE] bg-[#FAFBF8] px-2.5 text-[11px] text-[#18231C] placeholder:text-[#6B7A70] focus:border-[#BFD3BF] focus:bg-white focus:outline-none"
+            className="h-8 w-full rounded-[9px] border border-[#E6E6F0] bg-[#FAFAFD] px-2.5 text-[11px] text-[#14171F] placeholder:text-[#767C8E] focus:border-[#5B4AE6] focus:bg-white focus:outline-none"
           />
 
           <div className="mt-2 grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-medium text-[#6B7A70]">
+              <span className="mb-1 block text-[9.5px] font-medium text-[#767C8E]">
                 Day
               </span>
               <input
@@ -1151,11 +1102,11 @@ export const DailyCalendarPanel: React.FC = () => {
                 value={dayLabel}
                 onChange={(e) => setDayLabel(e.target.value)}
                 placeholder="Today, Mon, Dec 8"
-                className="h-8 w-full rounded-[9px] border border-[#E3E8DE] bg-[#FAFBF8] px-2.5 text-[11px] text-[#18231C] placeholder:text-[#6B7A70] focus:border-[#BFD3BF] focus:bg-white focus:outline-none"
+                className="h-8 w-full rounded-[9px] border border-[#E6E6F0] bg-[#FAFAFD] px-2.5 text-[11px] text-[#14171F] placeholder:text-[#767C8E] focus:border-[#5B4AE6] focus:bg-white focus:outline-none"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[9.5px] font-medium text-[#6B7A70]">
+              <span className="mb-1 block text-[9.5px] font-medium text-[#767C8E]">
                 Time
               </span>
               <input
@@ -1163,14 +1114,14 @@ export const DailyCalendarPanel: React.FC = () => {
                 value={timeRange}
                 onChange={(e) => setTimeRange(e.target.value)}
                 placeholder="3:00 PM – 4:00 PM"
-                className="h-8 w-full rounded-[9px] border border-[#E3E8DE] bg-[#FAFBF8] px-2.5 text-[10.5px] tabular-nums text-[#18231C] placeholder:text-[#6B7A70] focus:border-[#BFD3BF] focus:bg-white focus:outline-none"
+                className="h-8 w-full rounded-[9px] border border-[#E6E6F0] bg-[#FAFAFD] px-2.5 text-[10.5px] tabular-nums text-[#14171F] placeholder:text-[#767C8E] focus:border-[#5B4AE6] focus:bg-white focus:outline-none"
               />
             </label>
           </div>
 
           <div className="mt-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-[9.5px] font-medium text-[#6B7A70]">
+              <span className="text-[9.5px] font-medium text-[#767C8E]">
                 Color
               </span>
               {COLOR_SWATCHES.map((swatch) => {
@@ -1185,7 +1136,7 @@ export const DailyCalendarPanel: React.FC = () => {
                     title={swatch.label}
                     className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all cursor-pointer ${
                       active
-                        ? 'ring-2 ring-[#1E3B2B] ring-offset-1 ring-offset-white'
+                        ? 'ring-2 ring-[#5B4AE6] ring-offset-1 ring-offset-white'
                         : 'hover:scale-110'
                     }`}
                   >
@@ -1210,14 +1161,16 @@ export const DailyCalendarPanel: React.FC = () => {
         </form>
       )}
 
-      {viewMode === 'week' && renderWeekGrid()}
-      {viewMode === 'day' && (
-        <div className="flex h-[350px] flex-col xl:h-[394px]">
-          {renderWeekStrip()}
-          {renderDayView()}
-        </div>
-      )}
-      {viewMode === 'month' && renderMonthView()}
+      <div key={viewMode} className="me2-panel-switch flex min-h-0 flex-1 flex-col">
+        {viewMode === 'week' && renderWeekGrid()}
+        {viewMode === 'day' && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            {renderWeekStrip()}
+            {renderDayView()}
+          </div>
+        )}
+        {viewMode === 'month' && renderMonthView()}
+      </div>
     </Card>
   );
 };

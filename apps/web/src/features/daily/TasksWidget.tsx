@@ -1,32 +1,45 @@
 import React, { useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
-import { DonutChart } from '../../components/charts/Charts';
+import { Check, CheckSquare, Plus, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
 
+const PAGE_SIZE = 10;
+
 interface TasksWidgetProps {
   maxItems?: number;
   showFullLink?: boolean;
+  className?: string;
 }
 
 export const TasksWidget: React.FC<TasksWidgetProps> = ({
   maxItems,
   showFullLink = false,
+  className = 'h-full min-h-0',
 }) => {
-  const { tasks, toggleTask, addTask, setActiveRoute } = useWorkspace();
+  const {
+    tasks,
+    toggleTask,
+    addTask,
+    setActiveRoute,
+    lastGoogleSyncLabel,
+  } = useWorkspace();
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState('');
   const [dueLabel, setDueLabel] = useState('Today');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
+  const isSyncing = lastGoogleSyncLabel === 'Syncing…';
   const openTaskCount = tasks.filter((t) => !t.completed).length;
   const completedTaskCount = tasks.length - openTaskCount;
   const completionPercent =
     tasks.length > 0
       ? Math.round((completedTaskCount / tasks.length) * 100)
       : 0;
-  const visibleTasks = maxItems ? tasks.slice(0, maxItems) : tasks;
+  const limit = maxItems ?? visibleCount;
+  const visibleTasks = tasks.slice(0, limit);
+  const remainingCount = Math.max(0, tasks.length - visibleTasks.length);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,25 +52,20 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
   return (
     <Card
       padding="md"
-      className="flex h-full min-h-0 flex-col bg-gradient-to-br from-[#F7FCFA] via-white to-white"
+      className={`flex flex-col overflow-hidden bg-white ${className}`}
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <img
-            src="/icons/tasks-widget.png"
-            alt=""
-            aria-hidden="true"
-            className="h-4.5 w-4.5 object-contain"
-          />
-          <h2 className="text-sm font-bold text-[#18231C]">
-            Tasks
-          </h2>
-          <Badge tone={openTaskCount > 0 ? 'emerald' : 'neutral'}>
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-[#EEECFC] text-[#5B4AE6]">
+            <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <h2 className="text-sm font-semibold text-[#14171F]">Tasks</h2>
+          <Badge tone={openTaskCount > 0 ? 'iris' : 'emerald'}>
             {openTaskCount} open
           </Badge>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {showFullLink && (
             <Button
               variant="ghost"
@@ -82,39 +90,35 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
         </div>
       </div>
 
-      <div className="mt-2.5 flex shrink-0 items-center gap-3 rounded-2xl border border-[#E2E7DD] bg-[#F7FAF5] px-3 py-2">
-        <DonutChart
-          segments={[
-            { label: 'Done', value: completedTaskCount, color: '#2F5E44' },
-            { label: 'Open', value: openTaskCount, color: '#D8E3D8' },
-          ]}
-          centerValue={`${completionPercent}%`}
-          centerLabel="done"
-          size="sm"
-          showLegend={false}
-          ariaLabel={`Task completion: ${completedTaskCount} done, ${openTaskCount} open.`}
-        />
-        <div className="min-w-0">
-          <div className="text-[11px] font-semibold text-[#18231C]">
-            Task completion
-          </div>
-          <p className="mt-0.5 text-[10.5px] tabular-nums text-[#5B6860]">
-            {completedTaskCount} done · {openTaskCount} open
-          </p>
+      {/* Slim inline progress bar */}
+      <div className="mt-3 shrink-0">
+        <div className="flex items-center justify-between text-[11px] text-[#767C8E]">
+          <span className="tabular-nums">
+            {completedTaskCount} of {tasks.length} completed
+          </span>
+          <span className="font-semibold tabular-nums text-[#5B4AE6]">
+            {completionPercent}%
+          </span>
+        </div>
+        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EEECFC]">
+          <div
+            className="me2-progress-fill h-full rounded-full bg-[#5B4AE6]"
+            style={{ width: `${completionPercent}%` }}
+          />
         </div>
       </div>
 
       {showAdd && (
         <form
           onSubmit={handleCreate}
-          className="mt-2.5 shrink-0 space-y-2 rounded-2xl border border-[#B2DFDB] bg-[#E0F2F1]/45 p-2.5"
+          className="me2-animate-popover mt-3 shrink-0 space-y-2 rounded-2xl border border-[#DDD9FB] bg-[#F8F7FE] p-3"
         >
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="New task (e.g., Renew library books)"
-            className="h-8 w-full rounded-xl border border-[#B2DFDB] bg-white px-2.5 text-xs text-[#141829] placeholder-[#4A6B66] focus:border-[#00796B] focus:outline-none"
+            className="h-8 w-full rounded-xl border border-[#DDD9FB] bg-white px-2.5 text-xs text-[#14171F] placeholder-[#767C8E] focus:border-[#5B4AE6] focus:outline-none"
           />
           <div className="flex items-center justify-between gap-2">
             <input
@@ -123,7 +127,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
               onChange={(e) => setDueLabel(e.target.value)}
               placeholder="Due (e.g., Tomorrow)"
               aria-label="Task due date"
-              className="h-8 flex-1 rounded-xl border border-[#B2DFDB] bg-white px-2.5 text-xs text-[#141829] focus:border-[#00796B] focus:outline-none"
+              className="h-8 flex-1 rounded-xl border border-[#DDD9FB] bg-white px-2.5 text-xs text-[#14171F] focus:border-[#5B4AE6] focus:outline-none"
             />
             <Button
               type="submit"
@@ -137,41 +141,71 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
         </form>
       )}
 
-      <div className="me2-scroll mt-2.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
-        {visibleTasks.map((task) => (
-          <button
-            key={task.id}
-            type="button"
-            onClick={() => toggleTask(task.id)}
-            className="flex w-full items-start gap-2.5 rounded-2xl bg-[#F4F6F3] px-3 py-2 text-left transition-colors hover:bg-[#EAF1EA] cursor-pointer"
-          >
-            <span
-              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
-                task.completed
-                  ? 'border-[#1E3B2B] bg-[#1E3B2B] text-white'
-                  : 'border-[#B6C4B8] bg-white'
-              }`}
-            >
-              {task.completed && <Check className="h-2.5 w-2.5" strokeWidth={2.5} />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div
-                className={`truncate text-xs font-medium ${
-                  task.completed
-                    ? 'line-through text-[#5A7570]'
-                    : 'text-[#102A26]'
-                }`}
+      <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+        {isSyncing && visibleTasks.length === 0 ? (
+          <div className="space-y-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="me2-skeleton h-12 rounded-2xl" />
+            ))}
+          </div>
+        ) : visibleTasks.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#E6E6F0] bg-[#F7F7FB] px-3 py-6 text-center text-xs text-[#767C8E]">
+            All clear! Add a task above when something comes up.
+          </div>
+        ) : (
+          <>
+            {visibleTasks.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                onClick={() => toggleTask(task.id)}
+                className="me2-interactive-row group flex w-full items-start gap-2.5 rounded-2xl border border-transparent bg-[#F7F7FB] px-3 py-2.5 text-left hover:border-[#DDD9FB] hover:bg-[#F3F2FC] cursor-pointer"
               >
-                {task.title}
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#4A6B66]">
-                <span>{task.listName}</span>
-                <span>·</span>
-                <span>{task.dueLabel}</span>
-              </div>
-            </div>
-          </button>
-        ))}
+                <span
+                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 ${
+                    task.completed
+                      ? 'border-[#5B4AE6] bg-[#5B4AE6] text-white'
+                      : 'border-[#C7C5DC] bg-white group-hover:border-[#5B4AE6]'
+                  }`}
+                >
+                  {task.completed && (
+                    <Check
+                      className="me2-check-pop h-2.5 w-2.5"
+                      strokeWidth={2.5}
+                    />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className={`truncate text-xs font-medium transition-colors ${
+                      task.completed
+                        ? 'line-through text-[#767C8E]'
+                        : 'text-[#14171F]'
+                    }`}
+                  >
+                    {task.title}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#767C8E]">
+                    <span>{task.listName}</span>
+                    <span>·</span>
+                    <span>{task.dueLabel}</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+
+            {!maxItems && remainingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className="me2-interactive-row mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#E6E6F0] bg-white px-3 py-2 text-xs font-semibold text-[#5B4AE6] hover:border-[#DDD9FB] hover:bg-[#F8F7FE] cursor-pointer"
+              >
+                Load {Math.min(PAGE_SIZE, remainingCount)} older{' '}
+                {remainingCount === 1 ? 'task' : 'tasks'} ({remainingCount} left)
+              </button>
+            )}
+          </>
+        )}
       </div>
     </Card>
   );
