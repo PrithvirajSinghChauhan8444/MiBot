@@ -35,7 +35,8 @@ type ToolConfirmationHandler func(ctx context.Context, req ToolConfirmationReque
 
 // TurnOptions configures per-turn execution hooks on the supervisor.
 type TurnOptions struct {
-	ConfirmationHandler ToolConfirmationHandler
+	ConfirmationHandler   ToolConfirmationHandler
+	ManagerConsultHandler ManagerConsultHandler
 }
 
 type confirmationChallenge struct {

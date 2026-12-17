@@ -44,7 +44,8 @@ func (b *BridgeTurnExecutor) Execute(ctx context.Context, input TurnExecutionInp
 
 	var hitlWg sync.WaitGroup
 	opts := supervisor.TurnOptions{
-		ConfirmationHandler: buildToolConfirmationHandler(input, eventCh, &hitlWg),
+		ConfirmationHandler:   buildToolConfirmationHandler(input, eventCh, &hitlWg),
+		ManagerConsultHandler: b.buildManagerConsultHandler(input, eventCh),
 	}
 
 	payload := b.buildStartTurnPayload(input)
