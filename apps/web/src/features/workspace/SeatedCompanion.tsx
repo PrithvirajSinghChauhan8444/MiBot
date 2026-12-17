@@ -4,14 +4,15 @@ import { useWorkspace } from '../../state/WorkspaceContext';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 
 const PIP_COMPANION_SRC: Record<string, string> = {
-  auto: '/mascots/pip-avatar-planner.png',
-  productivity: '/mascots/pip-avatar-productivity.png',
-  research: '/mascots/pip-avatar-research.png',
-  browser: '/mascots/pip-avatar-browser.png',
-  system: '/mascots/pip-avatar-system.png',
-  memory: '/mascots/pip-avatar-memory.png',
-  curiosity: '/mascots/pip-avatar-curiosity.png',
-  summarizer: '/mascots/pip-avatar-summarizer.png',
+  auto: '/mascots/pip-base.png',
+  productivity: '/mascots/pip-productivity.png',
+  research: '/mascots/pip-research.png',
+  browser: '/mascots/pip-browser.png',
+  system: '/mascots/pip-system.png',
+  memory: '/mascots/pip-memory.png',
+  curiosity: '/mascots/pip-base.png',
+  summarizer: '/mascots/pip-research.png',
+  config: '/mascots/pip-safety.svg',
 };
 
 interface SeatedCompanionProps {
@@ -45,21 +46,34 @@ export const SeatedCompanion: React.FC<SeatedCompanionProps> = ({
     agentAppearance.perHelper[targetHelperId]?.pack ??
     agentAppearance.globalPack;
 
-  const doodlePerchedAnim =
-    composerFocused || hovered
-      ? '/icons/doodle-perched-active.webp'
-      : '/icons/doodle-perched-idle.webp';
-
-  const motionState =
-    composerFocused || hovered
-      ? 'active'
-      : 'static';
-
   const renderCompanionGraphic = () => {
     if (activePack === 'me2_mascots') {
+      if (targetHelperId === 'auto') {
+        return (
+          <>
+            <video
+              src="/mascots/pip-idle.webm"
+              poster="/mascots/pip-base.png"
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-hidden="true"
+              className="h-[84px] w-[84px] object-contain drop-shadow-[0_5px_10px_rgba(18,21,28,0.10)] sm:h-[96px] sm:w-[96px] motion-reduce:hidden"
+            />
+            <img
+              src="/mascots/pip-base.png"
+              alt=""
+              aria-hidden="true"
+              className="hidden h-[84px] w-[84px] object-contain drop-shadow-[0_5px_10px_rgba(18,21,28,0.10)] sm:h-[96px] sm:w-[96px] motion-reduce:block"
+            />
+          </>
+        );
+      }
+
       return (
         <img
-          src={PIP_COMPANION_SRC[targetHelperId] ?? '/mascots/pip-avatar-base.png'}
+          src={PIP_COMPANION_SRC[targetHelperId] ?? '/mascots/pip-base.png'}
           alt=""
           aria-hidden="true"
           className={`h-[84px] w-[84px] object-contain drop-shadow-[0_5px_10px_rgba(18,21,28,0.10)] sm:h-[96px] sm:w-[96px] ${
@@ -69,65 +83,13 @@ export const SeatedCompanion: React.FC<SeatedCompanionProps> = ({
       );
     }
 
-    if (activePack === 'chibi_doodles') {
-      if (targetHelperId === 'auto') {
-        return (
-          <picture className="contents">
-            <source
-              srcSet="/icons/doodle-perched.png"
-              media="(prefers-reduced-motion: reduce)"
-            />
-            <img
-              src={doodlePerchedAnim}
-              alt=""
-              aria-hidden="true"
-              className="h-16 w-16 object-contain drop-shadow-[0_4px_8px_rgba(18,21,28,0.10)] transition-transform duration-200 group-hover:scale-105 sm:h-[72px] sm:w-[72px]"
-            />
-          </picture>
-        );
-      }
-      return (
-        <div className="mb-3 rounded-2xl border border-[#E5E8EE] bg-white p-1.5 shadow-[0_4px_12px_rgba(18,21,28,0.08)]">
-          <HelperAvatar
-            helperId={targetHelperId}
-            size="md"
-            motion={motionState}
-          />
-        </div>
-      );
-    }
-
-    if (activePack === 'spirit_totems') {
-      return (
-        <picture className="contents">
-          <source
-            srcSet="/icons/totem-perched.png"
-            media="(prefers-reduced-motion: reduce)"
-          />
-          <img
-            src="/icons/totem-perched-anim.webp"
-            alt=""
-            aria-hidden="true"
-            className="h-14 w-14 object-contain drop-shadow-[0_4px_8px_rgba(18,21,28,0.10)] transition-transform duration-200 group-hover:scale-105 sm:h-16 sm:w-16"
-          />
-        </picture>
-      );
-    }
-
-    if (activePack === 'desk_bots') {
-      return (
-        <img
-          src="/icons/bot-perched.png"
-          alt=""
-          aria-hidden="true"
-          className="h-14 w-14 object-contain drop-shadow-[0_4px_8px_rgba(18,21,28,0.10)] transition-transform duration-200 group-hover:scale-105 sm:h-16 sm:w-16"
-        />
-      );
-    }
-
     return (
       <div className="mb-3 rounded-2xl border border-[#E5E8EE] bg-white p-1.5 shadow-sm">
-        <HelperAvatar helperId={targetHelperId} size="md" />
+        <HelperAvatar
+          helperId={targetHelperId}
+          size="md"
+          motion={composerFocused || hovered ? 'active' : 'static'}
+        />
       </div>
     );
   };

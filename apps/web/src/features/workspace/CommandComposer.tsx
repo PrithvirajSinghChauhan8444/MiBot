@@ -367,7 +367,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E5E8EE] bg-[#F8F9FB] px-2.5 sm:px-3 text-xs font-medium text-[#545B68] transition-colors hover:border-[#D3D8E2] hover:bg-[#F0F2F5] hover:text-[#12151C] cursor-pointer"
               >
                 <img
-                  src="/icons/shield-approval.png"
+                  src="/mascots/pip-safety.svg"
                   alt=""
                   aria-hidden="true"
                   className="h-4 w-4 object-contain"

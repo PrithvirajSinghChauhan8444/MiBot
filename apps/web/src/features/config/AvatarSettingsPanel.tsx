@@ -26,33 +26,31 @@ const PACK_OPTIONS: {
     id: 'me2_mascots',
     title: 'Pip — Me2 Mascots',
     desc: 'One customizable Me2 companion with role-specific tools and colors for every helper.',
-    previewSrc: '/mascots/pip-avatar-planner.png',
+    previewSrc: '/mascots/pip-planner.png',
   },
   {
     id: 'chibi_doodles',
     title: 'Chibi Animal Doodles',
-    desc: 'Clean hand-drawn chibi buddies with calm outfits — hoodie Capybara, office Duck, "?" Dino, Fox, Loaf Cat, Bunny, Duckling & Penguin.',
-    previewSrc: '/icons/doodle-auto.png',
-    animPreviewSrc: '/icons/doodle-auto-idle.webp',
+    desc: 'Clean hand-drawn chibi buddies with calm outfits — currently using Pip fallback.',
+    previewSrc: '/mascots/pip-base.png',
   },
   {
     id: 'spirit_totems',
     title: 'Me2 Spirit Totems',
-    desc: 'Minimalist silhouettes — star, origami bird, owl, fox, cube-cat, elephant, sprout & penguin.',
-    previewSrc: '/icons/totem-auto.png',
-    animPreviewSrc: '/icons/totem-auto-anim.webp',
+    desc: 'Minimalist silhouettes — currently using Pip fallback.',
+    previewSrc: '/mascots/pip-research.png',
   },
   {
     id: 'desk_bots',
     title: 'Porcelain Desk-Bots',
-    desc: 'Matte-white mini companions with distinct visor colors & perched composer mascot.',
-    previewSrc: '/icons/bot-auto.png',
+    desc: 'Matte-white mini companions — currently using Pip fallback.',
+    previewSrc: '/mascots/pip-system.png',
   },
   {
     id: 'frosted_icons',
     title: 'Frosted Pastel Icons',
-    desc: 'Calm object-first translucent icons for minimal utility focus.',
-    previewSrc: '/icons/helper-auto.png',
+    desc: 'Calm object-first translucent icons — currently using Pip fallback.',
+    previewSrc: '/mascots/pip-memory.png',
   },
 ];
 
@@ -410,6 +408,38 @@ export const AvatarSettingsPanel: React.FC = () => {
               )}
             </div>
           </div>
+        </div>
+      </Card>
+
+      <Card className="bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[#12151C]">
+              Animated Mascot Loop (pip-idle.webm)
+            </h3>
+            <p className="mt-0.5 text-xs text-[#545B68]">
+              Transparent 320×320 VP9 WebM loop keyed from your generated video.
+            </p>
+          </div>
+          <Badge tone="emerald">Active on Home</Badge>
+        </div>
+
+        <div className="mt-4 flex items-center justify-center rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] py-4">
+          <video
+            src="/mascots/pip-idle.webm"
+            poster="/mascots/pip-base.png"
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-label="Animated Pip idle loop"
+            className="h-44 w-44 object-contain drop-shadow-[0_6px_14px_rgba(18,21,28,0.12)] motion-reduce:hidden"
+          />
+          <img
+            src="/mascots/pip-base.png"
+            alt="Animated Pip idle loop"
+            className="hidden h-44 w-44 object-contain drop-shadow-[0_6px_14px_rgba(18,21,28,0.12)] motion-reduce:block"
+          />
         </div>
       </Card>
     </div>

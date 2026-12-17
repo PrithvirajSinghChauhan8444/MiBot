@@ -37,10 +37,12 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <img
-            src="/icons/shield-approval.png"
+            src="/mascots/pip-safety.svg"
             alt=""
             aria-hidden="true"
-            className="h-6 w-6 shrink-0 object-contain"
+            className={`h-6 w-6 shrink-0 object-contain ${
+              isPending ? 'me2-pip-motion-alert' : ''
+            }`}
           />
           <span className="text-sm font-semibold text-[#12151C]">
             {approval.actionTitle}

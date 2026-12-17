@@ -20,17 +20,27 @@ export const WelcomeStage: React.FC = () => {
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#C5CAE9]/55 blur-xl sm:h-36 sm:w-36"
           />
+          <video
+            src="/mascots/pip-idle.webm"
+            poster="/mascots/pip-base.png"
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-label="Pip, Me2's planning companion"
+            className="relative h-[108px] w-[108px] object-contain sm:h-[132px] sm:w-[132px] motion-reduce:hidden"
+          />
           <img
-            src="/mascots/pip-avatar-planner.png"
+            src="/mascots/pip-base.png"
             alt="Pip, Me2's planning companion"
-            className="me2-pip-float relative h-[96px] w-[96px] object-contain sm:h-[120px] sm:w-[120px]"
+            className="relative hidden h-[108px] w-[108px] object-contain sm:h-[132px] sm:w-[132px] motion-reduce:block"
           />
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-[#1A237E] sm:text-[32px]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#14171F] sm:text-[32px]">
           Welcome, {firstName}!
         </h1>
-        <p className="mt-1 text-sm text-[#4A5068] sm:mt-1.5 sm:text-[15px]">
+        <p className="mt-1 text-sm text-[#4E5466] sm:mt-1.5 sm:text-[15px]">
           How can Me2 help with your day?
         </p>
 

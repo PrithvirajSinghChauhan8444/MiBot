@@ -39,6 +39,7 @@ not_comit_archive
 *.wav
 *.png
 !apps/web/public/icons/*.png
+!apps/web/public/mascots/*.png
 reference/
 
 # Go build artifacts

@@ -294,7 +294,7 @@ export const MemoryVaultView: React.FC = () => {
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF5F7]">
                     <img
-                      src="/icons/helper-curiosity.png"
+                      src="/mascots/pip-memory.png"
                       alt=""
                       aria-hidden="true"
                       className="h-6 w-6 object-contain"

@@ -18,108 +18,17 @@ interface HelperAvatarProps {
   motion?: AvatarMotionState;
 }
 
-const DOODLE_SRC: Record<HelperId, string> = {
-  auto: '/icons/doodle-auto.png',
-  productivity: '/icons/doodle-productivity.png',
-  research: '/icons/doodle-research.png',
-  browser: '/icons/doodle-browser.png',
-  system: '/icons/doodle-system.png',
-  memory: '/icons/doodle-memory.png',
-  curiosity: '/icons/doodle-curiosity.png',
-  github: '/icons/doodle-system.png',
-  config: '/icons/doodle-auto.png',
-  summarizer: '/icons/doodle-summarizer.png',
-};
-
 const PIP_SRC: Record<HelperId, string> = {
-  auto: '/mascots/pip-avatar-planner.png',
-  productivity: '/mascots/pip-avatar-productivity.png',
-  research: '/mascots/pip-avatar-research.png',
-  browser: '/mascots/pip-avatar-browser.png',
-  system: '/mascots/pip-avatar-system.png',
-  memory: '/mascots/pip-avatar-memory.png',
-  curiosity: '/mascots/pip-avatar-curiosity.png',
-  github: '/mascots/pip-avatar-system.png',
-  config: '/mascots/pip-avatar-planner.png',
-  summarizer: '/mascots/pip-avatar-summarizer.png',
-};
-
-const DOODLE_IDLE_SRC: Record<HelperId, string> = {
-  auto: '/icons/doodle-auto-idle.webp',
-  productivity: '/icons/doodle-productivity-idle.webp',
-  research: '/icons/doodle-research-idle.webp',
-  browser: '/icons/doodle-browser-idle.webp',
-  system: '/icons/doodle-system-idle.webp',
-  memory: '/icons/doodle-memory-idle.webp',
-  curiosity: '/icons/doodle-curiosity-idle.webp',
-  github: '/icons/doodle-system-idle.webp',
-  config: '/icons/doodle-auto-idle.webp',
-  summarizer: '/icons/doodle-summarizer-idle.webp',
-};
-
-const DOODLE_ACTIVE_SRC: Record<HelperId, string> = {
-  auto: '/icons/doodle-auto-active.webp',
-  productivity: '/icons/doodle-productivity-active.webp',
-  research: '/icons/doodle-research-active.webp',
-  browser: '/icons/doodle-browser-active.webp',
-  system: '/icons/doodle-system-active.webp',
-  memory: '/icons/doodle-memory-active.webp',
-  curiosity: '/icons/doodle-curiosity-active.webp',
-  github: '/icons/doodle-system-active.webp',
-  config: '/icons/doodle-auto-active.webp',
-  summarizer: '/icons/doodle-summarizer-active.webp',
-};
-
-const TOTEM_SRC: Record<HelperId, string> = {
-  auto: '/icons/totem-auto.png',
-  productivity: '/icons/totem-productivity.png',
-  research: '/icons/totem-research.png',
-  browser: '/icons/totem-browser.png',
-  system: '/icons/totem-system.png',
-  memory: '/icons/totem-memory.png',
-  curiosity: '/icons/totem-curiosity.png',
-  github: '/icons/totem-system.png',
-  config: '/icons/totem-auto.png',
-  summarizer: '/icons/totem-summarizer.png',
-};
-
-const TOTEM_ANIM_SRC: Record<HelperId, string> = {
-  auto: '/icons/totem-auto-anim.webp',
-  productivity: '/icons/totem-productivity-anim.webp',
-  research: '/icons/totem-research-anim.webp',
-  browser: '/icons/totem-browser-anim.webp',
-  system: '/icons/totem-system-anim.webp',
-  memory: '/icons/totem-memory-anim.webp',
-  curiosity: '/icons/totem-curiosity-anim.webp',
-  github: '/icons/totem-system-anim.webp',
-  config: '/icons/totem-auto-anim.webp',
-  summarizer: '/icons/totem-summarizer-anim.webp',
-};
-
-const DESK_BOT_SRC: Record<HelperId, string> = {
-  auto: '/icons/bot-auto.png',
-  productivity: '/icons/bot-productivity.png',
-  research: '/icons/bot-research.png',
-  browser: '/icons/bot-browser.png',
-  system: '/icons/bot-system.png',
-  memory: '/icons/bot-memory.png',
-  curiosity: '/icons/bot-curiosity.png',
-  github: '/icons/bot-system.png',
-  config: '/icons/bot-auto.png',
-  summarizer: '/icons/bot-summarizer.png',
-};
-
-const FROSTED_ICON_SRC: Record<HelperId, string> = {
-  auto: '/icons/helper-auto.png',
-  productivity: '/icons/helper-productivity.png',
-  research: '/icons/helper-research.png',
-  browser: '/icons/helper-browser.png',
-  system: '/icons/helper-system.png',
-  memory: '/icons/helper-memory.png',
-  curiosity: '/icons/helper-curiosity.png',
-  github: '/icons/helper-system.png',
-  config: '/icons/helper-auto.png',
-  summarizer: '/icons/helper-summarizer.png',
+  auto: '/mascots/pip-planner.png',
+  productivity: '/mascots/pip-productivity.png',
+  research: '/mascots/pip-research.png',
+  browser: '/mascots/pip-browser.png',
+  system: '/mascots/pip-system.png',
+  memory: '/mascots/pip-memory.png',
+  curiosity: '/mascots/pip-base.png',
+  github: '/mascots/pip-system.png',
+  config: '/mascots/pip-safety.svg',
+  summarizer: '/mascots/pip-research.png',
 };
 
 const TINT_STYLES: Record<
@@ -175,28 +84,10 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
 
   const iconSrc =
     override?.customImageUrl ||
-    (pack === 'me2_mascots'
-      ? PIP_SRC[helperId]
-      : pack === 'chibi_doodles'
-      ? DOODLE_SRC[helperId]
-      : pack === 'spirit_totems'
-        ? TOTEM_SRC[helperId]
-        : pack === 'desk_bots'
-          ? DESK_BOT_SRC[helperId]
-          : FROSTED_ICON_SRC[helperId]) ||
-    DOODLE_SRC.auto;
+    PIP_SRC[helperId] ||
+    PIP_SRC.auto;
 
-  let animSrc: string | null = null;
-  if (!override?.customImageUrl && effectiveMotion !== 'static') {
-    if (pack === 'chibi_doodles') {
-      animSrc =
-        effectiveMotion === 'active' || effectiveMotion === 'alert'
-          ? DOODLE_ACTIVE_SRC[helperId] ?? DOODLE_ACTIVE_SRC.auto
-          : DOODLE_IDLE_SRC[helperId] ?? DOODLE_IDLE_SRC.auto;
-    } else if (pack === 'spirit_totems') {
-      animSrc = TOTEM_ANIM_SRC[helperId] ?? TOTEM_ANIM_SRC.auto;
-    }
-  }
+  const animSrc: string | null = null;
 
   const tintClasses =
     tint === 'default'

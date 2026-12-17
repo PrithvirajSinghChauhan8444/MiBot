@@ -1,4 +1,5 @@
 import React from 'react';
+import { Compass, FolderOpen, Mail, type LucideIcon } from 'lucide-react';
 import type { StarterActionConfig } from '../../data/mockRoutines';
 
 interface StarterCardProps {
@@ -6,10 +7,10 @@ interface StarterCardProps {
   onSelect: (item: StarterActionConfig) => void;
 }
 
-const ICON_SRC_MAP: Record<StarterActionConfig['iconName'], string> = {
-  mail: '/icons/starter-inbox.png',
-  folder: '/icons/starter-files.png',
-  compass: '/icons/starter-research.png',
+const ICON_MAP: Record<StarterActionConfig['iconName'], LucideIcon> = {
+  mail: Mail,
+  folder: FolderOpen,
+  compass: Compass,
 };
 
 const CARD_SURFACE_MAP: Record<StarterActionConfig['iconName'], string> = {
@@ -19,7 +20,7 @@ const CARD_SURFACE_MAP: Record<StarterActionConfig['iconName'], string> = {
 };
 
 export const StarterCard: React.FC<StarterCardProps> = ({ item, onSelect }) => {
-  const iconSrc = ICON_SRC_MAP[item.iconName];
+  const Icon = ICON_MAP[item.iconName];
   const cardSurface = CARD_SURFACE_MAP[item.iconName];
 
   return (
@@ -34,12 +35,7 @@ export const StarterCard: React.FC<StarterCardProps> = ({ item, onSelect }) => {
         <div
           className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br sm:mb-3.5 sm:h-11 sm:w-11 ${item.badgeTone} shadow-[inset_0_0_0_1px_rgba(255,255,255,0.75)] transition-transform duration-150 group-hover:scale-105`}
         >
-          <img
-            src={iconSrc}
-            alt=""
-            aria-hidden="true"
-            className="h-7 w-7 object-contain sm:h-8 sm:w-8"
-          />
+          <Icon className="h-5 w-5 text-[#3F51B5]" aria-hidden="true" />
         </div>
         <div className="min-w-0">
           <h3 className="text-[14px] font-semibold leading-snug text-[#12151C]">
