@@ -26,7 +26,7 @@ for arg in "$@"; do
 Usage: ./run.sh [--dev | --tui | --prod] [assistant flags...]
 
 Modes:
-  --dev   (default) Build backend, start Go web server (:8080) + Vite dev server (:5173)
+  --dev   (default) Build backend, start Go web server (:8080) + network-accessible Vite dev server (:5173)
   --tui   Build backend and launch interactive TUI with background web server (:8080)
   --prod  Build backend + frontend bundle and serve everything from Go (:8080)
 
@@ -90,5 +90,5 @@ for _ in $(seq 1 30); do
   sleep 0.5
 done
 
-echo "Starting Vite frontend dev server (http://127.0.0.1:5173/)..."
-(cd "$WEB_DIR" && npm run dev)
+echo "Starting Vite frontend dev server on http://0.0.0.0:5173/ (accessible via this machine's network IP)..."
+(cd "$WEB_DIR" && npm run dev -- --host 0.0.0.0)
