@@ -185,10 +185,37 @@ func (h *Host) ExecuteTurn(
 	if err := h.persistAssistantResponse(persistCtx, sess.SessionID, turnID, assistantReply); err != nil {
 		return err
 	}
+	h.refineSessionTitle(persistCtx, sess, req.Prompt)
 	if err := appctx.CapturePostTurnState(persistCtx, h.ctxStore, toContextSession(sess), turnID, req.Prompt, assistantReply, h.ctxCfg); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to capture post-turn context state: %v\n", err)
 	}
 	return nil
+}
+
+func (h *Host) refineSessionTitle(ctx context.Context, sess *session.Session, prompt string) {
+	if sess == nil || h.controller == nil || strings.TrimSpace(prompt) == "" {
+		return
+	}
+	derived := appctx.DeriveTitleWithLimit(prompt, h.ctxCfg.Session.MaxTitleRunes)
+	if sess.Title != derived {
+		return
+	}
+	title, err := h.controller.GenerateSessionTitle(ctx, prompt)
+	if err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to refine session title: %v\n", err)
+		return
+	}
+	if title == "" {
+		return
+	}
+	title = appctx.DeriveTitleWithLimit(title, h.ctxCfg.Session.MaxTitleRunes)
+	current, err := h.ctxSvc.FindContext(ctx, appctx.FindContextQuery{SessionID: sess.SessionID})
+	if err != nil || current == nil || current.Session == nil || current.Session.Title != derived {
+		return
+	}
+	if _, err := h.ctxSvc.PatchContext(ctx, sess.SessionID, appctx.ContextPatch{Title: &title}); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to save refined session title: %v\n", err)
+	}
 }
 
 // summarizeSession runs rolling compaction via the context layer, keeping

@@ -60,6 +60,14 @@ func (c *Controller) SetHITLRequester(requester HITLRequester) {
 	c.hitlRequester = requester
 }
 
+// GenerateSessionTitle delegates title refinement to the manager's configured LLM.
+func (c *Controller) GenerateSessionTitle(ctx context.Context, prompt string) (string, error) {
+	if c.manager == nil {
+		return "", errors.New("manager planner is unavailable")
+	}
+	return c.manager.GenerateSessionTitle(ctx, prompt)
+}
+
 // ReloadRouter refreshes fast-path agent routing aliases from config/agents.json.
 func (c *Controller) ReloadRouter() error {
 	if c.taskRouter == nil {

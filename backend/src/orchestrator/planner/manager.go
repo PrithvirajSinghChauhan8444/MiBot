@@ -122,6 +122,21 @@ func (m *ManagerAgent) Plan(ctx context.Context, goal string, contextData map[st
 	return &plan, nil
 }
 
+// GenerateSessionTitle creates a concise title from the opening prompt.
+func (m *ManagerAgent) GenerateSessionTitle(ctx context.Context, prompt string) (string, error) {
+	if m.llm == nil {
+		return "", errors.New("manager planner has no LLM caller or bridge attached")
+	}
+	title, err := m.llm.Generate(ctx,
+		"Create a concise chat title of at most 8 words. Return only the title, without quotes or punctuation at the end.",
+		prompt,
+	)
+	if err != nil {
+		return "", fmt.Errorf("generate session title: %w", err)
+	}
+	return strings.Trim(strings.TrimSpace(title), "\"'`"), nil
+}
+
 // dropTrailingGoalDuplicate removes a trailing history message that exactly
 // repeats the current goal, so it is not presented twice (history + request).
 func dropTrailingGoalDuplicate(history []session.ChatMessage, goal string) []session.ChatMessage {
