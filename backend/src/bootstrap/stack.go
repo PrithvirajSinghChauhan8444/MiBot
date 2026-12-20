@@ -135,10 +135,64 @@ func isRepoRelativeWorkspace(p string) bool {
 	return clean == "" || clean == "." || clean == "workspace" || strings.HasPrefix(clean, "workspace"+string(filepath.Separator))
 }
 
+func repositoryRoot(configDirs ...string) string {
+	candidates := append([]string(nil), configDirs...)
+	if cwd, err := os.Getwd(); err == nil {
+		candidates = append(candidates, cwd)
+	}
+	if executable, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Dir(executable))
+	}
+	for _, candidate := range candidates {
+		dir, err := filepath.Abs(candidate)
+		if err != nil {
+			continue
+		}
+		for {
+			if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+				return dir
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return ""
+}
+
+func pathWithinDirectory(path, directory string) bool {
+	if strings.TrimSpace(path) == "" || strings.TrimSpace(directory) == "" {
+		return false
+	}
+	absolutePath, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	absoluteDirectory, err := filepath.Abs(directory)
+	if err != nil {
+		return false
+	}
+	if resolved, err := filepath.EvalSymlinks(absolutePath); err == nil {
+		absolutePath = resolved
+	}
+	if resolved, err := filepath.EvalSymlinks(absoluteDirectory); err == nil {
+		absoluteDirectory = resolved
+	}
+	relative, err := filepath.Rel(absoluteDirectory, absolutePath)
+	return err == nil && (relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))))
+}
+
 func ensureExternalWorkspacePaths(cfg *Config) {
 	extWS := DefaultExternalWorkspaceDir()
-	if isRepoRelativeWorkspace(cfg.WorkspaceDir) {
+	if isRepoRelativeWorkspace(cfg.WorkspaceDir) || pathWithinDirectory(cfg.WorkspaceDir, repositoryRoot(cfg.ConfigDir)) {
+		extWS = externalWorkspaceFallback()
 		cfg.WorkspaceDir = extWS
+		cfg.ArtifactsDir = filepath.Join(extWS, "artifacts")
+		cfg.DatabasePath = filepath.Join(extWS, "data", "sessions.db")
+		cfg.NotesDir = filepath.Join(extWS, "obsidian_vault")
+		cfg.AllowedAccessRoots = []string{extWS}
 	}
 	if isRepoRelativeWorkspace(cfg.ArtifactsDir) {
 		cfg.ArtifactsDir = filepath.Join(cfg.WorkspaceDir, "artifacts")
@@ -158,6 +212,13 @@ func ensureExternalWorkspacePaths(cfg *Config) {
 			}
 		}
 	}
+}
+
+func externalWorkspaceFallback() string {
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return filepath.Join(home, ".config", "ai_assistant")
+	}
+	return filepath.Join(os.TempDir(), "ai_assistant")
 }
 
 // DefaultConfig returns production default configurations with an external workspace directory.
