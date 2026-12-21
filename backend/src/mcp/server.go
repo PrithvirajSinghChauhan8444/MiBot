@@ -18,6 +18,8 @@ import (
 )
 
 const maxScanBufferSize = 10 * 1024 * 1024 // 10MB max line buffer for large tool outputs
+const maxStartupAttempts = 10
+const maxStartupStderrBytes = 4096
 
 // Server abstracts an MCP server instance for testing and lifecycle control.
 type Server interface {
@@ -30,21 +32,25 @@ type Server interface {
 
 // StdioServer runs an MCP server as a sub-process over standard I/O pipes.
 type StdioServer struct {
-	name       string
-	cfg        ServerConfig
-	mu         sync.Mutex
-	cmd        *exec.Cmd
-	stdin      io.WriteCloser
-	scanner    *bufio.Scanner
-	reqCounter uint64
-	started    bool
+	name        string
+	cfg         ServerConfig
+	mu          sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	scanner     *bufio.Scanner
+	reqCounter  uint64
+	started     bool
+	maxAttempts int
+	retryDelay  func(int) time.Duration
 }
 
 // NewStdioServer creates a new StdioServer instance for the given server name and config.
 func NewStdioServer(name string, cfg ServerConfig) *StdioServer {
 	return &StdioServer{
-		name: name,
-		cfg:  cfg,
+		name:        name,
+		cfg:         cfg,
+		maxAttempts: maxStartupAttempts,
+		retryDelay:  startupRetryDelay,
 	}
 }
 
@@ -62,6 +68,27 @@ func (s *StdioServer) Start(ctx context.Context) error {
 		return nil
 	}
 
+	failures := make([]string, 0, s.maxAttempts)
+	for attempt := 1; attempt <= s.maxAttempts; attempt++ {
+		stderr, err := s.startOnceLocked(ctx)
+		if err == nil {
+			return nil
+		}
+		failures = append(failures, formatStartupFailure(attempt, err, stderr))
+		if ctx.Err() != nil {
+			return fmt.Errorf("MCP server %q startup canceled: %w", s.name, ctx.Err())
+		}
+		if attempt < s.maxAttempts {
+			if err := waitForStartupRetry(ctx, s.retryDelay(attempt)); err != nil {
+				return fmt.Errorf("MCP server %q startup canceled after attempt %d: %w", s.name, attempt, err)
+			}
+		}
+	}
+
+	return fmt.Errorf("MCP server %q failed after %d startup attempts: %s", s.name, s.maxAttempts, strings.Join(failures, " | "))
+}
+
+func (s *StdioServer) startOnceLocked(ctx context.Context) (string, error) {
 	resolvedCmd := resolvePath(s.cfg.Command)
 	resolvedArgs := make([]string, len(s.cfg.Args))
 	for i, arg := range s.cfg.Args {
@@ -70,26 +97,25 @@ func (s *StdioServer) Start(ctx context.Context) error {
 
 	cmd := exec.CommandContext(ctx, resolvedCmd, resolvedArgs...)
 	cmd.Env = s.buildEnvironment()
+	stderr := &boundedStderr{limit: maxStartupStderrBytes}
+	cmd.Stderr = stderr
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return fmt.Errorf("failed to create stdin pipe: %w", err)
+		return stderr.String(), fmt.Errorf("failed to create stdin pipe: %w", err)
 	}
-
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		_ = stdin.Close()
-		return fmt.Errorf("failed to create stdout pipe: %w", err)
+		return stderr.String(), fmt.Errorf("failed to create stdout pipe: %w", err)
 	}
-
 	if err := cmd.Start(); err != nil {
 		_ = stdin.Close()
-		return fmt.Errorf("failed to start process: %w", err)
+		return stderr.String(), fmt.Errorf("failed to start process: %w", err)
 	}
 
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64*1024), maxScanBufferSize)
-
 	s.cmd = cmd
 	s.stdin = stdin
 	s.scanner = scanner
@@ -97,10 +123,32 @@ func (s *StdioServer) Start(ctx context.Context) error {
 
 	if err := s.performHandshakeLocked(ctx); err != nil {
 		s.stopLocked()
-		return fmt.Errorf("handshake failed: %w", err)
+		return stderr.String(), fmt.Errorf("handshake failed: %w", err)
 	}
+	return stderr.String(), nil
+}
 
-	return nil
+func startupRetryDelay(attempt int) time.Duration {
+	return time.Duration(attempt) * time.Second
+}
+
+func waitForStartupRetry(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func formatStartupFailure(attempt int, err error, stderr string) string {
+	failure := fmt.Sprintf("attempt %d: %v", attempt, err)
+	if stderr = strings.TrimSpace(stderr); stderr != "" {
+		failure += fmt.Sprintf(" (stderr: %s)", stderr)
+	}
+	return failure
 }
 
 // ListTools queries the server for its available tools via tools/list.
@@ -287,6 +335,36 @@ func (s *StdioServer) stopLocked() {
 	}
 	s.started = false
 	s.scanner = nil
+}
+
+type boundedStderr struct {
+	mu      sync.Mutex
+	builder strings.Builder
+	limit   int
+}
+
+func (b *boundedStderr) Write(data []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	originalLength := len(data)
+	remaining := b.limit - b.builder.Len()
+	if remaining > 0 {
+		if len(data) > remaining {
+			data = data[:remaining]
+		}
+		_, _ = b.builder.Write(data)
+	}
+	return originalLength, nil
+}
+
+func (b *boundedStderr) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	text := b.builder.String()
+	if b.builder.Len() == b.limit {
+		text += " [stderr truncated]"
+	}
+	return text
 }
 
 func (s *StdioServer) buildEnvironment() []string {
