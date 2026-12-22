@@ -37,10 +37,11 @@ type ScheduleService interface {
 
 // DaemonStatus describes the operational status of a background service.
 type DaemonStatus struct {
-	Name   string `json:"name"`
-	State  string `json:"state"`
-	Detail string `json:"detail,omitempty"`
-	Active bool   `json:"active"`
+	Name         string `json:"name"`
+	State        string `json:"state"`
+	Detail       string `json:"detail,omitempty"`
+	Active       bool   `json:"active"`
+	Controllable bool   `json:"controllable"`
 }
 
 // DaemonService exposes runtime daemon inspection and lifecycle controls to the web adapter.

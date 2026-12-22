@@ -13,10 +13,11 @@ import (
 
 // DaemonStatus represents the operational status of a background service.
 type DaemonStatus struct {
-	Name   string
-	State  string // "RUNNING", "WATCHING", "SYNCED", "STOPPED", "DISABLED", "IDLE"
-	Detail string
-	Active bool
+	Name         string
+	State        string // "RUNNING", "WATCHING", "SYNCED", "STOPPED", "DISABLED", "IDLE"
+	Detail       string
+	Active       bool
+	Controllable bool // Whether start/stop/restart lifecycle actions are supported.
 }
 
 // DaemonProvider exposes lifecycle operations and health inspection for background daemons.

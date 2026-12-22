@@ -88,10 +88,11 @@ func (a *webDaemonServiceAdapter) ListDaemons() []web.DaemonStatus {
 	out := make([]web.DaemonStatus, 0, len(list))
 	for _, d := range list {
 		out = append(out, web.DaemonStatus{
-			Name:   d.Name,
-			State:  d.State,
-			Detail: d.Detail,
-			Active: d.Active,
+			Name:         d.Name,
+			State:        d.State,
+			Detail:       d.Detail,
+			Active:       d.Active,
+			Controllable: d.Controllable,
 		})
 	}
 	return out

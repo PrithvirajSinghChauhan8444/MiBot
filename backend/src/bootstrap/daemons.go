@@ -117,9 +117,10 @@ func (p *DaemonProvider) mailWatcherStatus() cli.DaemonStatus {
 	}
 	if !p.mailWatcher.Running() {
 		return cli.DaemonStatus{
-			Name:   "gmail-watcher",
-			State:  "STOPPED",
-			Detail: "mail supervisor stopped",
+			Name:         "gmail-watcher",
+			State:        "STOPPED",
+			Detail:       "mail supervisor stopped",
+			Controllable: true,
 		}
 	}
 
@@ -134,10 +135,11 @@ func (p *DaemonProvider) mailWatcherStatus() cli.DaemonStatus {
 	}
 
 	return cli.DaemonStatus{
-		Name:   "gmail-watcher",
-		State:  "RUNNING",
-		Detail: fmt.Sprintf("%d account(s) active [%s]", activeCount, strings.Join(acctDetails, ", ")),
-		Active: true,
+		Name:         "gmail-watcher",
+		State:        "RUNNING",
+		Detail:       fmt.Sprintf("%d account(s) active [%s]", activeCount, strings.Join(acctDetails, ", ")),
+		Active:       true,
+		Controllable: true,
 	}
 }
 
@@ -151,16 +153,18 @@ func (p *DaemonProvider) bridgeStatus() cli.DaemonStatus {
 	}
 	if p.supervisor.IsRunning() {
 		return cli.DaemonStatus{
-			Name:   "py-bridge-pipe",
-			State:  "RUNNING",
-			Detail: "kernel anonymous stdio pipes (fd 3/4)",
-			Active: true,
+			Name:         "py-bridge-pipe",
+			State:        "RUNNING",
+			Detail:       "kernel anonymous stdio pipes (fd 3/4)",
+			Active:       true,
+			Controllable: true,
 		}
 	}
 	return cli.DaemonStatus{
-		Name:   "py-bridge-pipe",
-		State:  "STOPPED",
-		Detail: "resident bridge process stopped",
+		Name:         "py-bridge-pipe",
+		State:        "STOPPED",
+		Detail:       "resident bridge process stopped",
+		Controllable: true,
 	}
 }
 
@@ -182,24 +186,27 @@ func (p *DaemonProvider) schedulerStatus() cli.DaemonStatus {
 	}
 	if !p.scheduler.Running() {
 		return cli.DaemonStatus{
-			Name:   "scheduler-daemon",
-			State:  "STOPPED",
-			Detail: "background scheduler stopped",
+			Name:         "scheduler-daemon",
+			State:        "STOPPED",
+			Detail:       "background scheduler stopped",
+			Controllable: true,
 		}
 	}
 	stats, err := p.scheduler.Stats(context.Background())
 	if err != nil {
 		return cli.DaemonStatus{
-			Name:   "scheduler-daemon",
-			State:  "RUNNING",
-			Detail: "active (stats unavailable)",
-			Active: true,
+			Name:         "scheduler-daemon",
+			State:        "RUNNING",
+			Detail:       "active (stats unavailable)",
+			Active:       true,
+			Controllable: true,
 		}
 	}
 	return cli.DaemonStatus{
-		Name:   "scheduler-daemon",
-		State:  "RUNNING",
-		Detail: fmt.Sprintf("%d active (%d total, %d ringing, %d runs)", stats.ActiveItems, stats.TotalItems, stats.RingingAlarms, stats.TotalRuns),
-		Active: true,
+		Name:         "scheduler-daemon",
+		State:        "RUNNING",
+		Detail:       fmt.Sprintf("%d active (%d total, %d ringing, %d runs)", stats.ActiveItems, stats.TotalItems, stats.RingingAlarms, stats.TotalRuns),
+		Active:       true,
+		Controllable: true,
 	}
 }
