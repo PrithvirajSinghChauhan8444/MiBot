@@ -48,11 +48,19 @@ export const MODEL_OPTIONS: ModelProviderOption[] = [
 export const INITIAL_APP_CONFIG: AppConfig = {
   userName: 'Alex Rivera',
   userHandle: 'Daily Co-Pilot',
+  timezone: 'Asia/Kolkata',
   safetyMode: 'supervised',
   defaultModel: 'google:gemini-3.5-flash-lite',
+  fallbackModels: [
+    'google:gemini-3.5-flash-lite',
+    'google:gemini-3.5-flash',
+    'google:gemini-2.5-flash',
+  ],
+  thinkingBudget: 1024,
   useLocalOllama: false,
   ollamaModel: 'ollama:llama3.2',
   proactiveMailWatcher: true,
+  enableScheduler: true,
   helperModels: {
     auto: 'google:gemini-2.5-flash',
     productivity: 'google:gemini-3.5-flash-lite',

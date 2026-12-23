@@ -47,6 +47,7 @@ export const INITIAL_TASKS: TodoTask[] = [
   {
     id: 'task-1',
     title: 'Approve confirmation draft to Prof. Miller',
+    due: 'Today',
     dueLabel: 'Today',
     listName: 'Inbox Follow-ups',
     completed: false,
@@ -54,6 +55,7 @@ export const INITIAL_TASKS: TodoTask[] = [
   {
     id: 'task-2',
     title: 'Submit Final Project PDF & demo link',
+    due: 'Friday, 11:59 PM',
     dueLabel: 'Friday, 11:59 PM',
     listName: 'University',
     completed: false,
@@ -61,6 +63,7 @@ export const INITIAL_TASKS: TodoTask[] = [
   {
     id: 'task-3',
     title: 'Pick up groceries (oat milk, spinach, pasta)',
+    due: 'Tomorrow',
     dueLabel: 'Tomorrow',
     listName: 'Weekly Groceries',
     completed: false,
@@ -68,6 +71,7 @@ export const INITIAL_TASKS: TodoTask[] = [
   {
     id: 'task-4',
     title: 'Check laptop extended warranty certificate',
+    due: 'Completed',
     dueLabel: 'Completed',
     listName: 'Personal',
     completed: true,
@@ -79,21 +83,24 @@ export const INITIAL_ASSIGNMENTS: CourseAssignment[] = [
     id: 'cls-1',
     courseName: 'CS 402 · Applied Systems',
     title: 'Final Project Submission & Architecture Brief',
+    due: 'Friday, 11:59 PM',
     dueLabel: 'Friday, 11:59 PM',
-    status: 'due_soon',
+    submitted: false,
   },
   {
     id: 'cls-2',
     courseName: 'HUM 210 · Tech & Society',
     title: 'Short Reflection: Everyday AI Trust',
+    due: 'Next Wednesday',
     dueLabel: 'Next Wednesday',
-    status: 'upcoming',
+    submitted: false,
   },
   {
     id: 'cls-3',
     courseName: 'CS 315 · Data Modeling',
     title: 'Lab 6 Normalization Worksheet',
+    due: 'Turned in',
     dueLabel: 'Turned in',
-    status: 'submitted',
+    submitted: true,
   },
 ];

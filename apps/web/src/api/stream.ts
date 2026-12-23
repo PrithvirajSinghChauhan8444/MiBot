@@ -54,6 +54,16 @@ export interface BackendToolResultInfo {
   is_error: boolean;
 }
 
+export interface BackendAuthInfo {
+  provider: string;
+  account: string;
+  resolved_email?: string;
+  auth_url?: string;
+  port?: number;
+  status: string;
+  message?: string;
+}
+
 export interface OutboundEventDto {
   session_id: string;
   turn_id?: string;
@@ -65,6 +75,7 @@ export interface OutboundEventDto {
   text_delta?: string;
   status_msg?: string;
   hitl?: BackendHITLPrompt;
+  auth?: BackendAuthInfo;
   error?: string;
   tool_call?: BackendToolCallInfo;
   tool_result?: BackendToolResultInfo;
@@ -80,6 +91,7 @@ export interface TurnSnapshotDto {
   plan?: BackendPlanInfo;
   subtasks?: BackendSubtaskInfo[];
   pending_hitl?: BackendHITLPrompt;
+  pending_auth?: BackendAuthInfo;
   thoughts_buffer?: string;
   answer_buffer?: string;
 }
@@ -99,6 +111,9 @@ const STREAM_EVENT_NAMES = [
   'THOUGHT_COMPLETE',
   'TOKEN_CHUNK',
   'HITL_REQUEST',
+  'AUTH_REQUIRED',
+  'AUTH_SUCCESS',
+  'AUTH_FAILED',
   'STATUS_UPDATE',
   'SYSTEM_LOG',
   'AGENT_STATUS_CHANGED',
@@ -117,50 +132,40 @@ export function createSessionStream(options: SessionStreamOptions): () => void {
   let closed = false;
   let retryDelayMs = 1000;
   let retryTimer: number | undefined;
-  let source: EventSource | null = null;
+  let controller: AbortController | undefined;
 
-  const connect = () => {
+  const connect = async () => {
     if (closed) return;
     options.onStatusChange?.(retryDelayMs > 1000 ? 'reconnecting' : 'connecting');
-
     const params = new URLSearchParams();
     if (options.sessionId) {
       params.set('session_id', options.sessionId);
     }
-    const authToken = options.token ?? getAuthToken();
-    if (authToken) {
-      params.set('token', authToken);
-    }
     const query = params.toString();
     const url = buildApiUrl(query ? `/api/stream?${query}` : '/api/stream');
-
-    const es = new EventSource(url, { withCredentials: true });
-    source = es;
-
-    es.onopen = () => {
+    controller = new AbortController();
+    try {
+      const headers = new Headers();
+      const token = options.token ?? getAuthToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      const response = await fetch(url, {
+        headers,
+        credentials: 'include',
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) {
+        throw new Error(`Stream request failed: HTTP ${response.status}`);
+      }
       retryDelayMs = 1000;
       options.onStatusChange?.('connected');
-    };
-
-    for (const eventName of STREAM_EVENT_NAMES) {
-      es.addEventListener(eventName, (evt: MessageEvent) => {
-        try {
-          const parsed: unknown = JSON.parse(evt.data);
-          options.onEvent(eventName, parsed);
-        } catch {
-          // Ignore malformed SSE payload frames without breaking stream
-        }
-      });
-    }
-
-    es.onerror = () => {
-      es.close();
-      if (closed) return;
+      await consumeEventStream(response.body, controller.signal, options);
+    } catch {
+      if (closed || controller.signal.aborted) return;
       options.onStatusChange?.('reconnecting');
       const delay = retryDelayMs;
       retryDelayMs = Math.min(retryDelayMs * 2, 15000);
       retryTimer = window.setTimeout(connect, delay);
-    };
+    }
   };
 
   connect();
@@ -170,7 +175,42 @@ export function createSessionStream(options: SessionStreamOptions): () => void {
     if (retryTimer !== undefined) {
       window.clearTimeout(retryTimer);
     }
-    source?.close();
+    controller?.abort();
     options.onStatusChange?.('offline');
   };
+}
+
+async function consumeEventStream(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  options: SessionStreamOptions
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (!signal.aborted) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? '';
+    for (const frame of frames) dispatchEventFrame(frame, options);
+  }
+}
+
+function dispatchEventFrame(frame: string, options: SessionStreamOptions): void {
+  let eventName = 'message';
+  const data: string[] = [];
+  for (const line of frame.split(/\r?\n/)) {
+    if (line.startsWith('event:')) eventName = line.slice(6).trim();
+    if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+  }
+  if (!STREAM_EVENT_NAMES.includes(eventName as (typeof STREAM_EVENT_NAMES)[number])) {
+    return;
+  }
+  try {
+    options.onEvent(eventName, JSON.parse(data.join('\n')) as unknown);
+  } catch {
+    // Ignore malformed SSE payload frames without breaking the stream.
+  }
 }

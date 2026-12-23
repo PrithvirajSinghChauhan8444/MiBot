@@ -1,6 +1,7 @@
 import type { HelperId, SpecialistHelper } from '../types/agent';
 import type {
   ApprovalRequest,
+  AuthRequirement,
   ChatMessage,
   ChatSession,
   MessageAttachment,
@@ -8,6 +9,7 @@ import type {
   PlanStepStatus,
 } from '../types/chat';
 import type {
+  BackendAuthInfo,
   BackendHITLPrompt,
   BackendPlanInfo,
   BackendSubtaskInfo,
@@ -171,6 +173,25 @@ export function mapHITLPromptToApproval(
     createdAt: 'Just now',
     requiresSecret: Boolean(hitl.requires_secret),
     secretPrompt: hitl.secret_prompt,
+  };
+}
+
+export function mapAuthInfoToRequirement(
+  info: BackendAuthInfo,
+  sessionId: string
+): AuthRequirement {
+  const status =
+    info.status === 'success' ? 'success' : info.status === 'failed' ? 'failed' : 'pending';
+  return {
+    id: `auth-${info.provider}-${info.resolved_email || info.account || 'auto'}`,
+    sessionId,
+    provider: info.provider || 'google',
+    account: info.account || '',
+    resolvedEmail: info.resolved_email,
+    authUrl: info.auth_url,
+    port: info.port,
+    status,
+    message: info.message,
   };
 }
 

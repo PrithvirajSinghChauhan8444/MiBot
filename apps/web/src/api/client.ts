@@ -2,6 +2,11 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 
 const TOKEN_STORAGE_KEY = 'me2_web_auth_token';
+const WORKSPACE_CACHE_STORAGE_KEY = 'me2_workspace_sync_v1';
+let sessionToken: string | undefined;
+if (typeof window !== 'undefined') {
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -16,15 +21,10 @@ export class ApiError extends Error {
 }
 
 export function getAuthToken(): string | undefined {
+  if (sessionToken) return sessionToken;
   const envToken = import.meta.env.VITE_WEB_AUTH_TOKEN;
   if (typeof envToken === 'string' && envToken.trim()) {
     return envToken.trim();
-  }
-  if (typeof window !== 'undefined') {
-    const stored = window.localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (stored && stored.trim()) {
-      return stored.trim();
-    }
   }
   return undefined;
 }
@@ -32,11 +32,27 @@ export function getAuthToken(): string | undefined {
 export function setAuthToken(token: string): void {
   if (typeof window === 'undefined') return;
   const trimmed = token.trim();
-  if (trimmed) {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
-  } else {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  const previousToken = sessionToken ?? getAuthToken();
+  sessionToken = trimmed || undefined;
+  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  try {
+    window.sessionStorage.removeItem(WORKSPACE_CACHE_STORAGE_KEY);
+  } catch {
+    // Auth changes still proceed when browser storage is unavailable.
   }
+  void fetch(buildApiUrl('/api/auth/session'), {
+    method: trimmed ? 'POST' : 'DELETE',
+    credentials: 'include',
+    headers: trimmed || previousToken
+      ? { Authorization: `Bearer ${trimmed || previousToken}` }
+      : undefined,
+  }).then((response) => {
+    if (response.ok && sessionToken === (trimmed || undefined)) {
+      sessionToken = undefined;
+    }
+  }).catch(() => {
+    // Keep the token only in memory if the cookie exchange is unavailable.
+  });
 }
 
 export function buildApiUrl(path: string): string {

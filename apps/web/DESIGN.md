@@ -3,15 +3,15 @@ name: Me2 Everyday Workspace
 description: Luminous porcelain three-column personal assistant workspace with obsidian primary actions and calm zero-trust approval surfaces.
 colors:
   obsidian: "#14171f"
-  iris-focus: "#6d63e6"
+  iris-focus: "#5b4ae6"
   porcelain-surface: "#ffffff"
   mist-surface: "#f8f9fb"
   rail-ground: "#f7f8fa"
   muted-pill: "#f0f2f5"
   slate-profile: "#dfe4ec"
-  ink-primary: "#12151c"
+  ink-primary: "#14171f"
   ink-secondary: "#545b68"
-  ink-muted: "#767d8a"
+  ink-muted: "#646b78"
   hairline-border: "#e5e8ee"
   border-strong: "#d3d8e2"
   safe-emerald: "#116b45"
@@ -96,7 +96,7 @@ The Me2 Everyday Workspace is a calm, three-column personal chief-of-staff inter
 
 ### Primary
 - **Obsidian** (`#14171f`): Primary action buttons (`Create new chat`, `Approve & Run`, `Send`), active filter pills, and notification count badges.
-- **Iris Focus** (`#6d63e6`): Keyboard focus rings, unread indicator dots, and subtle active accents.
+- **Iris Focus** (`#5b4ae6`): Keyboard focus rings, unread indicator dots, and subtle active accents.
 
 ### Semantic State
 - **Safe Emerald** (`#116b45` on `#e6f6ee`): Approved actions, connected accounts, and supervised safety status.
@@ -108,7 +108,7 @@ The Me2 Everyday Workspace is a calm, three-column personal chief-of-staff inter
 - **Mist Surface** (`#f8f9fb`): Main workspace stage ground and subtle input backgrounds.
 - **Rail Ground** (`#f7f8fa`): Left navigation rail surface.
 - **Slate Profile** (`#dfe4ec`): Bottom-left user and safety status card.
-- **Ink Primary / Secondary / Muted** (`#12151c` / `#545b68` / `#767d8a`): Clear three-step typographic hierarchy.
+- **Ink Primary / Secondary / Muted** (`#14171f` / `#545b68` / `#646b78`): Clear three-step typographic hierarchy.
 - **Hairline Border** (`#e5e8ee`) & **Border Strong** (`#d3d8e2`): Primary structural separation.
 
 ### Named Rules

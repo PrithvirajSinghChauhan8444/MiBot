@@ -33,11 +33,15 @@ export interface ConnectedAccount {
 export interface AppConfig {
   userName: string;
   userHandle: string;
+  timezone: string;
   safetyMode: SafetyMode;
   defaultModel: string;
+  fallbackModels: string[];
+  thinkingBudget: number;
   useLocalOllama: boolean;
   ollamaModel: string;
   proactiveMailWatcher: boolean;
+  enableScheduler: boolean;
   helperModels: Partial<Record<HelperId, string>>;
   agentAppearance: AgentAppearanceSettings;
   safetyRules: SafetyPolicyRule[];
