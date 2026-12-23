@@ -1,46 +1,73 @@
 {
   "mcpServers": {
-    "youtube": {
-      "command": ".venv/bin/python",
-      "args": ["mcp_servers/youtube_server.py"],
-      "env": {
-        "PYTHONPATH": "mcp_servers"
-      },
-      "enabled": true
-    },
     "excalidraw": {
+      "args": [
+        "mcp_servers/excalidraw_server.py"
+      ],
       "command": ".venv/bin/python",
-      "args": ["mcp_servers/excalidraw_server.py"],
+      "enabled": true,
       "env": {
         "PYTHONPATH": "mcp_servers"
-      },
-      "enabled": true
+      }
     },
-    "tmux": {
+    "exa": {
+      "args": [
+        "-y",
+        "exa-mcp-server"
+      ],
       "command": "npx",
-      "args": ["-y", "tmux-mcp"],
-      "enabled": true
+      "enabled": true,
+      "env": {
+        "ENABLED_TOOLS": "web_search_exa,web_fetch_exa,web_search_advanced_exa",
+        "EXA_API_KEY": "${EXA_API_KEY}"
+      }
     },
     "fetch": {
+      "args": [
+        "mcp-server-fetch"
+      ],
       "command": "uvx",
-      "args": ["mcp-server-fetch"],
-      "enabled": false
-    },
-    "playwright": {
-      "command": "npx",
-      "args": ["-y", "@executeautomation/playwright-mcp-server"],
-      "env": {
-        "BROWSER_HEADLESS": "true"
-      },
-      "enabled": false
+      "enabled": true
     },
     "github": {
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "enabled": true,
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
-      },
-      "enabled": false
+      }
+    },
+    "playwright": {
+      "args": [
+        "-y",
+        "@executeautomation/playwright-mcp-server"
+      ],
+      "command": "npx",
+      "enabled": true,
+      "env": {
+        "BROWSER_HEADLESS": "true"
+      }
+    },
+    "tmux": {
+      "args": [
+        "-y",
+        "tmux-mcp"
+      ],
+      "command": "npx",
+      "enabled": true
+    },
+    "youtube": {
+      "args": [
+        "mcp_servers/youtube_server.py"
+      ],
+      "command": ".venv/bin/python",
+      "enabled": true,
+      "env": {
+        "PYTHONPATH": "mcp_servers"
+      }
     }
   }
 }

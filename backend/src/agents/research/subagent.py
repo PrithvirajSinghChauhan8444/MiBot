@@ -16,7 +16,13 @@ from src.agents.research.AgentTools.tools import (
     get_subagent_local_handlers,
     get_subagent_tool_definitions,
 )
-from src.agents.research.research_modes import ResearchMode, get_mode_config
+from src.agents.research.research_modes import (
+    DEFAULT_SEARCH_PROVIDER,
+    SEARCH_PROVIDER_NET_ONLY,
+    ResearchMode,
+    get_mode_config,
+    normalize_search_provider,
+)
 from src.agents.research.prompts import get_research_prompt
 from src.agents.research.swarm_bus import SwarmMessageBus
 from src.models.base import BaseLLMClient
@@ -58,9 +64,13 @@ class ResearchSubagent(BaseAgent):
         custom_tools: Optional[List[ToolDefinition]] = None,
         custom_handlers: Optional[Dict[str, Callable[..., Any]]] = None,
         tool_dispatcher: Optional[ToolDispatcher] = None,
+        search_provider: str = DEFAULT_SEARCH_PROVIDER,
         **kwargs: Any,
     ) -> None:
+        self._search_provider = normalize_search_provider(search_provider)
         tools = custom_tools if custom_tools is not None else get_subagent_tool_definitions()
+        if custom_tools is None and self._search_provider == SEARCH_PROVIDER_NET_ONLY:
+            tools = [t for t in tools if not t.name.startswith("exa__")]
         local_handlers = dict(get_subagent_local_handlers())
         if custom_handlers:
             local_handlers.update(custom_handlers)
@@ -68,7 +78,9 @@ class ResearchSubagent(BaseAgent):
         super().__init__(
             model_client=model_client,
             agent_type=AgentType.RESEARCH,
-            system_prompt=get_research_prompt(ResearchMode.EXTRA_DEEP),
+            system_prompt=get_research_prompt(
+                ResearchMode.EXTRA_DEEP, search_provider=self._search_provider
+            ),
             tools=tools,
             local_handlers=local_handlers,
             tool_dispatcher=tool_dispatcher,
@@ -107,7 +119,9 @@ class ResearchSubagent(BaseAgent):
                     f"Assigned Goal: {current_goal}\n"
                     + (f"Additional Instructions: {current_instructions}\n" if current_instructions else "")
                     + f"Scratchpad scope_id: `{turn_id}`\n\n"
-                    "Investigate your assigned goal thoroughly using primary sources (`net_search`, `net_fetch`). "
+                    "Investigate your assigned goal thoroughly using your primary sources: follow the "
+                    "Search Routing in your system prompt for search and page reading, and reserve "
+                    "fallback tools only for when the primary provider is unavailable. "
                     "When done (or if you need guidance), call `swarm_report_to_lead` with your cited findings "
                     "and open leads, then conclude your response."
                 )

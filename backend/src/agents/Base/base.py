@@ -207,15 +207,24 @@ class BaseAgent:
         )
         if attachments:
             ctx.attachments = list(attachments)
+        effective_emitter = pipe_emitter or self._pipe_emitter
+        effective_reader = pipe_reader or self._pipe_reader
+        if pipe_emitter is not None:
+            self._pipe_emitter = pipe_emitter
+        if pipe_reader is not None:
+            self._pipe_reader = pipe_reader
+        active_dispatcher = tool_dispatcher or getattr(self, "tool_dispatcher", None)
+        if active_dispatcher is not None:
+            active_dispatcher.bind_ipc(effective_emitter, effective_reader)
         self.before_turn(ctx)
         try:
             result = await run_worker_agent(
                 ctx=ctx,
                 model_client=self._model_client,
                 memory_engine=memory_engine or self._memory_engine,
-                pipe_emitter=pipe_emitter or self._pipe_emitter,
-                pipe_reader=pipe_reader or self._pipe_reader,
-                tool_dispatcher=tool_dispatcher or getattr(self, "tool_dispatcher", None),
+                pipe_emitter=effective_emitter,
+                pipe_reader=effective_reader,
+                tool_dispatcher=active_dispatcher,
             )
             return self.after_turn(result, ctx)
         except Exception as exc:

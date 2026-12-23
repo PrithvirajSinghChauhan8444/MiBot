@@ -78,6 +78,32 @@ DEFAULT_EXTRA_DEEP_TIME_MINUTES = 5
 MIN_EXTRA_DEEP_TIME_MINUTES = 2
 MAX_EXTRA_DEEP_TIME_MINUTES = 20
 
+# Search routing preference for ResearchAgent: Exa-first, hybrid, or native-only.
+SEARCH_PROVIDER_EXA_FIRST = "exa_first"
+SEARCH_PROVIDER_HYBRID = "hybrid"
+SEARCH_PROVIDER_NET_ONLY = "net_only"
+DEFAULT_SEARCH_PROVIDER = SEARCH_PROVIDER_EXA_FIRST
+
+_SEARCH_PROVIDER_ALIASES: Dict[str, str] = {
+    "": DEFAULT_SEARCH_PROVIDER,
+    "default": DEFAULT_SEARCH_PROVIDER,
+    "exa": SEARCH_PROVIDER_EXA_FIRST,
+    "exa_first": SEARCH_PROVIDER_EXA_FIRST,
+    "exa-first": SEARCH_PROVIDER_EXA_FIRST,
+    "exafirst": SEARCH_PROVIDER_EXA_FIRST,
+    "hybrid": SEARCH_PROVIDER_HYBRID,
+    "net": SEARCH_PROVIDER_NET_ONLY,
+    "net_only": SEARCH_PROVIDER_NET_ONLY,
+    "native": SEARCH_PROVIDER_NET_ONLY,
+    "native_only": SEARCH_PROVIDER_NET_ONLY,
+}
+
+
+def normalize_search_provider(value: Any) -> str:
+    """Normalizes a configured search provider name, defaulting to Exa-first."""
+    key = str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return _SEARCH_PROVIDER_ALIASES.get(key, DEFAULT_SEARCH_PROVIDER)
+
 _EXTRA_DEEP_COMMANDS = ("/extra-deep", "/extra_deep", "/extreme", "/council")
 _BASIC_COMMAND_MAP: Dict[str, ResearchMode] = {
     "/quick": ResearchMode.QUICK,

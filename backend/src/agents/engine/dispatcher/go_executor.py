@@ -34,6 +34,16 @@ class GoToolExecutor:
         """Indicates whether Layer 4 IPC pipes are connected."""
         return self.pipe_emitter is not None and self.pipe_reader is not None
 
+    def bind_ipc(
+        self,
+        pipe_emitter: Optional[PipeEmitterProtocol],
+        pipe_reader: Optional[PipeReaderProtocol],
+    ) -> "GoToolExecutor":
+        """Attaches the active Layer 4 IPC pipes used for native Go tool execution."""
+        self.pipe_emitter = pipe_emitter
+        self.pipe_reader = pipe_reader
+        return self
+
     async def execute(
         self, intent: ToolCallIntent, ctx: Optional[AgentContext] = None
     ) -> ToolCallResult:

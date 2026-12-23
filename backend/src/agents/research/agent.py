@@ -29,12 +29,15 @@ from src.agents.research.AgentTools import (
 from src.agents.research.research_modes import (
     DEFAULT_EXTRA_DEEP_AGENTS,
     DEFAULT_EXTRA_DEEP_TIME_MINUTES,
+    DEFAULT_SEARCH_PROVIDER,
     MAX_EXTRA_DEEP_AGENTS,
     MAX_EXTRA_DEEP_TIME_MINUTES,
     MIN_EXTRA_DEEP_AGENTS,
     MIN_EXTRA_DEEP_TIME_MINUTES,
+    SEARCH_PROVIDER_NET_ONLY,
     ResearchMode,
     get_mode_config,
+    normalize_search_provider,
     resolve_research_mode,
 )
 from src.agents.research.prompts import get_research_lead_prompt, get_research_prompt
@@ -62,9 +65,13 @@ class ResearchAgent(BaseAgent):
         custom_tools: Optional[List[ToolDefinition]] = None,
         custom_handlers: Optional[Dict[str, Callable]] = None,
         tool_dispatcher: Optional[ToolDispatcher] = None,
+        search_provider: str = DEFAULT_SEARCH_PROVIDER,
         **kwargs: Any,
     ) -> None:
+        self._search_provider = normalize_search_provider(search_provider)
         tools = custom_tools if custom_tools is not None else get_research_tool_definitions()
+        if custom_tools is None and self._search_provider == SEARCH_PROVIDER_NET_ONLY:
+            tools = [t for t in tools if not t.name.startswith("exa__")]
         local_handlers = dict(get_research_local_handlers())
         if custom_handlers:
             local_handlers.update(custom_handlers)
@@ -76,7 +83,9 @@ class ResearchAgent(BaseAgent):
         super().__init__(
             model_client=model_client,
             agent_type=AgentType.RESEARCH,
-            system_prompt=get_research_prompt(ResearchMode.STANDARD),
+            system_prompt=get_research_prompt(
+                ResearchMode.STANDARD, search_provider=self._search_provider
+            ),
             tools=tools,
             local_handlers=local_handlers,
             tool_dispatcher=tool_dispatcher,
@@ -101,6 +110,7 @@ class ResearchAgent(BaseAgent):
                 pipe_emitter=pipe_emitter or self._pipe_emitter,
                 pipe_reader=pipe_reader or self._pipe_reader,
                 memory_engine=memory_engine or self._memory_engine,
+                search_provider=self._search_provider,
             )
             return asyncio.create_task(
                 subagent.run_swarm_loop(
@@ -179,7 +189,7 @@ class ResearchAgent(BaseAgent):
                     tool_calls_executed=0,
                 )
 
-            self.system_prompt = get_research_lead_prompt()
+            self.system_prompt = get_research_lead_prompt(search_provider=self._search_provider)
             lenses_note = (
                 f"\nRequested initial lenses: {', '.join(extra_params.lenses)}"
                 if extra_params.lenses
@@ -228,7 +238,7 @@ class ResearchAgent(BaseAgent):
                 reset_swarm_launcher(token)
                 reset_swarm_registry(reg_token)
 
-        self.system_prompt = get_research_prompt(mode)
+        self.system_prompt = get_research_prompt(mode, search_provider=self._search_provider)
         effective_max_iters = (
             max_iterations
             if max_iterations is not None

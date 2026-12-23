@@ -20,7 +20,7 @@
   "tools": [
     {
       "name": "net_search",
-      "description": "Queries web search engines to retrieve relevant search snippets, titles, and URLs.",
+      "description": "Fallback keyword web search for snippets, titles, and URLs when Exa is unavailable.",
       "risk": "LOW",
       "execution_domain": "go_native",
       "required_capability": "network"
@@ -150,6 +150,27 @@
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "mcp:youtube"
+    },
+    {
+      "name": "exa__web_search_exa",
+      "description": "Default semantic web search using Exa that returns clean, ready-to-use content.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:exa"
+    },
+    {
+      "name": "exa__web_search_advanced_exa",
+      "description": "Advanced Exa web search with domain, date, category, text, and content filters.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:exa"
+    },
+    {
+      "name": "exa__web_fetch_exa",
+      "description": "Reads one or more known URLs as clean markdown using Exa.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:exa"
     }
   ]
 }

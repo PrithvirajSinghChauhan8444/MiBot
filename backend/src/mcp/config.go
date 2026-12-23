@@ -1,9 +1,12 @@
 package mcp
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 // ServerConfig defines the execution parameters for an individual MCP server.
@@ -40,23 +43,57 @@ func LoadConfigFile(filePath string) (*Config, error) {
 		return nil, fmt.Errorf("failed to parse mcp configuration: %w", err)
 	}
 
-	cfg.expandEnvironmentVariables()
+	cfg.expandEnvironmentVariables(loadDotEnvValues(filepath.Join(filepath.Dir(filePath), ".env")))
 	return &cfg, nil
 }
 
 // expandEnvironmentVariables resolves ${VAR} and $VAR placeholders in server configs.
-func (c *Config) expandEnvironmentVariables() {
+func (c *Config) expandEnvironmentVariables(dotEnv map[string]string) {
 	for name, srv := range c.MCPServers {
-		srv.Command = os.ExpandEnv(srv.Command)
+		srv.Command = expandConfigValue(srv.Command, dotEnv)
 
 		for i, arg := range srv.Args {
-			srv.Args[i] = os.ExpandEnv(arg)
+			srv.Args[i] = expandConfigValue(arg, dotEnv)
 		}
 
 		for k, v := range srv.Env {
-			srv.Env[k] = os.ExpandEnv(v)
+			srv.Env[k] = expandConfigValue(v, dotEnv)
 		}
 
 		c.MCPServers[name] = srv
 	}
+}
+
+func expandConfigValue(value string, dotEnv map[string]string) string {
+	return os.Expand(value, func(key string) string {
+		if envVal := os.Getenv(key); envVal != "" {
+			return envVal
+		}
+		return dotEnv[key]
+	})
+}
+
+func loadDotEnvValues(path string) map[string]string {
+	values := make(map[string]string)
+	file, err := os.Open(path)
+	if err != nil {
+		return values
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		key, rawValue, found := strings.Cut(line, "=")
+		key = strings.TrimSpace(key)
+		if !found || key == "" {
+			continue
+		}
+		values[key] = strings.Trim(strings.TrimSpace(rawValue), `"'`)
+	}
+	return values
 }

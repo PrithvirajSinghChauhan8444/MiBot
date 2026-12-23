@@ -187,6 +187,10 @@ def create_agent(
     if isinstance(raw_max_iter, int) and raw_max_iter > 0 and ("max_iterations" in sig.parameters or accepts_kwargs):
         kwargs["max_iterations"] = raw_max_iter
 
+    raw_search_provider = agent_cfg.get("search_provider") if isinstance(agent_cfg, dict) else None
+    if raw_search_provider and "search_provider" in sig.parameters:
+        kwargs["search_provider"] = raw_search_provider
+
     return agent_cls(**kwargs)
 
 

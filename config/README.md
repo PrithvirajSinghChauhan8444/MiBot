@@ -15,6 +15,8 @@ The master configuration for API keys, model selections, and external ports:
 | `OPENAI_API_KEY` | OpenAI API key for GPT-4o / o-series. | `sk-...` |
 | `ANTHROPIC_API_KEY`| Anthropic API key for Claude 3.5 / 3.7. | `sk-ant-...` |
 | `GROQ_API_KEY` | Groq API key for high-speed inference. | `gsk_...` |
+| `EXA_API_KEY` | Exa API key used by the `exa` MCP server in `config/mcp_servers.json`. | `exa_...` |
+| `SEARXNG_URL` | Optional SearxNG instance URL for the basic `net_search` tool. | `http://localhost:8080` |
 | `OLLAMA_HOST` | Endpoint for local offline Ollama models. | `http://localhost:11434` |
 | `OLLAMA_MODEL` | Default local Ollama model. | `llama3.2`, `gemma4:e2b`, `qwen2.5-coder` |
 | `SYSTEM_PASSWORD` | Password required to authorize destructive system actions. | `1234` |
@@ -128,4 +130,28 @@ Use `config/gmail_watcher.json` to turn the watcher or specific accounts on or o
 - **`accounts`**: Optional per-account overrides (all authenticated accounts are `"on"` by default).
   - **`account_email`**: The Gmail address of the authenticated account.
   - **`status`**: `"on"` or `"off"` (defaults to `"on"`).
+
+---
+
+## 7. Exa MCP Search (`config/mcp_servers.json`)
+
+Exa is integrated as an MCP server named `exa` using the official `exa-mcp-server` npm package over stdio. The ResearchAgent accesses it through:
+
+- `exa__web_search_exa` — semantic web search
+- `exa__web_search_advanced_exa` — filtered/date/domain/category advanced search
+- `exa__web_fetch_exa` — clean markdown fetching from known URLs
+
+Set `EXA_API_KEY` in `config/.env` (or export it in the process environment). The MCP config loader expands variables from the process environment first, then falls back to the sibling `config/.env` file. `ResearchAgent` is Exa-first by default: use Exa search/fetch tools first and keep `net_search`/`net_fetch` as fallbacks when Exa is unavailable, errors, is rate-limited, or for trivial keyword-only HTTP lookups.
+
+### Changing the search provider
+
+Set `search_provider` on the `research` entry in `config/agents.json`:
+
+| Value | Behavior |
+| --- | --- |
+| `exa_first` (default) | Exa search/fetch first; `net_search`/`net_fetch` only as fallback. |
+| `hybrid` | `net_search` for simple/cheap lookups; Exa for semantic, filtered, or advanced queries. |
+| `net_only` | `net_search`/`net_fetch` only; Exa tools are hidden from the agent. |
+
+Aliases such as `exa`, `net`, and `native` are normalized; unknown values fall back to `exa_first`. The setting applies to the ResearchAgent and its extra-deep swarm subagents.
 
