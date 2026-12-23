@@ -22,6 +22,18 @@ export interface CategorizedVaultDoc {
   isReadOnly: boolean;
 }
 
+export interface VaultFolderBucket {
+  folderLabel: string;
+  entries: CategorizedVaultDoc[];
+}
+
+export interface GlobalVaultSearchHit {
+  entry: CategorizedVaultDoc;
+  item: VaultItem;
+}
+
+export type NewCategoryKind = 'rules' | 'preferences' | 'workflows';
+
 interface PrimaryCategoryMeta {
   label: string;
   description: string;
@@ -56,6 +68,15 @@ const PRIMARY_CATEGORIES: Record<string, PrimaryCategoryMeta> = {
   },
 };
 
+const DYNAMIC_PRIMARY_SUFFIXES = [
+  '_rules.md',
+  '_preferences.md',
+  '_workflows.md',
+  '_devices.md',
+];
+
+const DYNAMIC_PRIMARY_FOLDERS = new Set(['rules', 'preferences', 'workflows']);
+
 const PROFILE_EXCLUDED_SECTIONS = new Set([
   'identity',
   'primary user',
@@ -87,7 +108,9 @@ export function categorizeVaultDocs(docs: VaultDocument[]): CategorizedVaultDoc[
   const mapped = docs.map((doc): CategorizedVaultDoc => {
     const folder = getVaultFolder(doc.filename);
     const basename = getVaultBasename(doc.filename);
-    const primaryMeta = folder === '' ? PRIMARY_CATEGORIES[basename.toLowerCase()] : undefined;
+    const lowerBase = basename.toLowerCase();
+    const primaryMeta = folder === '' ? PRIMARY_CATEGORIES[lowerBase] : undefined;
+    const isDynamicPrimary = isDynamicPrimaryCategory(folder, lowerBase);
 
     return {
       doc: primaryMeta && !doc.description
@@ -96,21 +119,81 @@ export function categorizeVaultDocs(docs: VaultDocument[]): CategorizedVaultDoc[
       categoryLabel: primaryMeta?.label ?? formatHumanCategoryLabel(folder, basename),
       folderLabel: folder === '' ? 'Memory (Root)' : `Memory/${folder}`,
       fileLabel: basename,
-      isPrimaryCategory: Boolean(primaryMeta),
+      isPrimaryCategory: Boolean(primaryMeta) || isDynamicPrimary,
       isReadOnly: folder.length > 0,
     };
   });
 
-  return mapped.sort((a, b) => {
-    if (a.isPrimaryCategory && b.isPrimaryCategory) {
-      const orderA = PRIMARY_CATEGORIES[a.fileLabel.toLowerCase()]?.order ?? 99;
-      const orderB = PRIMARY_CATEGORIES[b.fileLabel.toLowerCase()]?.order ?? 99;
-      return orderA - orderB;
+  return mapped.sort(compareCategorizedDocs);
+}
+
+export function groupCategorizedDocsByFolder(
+  entries: CategorizedVaultDoc[]
+): VaultFolderBucket[] {
+  const buckets = new Map<string, CategorizedVaultDoc[]>();
+  for (const entry of entries) {
+    const list = buckets.get(entry.folderLabel) ?? [];
+    list.push(entry);
+    buckets.set(entry.folderLabel, list);
+  }
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => {
+      if (a === 'Memory (Root)') return -1;
+      if (b === 'Memory (Root)') return 1;
+      return a.localeCompare(b);
+    })
+    .map(([folderLabel, bucketEntries]) => ({
+      folderLabel,
+      entries: bucketEntries,
+    }));
+}
+
+export function searchAllVaultItems(
+  entries: CategorizedVaultDoc[],
+  query: string
+): GlobalVaultSearchHit[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+
+  const hits: GlobalVaultSearchHit[] = [];
+  for (const entry of entries) {
+    const parsed = parseVaultDocumentItems(entry.doc.content, entry.doc.filename);
+    for (const item of parsed.items) {
+      if (matchesItemQuery(entry, item, needle)) {
+        hits.push({ entry, item });
+      }
     }
-    if (a.isPrimaryCategory) return -1;
-    if (b.isPrimaryCategory) return 1;
-    return a.doc.filename.localeCompare(b.doc.filename);
-  });
+  }
+  return hits;
+}
+
+export function buildNewCategoryFilename(
+  displayName: string,
+  kind: NewCategoryKind
+): string | null {
+  const slug = displayName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (!slug) return null;
+  const suffix = `_${kind}.md`;
+  if (slug.endsWith(`_${kind}`)) return `${slug}.md`;
+  return `${slug}${suffix}`;
+}
+
+export function buildStarterCategoryContent(
+  displayName: string,
+  kind: NewCategoryKind
+): string {
+  const title = displayName.trim();
+  const section =
+    kind === 'rules'
+      ? 'Core Rules'
+      : kind === 'workflows'
+        ? 'Routines'
+        : 'Preferences';
+  return `# ${title}\n\n## ${section}\n`;
 }
 
 export function parseVaultDocumentItems(
@@ -186,6 +269,44 @@ export function removeVaultDocumentItem(content: string, lineIndex: number): str
 
   lines.splice(lineIndex, 1);
   return `${lines.join('\n').trimEnd()}\n`;
+}
+
+function isDynamicPrimaryCategory(folder: string, lowerBase: string): boolean {
+  if (folder && DYNAMIC_PRIMARY_FOLDERS.has(folder.toLowerCase())) {
+    return true;
+  }
+  return folder === '' && DYNAMIC_PRIMARY_SUFFIXES.some((suffix) => lowerBase.endsWith(suffix));
+}
+
+function compareCategorizedDocs(a: CategorizedVaultDoc, b: CategorizedVaultDoc): number {
+  const metaA = a.folderLabel === 'Memory (Root)'
+    ? PRIMARY_CATEGORIES[a.fileLabel.toLowerCase()]
+    : undefined;
+  const metaB = b.folderLabel === 'Memory (Root)'
+    ? PRIMARY_CATEGORIES[b.fileLabel.toLowerCase()]
+    : undefined;
+
+  if (metaA && metaB) return metaA.order - metaB.order;
+  if (metaA) return -1;
+  if (metaB) return 1;
+  if (a.isPrimaryCategory !== b.isPrimaryCategory) {
+    return a.isPrimaryCategory ? -1 : 1;
+  }
+  return a.doc.filename.localeCompare(b.doc.filename);
+}
+
+function matchesItemQuery(
+  entry: CategorizedVaultDoc,
+  item: VaultItem,
+  needle: string
+): boolean {
+  return (
+    item.key.toLowerCase().includes(needle) ||
+    item.value.toLowerCase().includes(needle) ||
+    item.section.toLowerCase().includes(needle) ||
+    entry.categoryLabel.toLowerCase().includes(needle) ||
+    entry.fileLabel.toLowerCase().includes(needle)
+  );
 }
 
 function formatHumanCategoryLabel(folder: string, basename: string): string {
