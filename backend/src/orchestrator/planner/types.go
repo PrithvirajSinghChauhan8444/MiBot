@@ -98,7 +98,10 @@ func (e *EntityReference) String() string {
 
 // WorkerCapability describes an external specialist worker available for task assignment.
 type WorkerCapability struct {
-	Name         string   `json:"name"`
+	ID           string   `json:"id,omitempty"`   // Stable identity key persisted in plans
+	Name         string   `json:"name"`           // Unique human-facing name shown to the manager
+	Type         string   `json:"type,omitempty"` // Specialist template (research, browser, ...)
+	Aliases      []string `json:"aliases,omitempty"`
 	Description  string   `json:"description"`
 	RoutingRules []string `json:"routing_rules,omitempty"`
 	Fallback     string   `json:"fallback,omitempty"`

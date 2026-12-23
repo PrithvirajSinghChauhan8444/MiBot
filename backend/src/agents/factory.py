@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional, Union
 
 from src.agents.browser.agent import BrowserAgent
 from src.agents.config.agent import ConfigAgent
+from src.agents.agent_registry import AgentIdentity, AgentRegistry, default_agent_name, normalize_agent_name
 from src.agents.contracts import AgentType
 from src.agents.curiosity.agent import CuriosityAgent
 from src.agents.github.agent import GithubAgent
@@ -100,7 +101,7 @@ def _extract_thinking_kwargs(agent_cfg: Dict[str, Any], override_dict: Dict[str,
 
 
 def _resolve_model_client(
-    agent_name: str,
+    identity: AgentIdentity,
     config: Optional[Dict[str, Any]] = None,
     manifest_path: Optional[str] = None,
 ) -> BaseLLMClient:
@@ -112,14 +113,14 @@ def _resolve_model_client(
             manifest_file = cand
 
     if not manifest_file:
-        manifest_file = find_agent_config(f"src/agents/{agent_name}", agent_name)
+        manifest_file = find_agent_config(f"src/agents/{identity.agent_type}", identity.agent_type)
 
     manifest = load_manifest(manifest_file) if manifest_file else None
 
     default_model = manifest.model.default if manifest else "google:gemini-3.5-flash-lite"
     default_temp = manifest.model.temperature if manifest else 0.0
 
-    agent_cfg = (config or {}).get(agent_name, {})
+    agent_cfg = (config or {}).get(identity.agent_id, {})
     raw_override = agent_cfg.get("model_override")
     override_dict = raw_override if isinstance(raw_override, dict) else {}
     override_model = raw_override if isinstance(raw_override, str) else override_dict.get("model")
@@ -155,6 +156,19 @@ def _load_agent_class(agent_name: str) -> Optional[type]:
     return _STATIC_AGENT_CLASSES.get(agent_name)
 
 
+def _resolve_identity(
+    agent_type: Union[AgentType, str],
+    config: Optional[Dict[str, Any]],
+) -> AgentIdentity:
+    """Resolves a configured id/name/alias, or synthesizes a template identity."""
+    registry = AgentRegistry.from_config(config or {})
+    identity = registry.resolve(agent_type)
+    if identity is not None:
+        return identity
+    key = normalize_agent_name(_resolve_agent_name(agent_type))
+    return AgentIdentity(agent_id=key, name=default_agent_name(key), agent_type=key)
+
+
 def create_agent(
     agent_type: Union[AgentType, str],
     model_client: Optional[BaseLLMClient] = None,
@@ -162,28 +176,37 @@ def create_agent(
     tool_dispatcher: Optional[ToolDispatcher] = None,
 ) -> Any:
     """Instantiates a specialist worker agent dynamically with configured LLM client and optional tool dispatcher."""
-    agent_name = _resolve_agent_name(agent_type)
-    if config is not None:
-        agent_cfg = config.get(agent_name, {})
-        if isinstance(agent_cfg, dict) and not agent_cfg.get("enabled", True):
-            raise ValueError(f"Cannot instantiate worker '{agent_name}': agent is disabled in config/agents.json.")
+    identity = _resolve_identity(agent_type, config)
+    if not identity.enabled:
+        raise ValueError(
+            f"Cannot instantiate worker '{identity.name}': agent is disabled in config/agents.json."
+        )
 
+    agent_cfg = (config or {}).get(identity.agent_id, {})
     if not model_client:
-        agent_cfg = (config or {}).get(agent_name, {})
-        manifest_path = agent_cfg.get("config_path") or agent_cfg.get("manifest_path")
-        model_client = _resolve_model_client(agent_name, config, manifest_path)
+        manifest_path = (
+            agent_cfg.get("config_path") or agent_cfg.get("manifest_path")
+            if isinstance(agent_cfg, dict)
+            else None
+        )
+        model_client = _resolve_model_client(identity, config, manifest_path)
 
-    agent_cls = _load_agent_class(agent_name)
+    agent_cls = _load_agent_class(identity.agent_type)
     if not agent_cls:
-        raise ValueError(f"Unknown or unresolvable worker agent type: {agent_type}")
+        raise ValueError(
+            f"Unknown or unresolvable worker agent type: {identity.agent_type} (agent '{identity.name}')"
+        )
 
     sig = inspect.signature(agent_cls)
+    accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
     kwargs: Dict[str, Any] = {"model_client": model_client}
     if tool_dispatcher is not None and "tool_dispatcher" in sig.parameters:
         kwargs["tool_dispatcher"] = tool_dispatcher
-    agent_cfg = (config or {}).get(agent_name, {})
+    if "agent_type" in sig.parameters or accepts_kwargs:
+        kwargs["agent_type"] = identity.agent_type
+    if "agent_name" in sig.parameters or accepts_kwargs:
+        kwargs["agent_name"] = identity.name
     raw_max_iter = agent_cfg.get("max_iterations") if isinstance(agent_cfg, dict) else None
-    accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
     if isinstance(raw_max_iter, int) and raw_max_iter > 0 and ("max_iterations" in sig.parameters or accepts_kwargs):
         kwargs["max_iterations"] = raw_max_iter
 
@@ -203,43 +226,24 @@ def create_all_agents(
     agents_dir = Path("src/agents")
     sync_control_registry(config_path, agents_dir)
     config = load_agents_config(config_path)
-
-    discovered_agents: Dict[str, Any] = {}
-
-    # Discovered from config entries
-    for name, entry in config.items():
-        name_lower = name.lower()
-        if name_lower == "manager":
-            continue
-        if isinstance(entry, dict) and not entry.get("enabled", True):
-            continue
-        discovered_agents[name_lower] = entry
-
-    # Also discover directories in src/agents/ that have an agent config
-    if agents_dir.is_dir():
-        for child in agents_dir.iterdir():
-            if child.is_dir() and not child.name.startswith((".", "_")) and child.name not in ("manager", "engine"):
-                if find_agent_config(child, child.name):
-                    name_lower = child.name.lower()
-                    if name_lower not in discovered_agents:
-                        user_cfg = config.get(name_lower, {})
-                        if user_cfg.get("enabled", True):
-                            discovered_agents[name_lower] = user_cfg
+    registry = AgentRegistry.from_config(config, agents_dir=agents_dir)
 
     instantiated: Dict[Any, Any] = {}
-    for name in discovered_agents:
+
+    for identity in registry.active():
+        if identity.agent_id == "manager" or identity.agent_type == "manager":
+            continue
         try:
             if tool_dispatcher is not None:
-                worker = create_agent(name, model_client, config, tool_dispatcher=tool_dispatcher)
+                worker = create_agent(identity.agent_id, model_client, config, tool_dispatcher=tool_dispatcher)
             else:
-                worker = create_agent(name, model_client, config)
+                worker = create_agent(identity.agent_id, model_client, config)
+            instantiated[identity.agent_id] = worker
             try:
-                enum_key = AgentType(name)
-                instantiated[enum_key] = worker
+                instantiated.setdefault(AgentType(identity.agent_type), worker)
             except ValueError:
                 pass
-            instantiated[name] = worker
         except Exception as exc:
-            sys.stderr.write(f"[factory] Warning: failed to initialize worker '{name}': {exc}\n")
+            sys.stderr.write(f"[factory] Warning: failed to initialize worker '{identity.name}': {exc}\n")
 
     return instantiated

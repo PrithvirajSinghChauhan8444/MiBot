@@ -41,6 +41,9 @@ type AgentControlEntry struct {
 	Enabled      *bool                  `json:"enabled"`
 	ConfigPath   string                 `json:"config_path"`
 	ManifestPath string                 `json:"manifest_path"`
+	Name         string                 `json:"name,omitempty"`
+	Type         string                 `json:"type,omitempty"`
+	Aliases      []string               `json:"aliases,omitempty"`
 	Model        string                 `json:"model,omitempty"`
 	Temperature  *float64               `json:"temperature,omitempty"`
 	Description  string                 `json:"description,omitempty"`

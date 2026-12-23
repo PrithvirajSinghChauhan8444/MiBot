@@ -6,7 +6,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 import yaml
 
@@ -236,7 +236,11 @@ class SkillLoader:
             extra=extra,
         )
 
-    def list_skills(self, agent_name: Optional[str] = None, query: str = "") -> List[SkillMetadata]:
+    def list_skills(
+        self,
+        agent_name: Optional[Union[str, Iterable[str]]] = None,
+        query: str = "",
+    ) -> List[SkillMetadata]:
         """Returns matching skill metadata entries filtered by optional worker and query."""
         q = query.strip().lower()
         results: List[SkillMetadata] = []

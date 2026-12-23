@@ -34,7 +34,12 @@ try:
 except ImportError:
     pass
 
-from src.agents.manifest import find_agent_config
+from src.agents.agent_registry import (
+    AgentIdentity,
+    AgentNameError,
+    AgentRegistry,
+    normalize_agent_name,
+)
 from src.models.factory import ModelFactory
 
 DEFAULT_WORKER_SPECS = [
@@ -118,6 +123,11 @@ class ManagerAgent:
         # Load user configuration and auto-discover enabled specialist workers
         self.all_agents_config = self._load_all_agents_config()
         self.agent_config = self.all_agents_config.get("manager", {})
+        self.registry = AgentRegistry.from_config(
+            self.all_agents_config,
+            agents_dir=_BACKEND_ROOT / "src" / "agents",
+        )
+        self.manager_identity: Optional[AgentIdentity] = self.registry.manager()
         self.workers = self._discover_and_filter_workers()
 
         self.model_id = model_override or self.agent_config.get("model", "google:gemini-3.5-flash-lite")
@@ -149,98 +159,35 @@ class ManagerAgent:
         return {}
 
     def _discover_and_filter_workers(self) -> List[Dict[str, Any]]:
-        """Auto-discovers workers from agents directory and filters by user configuration."""
-        discovered: Dict[str, Dict[str, Any]] = {}
+        """Builds active worker specs from the identity registry.
 
-        # 1. Base defaults as initial fallback
-        for spec in DEFAULT_WORKER_SPECS:
-            name = spec["name"].lower()
-            discovered[name] = dict(spec)
+        Each spec carries the stable ``id`` used in plans, the unique ``name``
+        shown to the manager LLM, the specialist ``type``, and every alias that
+        may refer to it.
+        """
+        defaults = {spec["name"].lower(): spec for spec in DEFAULT_WORKER_SPECS}
+        workers: List[Dict[str, Any]] = []
 
-        # 2. Auto-discovery from src/agents/ folders
-        agents_dir = _BACKEND_ROOT / "src" / "agents"
-        if agents_dir.is_dir():
-            for child in agents_dir.iterdir():
-                if not child.is_dir() or child.name.startswith((".", "_")) or child.name in ("manager", "engine"):
-                    continue
-
-                worker_name = child.name.lower()
-                manifest_file = find_agent_config(child, child.name)
-                if not manifest_file or not manifest_file.is_file():
-                    continue
-
-                if worker_name not in discovered:
-                    discovered[worker_name] = {
-                        "name": worker_name,
-                        "description": f"Specialist worker in {worker_name}.",
-                        "routing_rules": [f"Assign for tasks relating to {worker_name}."],
-                    }
-
-                try:
-                    with open(manifest_file, "r", encoding="utf-8") as mf:
-                        mdata = json.load(mf)
-                        if "description" in mdata:
-                            discovered[worker_name]["description"] = mdata["description"]
-                        if "routing_rules" in mdata:
-                            discovered[worker_name]["routing_rules"] = mdata["routing_rules"]
-                        if "fallback_capability" in mdata:
-                            discovered[worker_name]["fallback"] = mdata["fallback_capability"]
-                except Exception:
-                    pass
-
-        # 3. Apply user configuration from config/agents.json
-        for name, cfg in self.all_agents_config.items():
-            name_lower = name.lower()
-            if name_lower == "manager":
+        for identity in self.registry.active():
+            if identity.agent_type == "manager":
                 continue
-
-            # If user explicitly disabled the agent, delete from discovered
-            if not cfg.get("enabled", True):
-                if name_lower in discovered:
-                    del discovered[name_lower]
-                continue
-
-            # Load explicit config_path / manifest_path if provided
-            manifest_path = cfg.get("config_path") or cfg.get("manifest_path")
-            if manifest_path:
-                mp = _PROJECT_ROOT / manifest_path if not Path(manifest_path).is_absolute() else Path(manifest_path)
-                if mp.is_file():
-                    try:
-                        with open(mp, "r", encoding="utf-8") as mf:
-                            mdata = json.load(mf)
-                            target_key = mdata.get("agent_identifier", name_lower).lower()
-                            if target_key not in discovered:
-                                discovered[target_key] = {"name": target_key}
-                            if "description" in mdata:
-                                discovered[target_key]["description"] = mdata["description"]
-                            if "routing_rules" in mdata:
-                                discovered[target_key]["routing_rules"] = mdata["routing_rules"]
-                            if "fallback_capability" in mdata:
-                                discovered[target_key]["fallback"] = mdata["fallback_capability"]
-                    except Exception:
-                        pass
-
-            # Merge user config overrides
-            if name_lower not in discovered:
-                discovered[name_lower] = {
-                    "name": name_lower,
-                    "description": cfg.get("description", f"Specialist worker in {name_lower}."),
-                    "routing_rules": cfg.get("routing_rules", [f"Assign for {name_lower} operations."]),
+            fallback = defaults.get(identity.agent_type, {})
+            workers.append(
+                {
+                    "id": identity.agent_id,
+                    "name": identity.name,
+                    "type": identity.agent_type,
+                    "aliases": list(identity.aliases),
+                    "description": (
+                        identity.description
+                        or fallback.get("description")
+                        or f"Specialist worker in {identity.agent_type} operations."
+                    ),
+                    "routing_rules": list(identity.routing_rules or fallback.get("routing_rules", [])),
+                    "fallback": identity.fallback,
                 }
-            else:
-                if "description" in cfg:
-                    discovered[name_lower]["description"] = cfg["description"]
-                if "routing_rules" in cfg:
-                    discovered[name_lower]["routing_rules"] = cfg["routing_rules"]
-
-        # 4. Return strictly active, enabled workers
-        active_workers: List[Dict[str, Any]] = []
-        for name, spec in discovered.items():
-            user_setting = self.all_agents_config.get(name, {})
-            if isinstance(user_setting, dict) and user_setting.get("enabled") is True:
-                active_workers.append(spec)
-
-        return active_workers
+            )
+        return workers
 
     def _build_system_prompt(self) -> str:
         """Loads the markdown prompt template and formats worker capabilities."""
@@ -262,7 +209,7 @@ class ManagerAgent:
 
         if not template:
             template = (
-                "You are the Task Router and Manager Agent. "
+                "You are {{MANAGER_NAME}}, the Task Router and Manager Agent. "
                 "Decompose user requests into structured subtasks.\n"
                 "Available workers:\n{{AVAILABLE_WORKERS}}\n\n"
                 "Respond strictly with raw JSON matching the schema."
@@ -270,14 +217,16 @@ class ManagerAgent:
 
         worker_bullets: List[str] = []
         for w in self.workers:
-            if w.get("name", "").lower() == "summarizer":
+            if w.get("type", "").lower() == "summarizer":
                 # Summarizer is a terminal gateway pipeline agent, never scheduled by manager
                 continue
             worker_bullets.append(f"- {w['name']}: {w['description']}")
             for r in w.get("routing_rules", []):
                 worker_bullets.append(f"  • {r}")
             if w.get("fallback"):
-                worker_bullets.append(f"  • Fallback agent: {w['fallback']}")
+                fallback_identity = self.registry.resolve(w["fallback"])
+                fallback_label = fallback_identity.name if fallback_identity else w["fallback"]
+                worker_bullets.append(f"  • Fallback agent: {fallback_label}")
 
         # Inject workspace and artifacts paths from system.json
         try:
@@ -291,6 +240,8 @@ class ManagerAgent:
             art_dir = os.path.join(ws_dir, "artifacts")
 
         formatted = template.replace("{{AVAILABLE_WORKERS}}", "\n".join(worker_bullets))
+        manager_name = self.manager_identity.name if self.manager_identity else "Manager"
+        formatted = formatted.replace("{{MANAGER_NAME}}", manager_name)
         formatted = formatted.replace("{{WORKSPACE_DIR}}", ws_dir)
         formatted = formatted.replace("{{ARTIFACTS_DIR}}", art_dir)
 
@@ -353,7 +304,7 @@ class ManagerAgent:
 
         try:
             env_ctx = build_runtime_environment(
-                agent_name="ManagerAgent",
+                agent_name=(self.manager_identity.name if self.manager_identity else "ManagerAgent"),
                 model_name=self.model_id,
                 channel=(context_data or {}).get("channel"),
             )
@@ -441,16 +392,17 @@ class ManagerAgent:
         primary_goal = plan.get("primary_goal") or original_goal
         raw_tasks = plan.get("subtasks") or []
 
-        valid_workers = {w["name"].lower() for w in self.workers}
+        worker_lookup = self._worker_lookup()
         if not raw_tasks:
             lower_goal = original_goal.lower().strip()
             greetings = {"hi", "hello", "hey", "hola", "howdy", "sup", "yo", "good morning", "good evening", "good afternoon", "ho", ".", "test"}
             is_greeting = lower_goal in greetings or len(lower_goal) <= 3 or "greet" in primary_goal.lower()
-            if is_greeting and "system" in valid_workers:
+            system_worker = next((w for w in self.workers if w.get("type") == "system"), None)
+            if is_greeting and system_worker:
                 raw_tasks = [{
                     "id": "task_1",
                     "description": f"Respond to user message: {original_goal}",
-                    "assigned_worker": "system",
+                    "assigned_worker": system_worker["id"],
                     "depends_on": [],
                     "confidence_score": 1.0,
                     "confidence_reason": "Conversational greeting fallback",
@@ -464,9 +416,11 @@ class ManagerAgent:
             task_id = str(t.get("id") or f"task_{idx}")
             desc = str(t.get("description") or original_goal)
 
-            worker = str(t.get("assigned_worker") or t.get("assigned_agent") or "").lower().strip()
-            if not worker or worker not in valid_workers:
-                raise ValueError(f"Task '{task_id}' cannot be scheduled: worker '{worker}' is disabled or not found in config/agents.json.")
+            requested = str(t.get("assigned_worker") or t.get("assigned_agent") or "").strip()
+            target = self._resolve_worker(requested, worker_lookup)
+            if target is None:
+                raise ValueError(f"Task '{task_id}' cannot be scheduled: worker '{requested}' is disabled or not found in config/agents.json.")
+            worker = target["id"]
 
             deps = t.get("depends_on")
             if not isinstance(deps, list):
@@ -496,6 +450,40 @@ class ManagerAgent:
             "primary_goal": primary_goal,
             "subtasks": normalized_tasks,
         }
+
+    def _worker_lookup(self) -> Dict[str, Dict[str, Any]]:
+        """Maps normalized ids, names, aliases, and unambiguous types to workers."""
+        lookup: Dict[str, Dict[str, Any]] = {}
+        type_owners: Dict[str, List[Dict[str, Any]]] = {}
+        for worker in self.workers:
+            for raw in [worker.get("id"), worker.get("name"), *worker.get("aliases", [])]:
+                if not raw:
+                    continue
+                try:
+                    lookup[normalize_agent_name(str(raw))] = worker
+                except AgentNameError:
+                    continue
+            try:
+                type_key = normalize_agent_name(str(worker.get("type") or ""))
+            except AgentNameError:
+                continue
+            type_owners.setdefault(type_key, []).append(worker)
+        for type_key, owners in type_owners.items():
+            if len(owners) == 1:
+                lookup.setdefault(type_key, owners[0])
+        return lookup
+
+    @staticmethod
+    def _resolve_worker(
+        requested: str,
+        lookup: Dict[str, Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """Resolves a manager-reported worker reference (name, id, alias, type)."""
+        try:
+            key = normalize_agent_name(requested)
+        except AgentNameError:
+            return None
+        return lookup.get(key)
 
 
 def main() -> None:

@@ -25,7 +25,7 @@ type RouteDecision struct {
 	Prompt      string    `json:"prompt"`
 }
 
-// KnownAgentAliases maps shorthand or legacy agent names to canonical personas.
+// KnownAgentAliases maps shorthand or legacy agent names to specialist templates.
 var KnownAgentAliases = map[string]string{
 	"sys":          "system",
 	"system":       "system",
@@ -61,6 +61,7 @@ type TaskRouter struct {
 	configPath string
 	agentsDir  string
 	aliases    map[string]string
+	loadErr    error
 }
 
 // NewTaskRouter constructs a TaskRouter auto-registering aliases from manifests with static fallback.
@@ -76,62 +77,86 @@ func NewTaskRouterWithConfig(configPath, agentsDir string) *TaskRouter {
 	if agentsDir == "" {
 		agentsDir = "src/agents"
 	}
+	aliases, loadErr := buildAliasMap(configPath, agentsDir)
 	return &TaskRouter{
 		configPath: configPath,
 		agentsDir:  agentsDir,
-		aliases:    buildAliasMap(configPath, agentsDir),
+		aliases:    aliases,
+		loadErr:    loadErr,
 	}
 }
 
 // Reload refreshes active agent aliases from disk so agent enable/disable changes apply immediately.
 func (r *TaskRouter) Reload() error {
-	updated := buildAliasMap(r.configPath, r.agentsDir)
+	updated, loadErr := buildAliasMap(r.configPath, r.agentsDir)
 	r.mu.Lock()
 	r.aliases = updated
+	r.loadErr = loadErr
 	r.mu.Unlock()
-	return nil
+	return loadErr
 }
 
-func buildAliasMap(configPath, agentsDir string) map[string]string {
-	aliasMap := make(map[string]string)
+// LoadError reports the registry error from the last load, if any.
+func (r *TaskRouter) LoadError() error {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.loadErr
+}
 
-	manifests, err := manifest.LoadActiveManifests(configPath, agentsDir)
-	if err == nil {
-		for id, m := range manifests {
-			canonical := strings.ToLower(id)
-			aliasMap[canonical] = canonical
-			for _, alias := range m.AgentAliases {
-				cleanAlias := strings.ToLower(strings.TrimSpace(alias))
-				if cleanAlias != "" {
-					aliasMap[cleanAlias] = canonical
-				}
+// buildAliasMap maps every active id, name, and alias to its canonical agent id.
+func buildAliasMap(configPath, agentsDir string) (map[string]string, error) {
+	registry, err := manifest.LoadAgentRegistry(configPath, agentsDir)
+	if err != nil {
+		return fallbackAliasMap(), err
+	}
+
+	aliasMap := make(map[string]string)
+	for _, identity := range registry.Active() {
+		aliasMap[identity.ID] = identity.ID
+		aliasMap[identity.NameKey()] = identity.ID
+		for _, alias := range identity.Aliases {
+			if key, err := manifest.NormalizeAgentName(alias); err == nil {
+				aliasMap[key] = identity.ID
 			}
-		}
-		// Map static KnownAgentAliases only if the target worker is active in manifests
-		for k, v := range KnownAgentAliases {
-			canonical := strings.ToLower(v)
-			if _, isActive := manifests[canonical]; isActive {
-				aliasMap[strings.ToLower(k)] = canonical
-			}
-		}
-	} else {
-		for k, v := range KnownAgentAliases {
-			aliasMap[strings.ToLower(k)] = strings.ToLower(v)
 		}
 	}
 
+	// Static shorthands follow renames by resolving the template to its instance.
+	for shorthand, template := range KnownAgentAliases {
+		key, err := manifest.NormalizeAgentName(shorthand)
+		if err != nil {
+			continue
+		}
+		if identity, found := registry.Resolve(template); found {
+			aliasMap[key] = identity.ID
+		}
+	}
+	return aliasMap, nil
+}
+
+// fallbackAliasMap preserves legacy routing when the registry cannot be loaded.
+func fallbackAliasMap() map[string]string {
+	aliasMap := make(map[string]string, len(KnownAgentAliases))
+	for alias, target := range KnownAgentAliases {
+		aliasMap[strings.ToLower(alias)] = strings.ToLower(target)
+	}
 	return aliasMap
 }
 
 // Resolve analyzes the InboundTurnRequest and resolves the execution target.
 func (r *TaskRouter) Resolve(req gateway.InboundTurnRequest) RouteDecision {
-	target := strings.ToLower(strings.TrimSpace(req.TargetAgent))
+	target := req.TargetAgent
+	if key, err := manifest.NormalizeAgentName(target); err == nil {
+		target = key
+	} else {
+		target = strings.ToLower(strings.TrimSpace(target))
+	}
 
 	r.mu.RLock()
 	aliasMap := r.aliases
 	r.mu.RUnlock()
 	if aliasMap == nil {
-		aliasMap = KnownAgentAliases
+		aliasMap = fallbackAliasMap()
 	}
 
 	// If explicit agent is requested and recognized, use direct fast-path
