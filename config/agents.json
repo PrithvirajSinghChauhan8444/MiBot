@@ -28,7 +28,7 @@
     "description": "Layer 2 Cognitive Planner that decomposes user requests into actionable DAG task plans.",
     "enabled": true,
     "max_parallel_workers": 4,
-    "model": "google:gemini-3.1-flash-lite",
+    "model": "google:gemini-3.5-flash-lite",
     "temperature": 0.1
   },
   "memory": {
@@ -39,7 +39,7 @@
   "productivity": {
     "config_path": "src/agents/productivity/productivity_config.json",
     "enabled": true,
-    "model_override": "google:gemini-3.1-flash-lite"
+    "model_override": "google:gemini-3.5-flash-lite"
   },
   "research": {
     "config_path": "src/agents/research/research_config.json",
