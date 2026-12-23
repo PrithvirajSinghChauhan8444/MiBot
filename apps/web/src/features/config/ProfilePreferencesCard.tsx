@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   FolderOpen,
+  FolderPlus,
   Pencil,
   Plus,
   Search,
@@ -15,12 +16,18 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { VaultDocument } from '../../types/memory';
+import { VaultGlobalSearchResults } from './VaultGlobalSearchResults';
 import {
   addVaultDocumentItem,
+  buildNewCategoryFilename,
+  buildStarterCategoryContent,
   categorizeVaultDocs,
+  groupCategorizedDocsByFolder,
   parseVaultDocumentItems,
   removeVaultDocumentItem,
+  searchAllVaultItems,
   updateVaultDocumentItem,
+  type NewCategoryKind,
   type VaultItem,
 } from './vaultCategorizer';
 
@@ -41,14 +48,19 @@ export const ProfilePreferencesCard: React.FC = () => {
     () => categorized.filter((c) => c.isPrimaryCategory),
     [categorized]
   );
-  const secondaryDocs = useMemo(
-    () => categorized.filter((c) => !c.isPrimaryCategory),
+  const secondaryFolderBuckets = useMemo(
+    () => groupCategorizedDocsByFolder(categorized.filter((c) => !c.isPrimaryCategory)),
     [categorized]
   );
 
   const [selectedDocId, setSelectedDocId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchScope, setSearchScope] = useState<'all' | 'current'>('all');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryKind, setNewCategoryKind] = useState<NewCategoryKind>('rules');
 
   const [isAdding, setIsAdding] = useState(false);
   const [addSection, setAddSection] = useState('Core Behavior');
@@ -74,15 +86,9 @@ export const ProfilePreferencesCard: React.FC = () => {
   );
 
   useEffect(() => {
-    setSearchQuery('');
     setEditingLine(null);
     setIsAdding(false);
-
-    if (parsed.sections.length > 0) {
-      setAddSection(parsed.sections[0]);
-    } else {
-      setAddSection('General');
-    }
+    setAddSection(parsed.sections[0] ?? 'General');
 
     const shouldCollapseExtra = parsed.items.length > 14;
     const nextCollapsed: Record<string, boolean> = {};
@@ -92,16 +98,22 @@ export const ProfilePreferencesCard: React.FC = () => {
     setCollapsedSections(nextCollapsed);
   }, [activeDoc?.id, parsed.sections.length]);
 
+  const isGlobalSearchActive = searchScope === 'all' && searchQuery.trim().length > 0;
+  const globalHits = useMemo(
+    () => (isGlobalSearchActive ? searchAllVaultItems(categorized, searchQuery) : []),
+    [categorized, isGlobalSearchActive, searchQuery]
+  );
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return parsed.items;
+    if (!q || isGlobalSearchActive) return parsed.items;
     return parsed.items.filter(
       (item) =>
         item.key.toLowerCase().includes(q) ||
         item.value.toLowerCase().includes(q) ||
         item.section.toLowerCase().includes(q)
     );
-  }, [parsed.items, searchQuery]);
+  }, [isGlobalSearchActive, parsed.items, searchQuery]);
 
   const groupedBySection = useMemo(() => {
     const map = new Map<string, VaultItem[]>();
@@ -115,24 +127,26 @@ export const ProfilePreferencesCard: React.FC = () => {
 
   const handleSelectDoc = (docId: string) => {
     setSelectedDocId(docId);
+    setSearchQuery('');
   };
 
-  const toggleSection = (sectionTitle: string) => {
-    setCollapsedSections((prev) => ({
-      ...prev,
-      [sectionTitle]: !prev[sectionTitle],
-    }));
+  const handleCreateCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    const filename = buildNewCategoryFilename(newCategoryName, newCategoryKind);
+    if (!filename) return;
+    if (!docs.some((d) => d.filename.toLowerCase() === filename)) {
+      const starter = buildStarterCategoryContent(newCategoryName, newCategoryKind);
+      updateVaultDoc(filename, starter);
+    }
+    setSelectedDocId(filename);
+    setNewCategoryName('');
+    setIsCreatingCategory(false);
   };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDoc || activeEntry?.isReadOnly || !newValue.trim()) return;
-    const nextContent = addVaultDocumentItem(
-      activeDoc.content,
-      addSection,
-      newKey,
-      newValue
-    );
+    const nextContent = addVaultDocumentItem(activeDoc.content, addSection, newKey, newValue);
     updateVaultDoc(activeDoc.id, nextContent);
     setNewKey('');
     setNewValue('');
@@ -148,12 +162,7 @@ export const ProfilePreferencesCard: React.FC = () => {
 
   const saveEdit = (lineIndex: number) => {
     if (!activeDoc || activeEntry?.isReadOnly || !editValue.trim()) return;
-    const nextContent = updateVaultDocumentItem(
-      activeDoc.content,
-      lineIndex,
-      editKey,
-      editValue
-    );
+    const nextContent = updateVaultDocumentItem(activeDoc.content, lineIndex, editKey, editValue);
     updateVaultDoc(activeDoc.id, nextContent);
     setEditingLine(null);
   };
@@ -165,9 +174,11 @@ export const ProfilePreferencesCard: React.FC = () => {
     if (editingLine === lineIndex) setEditingLine(null);
   };
 
-  const isSecondarySelected = Boolean(
-    activeEntry && !activeEntry.isPrimaryCategory
+  const secondaryCount = secondaryFolderBuckets.reduce(
+    (sum, bucket) => sum + bucket.entries.length,
+    0
   );
+  const isSecondarySelected = Boolean(activeEntry && !activeEntry.isPrimaryCategory);
 
   return (
     <Card className="bg-[#181818]">
@@ -177,20 +188,70 @@ export const ProfilePreferencesCard: React.FC = () => {
             Personal Preferences &amp; Rules
           </h2>
           <p className="mt-1 text-xs text-[#C4C4C4]">
-            Choose a category to view or edit what Me2 remembers. Each category maps to a file in your Memory folder.
+            Choose a category or search across all Memory files. New <span className="font-mono text-[#E5E5E5]">*_rules.md</span> and <span className="font-mono text-[#E5E5E5]">*_preferences.md</span> files appear automatically.
           </p>
         </div>
-        {activeEntry && !activeEntry.isReadOnly && (
+
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
-            onClick={() => setIsAdding((prev) => !prev)}
+            onClick={() => setIsCreatingCategory((prev) => !prev)}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add {activeEntry.fileLabel === 'rules.md' ? 'rule' : 'preference'}
+            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            New category
           </Button>
-        )}
+          {activeEntry && !activeEntry.isReadOnly && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsAdding((prev) => !prev)}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add {activeEntry.fileLabel.includes('rule') ? 'rule' : 'entry'}
+            </Button>
+          )}
+        </div>
       </div>
+
+      {isCreatingCategory && (
+        <form
+          onSubmit={handleCreateCategory}
+          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-[#333333] bg-[#161616] p-3 sm:grid-cols-[1fr_160px_auto]"
+        >
+          <input
+            type="text"
+            value={newCategoryName}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            placeholder="Category name (e.g. Work Email, Study)"
+            aria-label="New category name"
+            required
+            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+          />
+          <select
+            value={newCategoryKind}
+            onChange={(e) => setNewCategoryKind(e.target.value as NewCategoryKind)}
+            aria-label="New category type"
+            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+          >
+            <option value="rules">Rules (*_rules.md)</option>
+            <option value="preferences">Preferences (*_preferences.md)</option>
+            <option value="workflows">Workflows (*_workflows.md)</option>
+          </select>
+          <div className="flex items-center gap-1.5">
+            <Button type="submit" variant="primary" size="sm">
+              Create
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsCreatingCategory(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#262626] pb-3">
         <div className="flex flex-wrap gap-1.5">
@@ -213,7 +274,7 @@ export const ProfilePreferencesCard: React.FC = () => {
           })}
         </div>
 
-        {secondaryDocs.length > 0 && (
+        {secondaryCount > 0 && (
           <select
             aria-label="Other memory files and folders"
             value={isSecondarySelected ? activeDoc?.id ?? '' : ''}
@@ -222,49 +283,67 @@ export const ProfilePreferencesCard: React.FC = () => {
             }}
             className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#C4C4C4] focus:border-[#555555] focus:outline-none"
           >
-            <option value="">More files ({secondaryDocs.length})…</option>
-            {secondaryDocs.map((entry) => (
-              <option key={entry.doc.id} value={entry.doc.id}>
-                {entry.categoryLabel} ({entry.fileLabel})
-              </option>
+            <option value="">More files ({secondaryCount})…</option>
+            {secondaryFolderBuckets.map((bucket) => (
+              <optgroup key={bucket.folderLabel} label={bucket.folderLabel}>
+                {bucket.entries.map((entry) => (
+                  <option key={entry.doc.id} value={entry.doc.id}>
+                    {entry.categoryLabel} ({entry.fileLabel})
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         )}
       </div>
 
-      {activeEntry && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        {activeEntry && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-[#2C2C2C] bg-[#161616] px-2 py-0.5 font-mono text-[11px] text-[#D4D4D4]">
               <FolderOpen className="h-3 w-3 text-[#8E8E8E]" aria-hidden="true" />
               {activeEntry.folderLabel} / {activeEntry.fileLabel}
             </span>
-            {activeEntry.doc.description && (
-              <span className="text-[#A2A2A2]">{activeEntry.doc.description}</span>
-            )}
             {activeEntry.isReadOnly && (
-              <Badge tone="amber">Read-only here · edit in Memory Vault</Badge>
+              <Badge tone="amber">Subfolder · edit in Memory Vault</Badge>
             )}
           </div>
+        )}
 
-          {parsed.items.length > 6 && (
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E8E]"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Filter ${activeEntry.categoryLabel.toLowerCase()}…`}
-                aria-label="Filter entries"
-                className="h-8 w-52 rounded-lg border border-[#333333] bg-[#161616] pl-8 pr-2.5 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
-              />
-            </div>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E8E]"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={
+                searchScope === 'all'
+                  ? 'Search all rules & files…'
+                  : `Filter ${activeEntry?.categoryLabel.toLowerCase() ?? 'file'}…`
+              }
+              aria-label="Search rules and preferences"
+              className="h-8 w-52 rounded-lg border border-[#333333] bg-[#161616] pl-8 pr-2.5 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setSearchScope((prev) => (prev === 'all' ? 'current' : 'all'))
+            }
+            className={`h-8 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+              searchScope === 'all'
+                ? 'border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
+                : 'border-[#333333] bg-[#161616] text-[#A2A2A2] hover:text-[#F5F5F5]'
+            }`}
+          >
+            {searchScope === 'all' ? 'All files' : 'This file'}
+          </button>
         </div>
-      )}
+      </div>
 
       {isAdding && activeEntry && !activeEntry.isReadOnly && (
         <form
@@ -314,121 +393,133 @@ export const ProfilePreferencesCard: React.FC = () => {
       )}
 
       <div className="mt-4 space-y-3">
-        {groupedBySection.length === 0 && (
-          <p className="py-2 text-xs text-[#A2A2A2]">
-            {searchQuery.trim()
-              ? 'No matching entries found.'
-              : `No entries saved in ${activeEntry?.fileLabel ?? 'this file'} yet.`}
-          </p>
-        )}
+        {isGlobalSearchActive ? (
+          <VaultGlobalSearchResults hits={globalHits} onOpenDoc={handleSelectDoc} />
+        ) : (
+          <>
+            {groupedBySection.length === 0 && (
+              <p className="py-2 text-xs text-[#A2A2A2]">
+                {searchQuery.trim()
+                  ? 'No matching entries found in this file.'
+                  : `No entries saved in ${activeEntry?.fileLabel ?? 'this file'} yet.`}
+              </p>
+            )}
 
-        {groupedBySection.map(([sectionTitle, sectionItems]) => {
-          const isCollapsed = !searchQuery.trim() && Boolean(collapsedSections[sectionTitle]);
-          return (
-            <div
-              key={sectionTitle}
-              className="rounded-xl border border-[#262626] bg-[#161616]"
-            >
-              <button
-                type="button"
-                onClick={() => toggleSection(sectionTitle)}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left cursor-pointer hover:bg-[#1A1A1A] rounded-xl"
-                aria-expanded={!isCollapsed}
-              >
-                <div className="flex items-center gap-1.5">
-                  {isCollapsed ? (
-                    <ChevronRight className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
-                  )}
-                  <h3 className="text-xs font-semibold text-[#E5E5E5]">
-                    {sectionTitle}
-                  </h3>
-                </div>
-                <span className="text-xs tabular-nums text-[#8E8E8E]">
-                  {sectionItems.length}
-                </span>
-              </button>
-
-              {!isCollapsed && (
-                <div className="divide-y divide-[#222222] border-t border-[#222222] px-3">
-                  {sectionItems.map((item) => (
-                    <div key={item.id} className="py-2.5">
-                      {editingLine === item.lineIndex ? (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr_auto]">
-                          <input
-                            type="text"
-                            value={editKey}
-                            onChange={(e) => setEditKey(e.target.value)}
-                            placeholder="Label (optional)"
-                            aria-label="Edit entry label"
-                            className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
-                          />
-                          <input
-                            type="text"
-                            value={editValue}
-                            onChange={(e) => setEditValue(e.target.value)}
-                            aria-label="Edit entry detail"
-                            className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
-                          />
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => saveEdit(item.lineIndex)}
-                              aria-label="Save entry"
-                            >
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setEditingLine(null)}
-                              aria-label="Cancel edit"
-                            >
-                              <X className="h-3.5 w-3.5" aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </div>
+            {groupedBySection.map(([sectionTitle, sectionItems]) => {
+              const isCollapsed =
+                !searchQuery.trim() && Boolean(collapsedSections[sectionTitle]);
+              return (
+                <div
+                  key={sectionTitle}
+                  className="rounded-xl border border-[#262626] bg-[#161616]"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCollapsedSections((prev) => ({
+                        ...prev,
+                        [sectionTitle]: !prev[sectionTitle],
+                      }))
+                    }
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-[#1A1A1A]"
+                    aria-expanded={!isCollapsed}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {isCollapsed ? (
+                        <ChevronRight className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
                       ) : (
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 text-xs leading-relaxed text-[#E5E5E5]">
-                            {item.key && (
-                              <span className="mr-1.5 font-semibold text-[#F5F5F5]">
-                                {item.key}:
-                              </span>
-                            )}
-                            <span className="text-[#C4C4C4]">{item.value}</span>
-                          </div>
-                          {!activeEntry?.isReadOnly && (
-                            <div className="flex shrink-0 items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => startEdit(item)}
-                                className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
-                                aria-label={`Edit ${item.key || item.value}`}
-                              >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleRemove(item.lineIndex)}
-                                className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#251314] hover:text-[#FF9B93] cursor-pointer"
-                                aria-label={`Remove ${item.key || item.value}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
+                        <ChevronDown className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
+                      )}
+                      <h3 className="text-xs font-semibold text-[#E5E5E5]">
+                        {sectionTitle}
+                      </h3>
+                    </div>
+                    <span className="text-xs tabular-nums text-[#8E8E8E]">
+                      {sectionItems.length}
+                    </span>
+                  </button>
+
+                  {!isCollapsed && (
+                    <div className="divide-y divide-[#222222] border-t border-[#222222] px-3">
+                      {sectionItems.map((item) => (
+                        <div key={item.id} className="py-2.5">
+                          {editingLine === item.lineIndex ? (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr_auto]">
+                              <input
+                                type="text"
+                                value={editKey}
+                                onChange={(e) => setEditKey(e.target.value)}
+                                placeholder="Label (optional)"
+                                aria-label="Edit entry label"
+                                className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                aria-label="Edit entry detail"
+                                className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                              />
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => saveEdit(item.lineIndex)}
+                                  aria-label="Save entry"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setEditingLine(null)}
+                                  aria-label="Cancel edit"
+                                >
+                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 text-xs leading-relaxed text-[#E5E5E5]">
+                                {item.key && (
+                                  <span className="mr-1.5 font-semibold text-[#F5F5F5]">
+                                    {item.key}:
+                                  </span>
+                                )}
+                                <span className="text-[#C4C4C4]">{item.value}</span>
+                              </div>
+                              {!activeEntry?.isReadOnly && (
+                                <div className="flex shrink-0 items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => startEdit(item)}
+                                    className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                                    aria-label={`Edit ${item.key || item.value}`}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemove(item.lineIndex)}
+                                    className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#251314] hover:text-[#FF9B93] cursor-pointer"
+                                    aria-label={`Remove ${item.key || item.value}`}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
-                      )}
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
+              );
+            })}
+          </>
+        )}
       </div>
     </Card>
   );
