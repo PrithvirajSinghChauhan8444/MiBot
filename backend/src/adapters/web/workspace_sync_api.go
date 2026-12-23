@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -82,6 +84,7 @@ type WorkspaceSyncSnapshot struct {
 type WorkspaceSyncService interface {
 	GetLastSync(ctx context.Context) (*WorkspaceSyncSnapshot, error)
 	SyncWorkspace(ctx context.Context) (*WorkspaceSyncSnapshot, error)
+	UpdateTaskStatus(ctx context.Context, taskID string, completed bool) error
 }
 
 // SetWorkspaceSyncService attaches an external workspace sync service to the web adapter.
@@ -114,4 +117,39 @@ func (a *WebAdapter) handleWorkspaceSync(w http.ResponseWriter, r *http.Request)
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// PATCH /api/workspace/tasks - Change the completion status of a synced Google Task.
+func (a *WebAdapter) handleWorkspaceTaskStatus(w http.ResponseWriter, r *http.Request) {
+	if a.workspaceSyncSvc == nil {
+		http.Error(w, "workspace sync service not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if r.Method != http.MethodPatch && r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var payload struct {
+		ID        string `json:"id"`
+		Completed bool   `json:"completed"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	taskID := strings.TrimSpace(payload.ID)
+	if taskID == "" {
+		http.Error(w, "id is required", http.StatusBadRequest)
+		return
+	}
+
+	if err := a.workspaceSyncSvc.UpdateTaskStatus(r.Context(), taskID, payload.Completed); err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"id":        taskID,
+		"completed": payload.Completed,
+	})
 }

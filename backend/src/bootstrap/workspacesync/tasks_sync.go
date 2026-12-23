@@ -15,7 +15,7 @@ import (
 
 func (s *Service) fetchGoogleTasks(ctx context.Context, acct googleconnector.AuthenticatedAccount) ([]web.SyncedTaskItem, error) {
 	endpoint := fmt.Sprintf(
-		"%s/lists/@default/tasks?showCompleted=false&maxResults=50",
+		"%s/lists/@default/tasks?showCompleted=true&maxResults=100",
 		strings.TrimRight(s.endpoints.TasksBase, "/"),
 	)
 	resp, err := s.client.DoAuthorizedRequest(ctx, acct.Email, http.MethodGet, endpoint, nil)
