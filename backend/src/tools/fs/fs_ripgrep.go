@@ -23,10 +23,12 @@ type FsRipgrepArgs struct {
 	MaxMatches    int    `json:"max_matches,omitempty"`
 }
 
-type FsRipgrepTool struct{}
+type FsRipgrepTool struct {
+	baseDir string
+}
 
-func NewFsRipgrepTool() *FsRipgrepTool {
-	return &FsRipgrepTool{}
+func NewFsRipgrepTool(baseDir ...string) *FsRipgrepTool {
+	return &FsRipgrepTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *FsRipgrepTool) Metadata() tools.ToolMetadata {
@@ -34,8 +36,8 @@ func (t *FsRipgrepTool) Metadata() tools.ToolMetadata {
 		Name:               "fs_ripgrep",
 		Category:           "filesystem",
 		Description:        "High-speed regex and text search across files and directories.",
-		ParameterSchema:    `{"type":"object","properties":{"query":{"type":"string","description":"Regex or text string to search for"},"path":{"type":"string","description":"Directory or file to search within (default: .)"},"file_pattern":{"type":"string","description":"Glob pattern filtering file names (e.g. *.go)"},"case_sensitive":{"type":"boolean","description":"Whether the search is case-sensitive"},"max_matches":{"type":"integer","description":"Maximum matching lines to return (default: 100)"}},"required":["query"]}`,
-		PromptUsageTip:     "Use fs_ripgrep to locate functions, variables, errors, or keywords across the codebase.",
+		ParameterSchema:    `{"type":"object","properties":{"query":{"type":"string","description":"Regex or text string to search for"},"path":{"type":"string","description":"Directory or file to search within (default: configured workspace directory)"},"file_pattern":{"type":"string","description":"Glob pattern filtering file names (e.g. *.go)"},"case_sensitive":{"type":"boolean","description":"Whether the search is case-sensitive"},"max_matches":{"type":"integer","description":"Maximum matching lines to return (default: 100)"}},"required":["query"]}`,
+		PromptUsageTip:     "Use fs_ripgrep to locate text, patterns, errors, or keywords across files in a target directory or workspace.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "fs:read",
 	}
@@ -59,9 +61,13 @@ func (t *FsRipgrepTool) Execute(ctx context.Context, argsJSON string) (*tools.To
 		}, nil
 	}
 
-	searchPath := args.Path
-	if searchPath == "" {
-		searchPath = "."
+	searchPath, resolveErr := tools.ResolveWorkingPath(args.Path, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve search path %q: %v", args.Path, resolveErr),
+		}, nil
 	}
 
 	maxMatches := args.MaxMatches

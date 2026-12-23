@@ -33,15 +33,16 @@ type AudioSpeakTool struct {
 	pythonBin  string
 	repoRoot   string
 	configPath string
+	baseDir    string
 }
 
 // NewAudioSpeakTool constructs an AudioSpeakTool using the default config/speech.json.
-func NewAudioSpeakTool() *AudioSpeakTool {
-	return NewAudioSpeakToolWithConfig("")
+func NewAudioSpeakTool(baseDir ...string) *AudioSpeakTool {
+	return NewAudioSpeakToolWithConfig("", baseDir...)
 }
 
 // NewAudioSpeakToolWithConfig constructs an AudioSpeakTool bound to a specific config directory.
-func NewAudioSpeakToolWithConfig(configDir string) *AudioSpeakTool {
+func NewAudioSpeakToolWithConfig(configDir string, baseDir ...string) *AudioSpeakTool {
 	bin, root := resolvePythonBinary()
 	cfgPath := ""
 	if cleanDir := strings.TrimSpace(configDir); cleanDir != "" {
@@ -51,6 +52,7 @@ func NewAudioSpeakToolWithConfig(configDir string) *AudioSpeakTool {
 		pythonBin:  bin,
 		repoRoot:   root,
 		configPath: cfgPath,
+		baseDir:    tools.OptionalPath(baseDir),
 	}
 }
 
@@ -104,7 +106,15 @@ func (t *AudioSpeakTool) Execute(ctx context.Context, argsJSON string) (*tools.T
 
 	cleanOutput := strings.TrimSpace(args.OutputPath)
 	if cleanOutput != "" {
-		absOut, err := filepath.Abs(cleanOutput)
+		resolvedOut, resolveErr := tools.ResolveWorkingPath(cleanOutput, t.baseDir)
+		if resolveErr != nil {
+			return &tools.ToolResult{
+				IsError:  true,
+				ExitCode: 1,
+				Stderr:   fmt.Sprintf("cannot resolve output_path: %v", resolveErr),
+			}, nil
+		}
+		absOut, err := filepath.Abs(resolvedOut)
 		if err != nil {
 			return &tools.ToolResult{
 				IsError:  true,

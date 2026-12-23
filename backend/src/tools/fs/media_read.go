@@ -25,11 +25,13 @@ type MediaReadArgs struct {
 
 // MediaReadTool loads images, audio, video, or PDF media from disk or the system clipboard
 // and attaches them as multimodal ToolResult attachments for direct model inspection.
-type MediaReadTool struct{}
+type MediaReadTool struct {
+	baseDir string
+}
 
-// NewMediaReadTool constructs a MediaReadTool instance.
-func NewMediaReadTool() *MediaReadTool {
-	return &MediaReadTool{}
+// NewMediaReadTool constructs a MediaReadTool instance, optionally anchored to baseDir.
+func NewMediaReadTool(baseDir ...string) *MediaReadTool {
+	return &MediaReadTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *MediaReadTool) Metadata() tools.ToolMetadata {
@@ -76,7 +78,7 @@ func (t *MediaReadTool) Execute(ctx context.Context, argsJSON string) (*tools.To
 }
 
 func (t *MediaReadTool) readFromFile(rawPath string) (*tools.ToolResult, error) {
-	resolved, err := expandHomePath(rawPath)
+	resolved, err := tools.ResolveWorkingPath(rawPath, t.baseDir)
 	if err != nil {
 		return errResult("cannot resolve path: %v", err), nil
 	}
@@ -201,20 +203,6 @@ func errResult(format string, args ...any) *tools.ToolResult {
 		ExitCode: 1,
 		Stderr:   fmt.Sprintf(format, args...),
 	}
-}
-
-func expandHomePath(p string) (string, error) {
-	if p == "~" || strings.HasPrefix(p, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		if p == "~" {
-			return home, nil
-		}
-		return filepath.Join(home, p[2:]), nil
-	}
-	return p, nil
 }
 
 var extToMime = map[string]string{

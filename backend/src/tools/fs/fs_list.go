@@ -29,10 +29,12 @@ type FileEntry struct {
 	Modified      time.Time `json:"modified"`
 }
 
-type FsListTool struct{}
+type FsListTool struct {
+	baseDir string
+}
 
-func NewFsListTool() *FsListTool {
-	return &FsListTool{}
+func NewFsListTool(baseDir ...string) *FsListTool {
+	return &FsListTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *FsListTool) Metadata() tools.ToolMetadata {
@@ -40,8 +42,8 @@ func (t *FsListTool) Metadata() tools.ToolMetadata {
 		Name:               "fs_list",
 		Category:           "filesystem",
 		Description:        "Lists files and directories with sizes, timestamps, and tree traversal options.",
-		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Directory path to list (default: .)"},"recursive":{"type":"boolean","description":"Recursively traverse subdirectories"},"max_depth":{"type":"integer","description":"Maximum recursion depth (default: 2)"}}}`,
-		PromptUsageTip:     "Use fs_list to discover files, check project layouts, and verify folder structures.",
+		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Directory path to list (default: configured workspace directory)"},"recursive":{"type":"boolean","description":"Recursively traverse subdirectories"},"max_depth":{"type":"integer","description":"Maximum recursion depth (default: 2)"}}}`,
+		PromptUsageTip:     "Use fs_list to discover files, inspect workspace or user directories, and verify folder structures.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "fs:read",
 	}
@@ -53,9 +55,13 @@ func (t *FsListTool) Execute(_ context.Context, argsJSON string) (*tools.ToolRes
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}
 
-	targetPath := args.Path
-	if targetPath == "" {
-		targetPath = "."
+	targetPath, resolveErr := tools.ResolveWorkingPath(args.Path, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve path %q: %v", args.Path, resolveErr),
+		}, nil
 	}
 
 	info, err := os.Stat(targetPath)

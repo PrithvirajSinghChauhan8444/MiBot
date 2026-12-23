@@ -16,10 +16,12 @@ type GitDiffArgs struct {
 	Staged   bool   `json:"staged,omitempty"`
 }
 
-type GitDiffTool struct{}
+type GitDiffTool struct {
+	baseDir string
+}
 
-func NewGitDiffTool() *GitDiffTool {
-	return &GitDiffTool{}
+func NewGitDiffTool(baseDir ...string) *GitDiffTool {
+	return &GitDiffTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *GitDiffTool) Metadata() tools.ToolMetadata {
@@ -27,7 +29,7 @@ func (t *GitDiffTool) Metadata() tools.ToolMetadata {
 		Name:               "git_diff",
 		Category:           "git",
 		Description:        "Returns unified diff against working directory, staged changes, or a target branch/commit.",
-		ParameterSchema:    `{"type":"object","properties":{"repo_path":{"type":"string","description":"Target git repository directory (default: .)"},"target":{"type":"string","description":"Commit, branch, or ref to diff against (e.g. HEAD, origin/main)"},"staged":{"type":"boolean","description":"Set true to diff staged changes"}}}`,
+		ParameterSchema:    `{"type":"object","properties":{"repo_path":{"type":"string","description":"Target git repository directory (default: configured workspace directory)"},"target":{"type":"string","description":"Commit, branch, or ref to diff against (e.g. HEAD, origin/main)"},"staged":{"type":"boolean","description":"Set true to diff staged changes"}}}`,
 		PromptUsageTip:     "Use git_diff to review modifications before creating commits or pull requests.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "git:read",
@@ -40,9 +42,13 @@ func (t *GitDiffTool) Execute(ctx context.Context, argsJSON string) (*tools.Tool
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}
 
-	repoDir := args.RepoPath
-	if repoDir == "" {
-		repoDir = "."
+	repoDir, resolveErr := tools.ResolveWorkingPath(args.RepoPath, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve repo_path %q: %v", args.RepoPath, resolveErr),
+		}, nil
 	}
 
 	cmdArgs := []string{"diff"}

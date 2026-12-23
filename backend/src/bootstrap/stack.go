@@ -322,7 +322,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		toolSpillover := tools.NewSpilloverManager(cfg.ArtifactsDir, int(spillThreshold))
 		toolRegistry = tools.NewToolRegistry(store.DB(), toolSpillover)
 
-		if err := dispatcher.RegisterAllTools(toolRegistry, cfg.ConfigDir); err != nil {
+		if err := dispatcher.RegisterAllTools(toolRegistry, cfg.ConfigDir, cfg.WorkspaceDir); err != nil {
 			// Non-fatal warning logged to stderr
 			_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to register some native tools: %v\n", err)
 		}

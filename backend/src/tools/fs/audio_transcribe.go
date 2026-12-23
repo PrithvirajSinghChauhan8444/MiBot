@@ -22,13 +22,15 @@ type AudioTranscribeArgs struct {
 type AudioTranscribeTool struct {
 	pythonBin string
 	repoRoot  string
+	baseDir   string
 }
 
-func NewAudioTranscribeTool() *AudioTranscribeTool {
+func NewAudioTranscribeTool(baseDir ...string) *AudioTranscribeTool {
 	bin, root := resolvePythonBinary()
 	return &AudioTranscribeTool{
 		pythonBin: bin,
 		repoRoot:  root,
+		baseDir:   tools.OptionalPath(baseDir),
 	}
 }
 
@@ -63,7 +65,16 @@ func (t *AudioTranscribeTool) Execute(ctx context.Context, argsJSON string) (*to
 		}, nil
 	}
 
-	absPath, err := filepath.Abs(cleanPath)
+	resolvedPath, resolveErr := tools.ResolveWorkingPath(cleanPath, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve path: %v", resolveErr),
+		}, nil
+	}
+
+	absPath, err := filepath.Abs(resolvedPath)
 	if err != nil {
 		return &tools.ToolResult{
 			IsError:  true,

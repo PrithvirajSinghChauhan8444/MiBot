@@ -25,7 +25,7 @@ SYSTEM_TOOLS: List[ToolDefinition] = _SYSTEM_READONLY_MEMORY_TOOLS + [
             "properties": {
                 "command": {"type": "string", "description": "Bash or shell command to execute"},
                 "timeout_seconds": {"type": "integer", "description": "Timeout in seconds (default: 60)", "default": 60},
-                "cwd": {"type": "string", "description": "Working directory for the process"},
+                "cwd": {"type": "string", "description": "Working directory for the process (default: configured workspace directory)"},
                 "detach": {"type": "boolean", "description": "Set to true to run GUI apps or background services detached without waiting", "default": False},
                 "background": {"type": "boolean", "description": "Alias for detach", "default": False},
                 "confirmation_id": {"type": "string", "description": "Confirmation token returned when a destructive command was challenged"},
@@ -376,11 +376,11 @@ SYSTEM_TOOLS: List[ToolDefinition] = _SYSTEM_READONLY_MEMORY_TOOLS + [
         category="filesystem",
         description="Lists files and directories with sizes, timestamps, and tree traversal options.",
         risk="LOW",
-        prompt_usage_tip="Use to inspect project layouts and verify folder structures.",
+        prompt_usage_tip="Use to inspect workspace or user directories and verify folder structures.",
         parameters={
             "type": "object",
             "properties": {
-                "path": {"type": "string", "description": "Directory path to list (default: .)"},
+                "path": {"type": "string", "description": "Directory path to list (default: configured workspace directory)"},
                 "recursive": {"type": "boolean", "description": "Recursively traverse subdirectories"},
                 "max_depth": {"type": "integer", "description": "Maximum recursion depth (default: 2)"},
             },
@@ -391,12 +391,12 @@ SYSTEM_TOOLS: List[ToolDefinition] = _SYSTEM_READONLY_MEMORY_TOOLS + [
         category="filesystem",
         description="High-speed regex and text search across files and directories.",
         risk="LOW",
-        prompt_usage_tip="Use to locate functions, variables, errors, or keywords across the codebase.",
+        prompt_usage_tip="Use to locate text, patterns, errors, or keywords across files in a target directory or workspace.",
         parameters={
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Regex or text string to search for"},
-                "path": {"type": "string", "description": "Directory or file to search within (default: .)"},
+                "path": {"type": "string", "description": "Directory or file to search within (default: configured workspace directory)"},
                 "file_pattern": {"type": "string", "description": "Glob pattern filtering file names (e.g. *.py)"},
                 "case_sensitive": {"type": "boolean", "description": "Whether search is case-sensitive"},
                 "max_matches": {"type": "integer", "description": "Maximum matches to return (default: 100)"},

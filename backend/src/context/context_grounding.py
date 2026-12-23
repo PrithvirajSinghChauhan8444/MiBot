@@ -135,19 +135,21 @@ def build_runtime_environment(
     x11 = os.environ.get("DISPLAY") or "none"
     hyprland = "active" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "inactive"
 
+    workspace_dir = cfg.get("workspace_dir")
+    default_cwd = str(workspace_dir).strip() if workspace_dir else str(Path.home())
+
     lines.extend(
         [
             f"- **OS / Kernel**: {os_description}",
             f"- **User @ Host**: `{user}@{hostname}` (Home: `{Path.home()}`)",
             f"- **Shell**: `{shell}`",
             f"- **Desktop / Display**: desktop=`{desktop}`, wayland=`{wayland}`, x11=`{x11}`, hyprland=`{hyprland}`",
-            f"- **Backend CWD**: `{os.getcwd()}`",
+            f"- **Default Working Dir**: `{default_cwd}`",
             f"- **Python Runtime**: `{sys.executable}`",
             f"- **Local Time**: `{local_now}` (configured timezone: `{tz_cfg}`)",
         ]
     )
 
-    workspace_dir = cfg.get("workspace_dir")
     artifacts_dir = cfg.get("artifacts_dir")
     memory_dir = cfg.get("memory_dir")
     allowed_roots = cfg.get("allowed_access_roots")
