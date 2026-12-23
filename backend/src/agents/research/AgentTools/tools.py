@@ -16,6 +16,7 @@ from src.agents.research.AgentTools.registry import (
     RESEARCH_TOOLS_REGISTRY,
     register_research_tool,
 )
+from src.agents.research.AgentTools import exa_tools as _exa_tools  # noqa: F401
 from src.agents.research.AgentTools import scratchpad_tools as _scratchpad_tools  # noqa: F401
 from src.agents.research.AgentTools import swarm_tools as _swarm_tools  # noqa: F401
 from src.agents.research.AgentTools.scratchpad_tools import (
@@ -188,9 +189,9 @@ def research_format_citations(sources: List[Dict[str, Any]], style: str = "markd
 register_research_tool(
     name="net_search",
     category="net",
-    description="Queries web search engines to retrieve relevant search snippets, titles, and URLs.",
+    description="Fallback keyword web search that queries search engines to retrieve snippets, titles, and URLs when Exa is unavailable.",
     risk="LOW",
-    prompt_usage_tip="Use to find live documentation, news, facts, and external references.",
+    prompt_usage_tip="Fallback only when Exa is unavailable, errors, is rate-limited, or for trivial keyword-only checks.",
     parameters={
         "type": "object",
         "properties": {

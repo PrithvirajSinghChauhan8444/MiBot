@@ -109,6 +109,15 @@ class ToolDispatcher:
         self.router.register_tool_definition(tool)
         return self
 
+    def bind_ipc(
+        self,
+        pipe_emitter: Optional[PipeEmitterProtocol],
+        pipe_reader: Optional[PipeReaderProtocol],
+    ) -> ToolDispatcher:
+        """Binds the turn's Layer 4 IPC pipes for Go-native and remote MCP tool routing."""
+        self.go_executor.bind_ipc(pipe_emitter, pipe_reader)
+        return self
+
     def unregister_tool(self, tool_name: str) -> bool:
         """Removes a tool definition and its local handler if present."""
         removed_tool = self.router.unregister_tool_definition(tool_name)
