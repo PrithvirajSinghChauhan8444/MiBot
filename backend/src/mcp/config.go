@@ -11,6 +11,7 @@ import (
 
 // ServerConfig defines the execution parameters for an individual MCP server.
 type ServerConfig struct {
+	Transport      string            `json:"transport,omitempty"`
 	Command        string            `json:"command"`
 	Args           []string          `json:"args"`
 	Env            map[string]string `json:"env"`
@@ -24,6 +25,14 @@ func (c *ServerConfig) IsEnabled() bool {
 		return true
 	}
 	return *c.Enabled
+}
+
+// TransportName returns the configured transport, defaulting to stdio.
+func (c *ServerConfig) TransportName() string {
+	if transport := strings.TrimSpace(c.Transport); transport != "" {
+		return transport
+	}
+	return StdioTransport
 }
 
 // Config represents the root mcp_servers.json configuration file.

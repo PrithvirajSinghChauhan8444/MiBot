@@ -11,13 +11,21 @@ import (
 
 // Hub manages the lifecycle of multiple MCP servers and coordinates tool registration.
 type Hub struct {
-	mu      sync.RWMutex
-	servers map[string]Server
-	tools   []tools.Tool
+	mu          sync.RWMutex
+	servers     map[string]Server
+	tools       []tools.Tool
+	buildErrors []error
 }
 
-// NewHub initializes an MCP Hub from configuration.
+// NewHub initializes an MCP Hub from configuration using the default connectors.
 func NewHub(cfg *Config) *Hub {
+	return NewHubWithConnectors(cfg, DefaultConnectorRegistry())
+}
+
+// NewHubWithConnectors builds servers through the supplied connector registry.
+// Servers whose transport has no connector are skipped; their errors are
+// reported by StartAll.
+func NewHubWithConnectors(cfg *Config, connectors *ConnectorRegistry) *Hub {
 	hub := &Hub{
 		servers: make(map[string]Server),
 		tools:   make([]tools.Tool, 0),
@@ -26,12 +34,20 @@ func NewHub(cfg *Config) *Hub {
 	if cfg == nil {
 		return hub
 	}
+	if connectors == nil {
+		connectors = DefaultConnectorRegistry()
+	}
 
 	for name, srvCfg := range cfg.MCPServers {
 		if !srvCfg.IsEnabled() {
 			continue
 		}
-		hub.servers[name] = NewStdioServer(name, srvCfg)
+		server, err := connectors.Connect(name, srvCfg)
+		if err != nil {
+			hub.buildErrors = append(hub.buildErrors, err)
+			continue
+		}
+		hub.servers[name] = server
 	}
 
 	return hub
@@ -51,7 +67,7 @@ func (h *Hub) StartAll(ctx context.Context) error {
 
 	var wg sync.WaitGroup
 	var errMu sync.Mutex
-	var startupErrors []error
+	startupErrors := append([]error(nil), h.buildErrors...)
 
 	discoveredTools := make([]tools.Tool, 0)
 	var toolsMu sync.Mutex
