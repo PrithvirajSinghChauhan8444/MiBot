@@ -4,6 +4,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
+import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { SecretPromptInput } from '../../components/ui/SecretPromptInput';
 import type { ApprovalRequest } from '../../types/chat';
 
@@ -26,30 +27,25 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
   const requiresSecret = Boolean(approval.requiresSecret);
   const approveDisabled = requiresSecret && !secret.trim();
   return (
-    <Card className="border-[#F0CE89] bg-[#FFFDF8]">
+    <Card className="me2-surface-warning border-[#5A4620] bg-[#302710]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEF3DC]">
-            <img
-              src="/mascots/pip-safety.svg"
-              alt=""
-              aria-hidden="true"
-              className="me2-pip-svg-breathe h-6 w-6 object-contain"
-            />
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2A2011]">
+            <MascotCharacter variant="hex" color="#D98218" className="h-6 w-6" motionEnabled />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold text-[#12151C]">
-                {approval.actionTitle}
+              <h3 className="text-sm font-semibold text-[#F5F5F5]">
+ {approval.actionTitle}
               </h3>
               <HelperAvatar helperId={approval.helper} size="xs" showLabel />
               <Badge tone={approval.risk === 'HIGH' ? 'rose' : 'amber'}>
-                {approval.risk} impact
+ {approval.risk} impact
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-[#545B68]">
-              From <span className="font-medium text-[#12151C]">{sessionTitle}</span> ·{' '}
-              {approval.createdAt}
+            <p className="mt-1 text-xs text-[#C4C4C4]">
+              From <span className="font-medium text-[#F5F5F5]">{sessionTitle}</span> ·{' '}
+ {approval.createdAt}
             </p>
           </div>
         </div>
@@ -60,20 +56,20 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
         </Button>
       </div>
 
-      <p className="mt-3 text-[13px] leading-relaxed text-[#545B68]">
-        {approval.summary}
+      <p className="mt-3 text-[16px] leading-relaxed text-[#C4C4C4]">
+ {approval.summary}
       </p>
 
-      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-[#E5E8EE] bg-white p-3 text-xs sm:grid-cols-2">
-        {approval.details.map((row) => (
+      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-[#333333] bg-[#181818] p-3 text-xs sm:grid-cols-2">
+ {approval.details.map((row) => (
           <div key={row.label} className="min-w-0">
-            <div className="text-[11px] text-[#767D8A]">{row.label}</div>
-            <div className="truncate font-medium text-[#12151C]">{row.value}</div>
+            <div className="text-[14px] text-[#A2A2A2]">{row.label}</div>
+            <div className="truncate font-medium text-[#F5F5F5]">{row.value}</div>
           </div>
         ))}
       </div>
 
-      {requiresSecret && (
+ {requiresSecret && (
         <SecretPromptInput
           id={`queue-hitl-secret-${approval.id}`}
           label={approval.secretPrompt}

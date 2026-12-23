@@ -8,7 +8,7 @@ interface CreateChatButtonProps {
 
 export const CreateChatButton: React.FC<CreateChatButtonProps> = ({ onClick }) => {
   return (
-    <div className="border-t border-[#E5E8EE] bg-white p-3.5">
+    <div className="border-t border-[#333333] bg-[#181818] p-3.5">
       <Button variant="primary" size="lg" fullWidth onClick={onClick}>
         <Plus className="h-4 w-4" aria-hidden="true" />
         Create new chat

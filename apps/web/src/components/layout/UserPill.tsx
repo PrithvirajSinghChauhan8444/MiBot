@@ -38,13 +38,13 @@ export const UserPill: React.FC<UserPillProps> = ({ compact = false }) => {
         onClick={handleOpenConfig}
         title={`${config.userName} · ${safetyLabel}`}
         aria-label={`${config.userName} (${safetyLabel})`}
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-xs font-semibold text-[#14171F] shadow-[0_2px_8px_rgba(20,23,31,0.06)] cursor-pointer"
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#181818] text-xs font-semibold text-[#F5F5F5] shadow-[0_2px_8px_rgba(20,23,31,0.06)] transition-shadow shadow-[0_3px_12px_rgba(20,23,31,0.1)] cursor-pointer"
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EEECFC] text-[11px] font-bold text-[#4B3BC8]">
-          {initials || 'ME'}
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--route-accent-soft)] text-[14px] font-bold text-[var(--route-accent-ink)]">
+ {initials || 'ME'}
         </span>
         <span
-          className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#116B45]"
+          className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#383838] bg-[#5FD3A4]"
           aria-hidden="true"
         />
       </button>
@@ -56,28 +56,28 @@ export const UserPill: React.FC<UserPillProps> = ({ compact = false }) => {
       type="button"
       onClick={handleOpenConfig}
       title={`${config.userName} · ${safetyLabel}`}
-      className="group inline-flex items-center gap-2.5 rounded-full bg-white/90 py-1 pr-3 pl-1 backdrop-blur-md shadow-[0_2px_10px_rgba(20,23,31,0.05)] transition-all hover:bg-white cursor-pointer"
+      className="group inline-flex items-center gap-2.5 rounded-full bg-[#1D1D1D] py-1 pr-3 pl-1  shadow-[0_2px_10px_rgba(20,23,31,0.05)] transition-all hover:bg-[#181818] cursor-pointer"
     >
-      <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EEECFC] text-[11px] font-bold text-[#4B3BC8]">
-        {initials || 'ME'}
+      <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--route-accent-soft)] text-[14px] font-bold text-[var(--route-accent-ink)]">
+ {initials || 'ME'}
         <span
-          className="absolute right-0 bottom-0 h-2 w-2 rounded-full border-[1.5px] border-white bg-[#116B45]"
+          className="absolute right-0 bottom-0 h-2 w-2 rounded-full border-[1.5px] border-[#383838] bg-[#5FD3A4]"
           aria-hidden="true"
         />
       </div>
 
       <div className="text-left">
-        <div className="text-[12.5px] font-semibold leading-tight text-[#14171F]">
-          {config.userName}
+        <div className="text-[16px] font-semibold leading-tight text-[#F5F5F5]">
+ {config.userName}
         </div>
-        <div className="text-[10.5px] leading-tight text-[#767C8E]">
-          {config.useLocalOllama ? 'Local Private' : config.userHandle}
+        <div className="text-[14px] leading-tight text-[#A2A2A2]">
+ {config.useLocalOllama ? 'Local Private' : config.userHandle}
         </div>
       </div>
 
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#EEECFC] px-2 py-0.5 text-[10px] font-semibold text-[#4B3BC8] transition-colors group-hover:bg-[#E2DFFA]">
-        <ShieldCheck className="h-3 w-3 text-[#5B4AE6]" aria-hidden="true" />
-        {safetyLabel}
+      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--route-accent-soft)] px-2 py-0.5 text-[13px] font-semibold text-[var(--route-accent-ink)] transition-colors group-hover:bg-[var(--route-accent-soft-strong)]">
+        <ShieldCheck className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
+ {safetyLabel}
       </span>
     </button>
   );

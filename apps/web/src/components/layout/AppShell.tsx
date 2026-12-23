@@ -1,21 +1,24 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { AlertTriangle, WifiOff, X } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
-import { ApprovalsView } from '../../features/approvals/ApprovalsView';
-import { ArtifactsView } from '../../features/artifacts/ArtifactsView';
-import { ConfigView } from '../../features/config/ConfigView';
-import { DailyHubView } from '../../features/daily/DailyHubView';
-import { EvalsView } from '../../features/evals/EvalsView';
-import { HelpersView } from '../../features/helpers/HelpersView';
-import { ExpandedHistoryView } from '../../features/history/ExpandedHistoryView';
-import { IntegrationsView } from '../../features/integrations/IntegrationsView';
-import { MemoryVaultView } from '../../features/memory/MemoryVaultView';
-import { ScheduleView } from '../../features/schedule/ScheduleView';
 import { MainStage } from '../../features/workspace/MainStage';
 import { RightChatPanel } from '../../features/workspace/RightChatPanel';
+import { resolveRouteTheme, routeThemeStyle } from '../../lib/routeThemes';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { MobileHeader } from './MobileHeader';
 import { SidebarNav } from './SidebarNav';
+import { WorkspaceLoading } from './WorkspaceLoading';
+
+const ApprovalsView = lazy(() => import('../../features/approvals/ApprovalsView').then((m) => ({ default: m.ApprovalsView })));
+const ArtifactsView = lazy(() => import('../../features/artifacts/ArtifactsView').then((m) => ({ default: m.ArtifactsView })));
+const ConfigView = lazy(() => import('../../features/config/ConfigView').then((m) => ({ default: m.ConfigView })));
+const DaemonsView = lazy(() => import('../../features/daemons/DaemonsView').then((m) => ({ default: m.DaemonsView })));
+const EvalsView = lazy(() => import('../../features/evals/EvalsView').then((m) => ({ default: m.EvalsView })));
+const HelpersView = lazy(() => import('../../features/helpers/HelpersView').then((m) => ({ default: m.HelpersView })));
+const ExpandedHistoryView = lazy(() => import('../../features/history/ExpandedHistoryView').then((m) => ({ default: m.ExpandedHistoryView })));
+const IntegrationsView = lazy(() => import('../../features/integrations/IntegrationsView').then((m) => ({ default: m.IntegrationsView })));
+const MemoryVaultView = lazy(() => import('../../features/memory/MemoryVaultView').then((m) => ({ default: m.MemoryVaultView })));
+const ScheduleView = lazy(() => import('../../features/schedule/ScheduleView').then((m) => ({ default: m.ScheduleView })));
 
 export const AppShell: React.FC = () => {
   const {
@@ -27,6 +30,8 @@ export const AppShell: React.FC = () => {
     clearBackendError,
     streamStatus,
   } = useWorkspace();
+
+  const theme = resolveRouteTheme(activeRoute, historyMode);
 
   const showStreamBanner =
     !USE_MOCKS && (streamStatus === 'reconnecting' || streamStatus === 'offline');
@@ -44,7 +49,6 @@ export const AppShell: React.FC = () => {
 
     switch (activeRoute) {
       case 'daily':
-        return <DailyHubView />;
       case 'schedule':
         return <ScheduleView />;
       case 'artifacts':
@@ -59,6 +63,8 @@ export const AppShell: React.FC = () => {
         return <IntegrationsView />;
       case 'evals':
         return <EvalsView />;
+      case 'daemons':
+        return <DaemonsView />;
       case 'config':
         return <ConfigView />;
       case 'home':
@@ -68,44 +74,48 @@ export const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="me2-colorful-canvas flex h-dvh w-full flex-col overflow-hidden">
+    <div
+      className="me2-route-root flex h-dvh w-full flex-col overflow-hidden bg-[#000000]"
+      data-route-theme={theme.key}
+      style={routeThemeStyle(theme)}
+    >
       <MobileHeader />
 
-      <div className="flex min-h-0 flex-1">
-        {/* Desktop Left Rail */}
-        <div className="hidden lg:flex">
+      <div className="me2-route-shell relative flex min-h-0 flex-1 overflow-hidden">
+ {/* Desktop Left Rail — lives inside the tinted shell */}
+        <div className="relative z-10 hidden shrink-0 lg:flex lg:w-[288px] xl:w-[304px]">
           <SidebarNav />
         </div>
 
-        {/* Fluid Center Workspace */}
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden border border-white/80 bg-[#FAFAFD]/95 backdrop-blur-xl lg:my-3 lg:mr-3 lg:rounded-[28px] lg:shadow-[0_14px_44px_rgba(20,23,31,0.07)]">
-          {(backendError || showStreamBanner) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E8EE] bg-white/90 px-4 py-2 text-xs">
+ {/* Fluid Center Workspace — dark window floating over the shell */}
+        <main className="me2-main-window relative z-20 flex min-w-0 flex-1 flex-col overflow-hidden lg:-ml-[44px] lg:my-3 lg:rounded-l-[28px]">
+ {(backendError || showStreamBanner) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333333] bg-[#1D1D1D] px-4 py-2 text-xs">
               <div className="flex min-w-0 items-center gap-2">
-                {backendError ? (
+ {backendError ? (
                   <>
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B42318]" aria-hidden="true" />
-                    <span className="truncate font-medium text-[#7A271A]" role="alert">
-                      {backendError}
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FF8A7A]" aria-hidden="true" />
+                    <span className="truncate font-medium text-[#FFC2B8]" role="alert">
+ {backendError}
                     </span>
                   </>
                 ) : (
                   <>
-                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#B54708]" aria-hidden="true" />
-                    <span className="font-medium text-[#7A2E0E]">
-                      {streamStatus === 'reconnecting'
+                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#F0A860]" aria-hidden="true" />
+                    <span className="font-medium text-[#FFC6A3]">
+ {streamStatus === 'reconnecting'
                         ? 'Reconnecting live event stream…'
                         : 'Live event stream is offline.'}
                     </span>
                   </>
                 )}
               </div>
-              {backendError && (
+ {backendError && (
                 <button
                   type="button"
                   onClick={clearBackendError}
                   aria-label="Dismiss error"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[#545B68] hover:bg-[#F0F2F5] hover:text-[#12151C] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[#C4C4C4] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Dismiss</span>
@@ -118,17 +128,19 @@ export const AppShell: React.FC = () => {
               key={viewKey}
               className="me2-animate-view flex min-w-0 flex-1 flex-col overflow-hidden"
             >
-              {renderCenterSurface()}
+              <Suspense fallback={<WorkspaceLoading />}>
+ {renderCenterSurface()}
+              </Suspense>
             </div>
           </div>
-          {showFloatingChat && <RightChatPanel />}
+ {showFloatingChat && <RightChatPanel />}
         </main>
       </div>
 
-      {/* Mobile & Tablet Left Navigation Drawer */}
-      {mobileNavOpen && (
+ {/* Mobile & Tablet Left Navigation Drawer */}
+ {mobileNavOpen && (
         <div
-          className="me2-animate-backdrop fixed inset-0 z-50 flex bg-[#12151C]/45 backdrop-blur-[3px] lg:hidden"
+          className="me2-animate-backdrop fixed inset-0 z-50 flex bg-black/70 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         >
           <div

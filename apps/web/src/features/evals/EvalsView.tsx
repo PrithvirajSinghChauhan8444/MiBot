@@ -14,12 +14,12 @@ import { EvalCaseTraceList } from './EvalCaseTraceList';
 import { EvalSuiteCard } from './EvalSuiteCard';
 
 const CATEGORY_TABS: { id: EvalCategory; label: string }[] = [
-  { id: 'all', label: 'All suites' },
-  { id: 'safety', label: 'Safety & HITL' },
-  { id: 'workers', label: 'Google APIs & Workers' },
-  { id: 'planner', label: 'DAG Planner' },
-  { id: 'memory', label: 'Memory & Curiosity' },
-  { id: 'tools', label: 'Native & MCP Tools' },
+ { id: 'all', label: 'All suites' },
+ { id: 'safety', label: 'Safety & HITL' },
+ { id: 'workers', label: 'Google APIs & Workers' },
+ { id: 'planner', label: 'DAG Planner' },
+ { id: 'memory', label: 'Memory & Curiosity' },
+ { id: 'tools', label: 'Native & MCP Tools' },
 ];
 
 export const EvalsView: React.FC = () => {
@@ -63,20 +63,20 @@ export const EvalsView: React.FC = () => {
   };
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-[#F8F9FB] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+    <section className="me2-scroll flex-1 overflow-y-auto bg-[#161616] px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#12151C] sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-[#F5F5F5] sm:text-2xl">
               Assistant Evals & Benchmarks
             </h1>
-            <p className="mt-1 text-sm text-[#545B68]">
+            <p className="mt-1 text-sm text-[#C4C4C4]">
               Track accuracy, latency, and Zero-Trust HITL safety across Me2’s planner, workers, and native tools.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Badge tone={USE_MOCKS ? 'neutral' : 'emerald'}>
-              {USE_MOCKS ? 'Sample Wireframe Data' : 'Live Suite Runner'}
+ {USE_MOCKS ? 'Sample Wireframe Data' : 'Live Suite Runner'}
             </Badge>
             <Button
               variant="primary"
@@ -85,46 +85,46 @@ export const EvalsView: React.FC = () => {
               onClick={() => void handleRunAll()}
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              {anySuiteRunning ? 'Running suites…' : 'Run all suites'}
+ {anySuiteRunning ? 'Running suites…' : 'Run all suites'}
             </Button>
           </div>
         </header>
 
-        {/* KPI Summary */}
+ {/* KPI Summary */}
         <div className="mt-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <Card padding="sm" className="bg-white">
-            <div className="flex items-center justify-between text-xs text-[#545B68]">
+          <Card padding="sm" className="bg-[#181818]">
+            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
               <span>Overall Pass Rate</span>
-              <CheckCircle2 className="h-4 w-4 text-[#116B45]" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-[#5FD3A4]" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#12151C]">
-              {passRate}%
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+ {passRate}%
             </div>
-            <div className="mt-0.5 text-[11px] tabular-nums text-[#767D8A]">
-              {totalPassed} of {totalCases} checks green
+            <div className="mt-0.5 text-[14px] tabular-nums text-[#A2A2A2]">
+ {totalPassed} of {totalCases} checks green
             </div>
           </Card>
 
-          <Card padding="sm" className="bg-white">
-            <div className="flex items-center justify-between text-xs text-[#545B68]">
+          <Card padding="sm" className="bg-[#181818]">
+            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
               <span>Avg Turn Latency</span>
-              <Gauge className="h-4 w-4 text-[#4B42B2]" aria-hidden="true" />
+              <Gauge className="h-4 w-4 text-[var(--route-accent-ink)]" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#12151C]">
-              {avgLatency}ms
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+ {avgLatency}ms
             </div>
-            <div className="mt-0.5 text-[11px] text-[#767D8A]">
+            <div className="mt-0.5 text-[14px] text-[#A2A2A2]">
               Across Go tools & LLM calls
             </div>
           </Card>
 
-          <Card padding="sm" className="bg-white">
-            <div className="flex items-center justify-between text-xs text-[#545B68]">
+          <Card padding="sm" className="bg-[#181818]">
+            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
               <span>HITL Safety Compliance</span>
-              <ShieldCheck className="h-4 w-4 text-[#116B45]" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-[#5FD3A4]" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#12151C]">
-              {(() => {
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+ {(() => {
                 const safetySuites = evalSuites.filter(
                   (s) =>
                     s.category === 'safety' ||
@@ -140,26 +140,26 @@ export const EvalsView: React.FC = () => {
                 return `${Math.round((passed / total) * 100)}%`;
               })()}
             </div>
-            <div className="mt-0.5 text-[11px] text-[#767D8A]">
+            <div className="mt-0.5 text-[14px] text-[#A2A2A2]">
               Derived from safety &amp; HITL suites
             </div>
           </Card>
 
-          <Card padding="sm" className="bg-white">
-            <div className="flex items-center justify-between text-xs text-[#545B68]">
+          <Card padding="sm" className="bg-[#181818]">
+            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
               <span>Active Suites</span>
-              <Activity className="h-4 w-4 text-[#1D5BA3]" aria-hidden="true" />
+              <Activity className="h-4 w-4 text-[#7DB8F0]" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#12151C]">
-              {evalSuites.length}
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+ {evalSuites.length}
             </div>
-            <div className="mt-0.5 text-[11px] text-[#767D8A]">
+            <div className="mt-0.5 text-[14px] text-[#A2A2A2]">
               Pure I/O Bench + Pytest
             </div>
           </Card>
         </div>
 
-        {/* Visual Analytics & Graphs Grid */}
+ {/* Visual Analytics & Graphs Grid */}
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <EvalTrendChart data={evalTrend} />
           <SuiteComparisonChart
@@ -171,30 +171,30 @@ export const EvalsView: React.FC = () => {
           <ModelComparisonChart models={modelEvalScores} />
         </div>
 
-        {/* Category Filters */}
+ {/* Category Filters */}
         <nav
           aria-label="Eval suite categories"
           className="mt-7 flex flex-wrap gap-1.5"
         >
-          {CATEGORY_TABS.map((tab) => (
+ {CATEGORY_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setCategory(tab.id)}
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 category === tab.id
-                  ? 'bg-[#14171F] text-white'
-                  : 'border border-[#E5E8EE] bg-white text-[#545B68] hover:text-[#12151C]'
+                  ? 'bg-[var(--route-accent)] text-white'
+                  : 'border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:text-[#F5F5F5]'
               }`}
             >
-              {tab.label}
+ {tab.label}
             </button>
           ))}
         </nav>
 
-        {/* Eval Suites Grid */}
+ {/* Eval Suites Grid */}
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {visibleSuites.map((suite) => (
+ {visibleSuites.map((suite) => (
             <EvalSuiteCard
               key={suite.id}
               suite={suite}
@@ -209,8 +209,8 @@ export const EvalsView: React.FC = () => {
           ))}
         </div>
 
-        {/* Trace Inspector */}
-        {activeSuite && (
+ {/* Trace Inspector */}
+ {activeSuite && (
           <div className="mt-6">
             <EvalCaseTraceList
               suiteName={activeSuite.name}
