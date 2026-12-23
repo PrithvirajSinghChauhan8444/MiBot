@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowUp,
   Check,
-  IdCard,
   Mic,
   Paperclip,
   Sparkles,
@@ -10,19 +9,14 @@ import {
 } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
-import {
-  MASCOT_VARIANTS,
-  MascotCharacter,
-} from '../../components/mascot/MascotCharacter';
+import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { HELPER_MAP } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { HelperId } from '../../types/agent';
 import type { ComposerAttachment } from '../../types/chat';
 import type { SafetyMode } from '../../types/config';
-import { AgentCardModal } from './AgentCardModal';
-import { AGENT_CARDS } from './agentCards';
+import { AgentCarousel } from './AgentCarousel';
 import {
-  COMPOSER_BOT_IDS,
   getBotAccent,
   getBotPlaceholder,
 } from './composerBots';
@@ -61,20 +55,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [composerFocused, setComposerFocused] = useState(false);
   const [openMenu, setOpenMenu] = useState<'attach' | 'helpers' | 'options' | null>(null);
-  const [cardOpen, setCardOpen] = useState(false);
-  const [previewHelper, setPreviewHelper] = useState<HelperId | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const peekTimerRef = useRef<number | null>(null);
-  const hideTimerRef = useRef<number | null>(null);
-  const cardRefs = useRef<Partial<Record<HelperId, HTMLButtonElement | null>>>({});
-
-  useEffect(
-    () => () => {
-      if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
-      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    },
-    []
-  );
 
   const enabledHelpers = helpers.filter((h) => h.enabled);
   const activeHelper =
@@ -130,103 +111,16 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     );
   };
 
-  const selectedBot = HELPER_MAP[selectedHelper] ?? HELPER_MAP.auto;
-  const previewHelperData = previewHelper ? HELPER_MAP[previewHelper] : null;
-  const previewCardData = previewHelper ? AGENT_CARDS[previewHelper] : null;
-  const previewAccent = previewHelper ? getBotAccent(previewHelper) : activeAccent;
-  const dockBotIds = COMPOSER_BOT_IDS.includes(selectedHelper)
-    ? COMPOSER_BOT_IDS
-    : [...COMPOSER_BOT_IDS, selectedHelper];
-
-  const selectBot = (botId: HelperId) => {
-    setSelectedHelper(botId);
-    setPreviewHelper(botId);
-  };
-
-  const clearPeekTimers = () => {
-    if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
-    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    peekTimerRef.current = null;
-    hideTimerRef.current = null;
-  };
-
-  const showPeekNow = (botId: HelperId) => {
-    clearPeekTimers();
-    setPreviewHelper(botId);
-  };
-
-  const schedulePeek = (botId: HelperId) => {
-    clearPeekTimers();
-    peekTimerRef.current = window.setTimeout(() => setPreviewHelper(botId), 160);
-  };
-
-  const cancelHidePeek = () => {
-    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = null;
-  };
-
-  const scheduleHidePeek = () => {
-    if (peekTimerRef.current) window.clearTimeout(peekTimerRef.current);
-    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = window.setTimeout(() => setPreviewHelper(null), 110);
-  };
-
-  const openFullCard = (botId: HelperId = selectedHelper) => {
-    clearPeekTimers();
-    setSelectedHelper(botId);
-    setPreviewHelper(null);
-    setCardOpen(true);
-  };
-
-  const handleComposerShortcut = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!event.altKey || !/^[1-5]$/.test(event.key)) return;
-    const target = COMPOSER_BOT_IDS[Number(event.key) - 1];
-    if (!target) return;
-    event.preventDefault();
-    selectBot(target);
-    cardRefs.current[target]?.focus();
-  };
-
-  const handleDockKeyDown = (
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    index: number
-  ) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault();
-      const step = event.key === 'ArrowRight' ? 1 : -1;
-      const nextIndex = (index + step + dockBotIds.length) % dockBotIds.length;
-      const nextId = dockBotIds[nextIndex];
-      cardRefs.current[nextId]?.focus();
-      showPeekNow(nextId);
-      return;
-    }
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (/^[1-5]$/.test(event.key)) {
-      const target = dockBotIds[Number(event.key) - 1] ?? COMPOSER_BOT_IDS[Number(event.key) - 1];
-      if (target) {
-        event.preventDefault();
-        selectBot(target);
-        cardRefs.current[target]?.focus();
-      }
-      return;
-    }
-    if (event.key.toLowerCase() === 'i') {
-      event.preventDefault();
-      openFullCard(previewHelper ?? selectedHelper);
-      return;
-    }
-    if (event.key === 'Escape') {
-      setPreviewHelper(null);
-    }
-  };
+  const carouselBotIds = enabledHelpers.some((h) => h.id === selectedHelper)
+    ? enabledHelpers.map((h) => h.id as HelperId)
+    : [...enabledHelpers.map((h) => h.id as HelperId), selectedHelper];
 
   return (
     <div
-      onKeyDown={handleComposerShortcut}
       className={
         compact
           ? 'px-3 pb-3 pt-1.5'
-          : 'px-4 pb-4 pt-[96px] sm:px-8 sm:pb-6 sm:pt-16'
+          : 'px-4 pb-4 pt-[92px] sm:px-8 sm:pb-6 sm:pt-[116px]'
       }
     >
       <div
@@ -234,149 +128,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
         style={{ '--bot-accent': activeAccent } as React.CSSProperties}
       >
         {!compact && (
-          <div className="me2-bot-dockwrap pointer-events-none absolute inset-x-0 bottom-full z-10 flex flex-col items-center">
-            {/* Free hover/keyboard preview: never changes selection on its own */}
-            {previewHelperData && previewCardData && (
-              <div
-                className="me2-bot-peek pointer-events-auto mb-2 hidden w-full max-w-[500px] items-center gap-2.5 rounded-xl border px-3 py-1.5 sm:flex"
-                onMouseEnter={cancelHidePeek}
-                onMouseLeave={scheduleHidePeek}
-                style={
-                  {
-                    '--peek-accent': previewAccent,
-                  } as React.CSSProperties
-                }
-                aria-live="polite"
-              >
-                <span className="me2-bot-peek__avatar relative flex h-9 w-9 shrink-0 items-center justify-center">
-                  <MascotCharacter
-                    variant={MASCOT_VARIANTS[previewHelper as HelperId]}
-                    color={previewAccent}
-                    className="h-7 w-7"
-                  />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[11px] font-bold text-[#F5F5F5]">
-                      {previewHelperData.name}
-                    </span>
-                    <span className="me2-bot-peek__tag">{previewCardData.type}</span>
-                    <span className="truncate text-[10px] text-[#8A8A8A]">
-                      · {previewHelperData.tagline}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-1 overflow-hidden">
-                    {previewCardData.tools.slice(0, 4).map((tool) => (
-                      <code key={tool} className="me2-bot-peek__tool">
-                        {tool}
-                      </code>
-                    ))}
-                  </div>
-                </div>
-                <div className="hidden shrink-0 flex-col items-end gap-1 text-[9px] text-[#8A8A8A] md:flex">
-                  <span className="text-[#C8C8C8]">
-                    {previewHelper === selectedHelper ? 'Selected' : 'Click to select'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => openFullCard(previewHelper as HelperId)}
-                    className="me2-bot-peek__more inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-semibold transition-colors"
-                  >
-                    <IdCard className="h-2.5 w-2.5" aria-hidden="true" />
-                    Card · i
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Stable deck: one click selects, nothing moves or disappears */}
-            <div
-              role="group"
-              aria-label="Choose an agent for this message"
-              className="me2-bot-deck pointer-events-auto flex translate-y-[16px] items-end justify-center"
-              onMouseLeave={scheduleHidePeek}
-            >
-              {dockBotIds.map((botId, index) => {
-                const bot = HELPER_MAP[botId];
-                const accent = getBotAccent(botId);
-                const variant = MASCOT_VARIANTS[botId];
-                const active = selectedHelper === botId;
-                const previewed = previewHelper === botId;
-                return (
-                  <button
-                    key={botId}
-                    ref={(node) => {
-                      cardRefs.current[botId] = node;
-                    }}
-                    type="button"
-                    onClick={() => selectBot(botId)}
-                    onDoubleClick={() => openFullCard(botId)}
-                    onMouseEnter={() => schedulePeek(botId)}
-                    onFocus={() => showPeekNow(botId)}
-                    onBlur={scheduleHidePeek}
-                    onKeyDown={(event) => handleDockKeyDown(event, index)}
-                    aria-label={`Select ${bot.name} agent`}
-                    aria-pressed={active}
-                    className={`me2-bot-card group relative flex h-[70px] w-11 shrink-0 flex-col items-center justify-end rounded-t-[16px] pb-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--bot-card-accent)] cursor-pointer sm:h-[78px] sm:w-[52px] ${
-                      active ? 'is-active' : ''
-                    } ${previewed ? 'is-previewed' : ''}`}
-                    style={
-                      {
-                        '--bot-card-accent': accent,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <span aria-hidden="true" className="me2-bot-card__sheen" />
-                    <span aria-hidden="true" className="me2-bot-card__rim" />
-                    <span aria-hidden="true" className="me2-bot-card__glow" />
-                    <span aria-hidden="true" className="me2-bot-card__key">
-                      {index + 1}
-                    </span>
-                    {active && (
-                      <span aria-hidden="true" className="me2-bot-card__active">
-                        <Check className="h-2 w-2" strokeWidth={3.5} />
-                      </span>
-                    )}
-                    <span
-                      className="me2-bot-float relative z-10 block"
-                      style={{
-                        animationDelay: `${index * 380}ms`,
-                        animationDuration: `${3.2 + (index % 3) * 0.45}s`,
-                      }}
-                    >
-                      <MascotCharacter
-                        variant={variant}
-                        color={accent}
-                        motionEnabled
-                        isActive={active}
-                        className="h-10 w-10 brightness-95 drop-shadow-[0_4px_8px_rgba(0,0,0,0.45)] transition-[filter,transform] duration-300 group-hover:scale-105 group-hover:brightness-110 sm:h-11 sm:w-11"
-                      />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Compact mobile strip for the selected agent */}
-            <div
-              className="me2-bot-mobilebar pointer-events-auto mt-5 flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] sm:hidden"
-              style={
-                {
-                  '--peek-accent': activeAccent,
-                } as React.CSSProperties
-              }
-            >
-              <span className="font-semibold text-[#F5F5F5]">{selectedBot.shortLabel}</span>
-              <span className="text-[#8A8A8A]">selected</span>
-              <button
-                type="button"
-                onClick={() => openFullCard(selectedHelper)}
-                aria-label={`Open ${selectedBot.name} card`}
-                className="me2-bot-peek__more inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-semibold"
-              >
-                <IdCard className="h-2.5 w-2.5" aria-hidden="true" />
-                Card
-              </button>
+          <div className="me2-bot-dockwrap pointer-events-none absolute bottom-full right-0 z-10 flex flex-col items-end sm:-right-[100px]">
+            <div className="pointer-events-auto translate-y-[74px] pr-1 sm:translate-y-[100px]">
+              <AgentCarousel
+                helperIds={carouselBotIds}
+                selectedHelper={selectedHelper}
+                onSelect={(id) => setSelectedHelper(id)}
+              />
             </div>
           </div>
         )}
@@ -674,12 +432,6 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
           </div>
         </div>
       </div>
-
-      <AgentCardModal
-        helperId={cardOpen ? selectedHelper : null}
-        onClose={() => setCardOpen(false)}
-        onSelect={(id) => setSelectedHelper(id)}
-      />
     </div>
   );
 };
