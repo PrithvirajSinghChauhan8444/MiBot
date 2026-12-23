@@ -16,49 +16,49 @@ export const PlanStepList: React.FC<PlanStepListProps> = ({ steps }) => {
   const doneCount = steps.filter((s) => s.status === 'done').length;
 
   return (
-    <div className="mt-3 rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] px-3.5 py-2.5">
+    <div className="mt-3 rounded-xl border border-[#333333] bg-[#161616] px-3.5 py-2.5">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full items-center justify-between text-left text-xs font-medium text-[#545B68] hover:text-[#12151C] cursor-pointer"
+        className="flex w-full items-center justify-between text-left text-xs font-medium text-[#C4C4C4] hover:text-[#F5F5F5] cursor-pointer"
       >
         <span className="flex items-center gap-2">
-          {expanded ? (
+ {expanded ? (
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           <span>Me2 task plan</span>
         </span>
-        <span className="tabular-nums text-[#767D8A]">
-          {doneCount}/{steps.length} complete
+        <span className="tabular-nums text-[#A2A2A2]">
+ {doneCount}/{steps.length} complete
         </span>
       </button>
 
-      {expanded && (
-        <ul className="mt-2.5 space-y-2 border-t border-[#E5E8EE] pt-2.5">
-          {steps.map((step) => {
+ {expanded && (
+        <ul className="mt-2.5 space-y-2 border-t border-[#333333] pt-2.5">
+ {steps.map((step) => {
             const helper = HELPER_MAP[step.helper] ?? HELPER_MAP.auto;
             return (
               <li key={step.id} className="flex items-start gap-2.5 text-xs">
                 <span className="mt-0.5 shrink-0">
-                  {step.status === 'done' && (
-                    <CheckCircle2 className="h-4 w-4 text-[#116B45]" aria-hidden="true" />
+ {step.status === 'done' && (
+                    <CheckCircle2 className="h-4 w-4 text-[#5FD3A4]" aria-hidden="true" />
                   )}
-                  {step.status === 'waiting_approval' && (
-                    <ShieldAlert className="h-4 w-4 text-[#9A5D07]" aria-hidden="true" />
+ {step.status === 'waiting_approval' && (
+                    <ShieldAlert className="h-4 w-4 text-[#F0B860]" aria-hidden="true" />
                   )}
-                  {step.status === 'declined' && (
-                    <XCircle className="h-4 w-4 text-[#A62626]" aria-hidden="true" />
+ {step.status === 'declined' && (
+                    <XCircle className="h-4 w-4 text-[#FF9B93]" aria-hidden="true" />
                   )}
-                  {(step.status === 'pending' || step.status === 'running') && (
-                    <Clock className="h-4 w-4 text-[#6D63E6]" aria-hidden="true" />
+ {(step.status === 'pending' || step.status === 'running') && (
+                    <Clock className="h-4 w-4 text-[var(--route-accent)]" aria-hidden="true" />
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium text-[#12151C]">{step.label}</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] text-[#545B68] border border-[#E5E8EE]">
+                    <span className="font-medium text-[#F5F5F5]">{step.label}</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#181818] px-2 py-0.5 text-[14px] text-[#C4C4C4] border border-[#333333]">
                       <HelperAvatar
                         helperId={step.helper}
                         size="xs"
@@ -70,11 +70,11 @@ export const PlanStepList: React.FC<PlanStepListProps> = ({ steps }) => {
                               : 'static'
                         }
                       />
-                      {helper.shortLabel}
+ {helper.shortLabel}
                     </span>
                   </div>
-                  {step.detail && (
-                    <p className="mt-0.5 text-[11.5px] text-[#767D8A]">{step.detail}</p>
+ {step.detail && (
+                    <p className="mt-0.5 text-[15px] text-[#A2A2A2]">{step.detail}</p>
                   )}
                 </div>
               </li>
