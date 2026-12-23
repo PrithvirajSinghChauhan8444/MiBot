@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"assistant/src/tools"
 )
@@ -16,10 +17,12 @@ type FsWriteArgs struct {
 	Append  bool   `json:"append,omitempty"`
 }
 
-type FsWriteTool struct{}
+type FsWriteTool struct {
+	baseDir string
+}
 
-func NewFsWriteTool() *FsWriteTool {
-	return &FsWriteTool{}
+func NewFsWriteTool(baseDir ...string) *FsWriteTool {
+	return &FsWriteTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *FsWriteTool) Metadata() tools.ToolMetadata {
@@ -27,8 +30,8 @@ func (t *FsWriteTool) Metadata() tools.ToolMetadata {
 		Name:               "fs_write",
 		Category:           "filesystem",
 		Description:        "Writes or overwrites a file atomically via tempfile replacement, or appends to an existing file.",
-		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Absolute or relative target file path"},"content":{"type":"string","description":"Text content to write"},"append":{"type":"boolean","description":"Whether to append rather than overwrite"}},"required":["path","content"]}`,
-		PromptUsageTip:     "Use fs_write to create or modify source code and artifacts. Missing parent directories are created automatically.",
+		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Absolute or workspace-relative target file path"},"content":{"type":"string","description":"Text content to write"},"append":{"type":"boolean","description":"Whether to append rather than overwrite"}},"required":["path","content"]}`,
+		PromptUsageTip:     "Use fs_write to create or modify documents, scripts, and artifacts. Missing parent directories are created automatically.",
 		Risk:               tools.RiskMedium,
 		RequiredCapability: "fs:write",
 	}
@@ -44,7 +47,7 @@ func (t *FsWriteTool) Execute(_ context.Context, argsJSON string) (*tools.ToolRe
 		}, nil
 	}
 
-	if args.Path == "" {
+	if strings.TrimSpace(args.Path) == "" {
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
@@ -52,32 +55,41 @@ func (t *FsWriteTool) Execute(_ context.Context, argsJSON string) (*tools.ToolRe
 		}, nil
 	}
 
-	dir := filepath.Dir(args.Path)
+	targetPath, resolveErr := tools.ResolveWorkingPath(args.Path, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve path %q: %v", args.Path, resolveErr),
+		}, nil
+	}
+
+	dir := filepath.Dir(targetPath)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
-			Stderr:   fmt.Sprintf("failed to create directory tree for %q: %v", args.Path, err),
+			Stderr:   fmt.Sprintf("failed to create directory tree for %q: %v", targetPath, err),
 		}, nil
 	}
 
 	var writeErr error
 	if args.Append {
-		writeErr = appendToFile(args.Path, args.Content)
+		writeErr = appendToFile(targetPath, args.Content)
 	} else {
-		writeErr = atomicWriteFile(args.Path, args.Content)
+		writeErr = atomicWriteFile(targetPath, args.Content)
 	}
 
 	if writeErr != nil {
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
-			Stderr:   fmt.Sprintf("failed to write file %q: %v", args.Path, writeErr),
+			Stderr:   fmt.Sprintf("failed to write file %q: %v", targetPath, writeErr),
 		}, nil
 	}
 
 	return &tools.ToolResult{
-		Stdout:   fmt.Sprintf("successfully wrote %d bytes to %s", len(args.Content), args.Path),
+		Stdout:   fmt.Sprintf("successfully wrote %d bytes to %s", len(args.Content), targetPath),
 		ExitCode: 0,
 		IsError:  false,
 	}, nil

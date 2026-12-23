@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	researchtools "assistant/src/agents/research/AgentTools"
 	"assistant/src/connectors/google_connector"
@@ -31,9 +32,15 @@ import (
 )
 
 // RegisterAllTools instantiates and registers all canonical system, filesystem, git, net, workspace, and MCP tools.
-func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
+// An optional workspaceDir anchors relative/default paths in fs, sys, and git tools away from the repo CWD.
+func RegisterAllTools(registry *tools.ToolRegistry, configDir string, workspaceDirs ...string) error {
 	if registry == nil {
 		return fmt.Errorf("registry cannot be nil")
+	}
+
+	workspaceDir := ""
+	if len(workspaceDirs) > 0 {
+		workspaceDir = strings.TrimSpace(workspaceDirs[0])
 	}
 
 	googleClient := googleconnector.NewGoogleClient(configDir)
@@ -45,7 +52,7 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
 
 	allTools := []tools.Tool{
 		// System Category
-		sys.NewSysExecTool(),
+		sys.NewSysExecTool(workspaceDir),
 		sys.NewSysProcessTool(),
 		sys.NewSysPsTool(),
 		sys.NewSysKillTool(),
@@ -61,24 +68,24 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
 		sys.NewSysClipboardPasteTool(),
 		sys.NewSysLaunchAppTool(),
 		sys.NewSysGetTimeTool(),
-		sys.NewSysExecPythonTool(),
+		sys.NewSysExecPythonTool(workspaceDir),
 
 		// Filesystem Category
-		fs.NewFsReadTool(),
-		fs.NewFsWriteTool(),
-		fs.NewFsDeleteTool(),
-		fs.NewFsListTool(),
-		fs.NewFsRipgrepTool(),
-		fs.NewFsShareFileTool(),
-		fs.NewDocParseTool(),
-		fs.NewMediaReadTool(),
-		fs.NewAudioTranscribeTool(),
-		fs.NewAudioSpeakToolWithConfig(configDir),
+		fs.NewFsReadTool(workspaceDir),
+		fs.NewFsWriteTool(workspaceDir),
+		fs.NewFsDeleteTool(workspaceDir),
+		fs.NewFsListTool(workspaceDir),
+		fs.NewFsRipgrepTool(workspaceDir),
+		fs.NewFsShareFileTool(workspaceDir),
+		fs.NewDocParseTool(workspaceDir),
+		fs.NewMediaReadTool(workspaceDir),
+		fs.NewAudioTranscribeTool(workspaceDir),
+		fs.NewAudioSpeakToolWithConfig(configDir, workspaceDir),
 
 		// Git Category
-		git.NewGitStatusTool(),
-		git.NewGitDiffTool(),
-		git.NewGitCommitTool(),
+		git.NewGitStatusTool(workspaceDir),
+		git.NewGitDiffTool(workspaceDir),
+		git.NewGitCommitTool(workspaceDir),
 
 		// Workspace Category
 		workspace.NewGmailListTool(gmailSvc),

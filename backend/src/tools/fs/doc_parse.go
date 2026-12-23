@@ -22,13 +22,15 @@ type DocParseArgs struct {
 type DocParseTool struct {
 	pythonBin string
 	repoRoot  string
+	baseDir   string
 }
 
-func NewDocParseTool() *DocParseTool {
+func NewDocParseTool(baseDir ...string) *DocParseTool {
 	bin, root := resolvePythonBinary()
 	return &DocParseTool{
 		pythonBin: bin,
 		repoRoot:  root,
+		baseDir:   tools.OptionalPath(baseDir),
 	}
 }
 
@@ -63,7 +65,16 @@ func (t *DocParseTool) Execute(ctx context.Context, argsJSON string) (*tools.Too
 		}, nil
 	}
 
-	absPath, err := filepath.Abs(cleanPath)
+	resolvedPath, resolveErr := tools.ResolveWorkingPath(cleanPath, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve path: %v", resolveErr),
+		}, nil
+	}
+
+	absPath, err := filepath.Abs(resolvedPath)
 	if err != nil {
 		return &tools.ToolResult{
 			IsError:  true,

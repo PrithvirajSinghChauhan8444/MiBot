@@ -18,10 +18,12 @@ type FsReadArgs struct {
 	LengthBytes int64  `json:"length_bytes,omitempty"`
 }
 
-type FsReadTool struct{}
+type FsReadTool struct {
+	baseDir string
+}
 
-func NewFsReadTool() *FsReadTool {
-	return &FsReadTool{}
+func NewFsReadTool(baseDir ...string) *FsReadTool {
+	return &FsReadTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *FsReadTool) Metadata() tools.ToolMetadata {
@@ -29,7 +31,7 @@ func (t *FsReadTool) Metadata() tools.ToolMetadata {
 		Name:               "fs_read",
 		Category:           "filesystem",
 		Description:        "Reads UTF-8 text from disk with line and byte slicing options.",
-		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Absolute or relative file path to read"},"start_line":{"type":"integer","description":"1-based starting line number (inclusive)"},"end_line":{"type":"integer","description":"1-based ending line number (inclusive)"},"byte_offset":{"type":"integer","description":"Byte offset into the file"},"length_bytes":{"type":"integer","description":"Maximum number of bytes to read"}},"required":["path"]}`,
+		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Absolute or workspace-relative file path to read"},"start_line":{"type":"integer","description":"1-based starting line number (inclusive)"},"end_line":{"type":"integer","description":"1-based ending line number (inclusive)"},"byte_offset":{"type":"integer","description":"Byte offset into the file"},"length_bytes":{"type":"integer","description":"Maximum number of bytes to read"}},"required":["path"]}`,
 		PromptUsageTip:     "Use fs_read to view configuration, code, and documents. Use start_line/end_line for targeted inspection of large files.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "fs:read",
@@ -46,7 +48,7 @@ func (t *FsReadTool) Execute(_ context.Context, argsJSON string) (*tools.ToolRes
 		}, nil
 	}
 
-	if args.Path == "" {
+	if strings.TrimSpace(args.Path) == "" {
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
@@ -54,12 +56,21 @@ func (t *FsReadTool) Execute(_ context.Context, argsJSON string) (*tools.ToolRes
 		}, nil
 	}
 
-	info, err := os.Stat(args.Path)
+	targetPath, resolveErr := tools.ResolveWorkingPath(args.Path, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve path %q: %v", args.Path, resolveErr),
+		}, nil
+	}
+
+	info, err := os.Stat(targetPath)
 	if err != nil {
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
-			Stderr:   fmt.Sprintf("cannot access path %q: %v", args.Path, err),
+			Stderr:   fmt.Sprintf("cannot access path %q: %v", targetPath, err),
 		}, nil
 	}
 
@@ -67,16 +78,16 @@ func (t *FsReadTool) Execute(_ context.Context, argsJSON string) (*tools.ToolRes
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
-			Stderr:   fmt.Sprintf("path %q is a directory, use fs_list instead", args.Path),
+			Stderr:   fmt.Sprintf("path %q is a directory, use fs_list instead", targetPath),
 		}, nil
 	}
 
-	content, err := os.ReadFile(args.Path)
+	content, err := os.ReadFile(targetPath)
 	if err != nil {
 		return &tools.ToolResult{
 			IsError:  true,
 			ExitCode: 1,
-			Stderr:   fmt.Sprintf("failed to read file %q: %v", args.Path, err),
+			Stderr:   fmt.Sprintf("failed to read file %q: %v", targetPath, err),
 		}, nil
 	}
 

@@ -19,10 +19,12 @@ type SysExecPythonArgs struct {
 }
 
 // SysExecPythonTool executes Python code in an isolated subshell.
-type SysExecPythonTool struct{}
+type SysExecPythonTool struct {
+	defaultCwd string
+}
 
-func NewSysExecPythonTool() *SysExecPythonTool {
-	return &SysExecPythonTool{}
+func NewSysExecPythonTool(defaultCwd ...string) *SysExecPythonTool {
+	return &SysExecPythonTool{defaultCwd: tools.OptionalPath(defaultCwd)}
 }
 
 func (t *SysExecPythonTool) Metadata() tools.ToolMetadata {
@@ -72,6 +74,11 @@ func (t *SysExecPythonTool) Execute(ctx context.Context, argsJSON string) (*tool
 	}
 
 	cmd := exec.CommandContext(cmdCtx, pythonBin, "-c", code)
+	if strings.TrimSpace(t.defaultCwd) != "" {
+		if dir, resolveErr := tools.ResolveWorkingPath("", t.defaultCwd); resolveErr == nil {
+			cmd.Dir = dir
+		}
+	}
 	var stdoutBuf, stderrBuf bytes.Buffer
 	cmd.Stdout = &stdoutBuf
 	cmd.Stderr = &stderrBuf

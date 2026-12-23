@@ -17,10 +17,12 @@ type GitCommitArgs struct {
 	Files    []string `json:"files,omitempty"`
 }
 
-type GitCommitTool struct{}
+type GitCommitTool struct {
+	baseDir string
+}
 
-func NewGitCommitTool() *GitCommitTool {
-	return &GitCommitTool{}
+func NewGitCommitTool(baseDir ...string) *GitCommitTool {
+	return &GitCommitTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *GitCommitTool) Metadata() tools.ToolMetadata {
@@ -28,7 +30,7 @@ func (t *GitCommitTool) Metadata() tools.ToolMetadata {
 		Name:               "git_commit",
 		Category:           "git",
 		Description:        "Stages files and creates a Git commit with a structured commit message.",
-		ParameterSchema:    `{"type":"object","properties":{"repo_path":{"type":"string","description":"Target git repository directory (default: .)"},"message":{"type":"string","description":"Git commit message"},"files":{"type":"array","items":{"type":"string"},"description":"List of file paths to stage (if empty, stages all changes)"}},"required":["message"]}`,
+		ParameterSchema:    `{"type":"object","properties":{"repo_path":{"type":"string","description":"Target git repository directory (default: configured workspace directory)"},"message":{"type":"string","description":"Git commit message"},"files":{"type":"array","items":{"type":"string"},"description":"List of file paths to stage (if empty, stages all changes)"}},"required":["message"]}`,
 		PromptUsageTip:     "Use git_commit with descriptive commit messages following conventional commit guidelines.",
 		Risk:               tools.RiskMedium,
 		RequiredCapability: "git:write",
@@ -53,9 +55,13 @@ func (t *GitCommitTool) Execute(ctx context.Context, argsJSON string) (*tools.To
 		}, nil
 	}
 
-	repoDir := args.RepoPath
-	if repoDir == "" {
-		repoDir = "."
+	repoDir, resolveErr := tools.ResolveWorkingPath(args.RepoPath, t.baseDir)
+	if resolveErr != nil {
+		return &tools.ToolResult{
+			IsError:  true,
+			ExitCode: 1,
+			Stderr:   fmt.Sprintf("cannot resolve repo_path %q: %v", args.RepoPath, resolveErr),
+		}, nil
 	}
 
 	if err := stageFiles(ctx, repoDir, args.Files); err != nil {

@@ -38,6 +38,7 @@ type ShareOptions struct {
 	Recursive     bool
 	IncludeHidden bool
 	MaxFiles      int
+	BaseDir       string
 }
 
 // PrepareShareResult holds resolved deliverable items and any pre-dispatch errors or skips.
@@ -46,10 +47,12 @@ type PrepareShareResult struct {
 	Issues []ShareFileDeliveryResult
 }
 
-type FsShareFileTool struct{}
+type FsShareFileTool struct {
+	baseDir string
+}
 
-func NewFsShareFileTool() *FsShareFileTool {
-	return &FsShareFileTool{}
+func NewFsShareFileTool(baseDir ...string) *FsShareFileTool {
+	return &FsShareFileTool{baseDir: tools.OptionalPath(baseDir)}
 }
 
 func (t *FsShareFileTool) Metadata() tools.ToolMetadata {
@@ -91,6 +94,7 @@ func (t *FsShareFileTool) Execute(ctx context.Context, argsJSON string) (*tools.
 		Recursive:     recursive,
 		IncludeHidden: args.IncludeHidden,
 		MaxFiles:      args.MaxFiles,
+		BaseDir:       t.baseDir,
 	})
 
 	if len(prep.Items) == 0 {
@@ -236,7 +240,7 @@ func PrepareShareItems(rawTargets []string, opts ShareOptions) PrepareShareResul
 		maxFiles = hardDirMaxFiles
 	}
 
-	resolvedPaths, resolveIssues := expandAllTargets(rawTargets)
+	resolvedPaths, resolveIssues := expandAllTargets(rawTargets, opts.BaseDir)
 	result.Issues = append(result.Issues, resolveIssues...)
 
 	seen := make(map[string]bool)
@@ -326,30 +330,29 @@ func normalizeDirectoryMode(mode string) (string, error) {
 
 // NormalizeSharePath trims quotes and expands leading '~' into a clean path.
 func NormalizeSharePath(raw string) string {
+	return NormalizeSharePathWithBase(raw, "")
+}
+
+// NormalizeSharePathWithBase trims quotes, expands '~', and anchors relative paths to baseDir.
+func NormalizeSharePathWithBase(raw, baseDir string) string {
 	trimmed := strings.TrimSpace(raw)
 	trimmed = strings.Trim(trimmed, "\"'`")
 	if trimmed == "" {
 		return ""
 	}
-	if trimmed == "~" || strings.HasPrefix(trimmed, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			suffix := strings.TrimPrefix(strings.TrimPrefix(trimmed, "~"), "/")
-			if suffix == "" {
-				trimmed = home
-			} else {
-				trimmed = filepath.Join(home, suffix)
-			}
-		}
+	resolved, err := tools.ResolveWorkingPath(trimmed, baseDir)
+	if err == nil {
+		return filepath.Clean(resolved)
 	}
 	return filepath.Clean(trimmed)
 }
 
-func expandAllTargets(rawTargets []string) ([]string, []ShareFileDeliveryResult) {
+func expandAllTargets(rawTargets []string, baseDir string) ([]string, []ShareFileDeliveryResult) {
 	var expanded []string
 	var issues []ShareFileDeliveryResult
 
 	for _, raw := range rawTargets {
-		cleanPath := NormalizeSharePath(raw)
+		cleanPath := NormalizeSharePathWithBase(raw, baseDir)
 		if cleanPath == "" {
 			continue
 		}

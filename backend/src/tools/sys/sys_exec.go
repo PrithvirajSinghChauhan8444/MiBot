@@ -28,12 +28,16 @@ type SysExecArgs struct {
 
 // SysExecTool provides bash command execution with safety tiers and process detachment.
 type SysExecTool struct {
-	registry *ProcessRegistry
+	registry   *ProcessRegistry
+	defaultCwd string
 }
 
-// NewSysExecTool constructs a SysExecTool.
-func NewSysExecTool() *SysExecTool {
-	return &SysExecTool{registry: GlobalProcessRegistry}
+// NewSysExecTool constructs a SysExecTool, optionally defaulting commands to defaultCwd.
+func NewSysExecTool(defaultCwd ...string) *SysExecTool {
+	return &SysExecTool{
+		registry:   GlobalProcessRegistry,
+		defaultCwd: tools.OptionalPath(defaultCwd),
+	}
 }
 
 // Metadata returns the tool specification.
@@ -42,7 +46,7 @@ func (t *SysExecTool) Metadata() tools.ToolMetadata {
 		Name:        "sys_exec",
 		Category:    "system",
 		Description: "Executes a Linux bash command synchronously with timeout and safety checks, or spawns detached background/GUI processes.",
-		ParameterSchema: `{"type":"object","properties":{"command":{"type":"string","description":"Bash or shell command to execute"},"timeout_seconds":{"type":"integer","description":"Command timeout deadline in seconds (default: 60)","default":60},"cwd":{"type":"string","description":"Working directory for the process"},"detach":{"type":"boolean","description":"Set to true for GUI apps or background services to run detached without waiting","default":false},"confirmation_id":{"type":"string","description":"Confirmation token returned when a destructive command was challenged"},"log_file":{"type":"string","description":"Optional custom path for output log file when running detached"}},"required":["command"]}`,
+		ParameterSchema: `{"type":"object","properties":{"command":{"type":"string","description":"Bash or shell command to execute"},"timeout_seconds":{"type":"integer","description":"Command timeout deadline in seconds (default: 60)","default":60},"cwd":{"type":"string","description":"Working directory for the process (default: configured workspace directory)"},"detach":{"type":"boolean","description":"Set to true for GUI apps or background services to run detached without waiting","default":false},"confirmation_id":{"type":"string","description":"Confirmation token returned when a destructive command was challenged"},"log_file":{"type":"string","description":"Optional custom path for output log file when running detached"}},"required":["command"]}`,
 		PromptUsageTip:     "Use sys_exec for shell commands, builds, and tools. Set detach: true for GUI apps or servers. Destructive commands (rm -rf, git reset --hard) will return a confirmation_id requiring user approval.",
 		Risk:               tools.RiskHigh,
 		RequiredCapability: "sys:exec",
@@ -91,7 +95,20 @@ func (t *SysExecTool) Execute(ctx context.Context, argsJSON string) (*tools.Tool
 	}
 
 	shell := resolveShell()
-	logsDir := ensureLogsDirectory(args.Cwd)
+	effectiveCwd, cwdErr := t.resolveExecCwd(args.Cwd)
+	if cwdErr != nil {
+		if askpass != nil {
+			askpass.Cleanup()
+		}
+		return failResult(fmt.Sprintf("invalid cwd %q: %v", args.Cwd, cwdErr)), nil
+	}
+	args.Cwd = effectiveCwd
+
+	logBase := t.defaultCwd
+	if strings.TrimSpace(logBase) == "" {
+		logBase = effectiveCwd
+	}
+	logsDir := ensureLogsDirectory(logBase)
 
 	isDetached := args.Detach || args.Background || strings.HasSuffix(trimmedCmd, "&")
 	if isDetached {
@@ -264,6 +281,13 @@ func (t *SysExecTool) appendAuditLog(logsDir, entry string) {
 		_, _ = f.WriteString(line)
 		_ = f.Close()
 	}
+}
+
+func (t *SysExecTool) resolveExecCwd(requestedCwd string) (string, error) {
+	if strings.TrimSpace(requestedCwd) == "" && strings.TrimSpace(t.defaultCwd) == "" {
+		return "", nil
+	}
+	return tools.ResolveWorkingPath(requestedCwd, t.defaultCwd)
 }
 
 func resolveShell() string {
