@@ -13,7 +13,7 @@ export const Me2Emblem: React.FC<Me2EmblemProps> = ({
   if (variant === 'mark') {
     return (
       <img
-        src="/icons/me2-logo-mark.png"
+        src="/icons/logo-256.png"
         alt=""
         aria-hidden="true"
         className={`object-contain ${className || 'h-7 w-7'}`}
