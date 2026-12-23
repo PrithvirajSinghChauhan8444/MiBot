@@ -1,5 +1,6 @@
 import React from 'react';
 import { HELPER_MAP } from '../../data/helpers';
+import { MASCOT_COLORS, MASCOT_VARIANTS, MascotCharacter } from '../mascot/MascotCharacter';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type {
   AvatarFrameShape,
@@ -10,12 +11,14 @@ import type {
 
 interface HelperAvatarProps {
   helperId: HelperId;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   showLabel?: boolean;
   /** Play animated WebP expression when Spirit Totems or Chibi Doodles is active */
   animated?: boolean;
   /** Explicit expression state ('static' | 'idle' | 'active' | 'alert') */
   motion?: AvatarMotionState;
+  /** Render only the transparent character art, without a framed tile. */
+  bare?: boolean;
 }
 
 const PIP_SRC: Record<HelperId, string> = {
@@ -33,25 +36,25 @@ const PIP_SRC: Record<HelperId, string> = {
 
 const TINT_STYLES: Record<
   Exclude<AvatarTintId, 'default'>,
-  { bg: string; text: string; ring: string }
+ { bg: string; text: string; ring: string }
 > = {
-  iris: { bg: 'bg-[#EEECFC]', text: 'text-[#4B42B2]', ring: 'ring-[#DBD6FA]' },
-  sky: { bg: 'bg-[#E8F3FF]', text: 'text-[#1D5BA3]', ring: 'ring-[#CBE2FA]' },
-  mint: { bg: 'bg-[#E6F6EE]', text: 'text-[#116B45]', ring: 'ring-[#CBEAD9]' },
-  amber: { bg: 'bg-[#FEF3DC]', text: 'text-[#9A5D07]', ring: 'ring-[#F9DFAA]' },
-  violet: { bg: 'bg-[#F2EFFB]', text: 'text-[#5A3EA8]', ring: 'ring-[#E2D9FA]' },
-  rose: { bg: 'bg-[#FCEEF3]', text: 'text-[#9F2957]', ring: 'ring-[#F6D5E2]' },
+  iris: { bg: 'bg-[var(--route-accent-soft)]', text: 'text-[var(--route-accent-ink)]', ring: 'ring-[var(--route-accent-border)]' },
+  sky: { bg: 'bg-[#122234]', text: 'text-[#7DB8F0]', ring: 'ring-[#3C3C3C]' },
+  mint: { bg: 'bg-[#10231C]', text: 'text-[#5FD3A4]', ring: 'ring-[#24503C]' },
+  amber: { bg: 'bg-[#2A2011]', text: 'text-[#F0B860]', ring: 'ring-[#5C4C2C]' },
+  violet: { bg: 'bg-[#1A1730]', text: 'text-[#B9A8FF]', ring: 'ring-[#372B59]' },
+  rose: { bg: 'bg-[#2A1520]', text: 'text-[#F48FB9]', ring: 'ring-[#582D3E]' },
   obsidian: {
-    bg: 'bg-[#14171F]',
+    bg: 'bg-[var(--route-accent)]',
     text: 'text-white',
-    ring: 'ring-[#2D3342]',
+    ring: 'ring-[#666666]',
   },
 };
 
 const SHAPE_CLASSES: Record<AvatarFrameShape, string> = {
-  circle: 'rounded-full border border-white shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
+  circle: 'rounded-full border border-[#383838] shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
   squircle:
-    'rounded-xl border border-white shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
+ 'rounded-xl border border-[#383838] shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
   cutout: 'rounded-none border-0 bg-transparent shadow-none',
 };
 
@@ -60,6 +63,7 @@ const SIZE_MAP = {
   sm: { box: 'h-6 w-6', img: 'h-5 w-5' },
   md: { box: 'h-10 w-10', img: 'h-8 w-8' },
   lg: { box: 'h-14 w-14', img: 'h-12 w-12' },
+  xl: { box: 'h-20 w-20', img: 'h-[72px] w-[72px]' },
 };
 
 export const HelperAvatar: React.FC<HelperAvatarProps> = ({
@@ -68,6 +72,7 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
   showLabel = false,
   animated = false,
   motion,
+  bare = false,
 }) => {
   const { config } = useWorkspace();
   const helper = HELPER_MAP[helperId] ?? HELPER_MAP.auto;
@@ -82,12 +87,9 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
   const effectiveMotion: AvatarMotionState =
     motion ?? (animated ? 'active' : 'static');
 
-  const iconSrc =
-    override?.customImageUrl ||
-    PIP_SRC[helperId] ||
-    PIP_SRC.auto;
-
-  const animSrc: string | null = null;
+  const iconSrc = override?.customImageUrl || PIP_SRC[helperId] || PIP_SRC.auto;
+  const usesNewMascot = !override?.customImageUrl;
+  const mascotVariant = MASCOT_VARIANTS[helperId];
 
   const tintClasses =
     tint === 'default'
@@ -110,11 +112,14 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
         : ''
     }`;
 
-    return animSrc ? (
-      <picture className="contents">
-        <source srcSet={iconSrc} media="(prefers-reduced-motion: reduce)" />
-        <img src={animSrc} alt="" aria-hidden="true" className={graphicClass} />
-      </picture>
+    return usesNewMascot ? (
+      <MascotCharacter
+        variant={mascotVariant}
+        color={tint === 'default' ? MASCOT_COLORS[mascotVariant] : undefined}
+        className={`${imgClass} shrink-0`}
+        motionEnabled={effectiveMotion !== 'static'}
+        isActive={effectiveMotion === 'active'}
+      />
     ) : (
       <img src={iconSrc} alt="" aria-hidden="true" className={graphicClass} />
     );
@@ -125,8 +130,8 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
       <span
         className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${tintClasses.bg} ${tintClasses.text}`}
       >
-        {renderGraphic('me2-avatar-hover h-4 w-4 shrink-0 rounded-full object-contain')}
-        {displayName}
+ {renderGraphic('me2-avatar-hover h-4 w-4 shrink-0 rounded-full object-contain')}
+ {displayName}
       </span>
     );
   }
@@ -134,13 +139,17 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
   return (
     <span
       title={`${displayName} (${helper.handle})`}
-      className={`me2-avatar-hover inline-flex shrink-0 items-center justify-center overflow-hidden ${
-        dims.box
-      } ${SHAPE_CLASSES[shape]} ${
-        shape === 'cutout' ? '' : tintClasses.bg
+      className={`me2-avatar-hover inline-flex shrink-0 items-center justify-center ${
+        bare ? 'overflow-visible' : 'overflow-hidden'
+      } ${dims.box} ${
+        bare
+          ? 'border-0 bg-transparent shadow-none'
+          : `${SHAPE_CLASSES[shape]} ${
+              shape === 'cutout' ? '' : tintClasses.bg
+            }`
       }`}
     >
-      {renderGraphic(
+ {renderGraphic(
         override?.customImageUrl
           ? 'h-full w-full object-cover'
           : `${dims.img} object-contain`,

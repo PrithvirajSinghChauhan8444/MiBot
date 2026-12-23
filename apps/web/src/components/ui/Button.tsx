@@ -11,15 +11,15 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#14171F] text-white hover:bg-[#222736] active:bg-[#0D1017] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_10px_rgba(20,23,31,0.16)] hover:-translate-y-[0.5px]',
+    'bg-[var(--route-accent)] text-white hover:brightness-110 active:brightness-95',
   secondary:
-    'border border-[#E6E6F0] bg-white text-[#14171F] hover:border-[#D2D1E4] hover:bg-[#F7F7FB] shadow-[0_1px_3px_rgba(20,23,31,0.04)]',
+    'border border-[#3A3A3A] bg-[#181818] text-[#F5F5F5] hover:border-[#484848] hover:bg-[#222222]',
   subtle:
-    'bg-[#EEECFC] text-[#4B3BC8] hover:bg-[#E2DFFA] active:bg-[#D7D2F7]',
+    'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)] hover:bg-[var(--route-accent-soft-strong)] active:bg-[var(--route-accent-soft-strong)]',
   ghost:
-    'bg-transparent text-[#4E5466] hover:bg-[#EEECFC]/70 hover:text-[#14171F]',
+    'bg-transparent text-[#C4C4C4] hover:bg-[#202020] hover:text-[#F5F5F5]',
   danger:
-    'bg-[#FDECEB] text-[#A62626] hover:bg-[#F9DADA]',
+    'bg-[#251314] text-[#FF9B93] hover:bg-[#30181A]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -40,9 +40,9 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       type={rest.type ?? 'button'}
       className={`inline-flex items-center justify-center font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
-      {...rest}
+ {...rest}
     >
-      {children}
+ {children}
     </button>
   );
 };

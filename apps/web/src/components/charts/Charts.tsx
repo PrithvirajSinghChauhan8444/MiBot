@@ -23,20 +23,20 @@ export const ChartLegend: React.FC<ChartLegendProps> = ({
   className = '',
 }) => (
   <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${className}`}>
-    {series.map((item) => (
+ {series.map((item) => (
       <span
         key={item.key}
-        className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#5B6860]"
+        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#C4C4C4]"
       >
         <span
           className="h-2 w-2 rounded-[3px]"
           style={{ backgroundColor: item.color }}
           aria-hidden="true"
         />
-        {item.label}
-        {values ? (
-          <span className="tabular-nums font-semibold text-[#18231C]">
-            {values[item.key] ?? 0}
+ {item.label}
+ {values ? (
+          <span className="tabular-nums font-semibold text-[#F5F5F5]">
+ {values[item.key] ?? 0}
           </span>
         ) : null}
       </span>
@@ -79,11 +79,11 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
     <div className={className}>
       <div className="flex gap-2">
         <div
-          className="flex w-4 flex-col justify-between text-right text-[9.5px] font-medium tabular-nums text-[#8A968D]"
+          className="flex w-4 flex-col justify-between text-right text-[13px] font-medium tabular-nums text-[#A2A2A2]"
           style={{ height }}
           aria-hidden="true"
         >
-          {ticks.map((tick) => (
+ {ticks.map((tick) => (
             <span key={tick}>{Number.isInteger(tick) ? tick : tick.toFixed(1)}</span>
           ))}
         </div>
@@ -95,12 +95,12 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
             role="img"
             aria-label={ariaLabel}
           >
-            <div className="absolute inset-x-0 top-0 border-t border-dashed border-[#E2E7DD]" />
-            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-[#E2E7DD]" />
-            <div className="absolute inset-x-0 bottom-0 border-t border-[#D8DFD5]" />
+            <div className="absolute inset-x-0 top-0 border-t border-dashed border-[#333333]" />
+            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-[#333333]" />
+            <div className="absolute inset-x-0 bottom-0 border-t border-[#414141]" />
 
             <div className="absolute inset-0 flex items-end justify-between gap-1.5">
-              {data.map((datum) => {
+ {data.map((datum) => {
                 const total = series.reduce(
                   (sum, item) => sum + (datum.values[item.key] ?? 0),
                   0
@@ -113,10 +113,10 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                     className="flex h-full flex-1 flex-col items-center justify-end"
                   >
                     <div
-                      className="flex w-full max-w-7 flex-col-reverse overflow-hidden rounded-t-[5px] bg-[#F1F4EE]"
+                      className="flex w-full max-w-7 flex-col-reverse overflow-hidden rounded-t-[5px] bg-[#222222]"
                       style={{ height: `${barHeight}%` }}
                     >
-                      {series.map((item) => {
+ {series.map((item) => {
                         const value = datum.values[item.key] ?? 0;
                         if (value <= 0) return null;
                         const segmentHeight =
@@ -142,12 +142,12 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
           </div>
 
           <div className="mt-1.5 flex justify-between gap-1.5">
-            {data.map((datum) => (
+ {data.map((datum) => (
               <span
                 key={datum.label}
-                className="flex-1 text-center text-[9.5px] font-semibold uppercase tracking-[0.04em] text-[#8A968D]"
+                className="flex-1 text-center text-[13px] font-semibold uppercase tracking-[0.04em] text-[#A2A2A2]"
               >
-                {datum.label}
+ {datum.label}
               </span>
             ))}
           </div>
@@ -155,10 +155,10 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
       </div>
 
       <ul className="sr-only">
-        {data.map((datum) => (
+ {data.map((datum) => (
           <li key={datum.label}>
-            {datum.label}:{' '}
-            {series
+ {datum.label}:{' '}
+ {series
               .map((item) => `${item.label} ${datum.values[item.key] ?? 0}`)
               .join(', ')}
           </li>
@@ -220,7 +220,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
             strokeWidth="6"
             pathLength="100"
           />
-          {segments.map((segment) => {
+ {segments.map((segment) => {
             if (segment.value <= 0 || total <= 0) return null;
             const percent = (segment.value / total) * 100;
             const visiblePercent = Math.max(0, percent - 1.5);
@@ -246,30 +246,30 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           })}
         </svg>
 
-        {(centerValue || centerLabel) && (
+ {(centerValue || centerLabel) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            {centerValue ? (
-              <span className="text-[15px] font-bold leading-none tabular-nums text-[#18231C]">
-                {centerValue}
+ {centerValue ? (
+              <span className="text-[18px] font-bold leading-none tabular-nums text-[#F5F5F5]">
+ {centerValue}
               </span>
             ) : null}
-            {centerLabel ? (
-              <span className="mt-0.5 text-[7.5px] font-semibold uppercase tracking-[0.1em] text-[#8A968D]">
-                {centerLabel}
+ {centerLabel ? (
+              <span className="mt-0.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-[#A2A2A2]">
+ {centerLabel}
               </span>
             ) : null}
           </div>
         )}
       </div>
 
-      {showLegend ? (
+ {showLegend ? (
         <div className="min-w-0 flex-1 space-y-1.5">
-          {segments.map((segment) => (
+ {segments.map((segment) => (
             <div
               key={segment.label}
-              className="flex items-center justify-between gap-3 text-[11px]"
+              className="flex items-center justify-between gap-3 text-[14px]"
             >
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[#5B6860]">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[#C4C4C4]">
                 <span
                   className="h-2 w-2 shrink-0 rounded-[3px]"
                   style={{ backgroundColor: segment.color }}
@@ -277,8 +277,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 />
                 <span className="truncate">{segment.label}</span>
               </span>
-              <span className="tabular-nums font-semibold text-[#18231C]">
-                {segment.value}
+              <span className="tabular-nums font-semibold text-[#F5F5F5]">
+ {segment.value}
               </span>
             </div>
           ))}
@@ -317,20 +317,20 @@ export const HorizontalBarChart: React.FC<HorizontalBarChartProps> = ({
   return (
     <div className={className} aria-label={ariaLabel}>
       <div className="space-y-2.5">
-        {items.map((item) => {
+ {items.map((item) => {
           const percent = Math.max(0, Math.min(100, (item.value / max) * 100));
           const valueLabel = item.valueLabel ?? String(item.value);
 
           return (
             <div key={item.label}>
-              <div className="flex items-center justify-between gap-3 text-[11px]">
-                <span className="font-medium text-[#18231C]">{item.label}</span>
-                <span className="shrink-0 tabular-nums font-semibold text-[#5B6860]">
-                  {valueLabel}
+              <div className="flex items-center justify-between gap-3 text-[14px]">
+                <span className="font-medium text-[#F5F5F5]">{item.label}</span>
+                <span className="shrink-0 tabular-nums font-semibold text-[#C4C4C4]">
+ {valueLabel}
                 </span>
               </div>
               <div
-                className="mt-1 h-2 overflow-hidden rounded-full bg-[#EEF1EA]"
+                className="mt-1 h-2 overflow-hidden rounded-full bg-[#22261D]"
                 role="progressbar"
                 aria-label={`${item.label}: ${valueLabel}`}
                 aria-valuenow={item.value}

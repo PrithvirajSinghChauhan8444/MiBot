@@ -1,4 +1,5 @@
 import React from 'react';
+import { MascotCharacter } from '../mascot/MascotCharacter';
 
 interface Me2EmblemProps {
   variant?: 'mark' | 'hero';
@@ -20,12 +21,5 @@ export const Me2Emblem: React.FC<Me2EmblemProps> = ({
     );
   }
 
-  return (
-    <img
-      src="/mascots/pip-planner.png"
-      alt=""
-      aria-hidden="true"
-      className={`object-contain ${className || 'h-20 w-20'}`}
-    />
-  );
+  return <MascotCharacter className={className || 'h-20 w-20'} />;
 };
