@@ -75,15 +75,7 @@ var DefaultWorkerCapabilities = []WorkerCapability{
 	},
 }
 
-type rawAgentConfig struct {
-	Enabled      *bool    `json:"enabled"`
-	ConfigPath   string   `json:"config_path"`
-	ManifestPath string   `json:"manifest_path"`
-	Description  string   `json:"description"`
-	RoutingRules []string `json:"routing_rules"`
-}
-
-// DiscoverAndLoadActiveWorkers loads worker capabilities respecting config/agents.json toggles and auto-discovering agents directory.
+// DiscoverAndLoadActiveWorkers loads worker capabilities from the agent identity registry.
 func DiscoverAndLoadActiveWorkers(configPath, agentsDir string) []WorkerCapability {
 	if configPath == "" {
 		configPath = filepath.Join("config", "agents.json")
@@ -92,79 +84,43 @@ func DiscoverAndLoadActiveWorkers(configPath, agentsDir string) []WorkerCapabili
 		agentsDir = filepath.Join("src", "agents")
 	}
 
-	discovered := make(map[string]WorkerCapability)
-	for _, w := range DefaultWorkerCapabilities {
-		discovered[strings.ToLower(w.Name)] = w
+	registry, err := manifest.LoadAgentRegistry(configPath, agentsDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[planner] agent registry unavailable (%v); using static worker capabilities\n", err)
+		return append([]WorkerCapability(nil), DefaultWorkerCapabilities...)
 	}
 
-	// 1. Auto-discover from active manifests
-	if manifests, err := manifest.LoadActiveManifests(configPath, agentsDir); err == nil {
-		for id, m := range manifests {
-			canonical := strings.ToLower(id)
-			capItem := WorkerCapability{
-				Name:         canonical,
-				Description:  m.Description,
-				RoutingRules: m.RoutingRules,
-				Fallback:     m.FallbackCapability,
-			}
-			discovered[canonical] = capItem
-		}
-	}
-
-	// 2. Discover any additional agent subdirectories without manifests
-	if entries, err := os.ReadDir(agentsDir); err == nil {
-		for _, e := range entries {
-			if e.IsDir() {
-				name := strings.ToLower(e.Name())
-				if name == "manager" || name == "engine" || strings.HasPrefix(name, ".") {
-					continue
-				}
-				if _, exists := discovered[name]; !exists {
-					discovered[name] = WorkerCapability{
-						Name:        name,
-						Description: fmt.Sprintf("Specialist worker in %s operations.", name),
-						RoutingRules: []string{
-							fmt.Sprintf("Assign for tasks relating to %s.", name),
-						},
-					}
-				}
-			}
-		}
-	}
-
-	// 3. Apply raw overrides or deletions from config/agents.json
-	if data, err := os.ReadFile(configPath); err == nil {
-		var cfgMap map[string]rawAgentConfig
-		if err := json.Unmarshal(data, &cfgMap); err == nil {
-			for name, cfg := range cfgMap {
-				nameLower := strings.ToLower(name)
-				if nameLower == "manager" {
-					continue
-				}
-
-				if cfg.Enabled != nil && !*cfg.Enabled {
-					delete(discovered, nameLower)
-					continue
-				}
-
-				capItem, exists := discovered[nameLower]
-				if !exists {
-					capItem = WorkerCapability{Name: nameLower}
-				}
-				if cfg.Description != "" {
-					capItem.Description = cfg.Description
-				}
-				if len(cfg.RoutingRules) > 0 {
-					capItem.RoutingRules = cfg.RoutingRules
-				}
-				discovered[nameLower] = capItem
-			}
-		}
+	defaults := make(map[string]WorkerCapability, len(DefaultWorkerCapabilities))
+	for _, capability := range DefaultWorkerCapabilities {
+		defaults[strings.ToLower(capability.Name)] = capability
 	}
 
 	var active []WorkerCapability
-	for _, w := range discovered {
-		active = append(active, w)
+	for _, identity := range registry.Active() {
+		if identity.ID == "manager" {
+			continue
+		}
+		capability := WorkerCapability{
+			ID:           identity.ID,
+			Name:         identity.Name,
+			Type:         identity.Type,
+			Aliases:      append([]string(nil), identity.Aliases...),
+			Description:  identity.Description,
+			RoutingRules: append([]string(nil), identity.RoutingRules...),
+			Fallback:     identity.Fallback,
+		}
+		if fallback, exists := defaults[identity.Type]; exists {
+			if capability.Description == "" {
+				capability.Description = fallback.Description
+			}
+			if len(capability.RoutingRules) == 0 {
+				capability.RoutingRules = fallback.RoutingRules
+			}
+		}
+		if capability.Description == "" {
+			capability.Description = fmt.Sprintf("Specialist worker in %s operations.", identity.Type)
+		}
+		active = append(active, capability)
 	}
 	return active
 }
@@ -213,7 +169,15 @@ func BuildPlannerSystemPrompt(workers []WorkerCapability, promptFilePath string)
 
 	wsDir, artDir := systemConfigPaths()
 
+	managerName := "Manager"
+	if registry, err := manifest.LoadAgentRegistry("", ""); err == nil {
+		if manager, ok := registry.Manager(); ok && strings.TrimSpace(manager.Name) != "" {
+			managerName = manager.Name
+		}
+	}
+
 	res := strings.Replace(template, "{{AVAILABLE_WORKERS}}", strings.TrimSpace(workerBullets.String()), 1)
+	res = strings.Replace(res, "{{MANAGER_NAME}}", managerName, -1)
 	res = strings.Replace(res, "{{WORKSPACE_DIR}}", wsDir, -1)
 	res = strings.Replace(res, "{{ARTIFACTS_DIR}}", artDir, -1)
 	return res

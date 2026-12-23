@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	appctx "assistant/src/context"
+	"assistant/src/orchestrator/manifest"
 	"assistant/src/orchestrator/session"
 
 	"github.com/google/uuid"
@@ -158,21 +159,19 @@ func (m *ManagerAgent) validateAndNormalizePlan(plan *TaskPlan, originalGoal str
 		plan.PrimaryGoal = originalGoal
 	}
 
-	knownWorkers := make(map[string]bool)
-	for _, w := range m.workers {
-		knownWorkers[strings.ToLower(w.Name)] = true
-	}
+	knownWorkers := m.workerLookup()
 
 	if len(plan.SubTasks) == 0 {
 		lowerGoal := strings.ToLower(strings.TrimSpace(originalGoal))
 		isGreeting := lowerGoal == "hi" || lowerGoal == "hello" || lowerGoal == "hey" || lowerGoal == "ho" || lowerGoal == "." || len(lowerGoal) <= 3 || strings.Contains(strings.ToLower(plan.PrimaryGoal), "greet")
-		if isGreeting && knownWorkers["system"] {
+		systemWorker, hasSystem := m.findWorkerByType("system")
+		if isGreeting && hasSystem {
 			plan.SubTasks = []SubTask{
 				{
 					ID:               "task_1",
 					Description:      fmt.Sprintf("Respond to user message: %s", originalGoal),
-					AssignedWorker:   "system",
-					AssignedAgent:    "system",
+					AssignedWorker:   systemWorker.ID,
+					AssignedAgent:    systemWorker.ID,
 					Status:           StatusPending,
 					DependsOn:        []string{},
 					ConfidenceScore:  1.0,
@@ -190,12 +189,17 @@ func (m *ManagerAgent) validateAndNormalizePlan(plan *TaskPlan, originalGoal str
 			st.ID = fmt.Sprintf("task_%d", i+1)
 		}
 
-		targetWorker := strings.ToLower(strings.TrimSpace(st.GetWorker()))
-		if targetWorker == "" || !knownWorkers[targetWorker] {
-			return fmt.Errorf("task %q cannot be scheduled: worker %q is disabled or does not exist in config/agents.json", st.ID, targetWorker)
+		requested := strings.TrimSpace(st.GetWorker())
+		target, exists := m.resolveWorker(requested, knownWorkers)
+		if requested == "" || !exists {
+			return fmt.Errorf("task %q cannot be scheduled: worker %q is disabled or does not exist in config/agents.json", st.ID, requested)
 		}
-		st.AssignedWorker = targetWorker
-		st.AssignedAgent = targetWorker
+		canonical := target.ID
+		if canonical == "" {
+			canonical, _ = manifest.NormalizeAgentName(target.Name)
+		}
+		st.AssignedWorker = canonical
+		st.AssignedAgent = canonical
 		st.Status = StatusPending
 		if st.DependsOn == nil {
 			st.DependsOn = []string{}
@@ -205,6 +209,50 @@ func (m *ManagerAgent) validateAndNormalizePlan(plan *TaskPlan, originalGoal str
 		}
 	}
 	return nil
+}
+
+// workerLookup maps every normalized id, name, alias, and unambiguous type to a worker.
+func (m *ManagerAgent) workerLookup() map[string]WorkerCapability {
+	lookup := make(map[string]WorkerCapability)
+	typeOwners := make(map[string][]WorkerCapability)
+	for _, worker := range m.workers {
+		for _, raw := range append([]string{worker.ID, worker.Name}, worker.Aliases...) {
+			if key, err := manifest.NormalizeAgentName(raw); err == nil {
+				lookup[key] = worker
+			}
+		}
+		if typeKey, err := manifest.NormalizeAgentName(worker.Type); err == nil {
+			typeOwners[typeKey] = append(typeOwners[typeKey], worker)
+		}
+	}
+	for typeKey, owners := range typeOwners {
+		if len(owners) == 1 {
+			if _, exists := lookup[typeKey]; !exists {
+				lookup[typeKey] = owners[0]
+			}
+		}
+	}
+	return lookup
+}
+
+// resolveWorker resolves a manager-reported worker reference against the lookup.
+func (m *ManagerAgent) resolveWorker(raw string, lookup map[string]WorkerCapability) (WorkerCapability, bool) {
+	key, err := manifest.NormalizeAgentName(raw)
+	if err != nil {
+		return WorkerCapability{}, false
+	}
+	worker, exists := lookup[key]
+	return worker, exists
+}
+
+// findWorkerByType returns the first worker matching a specialist type.
+func (m *ManagerAgent) findWorkerByType(agentType string) (WorkerCapability, bool) {
+	for _, worker := range m.workers {
+		if strings.EqualFold(worker.Type, agentType) || strings.EqualFold(worker.Name, agentType) {
+			return worker, true
+		}
+	}
+	return WorkerCapability{}, false
 }
 
 // extractJSON extracts the pure JSON payload between the first '{' and the last '}'.

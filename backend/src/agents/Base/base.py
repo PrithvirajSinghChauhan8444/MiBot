@@ -45,6 +45,7 @@ class BaseAgent:
         self,
         model_client: BaseLLMClient,
         agent_type: Optional[Union[AgentType, str]] = None,
+        agent_name: Optional[str] = None,
         system_prompt: Optional[str] = None,
         tools: Optional[Sequence[ToolDefinition]] = None,
         manifest_path: Optional[Union[str, Path]] = None,
@@ -97,6 +98,10 @@ class BaseAgent:
         self.agent_name = str(
             self.agent_type.value if hasattr(self.agent_type, "value") else self.agent_type
         ).lower().strip()
+        # Instance identity (e.g. "Scout") is presentation only; agent_type stays
+        # the specialist template used for dispatch, manifests, and skills.
+        if agent_name is not None and str(agent_name).strip():
+            self.agent_name = str(agent_name).strip()
 
         # 2. Manifest Resolution (Convention-over-Configuration)
         self.manifest: Optional[AgentManifest] = manifest or self._resolve_manifest(manifest_path)
@@ -177,7 +182,12 @@ class BaseAgent:
         cls_module = sys.modules.get(module_name)
         if cls_module and hasattr(cls_module, "__file__") and cls_module.__file__:
             agent_dir = Path(cls_module.__file__).resolve().parent
-            cfg_path = find_agent_config(agent_dir, self.agent_name)
+            # Resolve by specialist template, not instance name: renaming an
+            # agent must not change which manifest file is loaded.
+            type_key = str(
+                self.agent_type.value if hasattr(self.agent_type, "value") else self.agent_type
+            ).lower().strip()
+            cfg_path = find_agent_config(agent_dir, type_key)
             if cfg_path:
                 return load_manifest(cfg_path)
         return None

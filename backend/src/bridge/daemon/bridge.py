@@ -341,12 +341,22 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
             plan_str = json.dumps(plan)
             return AgentTurnResult(status="success", final_response=plan_str)
 
+        from src.agents.agent_registry import AgentRegistry
         from src.agents.factory import create_agent, load_agents_config
         agents_cfg = load_agents_config()
-        agent_entry = agents_cfg.get(target_agent.lower(), {})
-        if isinstance(agent_entry, dict) and not agent_entry.get("enabled", True):
-            err_msg = f"Execution rejected: specialist worker '{target_agent}' is disabled in config/agents.json."
+        identity = AgentRegistry.from_config(agents_cfg).resolve(target_agent)
+        if identity is None:
+            err_msg = f"Execution rejected: unknown agent '{target_agent}'."
             await emitter.emit_token(frame.turn_id, target_agent, err_msg)
+            return AgentTurnResult(
+                status="failed",
+                final_response=err_msg,
+                prompt_tokens=0,
+                completion_tokens=0,
+            )
+        if not identity.enabled:
+            err_msg = f"Execution rejected: specialist worker '{identity.name}' is disabled in config/agents.json."
+            await emitter.emit_token(frame.turn_id, identity.name, err_msg)
             return AgentTurnResult(
                 status="failed",
                 final_response=err_msg,
@@ -356,7 +366,7 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
 
         from src.context.context_grounding import turn_channel_scope
 
-        worker = create_agent(target_agent, config=agents_cfg)
+        worker = create_agent(identity.agent_id, config=agents_cfg)
         with turn_channel_scope(channel):
             return await worker.execute_turn(
                 session_id=frame.session_id,
