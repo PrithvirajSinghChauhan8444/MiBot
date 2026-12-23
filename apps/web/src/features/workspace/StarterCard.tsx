@@ -13,15 +13,8 @@ const ICON_MAP: Record<StarterActionConfig['iconName'], LucideIcon> = {
   compass: Compass,
 };
 
-const CARD_SURFACE_MAP: Record<StarterActionConfig['iconName'], string> = {
-  mail: 'border-[#C5CAE9] bg-[#F4F6FC] hover:border-[#7986CB] hover:bg-[#ECEFFB] hover:shadow-[0_8px_22px_rgba(63,81,181,0.12)]',
-  folder: 'border-[#C5CAE9] bg-[#EEF0FA] hover:border-[#7986CB] hover:bg-[#E8EAF6] hover:shadow-[0_8px_22px_rgba(63,81,181,0.12)]',
-  compass: 'border-[#C5CAE9] bg-[#F4F6FC] hover:border-[#7986CB] hover:bg-[#ECEFFB] hover:shadow-[0_8px_22px_rgba(63,81,181,0.12)]',
-};
-
 export const StarterCard: React.FC<StarterCardProps> = ({ item, onSelect }) => {
   const Icon = ICON_MAP[item.iconName];
-  const cardSurface = CARD_SURFACE_MAP[item.iconName];
 
   return (
     <button
@@ -30,19 +23,19 @@ export const StarterCard: React.FC<StarterCardProps> = ({ item, onSelect }) => {
       className="group block h-full w-full text-left cursor-pointer"
     >
       <div
-        className={`flex h-full flex-row items-start gap-3 rounded-2xl border p-3.5 shadow-[0_2px_6px_rgba(18,21,28,0.03)] transition-all duration-150 group-hover:-translate-y-0.5 group-active:translate-y-0 sm:flex-col sm:gap-0 sm:p-4 ${cardSurface}`}
+        className="flex h-full flex-row items-start gap-3 rounded-2xl border border-[#303030] bg-[#161616] p-3.5 transition-colors duration-150 group-hover:border-[#464646] group-hover:bg-[#1C1C1C] sm:flex-col sm:gap-0 sm:p-4"
       >
         <div
-          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br sm:mb-3.5 sm:h-11 sm:w-11 ${item.badgeTone} shadow-[inset_0_0_0_1px_rgba(255,255,255,0.75)] transition-transform duration-150 group-hover:scale-105`}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#3A3A3A] bg-[#1F1F1F] sm:mb-3.5 sm:h-11 sm:w-11"
         >
-          <Icon className="h-5 w-5 text-[#3F51B5]" aria-hidden="true" />
+          <Icon className="h-5 w-5 text-[var(--route-accent)]" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-[14px] font-semibold leading-snug text-[#12151C]">
-            {item.title}
+          <h3 className="text-[17px] font-semibold leading-snug text-[#F5F5F5]">
+ {item.title}
           </h3>
-          <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed text-[#545B68] sm:mt-1">
-            {item.description}
+          <p className="mt-0.5 text-[16px] leading-relaxed text-[#C4C4C4] sm:mt-1">
+ {item.description}
           </p>
         </div>
       </div>

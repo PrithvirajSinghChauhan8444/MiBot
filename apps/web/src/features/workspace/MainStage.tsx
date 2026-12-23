@@ -13,7 +13,7 @@ export const MainStage: React.FC = () => {
         key={activeSession ? `thread-${activeSession.id}` : 'welcome-stage'}
         className="me2-animate-view flex min-h-0 flex-1 flex-col"
       >
-        {activeSession ? (
+ {activeSession ? (
           <ConversationThread session={activeSession} />
         ) : (
           <WelcomeStage />

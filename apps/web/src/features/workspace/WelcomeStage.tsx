@@ -2,7 +2,7 @@ import React from 'react';
 import { WELCOME_STARTERS, type StarterActionConfig } from '../../data/mockRoutines';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { StarterCard } from './StarterCard';
-import { WeekPulseCard } from './WeekPulseCard';
+import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 
 export const WelcomeStage: React.FC = () => {
   const { config, submitPrompt } = useWorkspace();
@@ -14,38 +14,25 @@ export const WelcomeStage: React.FC = () => {
 
   return (
     <div className="me2-scroll flex min-h-0 flex-1 flex-col items-center justify-start overflow-y-auto px-4 py-4 sm:px-8 sm:py-8">
-      <div className="my-auto w-full max-w-[780px] text-center">
+      <div className="my-auto w-full max-w-[860px] text-center">
         <div className="relative mb-1 flex justify-center sm:mb-2">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#C5CAE9]/55 blur-xl sm:h-36 sm:w-36"
-          />
-          <video
-            src="/mascots/pip-idle.webm"
-            poster="/mascots/pip-base.png"
-            autoPlay
-            loop
-            muted
-            playsInline
-            aria-label="Pip, Me2's planning companion"
-            className="relative h-[108px] w-[108px] object-contain sm:h-[132px] sm:w-[132px] motion-reduce:hidden"
-          />
-          <img
-            src="/mascots/pip-base.png"
-            alt="Pip, Me2's planning companion"
-            className="relative hidden h-[108px] w-[108px] object-contain sm:h-[132px] sm:w-[132px] motion-reduce:block"
+          <MascotCharacter
+            alt="Me2 planning companion"
+            motionEnabled
+            isActive
+            className="relative h-[108px] w-[108px] sm:h-[132px] sm:w-[132px]"
           />
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-[#14171F] sm:text-[32px]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#F5F5F5] sm:text-[36px]">
           Welcome, {firstName}!
         </h1>
-        <p className="mt-1 text-sm text-[#4E5466] sm:mt-1.5 sm:text-[15px]">
+        <p className="mt-1 text-sm text-[#C4C4C4] sm:mt-1.5 sm:text-[18px]">
           How can Me2 help with your day?
         </p>
 
-        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-3.5">
-          {WELCOME_STARTERS.map((item, idx) => (
+        <div className="mt-5 grid grid-cols-1 items-stretch gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-3.5">
+ {WELCOME_STARTERS.map((item, idx) => (
             <div
               key={item.id}
               className="me2-animate-stagger"
@@ -56,7 +43,6 @@ export const WelcomeStage: React.FC = () => {
           ))}
         </div>
 
-        <WeekPulseCard />
       </div>
     </div>
   );

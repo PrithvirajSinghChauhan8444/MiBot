@@ -31,7 +31,7 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header
-        className={`flex items-center justify-between gap-2 border-b border-[#E1E4F2] bg-white/85 backdrop-blur-sm ${
+        className={`flex items-center justify-between gap-2 border-b border-[#353535] bg-[#1D1D1D]  ${
           compact ? 'px-3.5 py-2.5' : 'px-5 py-3'
         }`}
       >
@@ -41,21 +41,21 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
             onClick={createNewChat}
             title="Back to Home"
             aria-label="Back to welcome stage"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E5E8EE] bg-white text-[#545B68] hover:bg-[#F8F9FB] hover:text-[#12151C] cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:bg-[#161616] hover:text-[#F5F5F5] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-[#12151C]">
-              {session.title}
+            <h2 className="truncate text-sm font-semibold text-[#F5F5F5]">
+ {session.title}
             </h2>
             <div className="mt-0.5 flex items-center gap-1.5">
               <div className="flex -space-x-1">
-                {session.helpers.map((h) => (
+ {session.helpers.map((h) => (
                   <HelperAvatar key={h} helperId={h} size="xs" />
                 ))}
               </div>
-              <span className="text-[11.5px] text-[#767D8A]">
+              <span className="text-[15px] text-[#A2A2A2]">
                 Updated {session.updatedAtLabel}
               </span>
             </div>
@@ -68,7 +68,7 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
             className="hidden sm:inline-flex"
           >
             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            {config.safetyMode === 'supervised'
+ {config.safetyMode === 'supervised'
               ? 'Supervised'
               : config.safetyMode === 'read_only'
               ? 'Read-Only'
@@ -79,11 +79,11 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
 
       <div
         className={`me2-scroll flex-1 overflow-y-auto ${
-          compact ? 'px-3.5 py-4' : 'px-5 py-6 sm:px-8'
+          compact ? 'px-3.5 py-4' : 'px-3 py-3 sm:px-4 lg:px-4 lg:py-4'
         }`}
       >
         <div className={compact ? 'space-y-4' : 'mx-auto max-w-2xl space-y-6'}>
-          {session.messages.map((message) => (
+ {session.messages.map((message) => (
             <MessageBubble
               key={message.id}
               message={message}

@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
+import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { SecretPromptInput } from '../../components/ui/SecretPromptInput';
 import { HELPER_MAP } from '../../data/helpers';
 import type { ApprovalRequest } from '../../types/chat';
@@ -28,24 +29,17 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
     <div
       className={`mt-3 rounded-2xl border p-4 transition-all duration-200 ${
         isPending
-          ? 'border-[#F0CE89] bg-[#FFFDF7]'
+          ? 'border-[#5A4620] bg-[#302810]'
           : approval.status === 'approved'
-          ? 'border-[#CBEAD9] bg-[#F7FCF9]'
-          : 'border-[#E5E8EE] bg-[#F8F9FB]'
+          ? 'border-[#24503C] bg-[#172A1F]'
+          : 'border-[#333333] bg-[#161616]'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <img
-            src="/mascots/pip-safety.svg"
-            alt=""
-            aria-hidden="true"
-            className={`h-6 w-6 shrink-0 object-contain ${
-              isPending ? 'me2-pip-motion-alert' : ''
-            }`}
-          />
-          <span className="text-sm font-semibold text-[#12151C]">
-            {approval.actionTitle}
+          <MascotCharacter variant="hex" color="#D98218" className="h-6 w-6 shrink-0" motionEnabled={isPending} isActive={isPending} />
+          <span className="text-sm font-semibold text-[#F5F5F5]">
+ {approval.actionTitle}
           </span>
         </div>
 
@@ -56,9 +50,9 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
             showLabel
             motion={isPending ? 'alert' : 'static'}
           />
-          {isPending ? (
+ {isPending ? (
             <Badge tone={approval.risk === 'HIGH' ? 'rose' : 'amber'}>
-              {approval.risk === 'HIGH' ? 'Needs OK · High Impact' : 'Needs 1-Click OK'}
+ {approval.risk === 'HIGH' ? 'Needs OK · High Impact' : 'Needs 1-Click OK'}
             </Badge>
           ) : approval.status === 'approved' ? (
             <Badge tone="emerald">Approved</Badge>
@@ -68,22 +62,22 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
         </div>
       </div>
 
-      <p className="mt-2 text-[13px] leading-relaxed text-[#545B68]">
-        {approval.summary}
+      <p className="mt-2 text-[16px] leading-relaxed text-[#C4C4C4]">
+ {approval.summary}
       </p>
 
-      <dl className="mt-3 grid grid-cols-1 gap-1.5 rounded-xl border border-[#E5E8EE] bg-white px-3 py-2.5 text-xs sm:grid-cols-2">
-        {approval.details.map((row) => (
+      <dl className="mt-3 grid grid-cols-1 gap-1.5 rounded-xl border border-[#333333] bg-[#181818] px-3 py-2.5 text-xs sm:grid-cols-2">
+ {approval.details.map((row) => (
           <div key={row.label} className="min-w-0">
-            <dt className="text-[11px] font-medium text-[#767D8A]">{row.label}</dt>
-            <dd className="truncate font-medium text-[#12151C]" title={row.value}>
-              {row.value}
+            <dt className="text-[14px] font-medium text-[#A2A2A2]">{row.label}</dt>
+            <dd className="truncate font-medium text-[#F5F5F5]" title={row.value}>
+ {row.value}
             </dd>
           </div>
         ))}
       </dl>
 
-      {isPending && requiresSecret && (
+ {isPending && requiresSecret && (
         <SecretPromptInput
           id={`hitl-secret-${approval.id}`}
           label={approval.secretPrompt}
@@ -92,9 +86,9 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
         />
       )}
 
-      {isPending && (
+ {isPending && (
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11.5px] text-[#767D8A]">
+          <span className="text-[15px] text-[#A2A2A2]">
             Safe check via {helper.name} · Nothing runs without your click
           </span>
           <div className="flex items-center gap-2">
