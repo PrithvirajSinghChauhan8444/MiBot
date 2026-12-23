@@ -20,11 +20,11 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
   return (
     <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-[16px] font-semibold tracking-tight text-[#12151C]">
+        <h2 className="text-[19px] font-semibold tracking-tight text-[#F5F5F5]">
           Chat history
         </h2>
-        <span className="rounded-full bg-[#F0F2F5] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[#545B68]">
-          {totalCount}
+        <span className="rounded-full bg-[#222222] px-2 py-0.5 text-[14px] font-medium tabular-nums text-[#C4C4C4]">
+ {totalCount}
         </span>
       </div>
 
@@ -34,22 +34,22 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
           onClick={onToggleExpand}
           title={isExpanded ? 'Compact history rail' : 'Expand history view'}
           aria-label={isExpanded ? 'Collapse to compact rail' : 'Expand chat history'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E5E8EE] bg-[#F8F9FB] text-[#545B68] transition-colors hover:border-[#D3D8E2] hover:bg-white hover:text-[#12151C] cursor-pointer"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#333333] bg-[#161616] text-[#C4C4C4] transition-colors hover:border-[#414141] hover:bg-[#181818] hover:text-[#F5F5F5] cursor-pointer"
         >
-          {isExpanded ? (
+ {isExpanded ? (
             <Minimize2 className="h-3.5 w-3.5" />
           ) : (
             <Maximize2 className="h-3.5 w-3.5" />
           )}
         </button>
 
-        {!isExpanded && (
+ {!isExpanded && (
           <button
             type="button"
             onClick={onCollapse}
             title="Hide history panel"
             aria-label="Hide chat history panel"
-            className="hidden xl:inline-flex h-8 w-8 items-center justify-center rounded-xl text-[#767D8A] transition-colors hover:bg-[#F0F2F5] hover:text-[#12151C] cursor-pointer"
+            className="hidden xl:inline-flex h-8 w-8 items-center justify-center rounded-xl text-[#A2A2A2] transition-colors hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
           >
             <PanelRightClose className="h-4 w-4" />
           </button>

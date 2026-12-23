@@ -26,24 +26,24 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
   const groupWidth = plotW / Math.max(suites.length, 1);
 
   return (
-    <Card className="bg-white">
+    <Card className="bg-[#181818]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[#12151C]">
+          <h2 className="text-sm font-semibold text-[#F5F5F5]">
             Latency by Suite (Avg vs. p95)
           </h2>
-          <p className="mt-0.5 text-xs text-[#545B68]">
+          <p className="mt-0.5 text-xs text-[#C4C4C4]">
             Dashed line marks the 1,000ms responsiveness target.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] text-[#545B68]">
+        <div className="flex items-center gap-3 text-[14px] text-[#C4C4C4]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#14171F]" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-[var(--route-accent)]" />
             Avg
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#9A93EC]" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#181538]" />
             p95
           </span>
         </div>
@@ -56,7 +56,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
           aria-label="Average and p95 latency bar chart by suite"
           className="h-auto w-full overflow-visible"
         >
-          {gridTicks.map((tick) => {
+ {gridTicks.map((tick) => {
             const y = padTop + plotH - (tick / maxMs) * plotH;
             return (
               <g key={tick}>
@@ -65,22 +65,22 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="#EEF0F4"
+                  stroke="#EFEFEF"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#767D8A] text-[10px] tabular-nums"
+                  className="fill-[#A2A2A2] text-[13px] tabular-nums"
                 >
-                  {tick}
+ {tick}
                 </text>
               </g>
             );
           })}
 
-          {/* 1000ms Target SLA Line */}
+ {/* 1000ms Target SLA Line */}
           <line
             x1={padLeft}
             y1={targetY}
@@ -94,13 +94,13 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
             x={padLeft + 6}
             y={targetY - 5}
             textAnchor="start"
-            className="fill-[#9A5D07] text-[9.5px] font-medium tabular-nums"
+            className="fill-[#F0B860] text-[13px] font-medium tabular-nums"
           >
             1000ms target
           </text>
 
-          {/* Bars per Suite */}
-          {suites.map((suite, idx) => {
+ {/* Bars per Suite */}
+ {suites.map((suite, idx) => {
             const centerX = padLeft + groupWidth * idx + groupWidth / 2;
             const barW = Math.min(20, groupWidth * 0.28);
             const avgH = Math.min(1, suite.avgLatencyMs / maxMs) * plotH;
@@ -114,7 +114,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   width={barW}
                   height={avgH}
                   rx="4"
-                  fill="#14171F"
+                  fill="#1E1E1E"
                 />
                 <rect
                   x={centerX + 2}
@@ -128,25 +128,25 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   x={centerX - barW / 2 - 2}
                   y={padTop + plotH - avgH - 5}
                   textAnchor="middle"
-                  className="fill-[#12151C] text-[9px] font-medium tabular-nums"
+                  className="fill-[#F5F5F5] text-[13px] font-medium tabular-nums"
                 >
-                  {suite.avgLatencyMs}
+ {suite.avgLatencyMs}
                 </text>
                 <text
                   x={centerX + barW / 2 + 2}
                   y={padTop + plotH - p95H - 5}
                   textAnchor="middle"
-                  className="fill-[#4B42B2] text-[9px] font-medium tabular-nums"
+                  className="fill-[var(--route-accent-ink)] text-[13px] font-medium tabular-nums"
                 >
-                  {suite.p95LatencyMs}
+ {suite.p95LatencyMs}
                 </text>
                 <text
                   x={centerX}
                   y={height - 12}
                   textAnchor="middle"
-                  className="fill-[#545B68] text-[10px] font-medium"
+                  className="fill-[#C4C4C4] text-[13px] font-medium"
                 >
-                  {suite.shortName}
+ {suite.shortName}
                 </text>
               </g>
             );

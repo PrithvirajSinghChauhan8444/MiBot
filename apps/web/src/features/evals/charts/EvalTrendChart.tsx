@@ -56,31 +56,31 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
     ? [0, 25, 50, 75, 100]
     : [0, Math.round(maxVal * 0.33), Math.round(maxVal * 0.67), maxVal];
   const active = coords[hoveredIdx] ?? coords[coords.length - 1];
-  const strokeColor = isPass ? '#116B45' : '#4B42B2';
-  const fillColor = isPass ? '#1D9A64' : '#6D63E6';
+  const strokeColor = isPass ? '#116B45' : 'var(--route-accent-ink)';
+  const fillColor = isPass ? '#1D9A64' : 'var(--route-accent)';
 
   return (
-    <Card className="bg-white">
+    <Card className="bg-[#181818]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[#12151C]">
+          <h2 className="text-sm font-semibold text-[#F5F5F5]">
             10-Run Performance Trend
           </h2>
-          <p className="mt-0.5 text-xs text-[#545B68]">
-            {active
+          <p className="mt-0.5 text-xs text-[#C4C4C4]">
+ {active
               ? `Run ${active.pt.runLabel} (${active.pt.dateLabel}): ${active.pt.passRatePct}% pass · ${active.pt.avgLatencyMs}ms avg`
               : 'Recent eval trajectory'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-full border border-[#E5E8EE] bg-[#F8F9FB] p-0.5">
+        <div className="flex items-center gap-1 rounded-full border border-[#333333] bg-[#161616] p-0.5">
           <button
             type="button"
             onClick={() => setMetric('passRate')}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`rounded-full px-2.5 py-1 text-[14px] font-medium transition-colors cursor-pointer ${
               isPass
-                ? 'bg-[#14171F] text-white'
-                : 'text-[#545B68] hover:text-[#12151C]'
+                ? 'bg-[var(--route-accent)] text-white'
+                : 'text-[#C4C4C4] hover:text-[#F5F5F5]'
             }`}
           >
             Pass Rate (%)
@@ -88,10 +88,10 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
           <button
             type="button"
             onClick={() => setMetric('latency')}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+            className={`rounded-full px-2.5 py-1 text-[14px] font-medium transition-colors cursor-pointer ${
               !isPass
-                ? 'bg-[#14171F] text-white'
-                : 'text-[#545B68] hover:text-[#12151C]'
+                ? 'bg-[var(--route-accent)] text-white'
+                : 'text-[#C4C4C4] hover:text-[#F5F5F5]'
             }`}
           >
             Avg Latency (ms)
@@ -113,8 +113,8 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
             </linearGradient>
           </defs>
 
-          {/* Horizontal Gridlines */}
-          {gridTicks.map((tick) => {
+ {/* Horizontal Gridlines */}
+ {gridTicks.map((tick) => {
             const ratio = (tick - minVal) / (maxVal - minVal);
             const y = padTop + plotH - ratio * plotH;
             return (
@@ -124,24 +124,24 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="#EEF0F4"
+                  stroke="#EFEFEF"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#767D8A] text-[10px] tabular-nums"
+                  className="fill-[#A2A2A2] text-[13px] tabular-nums"
                 >
-                  {isPass ? `${tick}%` : `${tick}`}
+ {isPass ? `${tick}%` : `${tick}`}
                 </text>
               </g>
             );
           })}
 
-          {/* Area & Line */}
-          {areaPath && <path d={areaPath} fill={`url(#${gradId}-area)`} />}
-          {linePath && (
+ {/* Area & Line */}
+ {areaPath && <path d={areaPath} fill={`url(#${gradId}-area)`} />}
+ {linePath && (
             <path
               d={linePath}
               fill="none"
@@ -152,8 +152,8 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
             />
           )}
 
-          {/* Active vertical guide */}
-          {active && (
+ {/* Active vertical guide */}
+ {active && (
             <line
               x1={active.x}
               y1={padTop}
@@ -165,8 +165,8 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
             />
           )}
 
-          {/* Data Points & X-axis Labels */}
-          {coords.map((c, idx) => {
+ {/* Data Points & X-axis Labels */}
+ {coords.map((c, idx) => {
             const isHovered = idx === hoveredIdx;
             return (
               <g
@@ -193,11 +193,11 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   x={c.x}
                   y={height - 8}
                   textAnchor="middle"
-                  className={`text-[10px] tabular-nums ${
-                    isHovered ? 'fill-[#12151C] font-semibold' : 'fill-[#767D8A]'
+                  className={`text-[13px] tabular-nums ${
+                    isHovered ? 'fill-[#F5F5F5] font-semibold' : 'fill-[#A2A2A2]'
                   }`}
                 >
-                  {c.pt.runLabel}
+ {c.pt.runLabel}
                 </text>
               </g>
             );
