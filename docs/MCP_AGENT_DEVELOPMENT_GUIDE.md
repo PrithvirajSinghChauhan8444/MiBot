@@ -110,6 +110,12 @@ Use this when you want an existing specialist (e.g., `ResearchAgent` or `Product
 }
 ```
 
+`transport` is optional and defaults to `stdio`. The Go Hub builds each server
+through a connector registered in `ConnectorRegistry` (`src/mcp/connector.go`),
+so a new transport (for example SSE or HTTP) only needs a `Connector`
+implementation registered in `DefaultConnectorRegistry`; the Hub and
+`mcp_servers.json` schema stay unchanged.
+
 ### Step 2: Declare the Tools in the Agent Manifest
 Open `src/agents/research/research_config.json` and add the namespaced tool:
 ```json
