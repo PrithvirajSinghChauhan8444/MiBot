@@ -12,10 +12,11 @@ import (
 
 // AuthNotification encapsulates details about an in-flight OAuth authorization request.
 type AuthNotification struct {
-	Account   string `json:"account"`
-	AuthURL   string `json:"auth_url"`
-	Port      int    `json:"port"`
-	TokenDest string `json:"token_dest"`
+	Account       string `json:"account"`
+	ResolvedEmail string `json:"resolved_email,omitempty"`
+	AuthURL       string `json:"auth_url"`
+	Port          int    `json:"port"`
+	TokenDest     string `json:"token_dest"`
 }
 
 // SessionAuthHandler defines callbacks invoked during the lifecycle of an OAuth authentication flow.

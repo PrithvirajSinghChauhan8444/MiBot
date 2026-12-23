@@ -23,6 +23,24 @@ type GoogleLoginRequest struct {
 	ScriptPath  string `json:"-"`
 }
 
+// resolveNotificationEmail maps a requested account email or alias to the
+// concrete email address shown to the user during OAuth verification.
+func (s *Service) resolveNotificationEmail(account string) string {
+	clean := strings.TrimSpace(strings.ToLower(account))
+	if clean == "" || clean == "auto" || clean == "default" || clean == "any" || clean == "none" {
+		return ""
+	}
+	if strings.Contains(clean, "@") {
+		return clean
+	}
+	for _, acct := range s.client.ListAuthenticatedAccounts() {
+		if strings.EqualFold(acct.Alias, clean) || strings.EqualFold(acct.Email, clean) {
+			return strings.ToLower(strings.TrimSpace(acct.Email))
+		}
+	}
+	return ""
+}
+
 // Login verifies an existing Google token or runs the OAuth flow via the
 // auth script, notifying the session handlers registered in auth_notifications.go.
 func (s *Service) Login(ctx context.Context, sessionID string, args GoogleLoginRequest) (string, error) {
@@ -156,10 +174,11 @@ func (s *Service) Login(ctx context.Context, sessionID string, args GoogleLoginR
 
 	// Dispatch notification to active chat session (e.g. Telegram) with the direct link and button
 	googleconnector.NotifyAuthRequired(ctx, sessionID, googleconnector.AuthNotification{
-		Account:   account,
-		AuthURL:   authURL,
-		Port:      actualPort,
-		TokenDest: tokenDest,
+		Account:       account,
+		ResolvedEmail: s.resolveNotificationEmail(account),
+		AuthURL:       authURL,
+		Port:          actualPort,
+		TokenDest:     tokenDest,
 	})
 
 	// Wait for the OAuth local redirect receiver to complete and persist tokens
