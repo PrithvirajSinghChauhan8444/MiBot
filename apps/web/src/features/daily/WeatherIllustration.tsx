@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React from 'react';
 
 interface WeatherIllustrationProps {
   className?: string;
@@ -11,8 +11,6 @@ interface WeatherIllustrationProps {
 export const WeatherIllustration: React.FC<WeatherIllustrationProps> = ({
   className = '',
 }) => {
-  const id = useId().replace(/:/g, '');
-
   return (
     <svg
       viewBox="0 0 280 108"
@@ -21,32 +19,7 @@ export const WeatherIllustration: React.FC<WeatherIllustrationProps> = ({
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#DCE9DD" />
-          <stop offset="55%" stopColor="#EEF2E4" />
-          <stop offset="100%" stopColor="#F7F0E0" />
-        </linearGradient>
-        <radialGradient id={`${id}-sun`} cx="38%" cy="34%" r="68%">
-          <stop offset="0%" stopColor="#FBEBC5" />
-          <stop offset="52%" stopColor="#F3D392" />
-          <stop offset="100%" stopColor="#E3B665" />
-        </radialGradient>
-        <linearGradient id={`${id}-cloud`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#E7EFE4" />
-        </linearGradient>
-        <linearGradient id={`${id}-hill-back`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#D5E2D0" />
-          <stop offset="100%" stopColor="#C7D8C3" />
-        </linearGradient>
-        <linearGradient id={`${id}-hill-front`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#BDD1B8" />
-          <stop offset="100%" stopColor="#A9C1A5" />
-        </linearGradient>
-      </defs>
-
-      <rect width="280" height="108" fill={`url(#${id}-sky)`} />
+      <rect width="280" height="108" fill="#171717" />
 
       <circle cx="193" cy="41" r="36" fill="#F4D79A" opacity="0.18" />
       <circle cx="193" cy="41" r="27" fill="#F4D79A" opacity="0.12" />
@@ -66,7 +39,7 @@ export const WeatherIllustration: React.FC<WeatherIllustrationProps> = ({
         <path d="M217 17l-5 5" />
         <path d="M174 60l-5 5" />
       </g>
-      <circle cx="193" cy="41" r="21" fill={`url(#${id}-sun)`} />
+      <circle cx="193" cy="41" r="21" fill="#8a6a2f" />
 
       <g fill="#FFFFFF" opacity="0.82">
         <ellipse cx="177" cy="48" rx="19" ry="6.5" />
@@ -77,7 +50,7 @@ export const WeatherIllustration: React.FC<WeatherIllustrationProps> = ({
       <ellipse cx="99" cy="76" rx="42" ry="7" fill="#C9D9C5" opacity="0.34" />
       <path
         d="M55 69c0-8 7-14 16-14 4-10 13-16 23-16 12 0 22 8 24 19 9 1 16 6 16 12 0 7-6 11-15 11H70c-9 0-15-4-15-12Z"
-        fill={`url(#${id}-cloud)`}
+        fill="#444444"
       />
       <path
         d="M55 69c0 8 6 12 15 12h49c9 0 15-4 15-11-2 4-7 6-14 6H70c-7 0-13-2-15-7Z"
@@ -87,7 +60,7 @@ export const WeatherIllustration: React.FC<WeatherIllustrationProps> = ({
 
       <path
         d="M0 88c38-8 67-2 99 2 33 4 61-3 91-2 33 1 59-2 90-7v27H0Z"
-        fill={`url(#${id}-hill-back)`}
+        fill="#222222"
         opacity="0.9"
       />
 
@@ -106,7 +79,7 @@ export const WeatherIllustration: React.FC<WeatherIllustrationProps> = ({
 
       <path
         d="M0 98c30-6 57-1 88 2 34 3 65-3 97-2 33 1 61-1 95-5v15H0Z"
-        fill={`url(#${id}-hill-front)`}
+        fill="#1D1D1D"
       />
 
       <ellipse cx="88" cy="100" rx="82" ry="6" fill="#F8F5EA" opacity="0.5" />

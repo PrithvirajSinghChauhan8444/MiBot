@@ -16,23 +16,23 @@ export const RoutineCard: React.FC<RoutineCardProps> = ({ routine, onRun }) => {
       <div>
         <div className="flex items-center justify-between gap-2">
           <HelperAvatar helperId={routine.helper} size="sm" showLabel />
-          <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-[#767D8A]">
+          <span className="inline-flex items-center gap-1 text-[14px] tabular-nums text-[#A2A2A2]">
             <Clock className="h-3 w-3" aria-hidden="true" />
-            {routine.estimatedTime}
+ {routine.estimatedTime}
           </span>
         </div>
 
-        <h3 className="mt-3 text-[15px] font-semibold text-[#12151C]">
-          {routine.title}
+        <h3 className="mt-3 text-[18px] font-semibold text-[#F5F5F5]">
+ {routine.title}
         </h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-[#545B68]">
-          {routine.description}
+        <p className="mt-1 text-[16px] leading-relaxed text-[#C4C4C4]">
+ {routine.description}
         </p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-[#F0F2F5] pt-3">
-        <span className="text-[11.5px] text-[#767D8A]">
-          {routine.lastRun ? `Last run: ${routine.lastRun}` : 'Not run today'}
+      <div className="mt-4 flex items-center justify-between border-t border-[#222222] pt-3">
+        <span className="text-[15px] text-[#A2A2A2]">
+ {routine.lastRun ? `Last run: ${routine.lastRun}` : 'Not run today'}
         </span>
         <Button variant="primary" size="sm" onClick={() => onRun(routine)}>
           <Play className="h-3 w-3" aria-hidden="true" />
