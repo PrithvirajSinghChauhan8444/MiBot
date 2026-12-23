@@ -1,0 +1,435 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card } from '../../components/ui/Card';
+import { useWorkspace } from '../../state/WorkspaceContext';
+import type { VaultDocument } from '../../types/memory';
+import {
+  addVaultDocumentItem,
+  categorizeVaultDocs,
+  parseVaultDocumentItems,
+  removeVaultDocumentItem,
+  updateVaultDocumentItem,
+  type VaultItem,
+} from './vaultCategorizer';
+
+const FALLBACK_RULES_DOC: VaultDocument = {
+  id: 'rules.md',
+  filename: 'rules.md',
+  title: 'Assistant Rules',
+  description: 'Standing rules and behavior guidelines Me2 must always follow.',
+  updatedAt: 'Ready',
+  content: '# Assistant Rules\n\n## Core Behavior\n',
+};
+
+export const ProfilePreferencesCard: React.FC = () => {
+  const { vaultDocs, updateVaultDoc } = useWorkspace();
+  const docs = vaultDocs.length > 0 ? vaultDocs : [FALLBACK_RULES_DOC];
+  const categorized = useMemo(() => categorizeVaultDocs(docs), [docs]);
+  const primaryDocs = useMemo(
+    () => categorized.filter((c) => c.isPrimaryCategory),
+    [categorized]
+  );
+  const secondaryDocs = useMemo(
+    () => categorized.filter((c) => !c.isPrimaryCategory),
+    [categorized]
+  );
+
+  const [selectedDocId, setSelectedDocId] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  const [isAdding, setIsAdding] = useState(false);
+  const [addSection, setAddSection] = useState('Core Behavior');
+  const [newKey, setNewKey] = useState('');
+  const [newValue, setNewValue] = useState('');
+
+  const [editingLine, setEditingLine] = useState<number | null>(null);
+  const [editKey, setEditKey] = useState('');
+  const [editValue, setEditValue] = useState('');
+
+  const activeEntry = useMemo(
+    () =>
+      categorized.find((c) => c.doc.id === selectedDocId) ??
+      primaryDocs[0] ??
+      categorized[0],
+    [categorized, primaryDocs, selectedDocId]
+  );
+
+  const activeDoc = activeEntry?.doc;
+  const parsed = useMemo(
+    () => parseVaultDocumentItems(activeDoc?.content ?? '', activeDoc?.filename ?? ''),
+    [activeDoc?.content, activeDoc?.filename]
+  );
+
+  useEffect(() => {
+    setSearchQuery('');
+    setEditingLine(null);
+    setIsAdding(false);
+
+    if (parsed.sections.length > 0) {
+      setAddSection(parsed.sections[0]);
+    } else {
+      setAddSection('General');
+    }
+
+    const shouldCollapseExtra = parsed.items.length > 14;
+    const nextCollapsed: Record<string, boolean> = {};
+    parsed.sections.forEach((sec, idx) => {
+      nextCollapsed[sec] = shouldCollapseExtra && idx > 0;
+    });
+    setCollapsedSections(nextCollapsed);
+  }, [activeDoc?.id, parsed.sections.length]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return parsed.items;
+    return parsed.items.filter(
+      (item) =>
+        item.key.toLowerCase().includes(q) ||
+        item.value.toLowerCase().includes(q) ||
+        item.section.toLowerCase().includes(q)
+    );
+  }, [parsed.items, searchQuery]);
+
+  const groupedBySection = useMemo(() => {
+    const map = new Map<string, VaultItem[]>();
+    for (const item of filteredItems) {
+      const list = map.get(item.section) ?? [];
+      list.push(item);
+      map.set(item.section, list);
+    }
+    return Array.from(map.entries());
+  }, [filteredItems]);
+
+  const handleSelectDoc = (docId: string) => {
+    setSelectedDocId(docId);
+  };
+
+  const toggleSection = (sectionTitle: string) => {
+    setCollapsedSections((prev) => ({
+      ...prev,
+      [sectionTitle]: !prev[sectionTitle],
+    }));
+  };
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDoc || activeEntry?.isReadOnly || !newValue.trim()) return;
+    const nextContent = addVaultDocumentItem(
+      activeDoc.content,
+      addSection,
+      newKey,
+      newValue
+    );
+    updateVaultDoc(activeDoc.id, nextContent);
+    setNewKey('');
+    setNewValue('');
+    setIsAdding(false);
+    setCollapsedSections((prev) => ({ ...prev, [addSection]: false }));
+  };
+
+  const startEdit = (item: VaultItem) => {
+    setEditingLine(item.lineIndex);
+    setEditKey(item.key);
+    setEditValue(item.value);
+  };
+
+  const saveEdit = (lineIndex: number) => {
+    if (!activeDoc || activeEntry?.isReadOnly || !editValue.trim()) return;
+    const nextContent = updateVaultDocumentItem(
+      activeDoc.content,
+      lineIndex,
+      editKey,
+      editValue
+    );
+    updateVaultDoc(activeDoc.id, nextContent);
+    setEditingLine(null);
+  };
+
+  const handleRemove = (lineIndex: number) => {
+    if (!activeDoc || activeEntry?.isReadOnly) return;
+    const nextContent = removeVaultDocumentItem(activeDoc.content, lineIndex);
+    updateVaultDoc(activeDoc.id, nextContent);
+    if (editingLine === lineIndex) setEditingLine(null);
+  };
+
+  const isSecondarySelected = Boolean(
+    activeEntry && !activeEntry.isPrimaryCategory
+  );
+
+  return (
+    <Card className="bg-[#181818]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+            Personal Preferences &amp; Rules
+          </h2>
+          <p className="mt-1 text-xs text-[#C4C4C4]">
+            Choose a category to view or edit what Me2 remembers. Each category maps to a file in your Memory folder.
+          </p>
+        </div>
+        {activeEntry && !activeEntry.isReadOnly && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setIsAdding((prev) => !prev)}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Add {activeEntry.fileLabel === 'rules.md' ? 'rule' : 'preference'}
+          </Button>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#262626] pb-3">
+        <div className="flex flex-wrap gap-1.5">
+          {primaryDocs.map((entry) => {
+            const selected = activeDoc?.id === entry.doc.id;
+            return (
+              <button
+                key={entry.doc.id}
+                type="button"
+                onClick={() => handleSelectDoc(entry.doc.id)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  selected
+                    ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
+                    : 'border-[#333333] bg-[#161616] text-[#C4C4C4] hover:border-[#4A4A4A] hover:text-[#F5F5F5]'
+                }`}
+              >
+                {entry.categoryLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        {secondaryDocs.length > 0 && (
+          <select
+            aria-label="Other memory files and folders"
+            value={isSecondarySelected ? activeDoc?.id ?? '' : ''}
+            onChange={(e) => {
+              if (e.target.value) handleSelectDoc(e.target.value);
+            }}
+            className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#C4C4C4] focus:border-[#555555] focus:outline-none"
+          >
+            <option value="">More files ({secondaryDocs.length})…</option>
+            {secondaryDocs.map((entry) => (
+              <option key={entry.doc.id} value={entry.doc.id}>
+                {entry.categoryLabel} ({entry.fileLabel})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {activeEntry && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#2C2C2C] bg-[#161616] px-2 py-0.5 font-mono text-[11px] text-[#D4D4D4]">
+              <FolderOpen className="h-3 w-3 text-[#8E8E8E]" aria-hidden="true" />
+              {activeEntry.folderLabel} / {activeEntry.fileLabel}
+            </span>
+            {activeEntry.doc.description && (
+              <span className="text-[#A2A2A2]">{activeEntry.doc.description}</span>
+            )}
+            {activeEntry.isReadOnly && (
+              <Badge tone="amber">Read-only here · edit in Memory Vault</Badge>
+            )}
+          </div>
+
+          {parsed.items.length > 6 && (
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E8E]"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Filter ${activeEntry.categoryLabel.toLowerCase()}…`}
+                aria-label="Filter entries"
+                className="h-8 w-52 rounded-lg border border-[#333333] bg-[#161616] pl-8 pr-2.5 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {isAdding && activeEntry && !activeEntry.isReadOnly && (
+        <form
+          onSubmit={handleAdd}
+          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-[#333333] bg-[#161616] p-3 sm:grid-cols-2"
+        >
+          <input
+            type="text"
+            list="me2-vault-sections"
+            value={addSection}
+            onChange={(e) => setAddSection(e.target.value)}
+            placeholder="Section (e.g. Core Behavior)"
+            aria-label="Section heading"
+            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+          />
+          <datalist id="me2-vault-sections">
+            {parsed.sections.map((sec) => (
+              <option key={sec} value={sec} />
+            ))}
+          </datalist>
+          <input
+            type="text"
+            value={newKey}
+            onChange={(e) => setNewKey(e.target.value)}
+            placeholder="Short label (optional, e.g. Email Policy)"
+            aria-label="Entry label"
+            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+          />
+          <input
+            type="text"
+            value={newValue}
+            onChange={(e) => setNewValue(e.target.value)}
+            placeholder="Write the rule or preference in plain English…"
+            aria-label="Entry detail"
+            required
+            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none sm:col-span-2"
+          />
+          <div className="flex items-center gap-1.5 sm:col-span-2">
+            <Button type="submit" variant="primary" size="sm">
+              Save
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="mt-4 space-y-3">
+        {groupedBySection.length === 0 && (
+          <p className="py-2 text-xs text-[#A2A2A2]">
+            {searchQuery.trim()
+              ? 'No matching entries found.'
+              : `No entries saved in ${activeEntry?.fileLabel ?? 'this file'} yet.`}
+          </p>
+        )}
+
+        {groupedBySection.map(([sectionTitle, sectionItems]) => {
+          const isCollapsed = !searchQuery.trim() && Boolean(collapsedSections[sectionTitle]);
+          return (
+            <div
+              key={sectionTitle}
+              className="rounded-xl border border-[#262626] bg-[#161616]"
+            >
+              <button
+                type="button"
+                onClick={() => toggleSection(sectionTitle)}
+                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left cursor-pointer hover:bg-[#1A1A1A] rounded-xl"
+                aria-expanded={!isCollapsed}
+              >
+                <div className="flex items-center gap-1.5">
+                  {isCollapsed ? (
+                    <ChevronRight className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
+                  )}
+                  <h3 className="text-xs font-semibold text-[#E5E5E5]">
+                    {sectionTitle}
+                  </h3>
+                </div>
+                <span className="text-xs tabular-nums text-[#8E8E8E]">
+                  {sectionItems.length}
+                </span>
+              </button>
+
+              {!isCollapsed && (
+                <div className="divide-y divide-[#222222] border-t border-[#222222] px-3">
+                  {sectionItems.map((item) => (
+                    <div key={item.id} className="py-2.5">
+                      {editingLine === item.lineIndex ? (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr_auto]">
+                          <input
+                            type="text"
+                            value={editKey}
+                            onChange={(e) => setEditKey(e.target.value)}
+                            placeholder="Label (optional)"
+                            aria-label="Edit entry label"
+                            className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={editValue}
+                            onChange={(e) => setEditValue(e.target.value)}
+                            aria-label="Edit entry detail"
+                            className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                          />
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => saveEdit(item.lineIndex)}
+                              aria-label="Save entry"
+                            >
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setEditingLine(null)}
+                              aria-label="Cancel edit"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 text-xs leading-relaxed text-[#E5E5E5]">
+                            {item.key && (
+                              <span className="mr-1.5 font-semibold text-[#F5F5F5]">
+                                {item.key}:
+                              </span>
+                            )}
+                            <span className="text-[#C4C4C4]">{item.value}</span>
+                          </div>
+                          {!activeEntry?.isReadOnly && (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => startEdit(item)}
+                                className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                                aria-label={`Edit ${item.key || item.value}`}
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemove(item.lineIndex)}
+                                className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#251314] hover:text-[#FF9B93] cursor-pointer"
+                                aria-label={`Remove ${item.key || item.value}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+};
