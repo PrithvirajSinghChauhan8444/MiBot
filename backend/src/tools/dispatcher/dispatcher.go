@@ -101,6 +101,7 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string) error {
 		workspace.NewCalendarSetEventColorTool(calendarSvc),
 		workspace.NewTasksListTool(tasksSvc),
 		workspace.NewTasksCreateTool(tasksSvc),
+		workspace.NewTasksUpdateTool(tasksSvc),
 		workspace.NewDriveListTool(driveSvc),
 		workspace.NewDriveDownloadTool(driveSvc),
 		workspace.NewDriveUploadTool(driveSvc),

@@ -97,3 +97,51 @@ func (t *TasksCreateTool) Execute(ctx context.Context, argsJSON string) (*tools.
 	}
 	return &tools.ToolResult{Stdout: result}, nil
 }
+
+// TasksUpdateArgs is defined by the Google connector.
+type TasksUpdateArgs = tasks.TasksUpdateArgs
+
+type TasksUpdateTool struct {
+	client *tasks.Service
+}
+
+func NewTasksUpdateTool(client *tasks.Service) *TasksUpdateTool {
+	return &TasksUpdateTool{client: client}
+}
+
+func (t *TasksUpdateTool) Metadata() tools.ToolMetadata {
+	return tools.ToolMetadata{
+		Name:        "tasks_update",
+		Category:    "workspace",
+		Description: "Updates an existing Google Task: mark it complete or reopen it, change its title, notes or due date.",
+		ParameterSchema: `{
+			"type": "object",
+			"properties": {
+				"account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')"},
+				"task_list_id": {"type": "string", "description": "Optional task list ID (defaults to '@default')"},
+				"task_id": {"type": "string", "description": "ID of the task to update (from tasks_list)"},
+				"completed": {"type": "boolean", "description": "true marks the task done, false reopens it"},
+				"title": {"type": "string", "description": "New task title"},
+				"notes": {"type": "string", "description": "New task notes"},
+				"due": {"type": "string", "description": "New RFC3339 due timestamp"}
+			},
+			"required": ["task_id"]
+		}`,
+		PromptUsageTip:     "Use tasks_update to mark a Google Task complete/incomplete or to edit it after tasks_list.",
+		Risk:               tools.RiskMedium,
+		RequiredCapability: "workspace:write",
+	}
+}
+
+func (t *TasksUpdateTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
+	var args tasks.TasksUpdateArgs
+	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
+	}
+
+	result, err := t.client.UpdateGoogleTask(ctx, args)
+	if err != nil {
+		return errorToolResult(err.Error()), nil
+	}
+	return &tools.ToolResult{Stdout: result}, nil
+}

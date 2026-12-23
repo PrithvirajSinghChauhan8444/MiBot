@@ -40,10 +40,12 @@ type Service struct {
 	client    Client
 	endpoints Endpoints
 	nowFn     func() time.Time
+	cacheTTL  time.Duration
 
-	mu       sync.RWMutex
-	syncLock sync.Mutex
-	lastSync *web.WorkspaceSyncSnapshot
+	mu         sync.RWMutex
+	syncLock   sync.Mutex
+	lastSync   *web.WorkspaceSyncSnapshot
+	refreshing bool
 }
 
 // NewService constructs a Service backed by GoogleClient reading from configDir.
@@ -52,6 +54,7 @@ func NewService(configDir string) *Service {
 		client:    googleconnector.NewGoogleClient(configDir),
 		endpoints: defaultEndpoints(),
 		nowFn:     time.Now,
+		cacheTTL:  5 * time.Minute,
 	}
 }
 
@@ -64,17 +67,34 @@ func NewServiceWithClient(client Client, endpoints Endpoints) *Service {
 		client:    client,
 		endpoints: endpoints,
 		nowFn:     time.Now,
+		cacheTTL:  5 * time.Minute,
 	}
 }
 
-// GetLastSync returns the latest cached snapshot, triggering an initial sync if none exists yet.
+// GetLastSync serves a fresh snapshot or stale data while refreshing it in the background.
 func (s *Service) GetLastSync(ctx context.Context) (*web.WorkspaceSyncSnapshot, error) {
-	s.mu.RLock()
+	s.mu.Lock()
 	cached := s.lastSync
-	s.mu.RUnlock()
-	if cached != nil {
+	if cached != nil && s.nowFn().Sub(cached.SyncedAt) < s.cacheTTL {
+		s.mu.Unlock()
 		return cached, nil
 	}
+	if cached != nil {
+		if !s.refreshing {
+			s.refreshing = true
+			go func() {
+				defer func() {
+					s.mu.Lock()
+					s.refreshing = false
+					s.mu.Unlock()
+				}()
+				_, _ = s.SyncWorkspace(context.Background())
+			}()
+		}
+		s.mu.Unlock()
+		return cached, nil
+	}
+	s.mu.Unlock()
 	return s.SyncWorkspace(ctx)
 }
 

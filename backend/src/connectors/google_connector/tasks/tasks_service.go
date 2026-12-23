@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -24,6 +25,18 @@ type TasksCreateArgs struct {
 	Title      string `json:"title"`
 	Notes      string `json:"notes,omitempty"`
 	Due        string `json:"due,omitempty"`
+}
+
+// TasksUpdateArgs defines input parameters for updating an existing task.
+type TasksUpdateArgs struct {
+	Account    string `json:"account,omitempty"`
+	TaskListID string `json:"task_list_id,omitempty"`
+	TaskID     string `json:"task_id"`
+	Title      string `json:"title,omitempty"`
+	Notes      string `json:"notes,omitempty"`
+	Due        string `json:"due,omitempty"`
+	// Completed marks the task done (true) or reopens it (false).
+	Completed *bool `json:"completed,omitempty"`
 }
 
 // TaskItem represents a single task entry.
@@ -129,5 +142,70 @@ func (s *Service) CreateGoogleTask(ctx context.Context, args TasksCreateArgs) (s
 		return "", fmt.Errorf("Tasks API error (%d): %s", resp.StatusCode, string(respBody))
 	}
 
+	return string(respBody), nil
+}
+
+// UpdateGoogleTask patches an existing task (status, title, notes or due) and
+// returns the API response body.
+func (s *Service) UpdateGoogleTask(ctx context.Context, args TasksUpdateArgs) (string, error) {
+	taskID := strings.TrimSpace(args.TaskID)
+	if taskID == "" {
+		return "", fmt.Errorf("'task_id' cannot be empty")
+	}
+
+	listID := args.TaskListID
+	if listID == "" {
+		listID = "@default"
+	}
+
+	payload := map[string]interface{}{}
+	if args.Completed != nil {
+		if *args.Completed {
+			payload["status"] = "completed"
+		} else {
+			payload["status"] = "needsAction"
+			// Reopening a task requires clearing its completion timestamp.
+			payload["completed"] = nil
+		}
+	}
+	if args.Title != "" {
+		payload["title"] = args.Title
+	}
+	if args.Notes != "" {
+		payload["notes"] = args.Notes
+	}
+	if args.Due != "" {
+		payload["due"] = args.Due
+	}
+	if len(payload) == 0 {
+		return "", fmt.Errorf("nothing to update: provide completed, title, notes or due")
+	}
+
+	bodyBytes, err := json.Marshal(payload)
+	if err != nil {
+		return "", fmt.Errorf("failed to encode task update: %v", err)
+	}
+	endpoint := fmt.Sprintf(
+		"https://tasks.googleapis.com/tasks/v1/lists/%s/tasks/%s",
+		listID,
+		url.PathEscape(taskID),
+	)
+
+	resp, err := s.client.DoAuthorizedRequest(
+		ctx,
+		args.Account,
+		http.MethodPatch,
+		endpoint,
+		bytes.NewReader(bodyBytes),
+	)
+	if err != nil {
+		return "", fmt.Errorf("failed to update task: %v", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("Tasks API error (%d): %s", resp.StatusCode, string(respBody))
+	}
 	return string(respBody), nil
 }

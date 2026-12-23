@@ -142,6 +142,7 @@ func (a *WebAdapter) registerRoutes() {
 	a.mux.HandleFunc("/api/signals/emit", a.handleSignalEmit)
 	a.mux.HandleFunc("/api/daemons", a.handleDaemons)
 	a.mux.HandleFunc("/api/workspace/sync", a.handleWorkspaceSync)
+	a.mux.HandleFunc("/api/workspace/tasks", a.handleWorkspaceTaskStatus)
 	a.mux.HandleFunc("/api/stream", a.handleSSE)
 	a.mux.HandleFunc("/ws", a.handleWS)
 }

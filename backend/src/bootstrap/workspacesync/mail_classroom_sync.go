@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"assistant/src/adapters/web"
 	"assistant/src/connectors/google_connector"
@@ -134,60 +135,152 @@ func (s *Service) fetchClassroomAssignments(ctx context.Context, acct googleconn
 	}
 
 	assignments := make([]web.SyncedAssignmentItem, 0)
+	submissionBudget := maxClassroomSubmissionChecks
 	for _, course := range coursesPayload.Courses {
-		items := s.fetchCourseWork(ctx, acct.Email, course.ID, course.Name)
+		items := s.fetchCourseWork(ctx, acct.Email, course.ID, course.Name, &submissionBudget)
 		assignments = append(assignments, items...)
 	}
 	return assignments, nil
 }
 
-func (s *Service) fetchCourseWork(ctx context.Context, accountEmail, courseID, courseName string) []web.SyncedAssignmentItem {
-	cwURL := fmt.Sprintf(
-		"%s/courses/%s/courseWork?pageSize=8",
+const (
+	classroomWorkPageSize        = 50
+	classroomMaxPages            = 2
+	maxClassroomSubmissionChecks = 10
+)
+
+type classroomCourseWork struct {
+	ID        string  `json:"id"`
+	Title     string  `json:"title"`
+	MaxPoints float64 `json:"maxPoints"`
+	DueDate   struct {
+		Year  int `json:"year"`
+		Month int `json:"month"`
+		Day   int `json:"day"`
+	} `json:"dueDate"`
+	DueTime struct {
+		Hours   int `json:"hours"`
+		Minutes int `json:"minutes"`
+	} `json:"dueTime"`
+}
+
+func (s *Service) fetchCourseWork(ctx context.Context, accountEmail, courseID, courseName string, submissionBudget *int) []web.SyncedAssignmentItem {
+	out := make([]web.SyncedAssignmentItem, 0)
+	pageToken := ""
+	for page := 0; page < classroomMaxPages; page++ {
+		items, nextToken, ok := s.fetchCourseWorkPage(ctx, accountEmail, courseID, pageToken)
+		if !ok {
+			break
+		}
+		for _, cw := range items {
+			out = append(out, s.buildAssignment(ctx, accountEmail, courseID, courseName, cw, submissionBudget))
+		}
+		if nextToken == "" {
+			break
+		}
+		pageToken = nextToken
+	}
+	return out
+}
+
+func (s *Service) fetchCourseWorkPage(ctx context.Context, accountEmail, courseID, pageToken string) ([]classroomCourseWork, string, bool) {
+	endpoint := fmt.Sprintf(
+		"%s/courses/%s/courseWork?pageSize=%d",
 		strings.TrimRight(s.endpoints.ClassroomBase, "/"),
 		url.PathEscape(courseID),
+		classroomWorkPageSize,
 	)
-	resp, err := s.client.DoAuthorizedRequest(ctx, accountEmail, http.MethodGet, cwURL, nil)
+	if pageToken != "" {
+		endpoint += "&pageToken=" + url.QueryEscape(pageToken)
+	}
+	resp, err := s.client.DoAuthorizedRequest(ctx, accountEmail, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil
+		return nil, "", false
 	}
 	defer resp.Body.Close()
-
 	if resp.StatusCode != http.StatusOK {
-		return nil
+		return nil, "", false
 	}
 
 	var payload struct {
-		CourseWork []struct {
-			ID        string  `json:"id"`
-			Title     string  `json:"title"`
-			MaxPoints float64 `json:"maxPoints"`
-			DueDate   struct {
-				Year  int `json:"year"`
-				Month int `json:"month"`
-				Day   int `json:"day"`
-			} `json:"dueDate"`
-		} `json:"courseWork"`
+		CourseWork    []classroomCourseWork `json:"courseWork"`
+		NextPageToken string                `json:"nextPageToken"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return nil
+		return nil, "", false
+	}
+	return payload.CourseWork, payload.NextPageToken, true
+}
+
+func (s *Service) buildAssignment(ctx context.Context, accountEmail, courseID, courseName string, cw classroomCourseWork, submissionBudget *int) web.SyncedAssignmentItem {
+	dueLabel := "No due date"
+	if cw.DueDate.Year > 0 && cw.DueDate.Month > 0 && cw.DueDate.Day > 0 {
+		hour, minute := 23, 59
+		if cw.DueTime.Hours > 0 || cw.DueTime.Minutes > 0 {
+			hour, minute = cw.DueTime.Hours, cw.DueTime.Minutes
+		}
+		due := time.Date(
+			cw.DueDate.Year,
+			time.Month(cw.DueDate.Month),
+			cw.DueDate.Day,
+			hour,
+			minute,
+			0,
+			0,
+			s.nowFn().Location(),
+		)
+		dueLabel = due.Format(time.RFC3339)
 	}
 
-	out := make([]web.SyncedAssignmentItem, 0, len(payload.CourseWork))
-	for _, cw := range payload.CourseWork {
-		dueLabel := "No due date"
-		if cw.DueDate.Year > 0 && cw.DueDate.Month > 0 && cw.DueDate.Day > 0 {
-			dueLabel = fmt.Sprintf("%04d-%02d-%02d", cw.DueDate.Year, cw.DueDate.Month, cw.DueDate.Day)
+	status := "pending"
+	if submissionBudget != nil && *submissionBudget > 0 {
+		*submissionBudget = *submissionBudget - 1
+		if s.courseWorkSubmitted(ctx, accountEmail, courseID, cw.ID) {
+			status = "submitted"
 		}
-		out = append(out, web.SyncedAssignmentItem{
-			ID:         fmt.Sprintf("classroom:%s:%s:%s", accountEmail, courseID, cw.ID),
-			Account:    accountEmail,
-			CourseName: courseName,
-			Title:      cw.Title,
-			DueLabel:   dueLabel,
-			Status:     "pending",
-			Points:     cw.MaxPoints,
-		})
 	}
-	return out
+
+	return web.SyncedAssignmentItem{
+		ID:         fmt.Sprintf("classroom:%s:%s:%s", accountEmail, courseID, cw.ID),
+		Account:    accountEmail,
+		CourseName: courseName,
+		Title:      cw.Title,
+		DueLabel:   dueLabel,
+		Status:     status,
+		Points:     cw.MaxPoints,
+	}
+}
+
+// courseWorkSubmitted is a best-effort check; the caller bounds how many of
+// these per-item requests a single sync may make.
+func (s *Service) courseWorkSubmitted(ctx context.Context, accountEmail, courseID, courseWorkID string) bool {
+	endpoint := fmt.Sprintf(
+		"%s/courses/%s/courseWork/%s/studentSubmissions?userId=me",
+		strings.TrimRight(s.endpoints.ClassroomBase, "/"),
+		url.PathEscape(courseID),
+		url.PathEscape(courseWorkID),
+	)
+	resp, err := s.client.DoAuthorizedRequest(ctx, accountEmail, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+
+	var payload struct {
+		StudentSubmissions []struct {
+			State string `json:"state"`
+		} `json:"studentSubmissions"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return false
+	}
+	for _, submission := range payload.StudentSubmissions {
+		if submission.State == "TURNED_IN" || submission.State == "RETURNED" {
+			return true
+		}
+	}
+	return false
 }
