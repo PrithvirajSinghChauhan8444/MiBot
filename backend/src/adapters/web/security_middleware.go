@@ -217,7 +217,7 @@ func extractRequestToken(r *http.Request) string {
 	if cookie, err := r.Cookie(sessionCookieName); err == nil && strings.TrimSpace(cookie.Value) != "" {
 		return strings.TrimSpace(cookie.Value)
 	}
-	if isStreamingPath(r.URL.Path) || isArtifactDownloadRequest(r) {
+	if isArtifactDownloadRequest(r) {
 		return strings.TrimSpace(r.URL.Query().Get("token"))
 	}
 	return ""
