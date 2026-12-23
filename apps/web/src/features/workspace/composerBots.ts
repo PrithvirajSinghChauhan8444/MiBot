@@ -17,16 +17,6 @@ export const BOT_ACCENTS: Record<HelperId, string> = {
   summarizer: '#D4D4D4',
 };
 
-/** Bots available in the composer card deck (the active one moves to the
- * top-left corner and the rest stay stacked at the top-right). */
-export const COMPOSER_BOT_IDS: HelperId[] = [
-  'auto',
-  'productivity',
-  'system',
-  'research',
-  'browser',
-];
-
 export function getBotAccent(helperId: HelperId): string {
   return BOT_ACCENTS[helperId] ?? BOT_ACCENTS.auto;
 }
