@@ -1,0 +1,46 @@
+.me2-mascot {
+  display: block;
+  overflow: visible;
+}
+
+.me2-mascot__shadow { fill: rgb(0 0 0 / 20%); }
+.me2-mascot__body,
+.me2-mascot__limbs,
+.me2-mascot__hand,
+.me2-mascot__foot,
+.me2-mascot__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 650ms cubic-bezier(.22, 1, .36, 1);
+}
+.me2-mascot__body { transform-origin: center bottom; }
+.me2-mascot__shell,
+.me2-mascot__hand,
+.me2-mascot__foot { fill: currentColor; }
+.me2-mascot__eye { fill: #111315; }
+.me2-mascot__eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: me2-mascot-blink 5.4s ease-in-out infinite;
+}
+.me2-mascot__eye:nth-child(2) { animation-delay: 90ms; }
+.me2-mascot__smile {
+  fill: none;
+  stroke: #17191b;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+@keyframes me2-mascot-blink {
+  0%, 42%, 45%, 82%, 85%, 100% { transform: scaleY(1); }
+  43.5%, 83.5% { transform: scaleY(.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me2-mascot__body,
+  .me2-mascot__limbs,
+  .me2-mascot__hand,
+  .me2-mascot__foot,
+  .me2-mascot__eyes { transition: none; }
+  .me2-mascot__eye { animation: none; }
+}

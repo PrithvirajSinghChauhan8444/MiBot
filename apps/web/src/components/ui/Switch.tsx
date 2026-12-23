@@ -23,8 +23,8 @@ export const Switch: React.FC<SwitchProps> = ({
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
         checked
-          ? 'border-[#14171F] bg-[#14171F]'
-          : 'border-[#D3D8E2] bg-[#E5E8EE]'
+          ? 'border-[var(--route-accent)] bg-[var(--route-accent)]'
+          : 'border-[#414141] bg-[#333333]'
       }`}
     >
       <span

@@ -21,14 +21,12 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-[22px] border border-[#E8E8F2] bg-white ${
-        interactive
-          ? 'me2-card-lift shadow-[0_2px_12px_rgba(20,23,31,0.025)]'
-          : 'shadow-[0_2px_14px_rgba(20,23,31,0.025),0_1px_2px_rgba(20,23,31,0.015)]'
+      className={`me2-surface-card rounded-[18px] border ${
+        interactive ? 'me2-card-lift' : ''
       } ${PADDING_MAP[padding]} ${className}`}
-      {...rest}
+ {...rest}
     >
-      {children}
+ {children}
     </div>
   );
 };
