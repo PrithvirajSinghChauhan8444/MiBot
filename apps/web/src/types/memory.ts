@@ -58,6 +58,7 @@ export type CalendarColorName =
 export interface ScheduleEvent {
   id: string;
   title: string;
+  /** Free-form fallback label; prefer `startIso` whenever it exists. */
   timeRange: string;
   dayLabel: string;
   calendarName: string;
@@ -66,24 +67,39 @@ export interface ScheduleEvent {
   account?: string;
   source?: 'local' | 'google_calendar';
   startIso?: string;
+  endIso?: string;
+  allDay?: boolean;
+  /** Cron expression or @alias for recurring items. */
+  recurrence?: string;
+  kind?: 'event' | 'schedule' | 'alarm';
 }
 
 export interface TodoTask {
   id: string;
   title: string;
-  dueLabel: string;
+  /** Parseable due value (ISO or human label). Preferred over `dueLabel`. */
+  due?: string;
+  /** Legacy/backend display label, only used when `due` is absent. */
+  dueLabel?: string;
   listName: string;
   completed: boolean;
   account?: string;
   source?: 'local' | 'google_tasks';
+  /** True when completion cannot be written back (e.g. Google Tasks). */
+  readOnly?: boolean;
+  notes?: string;
 }
 
 export interface CourseAssignment {
   id: string;
   courseName: string;
   title: string;
-  dueLabel: string;
-  status: 'upcoming' | 'due_soon' | 'submitted';
+  /** Parseable due value (ISO date from Classroom or a human label). */
+  due?: string;
+  dueLabel?: string;
+  submitted: boolean;
+  points?: number;
+  account?: string;
 }
 
 export type ArtifactKind = 'diagram' | 'document' | 'transcript' | 'report';

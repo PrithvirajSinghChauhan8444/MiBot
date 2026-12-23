@@ -28,6 +28,20 @@ export interface ApprovalRequest {
   secretPrompt?: string;
 }
 
+export type AuthStatus = 'pending' | 'success' | 'failed';
+
+export interface AuthRequirement {
+  id: string;
+  sessionId: string;
+  provider: string;
+  account: string;
+  resolvedEmail?: string;
+  authUrl?: string;
+  port?: number;
+  status: AuthStatus;
+  message?: string;
+}
+
 export interface MessageAttachment {
   id: string;
   name: string;
@@ -53,6 +67,7 @@ export interface ChatMessage {
   planSteps?: PlanStep[];
   approval?: ApprovalRequest;
   approvals?: ApprovalRequest[];
+  auth?: AuthRequirement;
   attachments?: MessageAttachment[];
   followUpSuggestions?: string[];
 }

@@ -55,8 +55,10 @@ export async function patchSystemConfig(
   patch: Partial<{
     user_name: string;
     user_handle: string;
+    timezone: string;
     default_model: string;
     active_model: string;
+    thinking_budget: number;
     safety_mode: SafetyMode;
     enable_mail_watcher: boolean;
     use_local_ollama: boolean;

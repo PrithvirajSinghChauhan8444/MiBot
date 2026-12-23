@@ -40,34 +40,73 @@
   --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-canvas: #eceaf6;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f7f7fb;
-  --color-surface-muted: #eeecfc;
-  --color-surface-card-slate: #e4e2f4;
+  /* Slightly larger type scale for comfortable reading at desktop and mobile. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 1.2;
 
-  --color-ink: #14171f;
-  --color-ink-secondary: #4e5466;
-  --color-ink-muted: #767c8e;
+  --color-canvas: #000000;
+  --color-surface: #161616;
+  --color-surface-subtle: #0A0A0A;
+  --color-surface-muted: #202020;
+  --color-surface-card-slate: #242424;
 
-  --color-border: #e6e6f0;
-  --color-border-strong: #d2d1e4;
+  --color-ink: #F5F5F5;
+  --color-ink-secondary: #A6A6A6;
+  --color-ink-muted: #7A7A7A;
 
-  --color-obsidian: #14171f;
-  --color-obsidian-hover: #222736;
+  --color-border: #323232;
+  --color-border-strong: #464646;
 
-  --color-iris: #5b4ae6;
-  --color-iris-soft: #eeecfc;
+  --color-obsidian: #101010;
+  --color-obsidian-hover: #242424;
+
+  --color-iris: #8b7cf6;
+  --color-iris-soft: #17152b;
   --color-gold: #f5b82e;
-  --color-gold-soft: #fef6dc;
-  --color-teal: #3d7a6e;
-  --color-teal-soft: #e6f4f1;
-  --color-amber-soft: #fef3dc;
-  --color-amber-ink: #9a5d07;
-  --color-emerald-soft: #e6f6ee;
-  --color-emerald-ink: #116b45;
-  --color-rose-soft: #fdeceb;
-  --color-rose-ink: #a62626;
+  --color-gold-soft: #221b0c;
+  --color-teal: #5fa396;
+  --color-teal-soft: #0e1c19;
+  --color-amber-soft: #221b0c;
+  --color-amber-ink: #f0b860;
+  --color-emerald-soft: #0d1e17;
+  --color-emerald-ink: #5fd3a4;
+  --color-rose-soft: #251314;
+  --color-rose-ink: #ff9b93;
+}
+
+/* Route-scoped palette defaults (mirrors the Cobalt Home theme) so components
+   rendered outside the shell — loading states, portals, modals — still resolve. */
+:root {
+  --route-accent: #6e8bff;
+  --route-accent-ink: #c3d0ff;
+  --route-accent-rgb: 110, 139, 255;
+  --route-accent-soft: #151515;
+  --route-accent-soft-strong: #1B1B1B;
+  --route-accent-border: #232733;
+  --route-accent-border-soft: #2A2A2A;
+  --route-accent-border-strong: #414141;
+  --route-accent-wash: #090909;
+  --route-accent-wash-strong: #0C0C0C;
+  --route-accent-mid: #8ea3f5;
+  --route-accent-ring: #3B3B3B;
+  --route-shell-from: #000000;
+  --route-shell-via: #0A0A0A;
+  --route-shell-to: #000000;
+  --route-glow-a: #0C0C0C;
+  --route-glow-b: #040405;
+  --route-glow-c: #0A0A0A;
 }
 
 @layer base {
@@ -83,34 +122,77 @@
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    caret-color: var(--color-iris);
+    caret-color: var(--route-accent);
+    color-scheme: dark;
   }
 
   ::selection {
-    background-color: #dcd8fc;
-    color: #14171f;
+    background-color: var(--route-accent-border);
+    color: #F5F5F5;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-iris);
+    outline: 2px solid var(--route-accent);
     outline-offset: 2px;
   }
 }
 
-/* Pip Iris, Warm Porcelain & Starlight Gold ambient canvas */
-.me2-colorful-canvas {
-  background-color: #eceaf6;
-  background-image:
-    radial-gradient(at 12% 10%, rgba(196, 189, 250, 0.45) 0px, transparent 52%),
-    radial-gradient(at 88% 12%, rgba(250, 232, 188, 0.42) 0px, transparent 48%),
-    radial-gradient(at 82% 88%, rgba(206, 200, 252, 0.38) 0px, transparent 54%),
-    radial-gradient(at 16% 85%, rgba(244, 234, 214, 0.42) 0px, transparent 52%);
+/* Minimal black shell: flat near-black surfaces, no glass or blur effects. */
+.me2-route-shell {
+  background-color: #000000;
 }
 
-/* Refined, subtle scrollbar aligned with the porcelain palette */
+.me2-mobile-header {
+  background-color: #0A0A0A;
+  border-color: #2E2E2E;
+}
+
+.me2-sidebar-drawer {
+  background-color: #0A0A0A;
+}
+
+.me2-shell-watermark {
+  color: var(--route-accent-ink);
+}
+
+/* Main workspace panel: solid black, crisp hairline border. */
+.me2-main-window {
+  background-color: #0A0A0A;
+  border-left: 1px solid #2C2C2C;
+  box-shadow: -18px 18px 48px -18px rgba(0, 0, 0, 0.85);
+}
+
+.me2-surface-card {
+  background: #161616;
+  border-color: #303030;
+  box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.9);
+}
+
+.me2-surface-warning {
+  background: #171207;
+  border-color: #453614;
+}
+
+.me2-surface {
+  background: #141414;
+  border-color: #343434;
+  box-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.9);
+}
+
+.me2-surface-popover {
+  background: #1C1C1C;
+  border-color: #3A3A3A;
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.95);
+}
+
+.me2-colorful-canvas {
+  background-color: #000000;
+}
+
+/* Subtle scrollbar aligned with the black palette */
 .me2-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #d6dbe4 transparent;
+  scrollbar-color: #444444 transparent;
 }
 
 .me2-scroll::-webkit-scrollbar {
@@ -123,18 +205,12 @@
 }
 
 .me2-scroll::-webkit-scrollbar-thumb {
-  background-color: #d6dbe4;
+  background-color: #444444;
   border-radius: 9999px;
 }
 
 .me2-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #b7bfce;
-}
-
-/* Softly release the sidebar list into the pinned profile card */
-.me2-sidebar-scroll {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  background-color: #4A4A4A;
 }
 
 .tabular-nums {
@@ -273,10 +349,8 @@
 
 .me2-card-lift:hover {
   transform: translateY(-2px);
-  border-color: #d4d0f8;
-  box-shadow:
-    0 10px 28px -6px rgba(91, 74, 230, 0.1),
-    0 2px 6px rgba(20, 23, 31, 0.03);
+  border-color: var(--route-accent-border);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.9);
 }
 
 .me2-sparkle-pulse {
@@ -305,26 +379,107 @@
 
 .me2-interactive-row:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px -2px rgba(91, 74, 230, 0.1);
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.85);
 }
 
 .me2-interactive-row:active {
   transform: scale(0.985);
 }
 
-@keyframes me2-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
+.me2-skeleton {
+  background: #222222;
+  animation: me2-shimmer-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes me2-shimmer-pulse {
+  0%,
   100% {
-    background-position: -200% 0;
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
-.me2-skeleton {
-  background: linear-gradient(90deg, #f3f2fa 25%, #e8e6f8 50%, #f3f2fa 75%);
-  background-size: 200% 100%;
-  animation: me2-shimmer 1.5s ease-in-out infinite;
+.me2-loading-orbit {
+  position: relative;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+}
+
+.me2-loading-orbit__core {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid var(--route-accent-border);
+  border-radius: 50%;
+  background: var(--route-accent-wash);
+  animation: me2-loading-core 1.8s ease-in-out infinite;
+}
+
+.me2-loading-orbit__dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--route-accent);
+  animation: me2-loading-orbit 1.8s linear infinite;
+}
+
+.me2-loading-orbit__dot--two {
+  background: var(--route-accent-mid);
+  animation-delay: -600ms;
+}
+
+.me2-loading-orbit__dot--three {
+  background: #f5b82e;
+  animation-delay: -1200ms;
+}
+
+@keyframes me2-loading-orbit {
+  from {
+    transform: rotate(0deg) translateX(28px);
+  }
+  to {
+    transform: rotate(360deg) translateX(28px);
+  }
+}
+
+@keyframes me2-loading-core {
+  50% {
+    transform: scale(0.94);
+    box-shadow: 0 0 0 5px rgba(var(--route-accent-rgb), 0.08);
+  }
+}
+
+.me2-sync-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--route-accent-ink);
+}
+
+.me2-sync-indicator__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--route-accent);
+  animation: me2-sync-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes me2-sync-pulse {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.72);
+  }
 }
 
 .me2-animate-message {
@@ -553,6 +708,710 @@
   }
 }
 
+@property --bot-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f0a23c;
+}
+
+.me2-bot-arena {
+  transition: --bot-accent 420ms ease;
+}
+
+/* Composer bot selector: the selected bot peeks from the top-left corner,
+   available bots sit as a card deck at top-right, and the selected accent
+   flows as an animated gradient inside the input box. */
+.me2-bot-composer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: #383838;
+  background-color: #141414;
+  box-shadow: 0 18px 46px -18px rgba(0, 0, 0, 0.9);
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.me2-bot-composer:focus-within {
+  border-color: #505050;
+}
+
+.me2-bot-composer::before,
+.me2-bot-composer::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.me2-bot-composer::before {
+  inset: -70px;
+  background:
+    radial-gradient(
+      38% 78% at 16% 42%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 50%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      34% 72% at 78% 58%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 36%, transparent) 0%,
+      transparent 74%
+    ),
+    radial-gradient(
+      52% 90% at 48% 120%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 28%, transparent) 0%,
+      transparent 72%
+    );
+  filter: blur(24px);
+  opacity: 0.9;
+  animation: me2-bot-flow 9s ease-in-out infinite alternate;
+}
+
+.me2-bot-composer::after {
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 18%,
+    color-mix(in srgb, var(--bot-accent, #f0a23c) 24%, transparent) 42%,
+    color-mix(in srgb, var(--bot-accent, #f0a23c) 10%, transparent) 56%,
+    transparent 80%
+  );
+  background-size: 240% 100%;
+  filter: blur(16px);
+  opacity: 0.8;
+  animation: me2-bot-wave 5.4s linear infinite;
+}
+
+@keyframes me2-bot-flow {
+  0% {
+    transform: translate3d(-4%, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -3%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(5%, 2%, 0) scale(1.02);
+  }
+}
+
+@keyframes me2-bot-wave {
+  0% {
+    background-position: 130% 0;
+  }
+  100% {
+    background-position: -130% 0;
+  }
+}
+
+.me2-bot-composer__spark {
+  color: var(--bot-accent, #f0a23c);
+  transition: color 320ms ease;
+}
+
+.me2-bot-composer__caret {
+  caret-color: var(--bot-accent, #f0a23c);
+}
+
+.me2-bot-composer__chip {
+  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 34%, #383838);
+  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 15%, #181818);
+  color: var(--bot-accent, #f0a23c);
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    transform 150ms ease,
+    filter 150ms ease;
+}
+
+.me2-bot-composer__send {
+  background-color: var(--bot-accent, #f0a23c);
+  color: #0e0e0e;
+  box-shadow:
+    0 6px 18px -8px color-mix(in srgb, var(--bot-accent, #f0a23c) 74%, transparent),
+    0 1px 0 rgba(255, 255, 255, 0.2) inset;
+  transition:
+    background-color 320ms ease,
+    box-shadow 320ms ease,
+    transform 150ms ease,
+    filter 150ms ease;
+}
+
+.me2-bot-composer__send:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.me2-bot-composer__send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+@keyframes me2-bot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes me2-bot-pop {
+  0% {
+    transform: translateY(10px) scale(0.86);
+  }
+  55% {
+    transform: translateY(-5px) scale(1.07);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.me2-bot-float {
+  animation: me2-bot-float 3.6s ease-in-out infinite;
+}
+
+.me2-bot-pop {
+  animation: me2-bot-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.me2-bot-card {
+  margin-left: -13px;
+  border: 1px solid color-mix(in srgb, var(--bot-card-accent, #f0a23c) 40%, #333333);
+  border-bottom: 0;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bot-card-accent, #f0a23c) 16%, #141414) 0%,
+      #0f0f0f 38%,
+      #0a0a0a 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 24px -16px rgba(0, 0, 0, 0.95);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    filter 200ms ease;
+}
+
+.me2-bot-card:first-child {
+  margin-left: 0;
+}
+
+.me2-bot-card__rim {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--bot-card-accent, #f0a23c);
+  opacity: 0.7;
+  transition: opacity 220ms ease, box-shadow 220ms ease;
+}
+
+.me2-bot-card__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 15px 15px 0 0;
+  background:
+    radial-gradient(
+      80% 55% at 50% 100%,
+      transparent 40%,
+      rgba(0, 0, 0, 0.55) 100%
+    ),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      transparent 38%
+    );
+  pointer-events: none;
+}
+
+.me2-bot-card__glow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--bot-card-accent, #f0a23c);
+  filter: blur(15px);
+  opacity: 0.22;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+
+.me2-bot-card__key {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.3);
+  transition: color 200ms ease;
+  pointer-events: none;
+}
+
+.me2-bot-card__active {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--bot-card-accent, #f0a23c);
+  color: #0b0b0b;
+  box-shadow: 0 0 0 2px #0b0b0b;
+  animation: me2-bot-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.me2-bot-card.is-previewed:not(.is-active) {
+  border-color: color-mix(in srgb, var(--bot-card-accent, #f0a23c) 62%, #3a3a3a);
+}
+
+.me2-bot-card:hover,
+.me2-bot-card:focus-visible {
+  z-index: 20;
+  transform: translateY(-6px);
+  border-color: color-mix(in srgb, var(--bot-card-accent, #f0a23c) 78%, #3a3a3a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px color-mix(in srgb, var(--bot-card-accent, #f0a23c) 26%, transparent),
+    0 14px 28px -14px color-mix(in srgb, var(--bot-card-accent, #f0a23c) 62%, transparent);
+}
+
+.me2-bot-card.is-active {
+  z-index: 15;
+  transform: translateY(-7px);
+  border-color: color-mix(in srgb, var(--bot-card-accent, #f0a23c) 82%, #3a3a3a);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bot-card-accent, #f0a23c) 26%, #151515) 0%,
+      #101010 46%,
+      #0a0a0a 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px color-mix(in srgb, var(--bot-card-accent, #f0a23c) 30%, transparent),
+    0 16px 30px -14px color-mix(in srgb, var(--bot-card-accent, #f0a23c) 70%, transparent);
+}
+
+.me2-bot-card:hover .me2-bot-card__glow,
+.me2-bot-card:focus-visible .me2-bot-card__glow,
+.me2-bot-card.is-active .me2-bot-card__glow {
+  opacity: 0.58;
+}
+
+.me2-bot-card:hover .me2-bot-card__rim,
+.me2-bot-card:focus-visible .me2-bot-card__rim,
+.me2-bot-card.is-active .me2-bot-card__rim {
+  opacity: 1;
+  box-shadow: 0 0 10px var(--bot-card-accent, #f0a23c);
+}
+
+.me2-bot-card:hover .me2-bot-card__key,
+.me2-bot-card:focus-visible .me2-bot-card__key {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.me2-bot-card:active {
+  transform: translateY(-2px) scale(0.96);
+}
+
+/* Hover preview strip: free info, never changes selection by itself */
+.me2-bot-peek {
+  border-color: color-mix(in srgb, var(--peek-accent, #f0a23c) 34%, #333333);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--peek-accent, #f0a23c) 10%, #141414),
+      #101010
+    );
+  box-shadow:
+    0 18px 40px -22px rgba(0, 0, 0, 0.95),
+    0 0 24px -18px color-mix(in srgb, var(--peek-accent, #f0a23c) 70%, transparent);
+  animation: me2-peek-in 180ms ease-out both;
+}
+
+.me2-bot-peek__avatar {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--peek-accent, #f0a23c) 16%, #161616);
+  border: 1px solid color-mix(in srgb, var(--peek-accent, #f0a23c) 30%, #2c2c2c);
+}
+
+.me2-bot-peek__tag {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--peek-accent, #f0a23c) 40%, #333333);
+  padding: 0 5px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--peek-accent, #f0a23c);
+}
+
+.me2-bot-peek__tool {
+  border-radius: 5px;
+  border: 1px solid #2b2b2b;
+  background: #151515;
+  padding: 1px 4px;
+  font-size: 8.5px;
+  font-weight: 500;
+  color: #bdbdbd;
+  white-space: nowrap;
+}
+
+.me2-bot-peek__more {
+  border-color: color-mix(in srgb, var(--peek-accent, #f0a23c) 38%, #333333);
+  color: var(--peek-accent, #f0a23c);
+  background: transparent;
+  cursor: pointer;
+}
+
+.me2-bot-peek__more:hover {
+  background: color-mix(in srgb, var(--peek-accent, #f0a23c) 14%, #171717);
+}
+
+.me2-bot-mobilebar {
+  border-color: color-mix(in srgb, var(--peek-accent, #f0a23c) 32%, #333333);
+  background: color-mix(in srgb, var(--peek-accent, #f0a23c) 10%, #111111);
+}
+
+@keyframes me2-peek-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Collector-style agent card modal */
+.me2-agent-card {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  --glare-x: 50%;
+  --glare-y: 20%;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      120% 80% at 50% -10%,
+      color-mix(in srgb, var(--card-accent, #f0a23c) 22%, transparent),
+      transparent 58%
+    ),
+    linear-gradient(180deg, #171717 0%, #101010 46%, #0c0c0c 100%);
+  border-color: color-mix(in srgb, var(--card-accent, #f0a23c) 55%, #333333);
+  box-shadow:
+    0 32px 80px -24px rgba(0, 0, 0, 0.95),
+    0 0 0 1px color-mix(in srgb, var(--card-accent, #f0a23c) 18%, transparent),
+    0 0 46px -18px color-mix(in srgb, var(--card-accent, #f0a23c) 60%, transparent);
+  transform: perspective(1000px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 160ms ease-out;
+  animation: me2-agent-card-deal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  scrollbar-width: thin;
+}
+
+.me2-agent-card__holo,
+.me2-agent-card__glare {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.me2-agent-card__holo {
+  background: linear-gradient(
+    118deg,
+    transparent 32%,
+    color-mix(in srgb, var(--card-accent, #f0a23c) 20%, transparent) 45%,
+    rgba(255, 255, 255, 0.07) 50%,
+    color-mix(in srgb, var(--card-accent, #f0a23c) 20%, transparent) 55%,
+    transparent 68%
+  );
+  background-size: 260% 260%;
+  animation: me2-agent-card-sheen 6.5s linear infinite;
+  opacity: 0.8;
+}
+
+.me2-agent-card__glare {
+  background: radial-gradient(
+    260px circle at var(--glare-x) var(--glare-y),
+    color-mix(in srgb, var(--card-accent, #f0a23c) 20%, transparent),
+    transparent 65%
+  );
+  opacity: 0.85;
+}
+
+.me2-agent-card__kicker {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8a8a8a;
+}
+
+.me2-agent-card__type {
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: #121212;
+}
+
+.me2-agent-card__art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 150px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--card-accent, #f0a23c) 30%, #2a2a2a);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      70% 85% at 50% 52%,
+      color-mix(in srgb, var(--card-accent, #f0a23c) 26%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(180deg, #121212 0%, #0a0a0a 100%);
+}
+
+.me2-agent-card__art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
+  mask-image: radial-gradient(70% 70% at 50% 50%, #000 20%, transparent 85%);
+  opacity: 0.7;
+}
+
+.me2-agent-card__art-glow {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 999px;
+  background: var(--card-accent, #f0a23c);
+  filter: blur(46px);
+  opacity: 0.34;
+  animation: me2-agent-art-glow 4.2s ease-in-out infinite;
+}
+
+.me2-agent-card__number,
+.me2-agent-card__rarity,
+.me2-agent-card__model {
+  position: absolute;
+  z-index: 10;
+  border-radius: 999px;
+  border: 1px solid #2c2c2c;
+  background: rgba(12, 12, 12, 0.82);
+  padding: 2px 6px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.me2-agent-card__number {
+  top: 8px;
+  left: 8px;
+  color: #bdbdbd;
+}
+
+.me2-agent-card__rarity {
+  top: 8px;
+  right: 8px;
+  color: var(--card-accent, #f0a23c);
+  border-color: color-mix(in srgb, var(--card-accent, #f0a23c) 34%, #2c2c2c);
+}
+
+.me2-agent-card__model {
+  right: 8px;
+  bottom: 8px;
+  color: #8a8a8a;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.me2-agent-card__move {
+  border: 1px solid #262626;
+  border-radius: 10px;
+  background: rgba(19, 19, 19, 0.78);
+  padding: 6px 8px;
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+
+.me2-agent-card__move:hover {
+  border-color: color-mix(in srgb, var(--card-accent, #f0a23c) 34%, #303030);
+  background: #151515;
+}
+
+.me2-agent-card__pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: 1px solid #444444;
+}
+
+.me2-agent-card__pip.is-filled {
+  border-color: var(--card-accent, #f0a23c);
+  background: var(--card-accent, #f0a23c);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--card-accent, #f0a23c) 70%, transparent);
+}
+
+.me2-agent-card-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #383838;
+  border-radius: 999px;
+  background: #141414;
+  color: #d4d4d4;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.me2-agent-card-nav:hover {
+  border-color: #5a5a5a;
+  background: #1c1c1c;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.me2-agent-card-nav:active {
+  transform: scale(0.94);
+}
+
+@media (max-width: 639px) {
+  .me2-agent-card-nav--side {
+    display: none;
+  }
+}
+
+.me2-agent-thumb {
+  background: #121212;
+  border-color: #2c2c2c;
+  opacity: 0.55;
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease,
+    border-color 200ms ease,
+    background-color 200ms ease;
+  cursor: pointer;
+}
+
+.me2-agent-thumb:hover {
+  opacity: 0.9;
+  transform: translateY(-2px);
+}
+
+.me2-agent-thumb.is-active {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--thumb-accent, #f0a23c) 70%, #333333);
+  background: color-mix(in srgb, var(--thumb-accent, #f0a23c) 14%, #141414);
+  box-shadow: 0 0 14px -4px color-mix(in srgb, var(--thumb-accent, #f0a23c) 70%, transparent);
+}
+
+.me2-agent-card-use {
+  border-color: color-mix(in srgb, var(--use-accent, #f0a23c) 58%, #383838);
+  background: color-mix(in srgb, var(--use-accent, #f0a23c) 18%, #141414);
+  color: var(--use-accent, #f0a23c);
+  transition:
+    background-color 180ms ease,
+    filter 180ms ease,
+    transform 180ms ease;
+}
+
+.me2-agent-card-use:hover:not(:disabled) {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+.me2-agent-card-use:disabled {
+  border-color: #333333;
+  background: #161616;
+  color: #8a8a8a;
+}
+
+@keyframes me2-agent-card-deal {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes me2-agent-card-sheen {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -140% 0;
+  }
+}
+
+@keyframes me2-agent-art-glow {
+  0%,
+  100% {
+    opacity: 0.28;
+    scale: 0.94;
+  }
+  50% {
+    opacity: 0.44;
+    scale: 1.08;
+  }
+}
+
+@keyframes me2-bot-halo-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.12);
+  }
+}
+
+.me2-bot-halo {
+  animation: me2-bot-halo-pulse 3.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .me2-animate-view,
   .me2-animate-stagger,
@@ -563,6 +1422,25 @@
   .me2-avatar-pop,
   .me2-companion-settle {
     animation: me2-reduced-fade 120ms ease-out both;
+  }
+
+  .me2-bot-float,
+  .me2-bot-pop,
+  .me2-bot-halo,
+  .me2-bot-composer::before,
+  .me2-bot-composer::after,
+  .me2-bot-peek,
+  .me2-agent-card,
+  .me2-agent-card__holo,
+  .me2-agent-card__art-glow {
+    animation: none;
+  }
+
+  .me2-bot-card,
+  .me2-agent-card,
+  .me2-agent-card-nav,
+  .me2-agent-thumb {
+    transition: none;
   }
 
   .me2-pip-float,
@@ -587,5 +1465,27 @@
   .me2-animate-emblem:hover,
   .group:hover .me2-avatar-hover {
     transform: none;
+  }
+
+  .me2-loading-orbit__core,
+  .me2-sync-indicator__dot,
+  .me2-skeleton {
+    animation: none;
+  }
+
+  .me2-loading-orbit__dot {
+    animation: none;
+  }
+
+  .me2-loading-orbit__dot--one {
+    transform: translateX(28px);
+  }
+
+  .me2-loading-orbit__dot--two {
+    transform: rotate(120deg) translateX(28px);
+  }
+
+  .me2-loading-orbit__dot--three {
+    transform: rotate(240deg) translateX(28px);
   }
 }

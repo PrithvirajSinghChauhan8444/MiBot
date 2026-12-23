@@ -3,6 +3,12 @@ import type {
   ScheduleEvent,
   TodoTask,
 } from '../types/memory';
+import {
+  addDays,
+  isSameDay,
+  parseDue,
+  startOfWeek,
+} from '../lib/datetime';
 
 export interface WeekActivityPoint {
   day: string;
@@ -13,57 +19,22 @@ export interface WeekActivityPoint {
 
 export const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const WEEKDAY_INDEX: Record<string, number> = {
-  mon: 0,
-  tue: 1,
-  wed: 2,
-  thu: 3,
-  fri: 4,
-  sat: 5,
-  sun: 6,
-};
-
-// The workspace mock treats December 6, 2026 as Saturday and December 1 as Monday.
-const MOCK_TODAY_INDEX = 5;
-
-function weekdayFromLabel(label: string): number | null {
-  const normalized = label.toLowerCase();
-
-  if (
-    normalized.includes('completed') ||
-    normalized.includes('turned in')
-  ) {
-    return null;
-  }
-
-  if (normalized.includes('today')) return MOCK_TODAY_INDEX;
-  if (normalized.includes('tomorrow')) {
-    return (MOCK_TODAY_INDEX + 1) % 7;
-  }
-
-  const weekdayMatch = normalized.match(/\b(mon|tue|wed|thu|fri|sat|sun)/);
-  if (weekdayMatch) {
-    return WEEKDAY_INDEX[weekdayMatch[1]] ?? null;
-  }
-
-  const dateMatch = normalized.match(/\bdec\s*(\d{1,2})/);
-  if (dateMatch) {
-    return (Number(dateMatch[1]) - 1) % 7;
-  }
-
-  return null;
-}
-
 interface WeekActivityInput {
   scheduleEvents: ScheduleEvent[];
   tasks: TodoTask[];
   assignments: CourseAssignment[];
+  now?: Date;
 }
 
+/**
+ * Counts only items that actually fall inside the current Monday→Sunday week.
+ * Everything is parsed from a real date; display labels are never matched.
+ */
 export function buildWeekActivity({
   scheduleEvents,
   tasks,
   assignments,
+  now = new Date(),
 }: WeekActivityInput): WeekActivityPoint[] {
   const points: WeekActivityPoint[] = WEEK_DAYS.map((day) => ({
     day,
@@ -72,20 +43,30 @@ export function buildWeekActivity({
     deadlines: 0,
   }));
 
+  const monday = startOfWeek(now);
+  const indexFor = (raw?: string): number | null => {
+    const parsed = parseDue(raw, now);
+    if (!parsed) return null;
+    for (let i = 0; i < 7; i += 1) {
+      if (isSameDay(parsed.date, addDays(monday, i))) return i;
+    }
+    return null;
+  };
+
   for (const event of scheduleEvents) {
-    const index = weekdayFromLabel(event.dayLabel);
+    const index = indexFor(event.startIso ?? event.dayLabel);
     if (index !== null) points[index].events += 1;
   }
 
   for (const task of tasks) {
     if (task.completed) continue;
-    const index = weekdayFromLabel(task.dueLabel);
+    const index = indexFor(task.due ?? task.dueLabel);
     if (index !== null) points[index].tasks += 1;
   }
 
   for (const assignment of assignments) {
-    if (assignment.status === 'submitted') continue;
-    const index = weekdayFromLabel(assignment.dueLabel);
+    if (assignment.submitted) continue;
+    const index = indexFor(assignment.due ?? assignment.dueLabel);
     if (index !== null) points[index].deadlines += 1;
   }
 

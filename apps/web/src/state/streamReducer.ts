@@ -1,4 +1,5 @@
 import {
+  mapAuthInfoToRequirement,
   mapHelperId,
   mapHITLPromptToApproval,
   mapPlanToPlanSteps,
@@ -6,10 +7,12 @@ import {
   mapSpecificHelperId,
 } from '../api/mappers';
 import type { OutboundEventDto, TurnSnapshotDto } from '../api/stream';
+import { formatAuthAccountLabel, isAutoGoogleAccount } from '../lib/auth';
 import {
   getMessageApprovals,
   hasPendingApproval,
   type ApprovalRequest,
+  type AuthRequirement,
   type ChatMessage,
   type ChatSession,
   type PlanStepStatus,
@@ -47,7 +50,7 @@ function applySnapshot(
       snap.phase === 'PLANNING' ||
       snap.phase === 'EXECUTING' ||
       snap.phase === 'WAITING_APPROVAL';
-    if (!isInFlight && !snap.pending_hitl) {
+    if (!isInFlight && !snap.pending_hitl && !snap.pending_auth) {
       return session;
     }
 
@@ -69,15 +72,29 @@ function applySnapshot(
       if (snap.plan && (!next.planSteps || next.planSteps.length === 0)) {
         next.planSteps = mapPlanToPlanSteps(snap.plan);
       }
-      if (snap.pending_hitl && getMessageApprovals(next).length === 0) {
+      let updatedMessage = next;
+      if (snap.pending_hitl && getMessageApprovals(updatedMessage).length === 0) {
         const approval = mapHITLPromptToApproval(
           snap.pending_hitl,
           snap.session_id,
           snap.active_agent
         );
-        return appendUniqueApproval(next, approval);
+        updatedMessage = appendUniqueApproval(updatedMessage, approval);
       }
-      return next;
+      if (snap.pending_auth) {
+        const pendingAuth = {
+          ...mapAuthInfoToRequirement(snap.pending_auth, snap.session_id),
+          status: 'pending' as const,
+        };
+        if (
+          !updatedMessage.auth ||
+          updatedMessage.auth.id !== pendingAuth.id ||
+          updatedMessage.auth.status !== 'pending'
+        ) {
+          updatedMessage = { ...updatedMessage, auth: pendingAuth };
+        }
+      }
+      return updatedMessage;
     });
 
     return {
@@ -129,6 +146,11 @@ function applyOutboundEventToSession(
     case 'HITL_REQUEST':
       return applyHITLRequest(session, ev);
 
+    case 'AUTH_REQUIRED':
+    case 'AUTH_SUCCESS':
+    case 'AUTH_FAILED':
+      return applyAuthEvent(session, eventName, ev);
+
     case 'TURN_COMPLETE':
       return applyTurnComplete(session, ev);
 
@@ -176,12 +198,20 @@ function applyToolEvent(
   if (eventName === 'TOOL_CALL') {
     const toolName = ev.tool_call?.tool_name;
     if (!toolName) return session;
+    const accountArg = ev.tool_call?.arguments?.account;
+    const waitingForAccount =
+      toolName === 'google_auth_login' &&
+      typeof accountArg === 'string' &&
+      !isAutoGoogleAccount(accountArg);
+    const toolDetail = waitingForAccount
+      ? `Waiting for Google verification · ${accountArg.trim()}`
+      : `Running ${toolName}…`;
     return withStreamingAssistantMessage(session, (msg) => ({
       ...msg,
-      statusNote: `Running ${toolName}…`,
+      statusNote: toolDetail,
       planSteps: msg.planSteps?.map((step) =>
         step.status === 'running'
-          ? { ...step, detail: `Running ${toolName}…` }
+          ? { ...step, detail: toolDetail }
           : step
       ),
     }));
@@ -318,6 +348,38 @@ function applyHITLRequest(
     ...next,
     status: 'needs_approval',
     updatedAtLabel: 'Just now',
+  };
+}
+
+function applyAuthEvent(
+  session: ChatSession,
+  eventName: string,
+  ev: OutboundEventDto
+): ChatSession {
+  if (!ev.auth) return session;
+  const status: AuthRequirement['status'] =
+    eventName === 'AUTH_SUCCESS' ? 'success' : eventName === 'AUTH_FAILED' ? 'failed' : 'pending';
+  const auth: AuthRequirement = {
+    ...mapAuthInfoToRequirement(ev.auth, ev.session_id),
+    status,
+  };
+  const label = formatAuthAccountLabel(auth);
+  const statusNote =
+    status === 'pending'
+      ? `Waiting for Google verification · ${label}`
+      : status === 'success'
+        ? `Google verification complete · ${label}`
+        : `Google verification failed · ${label}`;
+
+  const next = withStreamingAssistantMessage(session, (msg) => ({
+    ...msg,
+    auth,
+    statusNote,
+  }));
+  return {
+    ...next,
+    updatedAtLabel: 'Just now',
+    updatedAtIso: ev.timestamp || new Date().toISOString(),
   };
 }
 

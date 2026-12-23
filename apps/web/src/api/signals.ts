@@ -55,6 +55,12 @@ export async function updateSignalTask(
   });
 }
 
+export async function deleteSignalTask(id: string): Promise<void> {
+  await apiRequest(`/api/signals/tasks?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
 export function mapSignalTaskToTodo(task: BackendSignalTask): TodoTask {
   const listName =
     task.signal === MANUAL_TASK_SIGNAL
@@ -63,8 +69,10 @@ export function mapSignalTaskToTodo(task: BackendSignalTask): TodoTask {
   return {
     id: task.id,
     title: task.name,
-    dueLabel: task.description || 'Today',
+    due: task.description || undefined,
+    dueLabel: task.description || undefined,
     listName,
     completed: !task.enabled,
+    source: 'local',
   };
 }

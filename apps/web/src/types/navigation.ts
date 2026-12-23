@@ -8,10 +8,11 @@ export type NavRoute =
   | 'memory'
   | 'integrations'
   | 'evals'
+  | 'daemons'
   | 'config';
 
 export type HistoryPanelMode = 'compact' | 'expanded' | 'collapsed';
 
-export type ConfigTab = 'general' | 'avatars' | 'models' | 'safety' | 'accounts';
+export type ConfigTab = 'general' | 'models' | 'safety' | 'accounts';
 
 export type MemoryTab = 'entries' | 'vault' | 'curiosity';

@@ -43,6 +43,7 @@ import {
   updateVaultDoc as apiUpdateVaultDoc,
 } from '../api/memory';
 import { submitHitlDecision } from '../api/hitl';
+import { isDaemonOwnedSession } from '../lib/daemonSessions';
 import {
   mapSessionInfoToChatSession,
   mergeCatalogWithFallbackHelpers,
@@ -78,7 +79,9 @@ import {
 } from '../api/schedule';
 import {
   createSignalTask as apiCreateSignalTask,
+  deleteSignalTask as apiDeleteSignalTask,
   listSignalTasks as apiListSignalTasks,
+  MANUAL_TASK_SIGNAL,
   mapSignalTaskToTodo,
   updateSignalTask as apiUpdateSignalTask,
 } from '../api/signals';
@@ -93,9 +96,12 @@ import {
   mapSyncedAssignment,
   mapSyncedEventToScheduleEvent,
   mapSyncedTaskToTodo,
+  readCachedWorkspaceSync,
   triggerWorkspaceSync as apiTriggerWorkspaceSync,
+  updateSyncedTaskStatus as apiUpdateSyncedTaskStatus,
   type AccountSyncResult,
   type SyncedEmailSummary,
+  type WorkspaceSyncSnapshot,
 } from '../api/workspaceSync';
 import {
   buildSpeechUpdatePayload,
@@ -168,6 +174,15 @@ import type {
   MemoryTab,
   NavRoute,
 } from '../types/navigation';
+import { useNow } from '../hooks/useNow';
+import {
+  compareDue,
+  formatRelativeDayLabel,
+  formatTimeOfDay,
+  parseDue,
+  parseTimeRange,
+  startOfDay,
+} from '../lib/datetime';
 
 interface WorkspaceContextValue {
   activeRoute: NavRoute;
@@ -240,15 +255,19 @@ interface WorkspaceContextValue {
     calendarName: string;
     color?: CalendarColorName;
     location?: string;
+    startIso?: string;
+    recurrence?: string;
   }) => void;
   deleteScheduleEvent: (id: string) => void;
   tasks: TodoTask[];
   addTask: (title: string, dueLabel: string, listName: string) => void;
   toggleTask: (id: string) => void;
+  deleteTask: (id: string) => void;
   assignments: CourseAssignment[];
   syncedEmails: SyncedEmailSummary[];
   workspaceSyncAccounts: AccountSyncResult[];
   lastGoogleSyncLabel: string;
+  isGoogleSyncing: boolean;
   syncGoogleWorkspace: () => void;
 
   evalSuites: EvalSuite[];
@@ -276,6 +295,7 @@ interface WorkspaceContextValue {
 
   config: AppConfig;
   availableModels: string[];
+  refreshConfig: () => Promise<void>;
   updateConfig: (patch: Partial<AppConfig>) => void;
   setSafetyMode: (mode: SafetyMode) => void;
   toggleSafetyRule: (ruleId: string) => void;
@@ -329,20 +349,36 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     USE_MOCKS ? INITIAL_CURIOSITY_QUESTIONS : []
   );
 
+  const [initialWorkspaceSync] = useState<WorkspaceSyncSnapshot | undefined>(
+    () => (USE_MOCKS ? undefined : readCachedWorkspaceSync())
+  );
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>(
-    USE_MOCKS ? INITIAL_SCHEDULE_EVENTS : []
+    USE_MOCKS
+      ? INITIAL_SCHEDULE_EVENTS
+      : initialWorkspaceSync?.events.map(mapSyncedEventToScheduleEvent) ?? []
   );
-  const [tasks, setTasks] = useState<TodoTask[]>(USE_MOCKS ? INITIAL_TASKS : []);
+  const [tasks, setTasks] = useState<TodoTask[]>(
+    USE_MOCKS
+      ? INITIAL_TASKS
+      : initialWorkspaceSync?.tasks.map(mapSyncedTaskToTodo) ?? []
+  );
   const [assignments, setAssignments] = useState<CourseAssignment[]>(
-    USE_MOCKS ? INITIAL_ASSIGNMENTS : []
+    USE_MOCKS
+      ? INITIAL_ASSIGNMENTS
+      : initialWorkspaceSync?.assignments.map(mapSyncedAssignment) ?? []
   );
-  const [syncedEmails, setSyncedEmails] = useState<SyncedEmailSummary[]>([]);
+  const [syncedEmails, setSyncedEmails] = useState<SyncedEmailSummary[]>(
+    initialWorkspaceSync?.emails ?? []
+  );
   const [workspaceSyncAccounts, setWorkspaceSyncAccounts] = useState<
     AccountSyncResult[]
-  >([]);
-  const [lastGoogleSyncLabel, setLastGoogleSyncLabel] = useState(
-    USE_MOCKS ? 'Synced 4m ago' : 'Sync now'
+  >(initialWorkspaceSync?.accounts ?? []);
+  const [isGoogleSyncing, setIsGoogleSyncing] = useState(!USE_MOCKS);
+  const [googleSyncFailed, setGoogleSyncFailed] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
+    initialWorkspaceSync?.synced_at ?? null
   );
+  const now = useNow(30_000);
   const [evalSuites, setEvalSuites] = useState<EvalSuite[]>(
     USE_MOCKS ? INITIAL_EVAL_SUITES : []
   );
@@ -403,6 +439,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     [notifications]
   );
 
+  const lastGoogleSyncLabel = useMemo(() => {
+    if (isGoogleSyncing) return 'Syncing…';
+    if (googleSyncFailed) return 'Sync failed';
+    return formatSyncedAtLabel(lastSyncedAt, now);
+  }, [isGoogleSyncing, googleSyncFailed, lastSyncedAt, now]);
+
   const refreshSessionsList = useCallback(async () => {
     if (USE_MOCKS) return;
     try {
@@ -410,7 +452,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         apiListSessions({ tab: 'all' }),
         apiListSessions({ tab: 'archived' }),
       ]);
-      const combined = [...activeList, ...archivedList];
+      const combined = [...activeList, ...archivedList].filter(
+        (info) => !isDaemonOwnedSession(info.session_id, info.channel)
+      );
       setSessions((prev) => {
         const existingById = new Map(prev.map((s) => [s.id, s]));
         return combined.map((info) => {
@@ -456,49 +500,83 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const refreshOperationalData = useCallback(async () => {
+  const refreshOperationalData = useCallback(async (forceGoogleSync = false) => {
     if (USE_MOCKS) return;
-    const [schedulesRes, tasksRes, syncRes] = await Promise.all([
-      apiListSchedules()
-        .then((items) =>
-          items.map((item, idx) => mapScheduledItemToEvent(item, idx))
-        )
+    setIsGoogleSyncing(true);
+    setGoogleSyncFailed(false);
+    try {
+      const scheduleRefresh = apiListSchedules()
+        .then((items) => {
+          const localEvents = items.map((item, idx) =>
+            mapScheduledItemToEvent(item, idx)
+          );
+          setScheduleEvents((previous) =>
+            mergeScheduleEvents(
+              localEvents,
+              previous.filter((event) => event.source === 'google_calendar')
+            )
+          );
+        })
         .catch((err) => {
           reportBackendError('Failed to load schedules', err);
-          return null;
-        }),
-      apiListSignalTasks()
-        .then((list) => list.map(mapSignalTaskToTodo))
+        });
+      const taskRefresh = apiListSignalTasks()
+        .then((list) => {
+          const localTasks = list.map(mapSignalTaskToTodo);
+          setTasks((previous) =>
+            mergeTasks(
+              localTasks,
+              previous.filter((task) => task.source === 'google_tasks')
+            )
+          );
+        })
         .catch((err) => {
           reportBackendError('Failed to load signal tasks', err);
+        });
+      const syncRefresh = (forceGoogleSync
+        ? apiTriggerWorkspaceSync()
+        : apiGetWorkspaceSync()
+      )
+        .then((sync) => {
+          const syncedEvents = sync.events.map(mapSyncedEventToScheduleEvent);
+          const syncedTasks = sync.tasks.map(mapSyncedTaskToTodo);
+          setScheduleEvents((previous) =>
+            mergeScheduleEvents(
+              previous.filter((event) => event.source !== 'google_calendar'),
+              syncedEvents
+            )
+          );
+          setTasks((previous) =>
+            mergeTasks(
+              previous.filter((task) => task.source !== 'google_tasks'),
+              syncedTasks
+            )
+          );
+          setAssignments(
+            sortAssignments(sync.assignments.map(mapSyncedAssignment))
+          );
+          setSyncedEmails(sync.emails);
+          setWorkspaceSyncAccounts(sync.accounts);
+          setLastSyncedAt(sync.synced_at);
+          return sync;
+        })
+        .catch((err) => {
+          reportBackendError('Failed to sync Google Workspace', err);
+          setGoogleSyncFailed(true);
           return null;
-        }),
-      apiGetWorkspaceSync().catch((err) => {
-        reportBackendError('Failed to sync Google Workspace', err);
-        return null;
-      }),
-      apiListNotifications()
-        .then((items) => setNotifications(items))
-        .catch((err) => reportBackendError('Failed to load notifications', err)),
-    ]);
+        });
+      const notificationsRefresh = apiListNotifications()
+        .then(setNotifications)
+        .catch((err) => reportBackendError('Failed to load notifications', err));
 
-    const syncedEvents =
-      syncRes?.events.map((ev, idx) => mapSyncedEventToScheduleEvent(ev, idx)) ??
-      [];
-    if (schedulesRes !== null || syncRes !== null) {
-      setScheduleEvents([...(schedulesRes ?? []), ...syncedEvents]);
-    }
-
-    const syncedTasks = syncRes?.tasks.map(mapSyncedTaskToTodo) ?? [];
-    if (tasksRes !== null || syncRes !== null) {
-      setTasks([...(tasksRes ?? []), ...syncedTasks]);
-    }
-
-    if (syncRes) {
-      setAssignments(syncRes.assignments.map(mapSyncedAssignment));
-      setSyncedEmails(syncRes.emails);
-      setWorkspaceSyncAccounts(syncRes.accounts);
-      setLastGoogleSyncLabel(formatSyncedAtLabel(syncRes.synced_at));
+      await Promise.all([
+        scheduleRefresh,
+        taskRefresh,
+        syncRefresh,
+        notificationsRefresh,
+      ]);
+    } finally {
+      setIsGoogleSyncing(false);
     }
   }, [reportBackendError]);
 
@@ -514,9 +592,21 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             ...prev,
             userName: sys.user_name || prev.userName,
             userHandle: sys.user_handle || prev.userHandle,
+            timezone: sys.timezone || prev.timezone,
             defaultModel: sys.active_model || sys.default_model || prev.defaultModel,
+            fallbackModels: Array.isArray(sys.fallback_models)
+              ? sys.fallback_models
+              : prev.fallbackModels,
+            thinkingBudget:
+              typeof sys.thinking_budget === 'number' && sys.thinking_budget > 0
+                ? sys.thinking_budget
+                : prev.thinkingBudget,
             useLocalOllama: sys.use_local_ollama,
             proactiveMailWatcher: sys.enable_mail_watcher,
+            enableScheduler:
+              typeof sys.enable_scheduler === 'boolean'
+                ? sys.enable_scheduler
+                : prev.enableScheduler,
             safetyMode: normalizeSafetyMode(sys.safety_mode),
             helperModels: {
               ...prev.helperModels,
@@ -551,8 +641,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (USE_MOCKS) return;
     void refreshSessionsList();
-    void refreshOperationalData();
-    void refreshConfigAndIntegrations();
+    void refreshOperationalData(true);
     void fetchHelpersCatalog()
       .then((catalog) => {
         setHelpers(
@@ -560,25 +649,28 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       })
       .catch((err) => reportBackendError('Failed to load helpers catalog', err));
-    void apiListPersonas()
-      .then((res) => {
-        setPersonas(res.personas ?? []);
-        if (res.active_persona) {
-          setActivePersonaState(res.active_persona);
-        }
-      })
-      .catch((err) => reportBackendError('Failed to load personas', err));
-    void apiGetSpeechConfig()
-      .then((cfg) => {
-        setSpeechSettings(mapBackendSpeechToSettings(cfg));
-      })
-      .catch((err) => reportBackendError('Failed to load speech config', err));
-  }, [refreshSessionsList, refreshOperationalData, refreshConfigAndIntegrations, reportBackendError]);
+  }, [refreshSessionsList, refreshOperationalData, reportBackendError]);
 
   useEffect(() => {
     if (USE_MOCKS) return;
-    if (activeRoute === 'config' || activeRoute === 'integrations') {
+    if (activeRoute === 'daily' || activeRoute === 'schedule') {
+      void refreshOperationalData();
+    } else if (activeRoute === 'config' || activeRoute === 'integrations') {
       void refreshConfigAndIntegrations();
+      if (activeRoute === 'config') {
+        void apiListVaultDocs()
+          .then(setVaultDocs)
+          .catch((err) => reportBackendError('Failed to load profile vault document', err));
+      }
+      void apiListPersonas()
+        .then((res) => {
+          setPersonas(res.personas ?? []);
+          if (res.active_persona) setActivePersonaState(res.active_persona);
+        })
+        .catch((err) => reportBackendError('Failed to load personas', err));
+      void apiGetSpeechConfig()
+        .then((cfg) => setSpeechSettings(mapBackendSpeechToSettings(cfg)))
+        .catch((err) => reportBackendError('Failed to load speech config', err));
     } else if (activeRoute === 'memory') {
       void Promise.all([
         apiListMemoryEntries()
@@ -621,7 +713,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     } else {
       attemptedApprovalHydrationRef.current.clear();
     }
-  }, [activeRoute, refreshConfigAndIntegrations, reportBackendError, hydrateSessionDetail, sessions]);
+  }, [
+    activeRoute,
+    refreshOperationalData,
+    refreshConfigAndIntegrations,
+    reportBackendError,
+    hydrateSessionDetail,
+    sessions,
+  ]);
 
   const waitForStreamReady = useCallback((timeoutMs = 1500) => {
     if (USE_MOCKS || streamConnectedRef.current) {
@@ -661,6 +760,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           void apiListNotifications()
             .then((items) => setNotifications(items))
             .catch((err) => reportBackendError('Failed to refresh notifications', err));
+        }
+        if (eventName === 'AUTH_SUCCESS') {
+          void apiGetRedactedAccounts()
+            .then((accounts) =>
+              setConfig((prev) => ({ ...prev, connectedAccounts: accounts }))
+            )
+            .catch((err) =>
+              reportBackendError('Failed to refresh connected accounts', err)
+            );
         }
         if (eventName === 'AGENT_STATUS_CHANGED') {
           void fetchHelpersCatalog()
@@ -1036,17 +1144,37 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateVaultDoc = (id: string, content: string) => {
-    setVaultDocs((prev) =>
-      prev.map((doc) =>
-        doc.id === id ? { ...doc, content, updatedAt: 'Saved just now' } : doc
-      )
-    );
+    setVaultDocs((prev) => {
+      const exists = prev.some((doc) => doc.id === id);
+      if (exists) {
+        return prev.map((doc) =>
+          doc.id === id ? { ...doc, content, updatedAt: 'Saved just now' } : doc
+        );
+      }
+      return [
+        ...prev,
+        {
+          id,
+          filename: id,
+          title: id.replace(/\.md$/i, ''),
+          description: 'User profile document',
+          updatedAt: 'Saved just now',
+          content,
+        },
+      ];
+    });
     if (!USE_MOCKS) {
       void apiUpdateVaultDoc(id, content)
         .then((updated) => {
-          setVaultDocs((prev) =>
-            prev.map((doc) => (doc.id === id ? updated : doc))
-          );
+          setVaultDocs((prev) => {
+            const exists = prev.some((doc) => doc.id === id || doc.id === updated.id);
+            if (exists) {
+              return prev.map((doc) =>
+                doc.id === id || doc.id === updated.id ? updated : doc
+              );
+            }
+            return [...prev, updated];
+          });
         })
         .catch((err) => reportBackendError('Failed to update vault document', err));
     }
@@ -1075,26 +1203,52 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     calendarName: string;
     color?: CalendarColorName;
     location?: string;
+    startIso?: string;
+    recurrence?: string;
   }) => {
+    const runAt =
+      input.startIso ?? resolveEventRunAt(input.dayLabel, input.timeRange);
+    const recurrence = input.recurrence?.trim() || undefined;
+    if (!USE_MOCKS && !runAt && !recurrence) {
+      reportBackendError(
+ 'That time has already passed',
+        new Error('Choose a future day or time for the event.')
+      );
+      return;
+    }
+
     const optimistic: ScheduleEvent = {
-      id: `ev-${Date.now()}`,
+      id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       title: input.title.trim(),
-      timeRange: input.timeRange.trim() || '12:00 PM – 12:30 PM',
-      dayLabel: input.dayLabel.trim() || 'Today',
+      timeRange:
+        input.timeRange.trim() ||
+        (runAt ? formatTimeOfDay(new Date(runAt)) : 'Anytime'),
+      dayLabel:
+        input.dayLabel.trim() ||
+        (runAt
+          ? formatRelativeDayLabel(new Date(), new Date(runAt))
+          : 'Recurring'),
       calendarName: input.calendarName,
       color: input.color ?? 'blue',
       location: input.location?.trim() || undefined,
+      startIso: runAt,
+      recurrence,
+      source: 'local',
+      kind: recurrence ? 'schedule' : 'event',
     };
-    setScheduleEvents((prev) => [optimistic, ...prev]);
+    setScheduleEvents((prev) => mergeScheduleEvents(prev, [optimistic]));
 
     if (!USE_MOCKS) {
-      const runAt = resolveEventRunAt(optimistic.dayLabel, optimistic.timeRange);
       void apiCreateScheduleItem({
-        name: input.title.trim(),
+        name: optimistic.title,
         description: optimistic.location || optimistic.timeRange,
         kind: 'schedule',
-        ...(runAt ? { runAt, oneShot: true } : { scheduleExpr: '@daily' }),
-        prompt: `Reminder: ${input.title.trim()}`,
+        ...(recurrence
+          ? { scheduleExpr: recurrence }
+          : runAt
+            ? { runAt, oneShot: true }
+            : { scheduleExpr: '@daily' }),
+        prompt: `Reminder: ${optimistic.title}`,
         metadata: {
           time_range: optimistic.timeRange,
           day_label: optimistic.dayLabel,
@@ -1106,84 +1260,163 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         .then((created) => {
           const mapped = mapScheduledItemToEvent(created);
           setScheduleEvents((prev) =>
-            prev.map((ev) => (ev.id === optimistic.id ? mapped : ev))
+            mergeScheduleEvents(
+              prev.filter((ev) => ev.id !== optimistic.id),
+              [mapped]
+            )
           );
         })
-        .catch((err) => reportBackendError('Failed to create schedule item', err));
+        .catch((err) => {
+          setScheduleEvents((prev) =>
+            prev.filter((ev) => ev.id !== optimistic.id)
+          );
+          reportBackendError('Failed to create schedule item', err);
+        });
     }
   };
 
   const deleteScheduleEvent = (id: string) => {
+    const target = scheduleEvents.find((ev) => ev.id === id);
+    if (!target) return;
+    if (target.source === 'google_calendar') {
+      reportBackendError(
+ 'Google Calendar events are managed in Google Calendar',
+        new Error('Open Google Calendar to remove this event.')
+      );
+      return;
+    }
     setScheduleEvents((prev) => prev.filter((ev) => ev.id !== id));
     if (!USE_MOCKS) {
-      void apiDeleteScheduleItem(id).catch((err) =>
-        reportBackendError('Failed to delete schedule item', err)
-      );
+      void apiDeleteScheduleItem(id).catch((err) => {
+        setScheduleEvents((prev) => mergeScheduleEvents(prev, [target]));
+        reportBackendError('Failed to delete schedule item', err);
+      });
     }
   };
 
   const addTask = (title: string, dueLabel: string, listName: string) => {
+    const due = dueLabel.trim() || undefined;
     const optimistic: TodoTask = {
-      id: `task-${Date.now()}`,
+      id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       title: title.trim(),
-      dueLabel: dueLabel.trim() || 'Today',
+      due,
+      dueLabel: due,
       listName: listName.trim() || 'Personal',
       completed: false,
+      source: 'local',
     };
-    setTasks((prev) => [optimistic, ...prev]);
+    setTasks((prev) => mergeTasks(prev, [optimistic]));
 
     if (!USE_MOCKS) {
       void apiCreateSignalTask({
         name: title.trim(),
-        description: dueLabel.trim() || 'Today',
-        signal: `assistant.${(listName.trim() || 'personal').toLowerCase()}`,
+        description: due,
+        signal: MANUAL_TASK_SIGNAL,
       })
         .then((created) => {
           const mapped = mapSignalTaskToTodo(created);
           setTasks((prev) =>
-            prev.map((t) => (t.id === optimistic.id ? mapped : t))
+            mergeTasks(
+              prev.filter((task) => task.id !== optimistic.id),
+              [mapped]
+            )
           );
         })
-        .catch((err) => reportBackendError('Failed to create task', err));
+        .catch((err) => {
+          setTasks((prev) => prev.filter((task) => task.id !== optimistic.id));
+          reportBackendError('Failed to create task', err);
+        });
     }
   };
 
   const toggleTask = (id: string) => {
-    const target = tasks.find((t) => t.id === id);
-    const nextCompleted = !(target?.completed ?? false);
+    const target = tasks.find((task) => task.id === id);
+    if (!target) return;
+    if (target.readOnly) {
+      reportBackendError(
+ 'This task is read-only',
+        new Error('It can only be changed in its source app.')
+      );
+      return;
+    }
+    const nextCompleted = !target.completed;
     setTasks((prev) =>
       prev.map((task) =>
         task.id === id ? { ...task, completed: nextCompleted } : task
       )
     );
-    if (!USE_MOCKS && target?.source !== 'google_tasks') {
-      void apiUpdateSignalTask(id, { enabled: !nextCompleted }).catch((err) =>
-        reportBackendError('Failed to update task', err)
+    if (USE_MOCKS) return;
+
+    const rollback = () =>
+      setTasks((prev) => prev.map((task) => (task.id === id ? target : task)));
+
+    if (target.source === 'google_tasks') {
+      void apiUpdateSyncedTaskStatus(id, nextCompleted).catch((err) => {
+        rollback();
+        reportBackendError('Failed to update Google Task', err);
+      });
+      return;
+    }
+
+    void apiUpdateSignalTask(id, { enabled: !nextCompleted })
+      .then((updated) =>
+        setTasks((prev) =>
+          prev.map((task) =>
+            task.id === id ? mapSignalTaskToTodo(updated) : task
+          )
+        )
+      )
+      .catch((err) => {
+        rollback();
+        reportBackendError('Failed to update task', err);
+      });
+  };
+
+  const deleteTask = (id: string) => {
+    const target = tasks.find((task) => task.id === id);
+    if (!target) return;
+    if (target.readOnly) {
+      reportBackendError(
+ 'This task is read-only',
+        new Error('It can only be removed from its source app.')
       );
+      return;
+    }
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+    if (!USE_MOCKS) {
+      void apiDeleteSignalTask(id).catch((err) => {
+        setTasks((prev) => mergeTasks(prev, [target]));
+        reportBackendError('Failed to delete task', err);
+      });
     }
   };
 
   const syncGoogleWorkspace = () => {
-    setLastGoogleSyncLabel('Syncing…');
+    if (isGoogleSyncing) return;
+    setIsGoogleSyncing(true);
+    setGoogleSyncFailed(false);
     if (USE_MOCKS) {
-      setLastGoogleSyncLabel('Synced just now');
+      setIsGoogleSyncing(false);
+      setLastSyncedAt(new Date().toISOString());
       return;
     }
     void apiTriggerWorkspaceSync()
       .then((syncRes) => {
-        setAssignments(syncRes.assignments.map(mapSyncedAssignment));
+        setAssignments(
+          sortAssignments(syncRes.assignments.map(mapSyncedAssignment))
+        );
         setSyncedEmails(syncRes.emails);
         setWorkspaceSyncAccounts(syncRes.accounts);
-        setLastGoogleSyncLabel(formatSyncedAtLabel(syncRes.synced_at));
+        setLastSyncedAt(syncRes.synced_at);
         return Promise.all([
           apiListSchedules()
             .then((items) =>
               items.map((item, idx) => mapScheduledItemToEvent(item, idx))
             )
-            .catch(() => [] as ScheduleEvent[]),
+            .catch(() => null),
           apiListSignalTasks()
             .then((list) => list.map(mapSignalTaskToTodo))
-            .catch(() => [] as TodoTask[]),
+            .catch(() => null),
           apiListNotifications()
             .then((items) => setNotifications(items))
             .catch(() => undefined),
@@ -1192,14 +1425,26 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             mapSyncedEventToScheduleEvent(ev, idx)
           );
           const syncedTasks = syncRes.tasks.map(mapSyncedTaskToTodo);
-          setScheduleEvents([...localEvents, ...syncedEvents]);
-          setTasks([...localTasks, ...syncedTasks]);
+          setScheduleEvents((prev) =>
+            mergeScheduleEvents(
+              localEvents ??
+                prev.filter((ev) => ev.source !== 'google_calendar'),
+              syncedEvents
+            )
+          );
+          setTasks((prev) =>
+            mergeTasks(
+              localTasks ?? prev.filter((task) => task.source !== 'google_tasks'),
+              syncedTasks
+            )
+          );
         });
       })
       .catch((err) => {
         reportBackendError('Failed to sync Google Workspace', err);
-        setLastGoogleSyncLabel('Sync failed');
-      });
+        setGoogleSyncFailed(true);
+      })
+      .finally(() => setIsGoogleSyncing(false));
   };
 
   const runEvalSuite = async (suiteId: string): Promise<void> => {
@@ -1362,9 +1607,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     const backendPatch: Record<string, unknown> = {};
     if (patch.userName !== undefined) backendPatch.user_name = patch.userName;
     if (patch.userHandle !== undefined) backendPatch.user_handle = patch.userHandle;
+    if (patch.timezone !== undefined) backendPatch.timezone = patch.timezone;
     if (patch.defaultModel !== undefined) {
       backendPatch.default_model = patch.defaultModel;
       backendPatch.active_model = patch.defaultModel;
+    }
+    if (patch.thinkingBudget !== undefined) {
+      backendPatch.thinking_budget = patch.thinkingBudget;
     }
     if (patch.useLocalOllama !== undefined) {
       backendPatch.use_local_ollama = patch.useLocalOllama;
@@ -1511,10 +1760,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         tasks,
         addTask,
         toggleTask,
+        deleteTask,
         assignments,
         syncedEmails,
         workspaceSyncAccounts,
         lastGoogleSyncLabel,
+        isGoogleSyncing,
         syncGoogleWorkspace,
         evalSuites,
         evalTrend,
@@ -1536,6 +1787,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         markNotificationRead,
         config,
         availableModels,
+        refreshConfig: refreshConfigAndIntegrations,
         updateConfig,
         setSafetyMode,
         toggleSafetyRule,
@@ -1545,7 +1797,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         resetAgentAppearance,
       }}
     >
-      {children}
+ {children}
     </WorkspaceContext.Provider>
   );
 };
@@ -1576,4 +1828,66 @@ function buildUserMessage(trimmed: string, attachments?: ComposerAttachment[]) {
 function deriveLocalTitle(prompt: string): string {
   const titleWords = prompt.split(/\s+/).slice(0, 5).join(' ');
   return titleWords.length < prompt.length ? `${titleWords}…` : titleWords;
+}
+
+function eventStartMs(event: ScheduleEvent): number {
+  if (event.startIso) {
+    const time = new Date(event.startIso).getTime();
+    if (!Number.isNaN(time)) return time;
+  }
+  const parsedDay = parseDue(event.dayLabel);
+  if (!parsedDay) return Number.MAX_SAFE_INTEGER;
+  const base = startOfDay(parsedDay.date);
+  const range = parseTimeRange(event.timeRange);
+  if (range) {
+    const hour = Math.floor(range.startHour);
+    base.setHours(hour, Math.round((range.startHour - hour) * 60), 0, 0);
+  }
+  return base.getTime();
+}
+
+/** De-duplicates by id/occurrence and keeps everything in chronological order. */
+function mergeScheduleEvents(
+  ...groups: Array<ScheduleEvent[] | undefined>
+): ScheduleEvent[] {
+  const byKey = new Map<string, ScheduleEvent>();
+  for (const group of groups) {
+    for (const event of group ?? []) {
+      const start = event.startIso
+        ? new Date(event.startIso).getTime()
+        : Number.NaN;
+      const key = Number.isNaN(start)
+        ? `id:${event.id}`
+        : `${event.title.trim().toLowerCase()}|${Math.round(start / 60000)}`;
+      const existing = byKey.get(key);
+      if (
+        !existing ||
+        (existing.source === 'local' && event.source === 'google_calendar')
+      ) {
+        byKey.set(key, event);
+      }
+    }
+  }
+  return [...byKey.values()].sort(
+    (a, b) => eventStartMs(a) - eventStartMs(b)
+  );
+}
+
+function mergeTasks(...groups: Array<TodoTask[] | undefined>): TodoTask[] {
+  const byId = new Map<string, TodoTask>();
+  for (const group of groups) {
+    for (const task of group ?? []) byId.set(task.id, task);
+  }
+  return [...byId.values()].sort((a, b) => {
+    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+    const byDue = compareDue(a.due ?? a.dueLabel, b.due ?? b.dueLabel);
+    return byDue !== 0 ? byDue : a.title.localeCompare(b.title);
+  });
+}
+
+function sortAssignments(list: CourseAssignment[]): CourseAssignment[] {
+  return [...list].sort((a, b) => {
+    if (a.submitted !== b.submitted) return a.submitted ? 1 : -1;
+    return compareDue(a.due ?? a.dueLabel, b.due ?? b.dueLabel);
+  });
 }
