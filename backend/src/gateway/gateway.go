@@ -45,9 +45,9 @@ func NewGateway(handler TurnHandler) (*Gateway, error) {
 		return nil, ErrNilHandler
 	}
 	gw := &Gateway{
-		handler:      handler,
-		hub:          NewObserverHub(),
-		activeAgents: make(map[string]string),
+		handler:       handler,
+		hub:           NewObserverHub(),
+		activeAgents:  make(map[string]string),
 		switchHooks:   make(map[string]SessionSwitchHook),
 		modelService:  genai.NewModelService(""),
 		ollamaService: ollama.NewModelService(""),
@@ -384,6 +384,18 @@ func (g *Gateway) emitAutonomousActivityLog(ctx context.Context, req InboundTurn
 			Message:   msg,
 		},
 	})
+}
+
+// PublishEvent injects an out-of-band event into the observer hub so it reaches
+// streaming observers (web SSE/WS, logs) and updates the session snapshot.
+func (g *Gateway) PublishEvent(ctx context.Context, ev OutboundEvent) {
+	if g == nil || g.hub == nil {
+		return
+	}
+	if ev.Timestamp.IsZero() {
+		ev.Timestamp = time.Now().UTC()
+	}
+	g.hub.ProcessEvent(ctx, ev)
 }
 
 // RespondHITL forwards user approval or rejection back to the active execution turn,

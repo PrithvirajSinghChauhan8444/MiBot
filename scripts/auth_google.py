@@ -650,7 +650,7 @@ def authenticate_account(
     )
 
     attempts = 0
-    prompt_option = "consent"
+    prompt_option = "select_account consent" if not expected_email else "consent"
 
     # Allow socket address reuse so rapid retry loops don't get blocked by kernel TIME_WAIT
     wsgiref.simple_server.WSGIServer.allow_reuse_address = True
@@ -666,12 +666,15 @@ def authenticate_account(
         active_port = find_available_port(preferred_port=port, target_account=active_alias_hint)
         flow.redirect_uri = f"http://localhost:{active_port}/"
 
-        # Generate authorization URL
-        auth_url, _ = flow.authorization_url(
-            access_type="offline",
-            prompt=prompt_option,
-            include_granted_scopes="true",
-        )
+        # Generate authorization URL; login_hint preselects the expected account.
+        auth_params = {
+            "access_type": "offline",
+            "prompt": prompt_option,
+            "include_granted_scopes": "true",
+        }
+        if expected_email:
+            auth_params["login_hint"] = expected_email
+        auth_url, _ = flow.authorization_url(**auth_params)
 
         print("\n" + "=" * 80, flush=True)
         print("👉 AUTHORIZATION LINK:", flush=True)
@@ -684,10 +687,9 @@ def authenticate_account(
         try:
             creds = flow.run_local_server(
                 port=active_port,
-                access_type="offline",
-                prompt=prompt_option,
                 open_browser=open_browser,
                 browser=browser_type,
+                **auth_params,
             )
         except Exception as exc:
             print(f"❌ OAuth callback server failed on port {active_port}: {exc}", file=sys.stderr)

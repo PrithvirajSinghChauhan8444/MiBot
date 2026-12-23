@@ -333,15 +333,26 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 		snap.Phase = PhaseWaitingApproval
 		snap.PendingHITL = ev.HITL
 
+	case EventAuthRequired:
+		if ev.Auth != nil {
+			authCopy := *ev.Auth
+			snap.PendingAuth = &authCopy
+		}
+
+	case EventAuthSuccess, EventAuthFailed:
+		snap.PendingAuth = nil
+
 	case EventTurnComplete:
 		snap.Phase = PhaseCompleted
 		snap.ActiveAction = nil
 		snap.PendingHITL = nil
+		snap.PendingAuth = nil
 
 	case EventTurnError:
 		snap.Phase = PhaseFailed
 		snap.ActiveAction = nil
 		snap.PendingHITL = nil
+		snap.PendingAuth = nil
 	}
 }
 
@@ -487,6 +498,10 @@ func (h *ObserverHub) cloneSnapshot(src *TurnSnapshot) *TurnSnapshot {
 	if src.PendingHITL != nil {
 		hitl := *src.PendingHITL
 		clone.PendingHITL = &hitl
+	}
+	if src.PendingAuth != nil {
+		auth := *src.PendingAuth
+		clone.PendingAuth = &auth
 	}
 	if src.RecentLogs != nil {
 		clone.RecentLogs = make([]LogEntry, len(src.RecentLogs))

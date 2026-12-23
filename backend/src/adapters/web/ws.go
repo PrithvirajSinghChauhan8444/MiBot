@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
 	"github.com/google/uuid"
 )
@@ -185,14 +186,18 @@ func (a *WebAdapter) handleIncomingWSMessage(ctx context.Context, payload []byte
 			sessID = uuid.NewString()
 		}
 		if prompt != "" {
+			googleconnector.RegisterSessionAuthHandler(sessID, NewWebSessionAuthHandler(a, sessID))
 			req := gateway.InboundTurnRequest{
 				SessionID: sessID,
 				Channel:   gateway.ClientTypeWeb,
 				Prompt:    prompt,
 			}
 			eventCh, _, err := a.gw.SubmitTurn(ctx, req)
-			if err == nil {
+			if err != nil {
+				googleconnector.UnregisterSessionAuthHandler(sessID)
+			} else {
 				go func() {
+					defer googleconnector.UnregisterSessionAuthHandler(sessID)
 					for range eventCh {
 					}
 				}()

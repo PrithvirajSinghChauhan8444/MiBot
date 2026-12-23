@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
 	"assistant/src/tools"
 	"github.com/google/uuid"
@@ -18,34 +19,34 @@ import (
 
 // WebAdapter exposes the Modular Execution Observer API over HTTP, WebSockets, and Server-Sent Events.
 type WebAdapter struct {
-	gw            *gateway.Gateway
-	mux           *http.ServeMux
-	server        *http.Server
-	ttsTool       tools.Tool
-	notifySvc     NotifyService
-	scheduleSvc   ScheduleService
-	signalSvc     SignalService
-	daemonSvc     DaemonService
-	skillSvc      SkillCatalogService
-	configSvc     ConfigService
-	memorySvc     MemoryService
-	artifactsSvc  ArtifactsService
-	attachmentSvc AttachmentService
+	gw               *gateway.Gateway
+	mux              *http.ServeMux
+	server           *http.Server
+	ttsTool          tools.Tool
+	notifySvc        NotifyService
+	scheduleSvc      ScheduleService
+	signalSvc        SignalService
+	daemonSvc        DaemonService
+	skillSvc         SkillCatalogService
+	configSvc        ConfigService
+	memorySvc        MemoryService
+	artifactsSvc     ArtifactsService
+	attachmentSvc    AttachmentService
 	evalSvc          EvalService
 	workspaceSyncSvc WorkspaceSyncService
 	security         SecurityConfig
-	staticHandler http.Handler
-	notifMu       sync.RWMutex
-	notifications []WebNotification
-	clientsMu     sync.RWMutex
-	sseClients    map[string]map[*sseClient]struct{} // sessionID -> set of SSE clients
-	wsClients     map[string]map[*wsClient]struct{}  // sessionID -> set of WS clients
-	allSSE        map[*sseClient]struct{}            // global SSE listeners
-	allWS         map[*wsClient]struct{}             // global WS listeners
-	sseHistory    []sseRecord
-	nextSSEID     uint64
-	sseKeepalive  time.Duration
-	maxBufSize    int
+	staticHandler    http.Handler
+	notifMu          sync.RWMutex
+	notifications    []WebNotification
+	clientsMu        sync.RWMutex
+	sseClients       map[string]map[*sseClient]struct{} // sessionID -> set of SSE clients
+	wsClients        map[string]map[*wsClient]struct{}  // sessionID -> set of WS clients
+	allSSE           map[*sseClient]struct{}            // global SSE listeners
+	allWS            map[*wsClient]struct{}             // global WS listeners
+	sseHistory       []sseRecord
+	nextSSEID        uint64
+	sseKeepalive     time.Duration
+	maxBufSize       int
 }
 
 // TurnSubmissionPayload represents JSON body for POST /api/turn.
@@ -96,6 +97,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerArtifactRoutes()
 	adapter.registerAttachmentRoutes()
 	adapter.registerEvalRoutes()
+	adapter.registerGoogleAuthRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 
 	return adapter
@@ -181,10 +183,15 @@ func (a *WebAdapter) handleTurn(w http.ResponseWriter, r *http.Request) {
 		Attachments: payload.Attachments,
 	}
 
+	// Register session auth handler so google_auth_login delivers live OAuth
+	// authorization links and account details directly to the web client.
+	googleconnector.RegisterSessionAuthHandler(sessionID, NewWebSessionAuthHandler(a, sessionID))
+
 	// Decouple background turn execution from HTTP request completion while preserving context values.
 	turnCtx := context.WithoutCancel(r.Context())
 	eventCh, normalizedReq, err := a.gw.SubmitTurn(turnCtx, inbound)
 	if err != nil {
+		googleconnector.UnregisterSessionAuthHandler(sessionID)
 		var gwErr *gateway.GatewayError
 		if errors.As(err, &gwErr) {
 			http.Error(w, fmt.Sprintf("%s: %s", gwErr.Code, gwErr.Message), http.StatusBadRequest)
@@ -196,6 +203,12 @@ func (a *WebAdapter) handleTurn(w http.ResponseWriter, r *http.Request) {
 
 	// Drain eventCh in background so execution continues regardless of HTTP response lifecycle
 	go func() {
+		defer func() {
+			googleconnector.UnregisterSessionAuthHandler(sessionID)
+			if normalizedReq.SessionID != sessionID {
+				googleconnector.UnregisterSessionAuthHandler(normalizedReq.SessionID)
+			}
+		}()
 		for range eventCh {
 			// Hub already processed and dispatched to OnEvent
 		}

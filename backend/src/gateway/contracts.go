@@ -68,21 +68,24 @@ const (
 type EventType string
 
 const (
-	EventTokenChunk      EventType = "TOKEN_CHUNK"      // Text to display live
-	EventThoughtChunk    EventType = "THOUGHT_CHUNK"    // Agent reasoning or internal monologue
-	EventThoughtComplete EventType = "THOUGHT_COMPLETE" // Thought reasoning concluded; action/answer begun
-	EventStatusUpdate    EventType = "STATUS_UPDATE"    // Operational status (e.g. "Running tool...")
-	EventPhaseChange     EventType = "PHASE_CHANGE"     // Core execution phase transition
-	EventPlanCreated     EventType = "PLAN_CREATED"     // Decomposed DAG plan emitted by planner
-	EventPlanDiagnostic  EventType = "PLAN_DIAGNOSTIC"  // Planning failure or fallback diagnostic
-	EventSubtaskStart    EventType = "SUBTASK_START"    // Subtask execution initiation
-	EventSubtaskProgress EventType = "SUBTASK_PROGRESS" // Subtask lifecycle progress update
-	EventSubtaskComplete EventType = "SUBTASK_COMPLETE" // Subtask finished successfully
-	EventSubtaskFailed   EventType = "SUBTASK_FAILED"   // Subtask execution failed
-	EventToolCall        EventType = "TOOL_CALL"        // Tool execution start
-	EventToolResult      EventType = "TOOL_RESULT"      // Tool execution result
-	EventSystemLog       EventType = "SYSTEM_LOG"       // Live operational log entry
+	EventTokenChunk         EventType = "TOKEN_CHUNK"          // Text to display live
+	EventThoughtChunk       EventType = "THOUGHT_CHUNK"        // Agent reasoning or internal monologue
+	EventThoughtComplete    EventType = "THOUGHT_COMPLETE"     // Thought reasoning concluded; action/answer begun
+	EventStatusUpdate       EventType = "STATUS_UPDATE"        // Operational status (e.g. "Running tool...")
+	EventPhaseChange        EventType = "PHASE_CHANGE"         // Core execution phase transition
+	EventPlanCreated        EventType = "PLAN_CREATED"         // Decomposed DAG plan emitted by planner
+	EventPlanDiagnostic     EventType = "PLAN_DIAGNOSTIC"      // Planning failure or fallback diagnostic
+	EventSubtaskStart       EventType = "SUBTASK_START"        // Subtask execution initiation
+	EventSubtaskProgress    EventType = "SUBTASK_PROGRESS"     // Subtask lifecycle progress update
+	EventSubtaskComplete    EventType = "SUBTASK_COMPLETE"     // Subtask finished successfully
+	EventSubtaskFailed      EventType = "SUBTASK_FAILED"       // Subtask execution failed
+	EventToolCall           EventType = "TOOL_CALL"            // Tool execution start
+	EventToolResult         EventType = "TOOL_RESULT"          // Tool execution result
+	EventSystemLog          EventType = "SYSTEM_LOG"           // Live operational log entry
 	EventHITLRequest        EventType = "HITL_REQUEST"         // Interactive human approval prompt
+	EventAuthRequired       EventType = "AUTH_REQUIRED"        // Provider OAuth verification requested
+	EventAuthSuccess        EventType = "AUTH_SUCCESS"         // Provider OAuth verification completed
+	EventAuthFailed         EventType = "AUTH_FAILED"          // Provider OAuth verification failed or timed out
 	EventAgentStatusChanged EventType = "AGENT_STATUS_CHANGED" // Dynamic pipeline agent status update
 	EventTurnComplete       EventType = "TURN_COMPLETE"        // Final completion
 	EventTurnError          EventType = "TURN_ERROR"           // Failure event
@@ -203,6 +206,7 @@ type TurnSnapshot struct {
 	Plan           *PlanInfo           `json:"plan,omitempty"`
 	Subtasks       []SubtaskItemInfo   `json:"subtasks,omitempty"`
 	PendingHITL    *HITLApprovalPrompt `json:"pending_hitl,omitempty"`
+	PendingAuth    *AuthInfo           `json:"pending_auth,omitempty"`
 	ThoughtsBuffer string              `json:"thoughts_buffer,omitempty"`
 	AnswerBuffer   string              `json:"answer_buffer,omitempty"`
 	RecentLogs     []LogEntry          `json:"recent_logs,omitempty"`
@@ -246,6 +250,7 @@ type OutboundEvent struct {
 	TextDelta string              `json:"text_delta,omitempty"` // For tokens and thoughts
 	StatusMsg string              `json:"status_msg,omitempty"` // For status updates
 	HITL      *HITLApprovalPrompt `json:"hitl,omitempty"`       // For approval requests
+	Auth      *AuthInfo           `json:"auth,omitempty"`       // For provider OAuth verification events
 	Metrics   *TurnMetrics        `json:"metrics,omitempty"`    // For turn completion
 	Error     string              `json:"error,omitempty"`      // For errors
 
@@ -258,6 +263,17 @@ type OutboundEvent struct {
 	Diagnostic *PlanDiagnosticInfo `json:"diagnostic,omitempty"` // Populated when Type == EventPlanDiagnostic
 	Subtask    *SubtaskEventInfo   `json:"subtask,omitempty"`    // Populated for Subtask events
 	Log        *LogEntry           `json:"log,omitempty"`        // Populated when Type == EventSystemLog
+}
+
+// AuthInfo describes an in-flight or recently completed provider OAuth verification flow.
+type AuthInfo struct {
+	Provider      string `json:"provider"`
+	Account       string `json:"account"`
+	ResolvedEmail string `json:"resolved_email,omitempty"`
+	AuthURL       string `json:"auth_url,omitempty"`
+	Port          int    `json:"port,omitempty"`
+	Status        string `json:"status"` // pending, success, failed
+	Message       string `json:"message,omitempty"`
 }
 
 // HITLApprovalPrompt is sent when human approval is required before executing a high-risk tool.
