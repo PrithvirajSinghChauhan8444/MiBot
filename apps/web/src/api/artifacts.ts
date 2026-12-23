@@ -39,6 +39,27 @@ export async function getArtifactContent(id: string): Promise<{
   };
 }
 
+export async function getArtifactPreview(id: string): Promise<{
+  blob: Blob;
+  contentType: string;
+}> {
+  const headers = new Headers();
+  const token = getAuthToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(
+    buildApiUrl(`/api/artifacts/${encodeURIComponent(id)}?download=1`),
+    { headers, credentials: 'include' }
+  );
+  if (!response.ok) {
+    const message = (await response.text().catch(() => '')).trim();
+    throw new Error(message || `Unable to open file (${response.status})`);
+  }
+  return {
+    blob: await response.blob(),
+    contentType: response.headers.get('Content-Type') ?? 'application/octet-stream',
+  };
+}
+
 export async function shareArtifactToTelegram(id: string): Promise<ArtifactItem> {
   const updated = await apiRequest<BackendArtifact>(
     `/api/artifacts/${encodeURIComponent(id)}/share-telegram`,
