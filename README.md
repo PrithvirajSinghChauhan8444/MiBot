@@ -1,4 +1,4 @@
-# Me2: Intelligent Personal Assistant
+# MiBot: Intelligent Personal Assistant
 
 An autonomous desktop assistant that helps you organize files, manage communications, research the web, automate desktop workflows, and accomplish everyday computer tasks with complete user control and safety.
 
@@ -9,28 +9,28 @@ An autonomous desktop assistant that helps you organize files, manage communicat
 
 ---
 
-## Meet Me2: Your Autonomous Desktop Co-Pilot
+## Meet MiBot: Your Autonomous Desktop Co-Pilot
 
 Most modern AI assistants remain trapped inside browser tabs. They can draft an email or explain a code snippet, but they cannot see your local files, verify your schedule, organize your workspace, or assist with everyday computer workflows. Finishing even a simple project still forces you to constantly switch contexts between terminals, browser tabs, email inboxes, calendar views, and file managers.
 
-**Me2 is an intelligent personal assistant engineered to live on your computer and work alongside you as a digital chief of staff.** 
+**MiBot is an intelligent personal assistant engineered to live on your computer and work alongside you as a digital chief of staff.** 
 
-Instead of requiring you to micromanage every individual action, Me2 translates high-level natural language goals into completed real-world actions. You state what you want to achieve, and Me2 coordinates a team of specialized helper agents to plan the steps, research the web, triage your inboxes, inspect your local code, and automate system tasks—always keeping you firmly in the driver's seat through a zero-trust human-in-the-loop safety model.
+Instead of requiring you to micromanage every individual action, MiBot translates high-level natural language goals into completed real-world actions. You state what you want to achieve, and MiBot coordinates a team of specialized helper agents to plan the steps, research the web, triage your inboxes, inspect your local code, and automate system tasks—always keeping you firmly in the driver's seat through a zero-trust human-in-the-loop safety model.
 
-Me2 is model-agnostic, giving you the freedom to choose your cognitive engine: connect to frontier cloud models (Google Gemini, Anthropic Claude, OpenAI) or run 100% locally and privately on your own hardware via Ollama with zero telemetry.
+MiBot is model-agnostic, giving you the freedom to choose your cognitive engine: connect to frontier cloud models (Google Gemini, Anthropic Claude, OpenAI) or run 100% locally and privately on your own hardware via Ollama with zero telemetry.
 
 ---
 
 ## The Assistant Philosophy
 
 ### Breaking Out of the Chat Box
-Traditional AI provides conversational advice; Me2 provides **collaborative execution**. It interfaces directly with your operating system, filesystem, git repositories, browser, and connected cloud services so you can move from brainstorming to execution without leaving your conversation.
+Traditional AI provides conversational advice; MiBot provides **collaborative execution**. It interfaces directly with your operating system, filesystem, git repositories, browser, and connected cloud services so you can move from brainstorming to execution without leaving your conversation.
 
 ### Autonomous Planning, Zero Micro-Management
-When you hand Me2 a complex objective, you don't need to specify every micro-step. Its cognitive planner breaks your goal into an organized topological Directed Acyclic Graph (DAG), resolving prerequisites and executing independent subtasks concurrently.
+When you hand MiBot a complex objective, you don't need to specify every micro-step. Its cognitive planner breaks your goal into an organized topological Directed Acyclic Graph (DAG), resolving prerequisites and executing independent subtasks concurrently.
 
 ### A Coordinated Team of Specialist Helpers
-Rather than overloading a single prompt, Me2 operates like an executive office, delegating specialized parts of your plan to focused worker agents:
+Rather than overloading a single prompt, MiBot operates like an executive office, delegating specialized parts of your plan to focused worker agents:
 - **System Specialist (`@system`)**: Manages local files, processes, terminal utilities, document parsing, audio transcription, and desktop window management.
 - **Web Researcher (`@research`)**: Gathers live information from the web, queries search engines, and synthesizes cited summaries.
 - **Browser Automation Agent (`@browser`)**: Interacts directly with web interfaces, fills forms, clicks buttons, and collects web snapshots using Playwright.
@@ -39,7 +39,7 @@ Rather than overloading a single prompt, Me2 operates like an executive office, 
 - **Executive Summarizer (`@summarizer`)**: Synthesizes multi-worker findings into clear, structured final briefings.
 
 ### Supervised Partnership (Zero-Trust HITL)
-Autonomy without oversight is dangerous. Me2 operates on a strict **Zero-Trust Safety Model**:
+Autonomy without oversight is dangerous. MiBot operates on a strict **Zero-Trust Safety Model**:
 - **Read & Research (Instant)**: Looking up files, checking calendars, reading unread messages, or searching the web happens instantly (<5ms).
 - **Destructive or External Actions (Supervised)**: Any action that alters your computer or communicates externally (deleting files, executing shell commands, killing processes, sending emails, committing code) pauses execution and prompts for your explicit, interactive confirmation (`[Y/n]`).
 
@@ -63,7 +63,7 @@ flowchart LR
 ```text
 > Check unread emails from the university, cross-reference deadlines with my syllabus, and draft a response
 
-✦ [Me2 Planner] Decomposing objective into 3-stage plan:
+✦ [MiBot Planner] Decomposing objective into 3-stage plan:
   ├── Task 1: [@productivity] Fetch unread Gmail threads from domain "university.edu"
   ├── Task 2: [@research]     Verify assignment deadlines against course materials
   └── Task 3: [@productivity] Stage reply draft confirming submission schedule
@@ -91,7 +91,7 @@ Summary:
 
 ## Multiple Ways to Interact
 
-Whether you prefer full immersion in your terminal, quick command-line scripts, or remote mobile access, Me2 adapts to your setup:
+Whether you prefer full immersion in your terminal, quick command-line scripts, or remote mobile access, MiBot adapts to your setup:
 
 - **Bubble Tea Dual-Pane TUI**: A full-screen interactive terminal interface featuring streaming markdown, independent scrollback, and live agent status.
 - **Streaming Terminal REPL**: A clean, conversational command-line loop with interactive approval prompts and progress spinners.
@@ -103,7 +103,7 @@ Whether you prefer full immersion in your terminal, quick command-line scripts, 
 
 ## System Architecture
 
-Me2 uses a decoupled polyglot architecture separating high-speed system control from cognitive planning:
+MiBot uses a decoupled polyglot architecture separating high-speed system control from cognitive planning:
 
 - **Control Plane (Go)**: Manages client interfaces (TUI, REPL, Telegram, Web), SQLite session persistence, the topological task scheduler, native OS tools, and safety policy enforcement.
 - **Cognitive Plane (Python)**: Hosts the Layer 2 Manager Agent planner, specialist worker agents, and long-term memory retrieval.
@@ -146,8 +146,8 @@ For full architectural specifications, contracts, and layer details, see [ARCHIT
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/PrithvirajSinghChauhan8444/AI-Personal-Assistant-Backend.git
-cd AI-Personal-Assistant-Backend
+git clone https://github.com/PrithvirajSinghChauhan8444/MiBot.git
+cd MiBot
 ```
 
 ### 2. Install Go Dependencies
@@ -280,7 +280,7 @@ Access the dashboard at `http://localhost:8080` to inspect live events, test app
 
 ## Testing
 
-Me2 includes test suites across Go and Python components:
+MiBot includes test suites across Go and Python components:
 
 ```bash
 # Run Go unit and tool tests
