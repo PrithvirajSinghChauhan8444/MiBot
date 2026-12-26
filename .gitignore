@@ -9,6 +9,7 @@ __pycache__/
 # Configuration secrets (protect tokens and credentials)
 config/.env
 config/system.json
+config/mascots.json
 config/accounts.md
 config/google_accounts.json
 config/gmail_watcher.json
@@ -86,3 +87,4 @@ dist/
 .impeccable/
 .gemini/
 .deepcode/
+workspace/assistant_vault/
