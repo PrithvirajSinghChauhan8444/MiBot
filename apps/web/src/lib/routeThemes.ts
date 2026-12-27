@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { ResolvedTheme } from '../state/appearance/themeStorage';
 import type { HistoryPanelMode, NavRoute } from '../types/navigation';
 
 export type RouteThemeKey = NavRoute | 'history';
@@ -140,8 +141,8 @@ export const ROUTE_THEMES: Record<RouteThemeKey, RouteTheme> = {
   helpers: {
     key: 'helpers',
     label: 'Saffron',
-    accent: '#B86200',
-    accentInk: '#8C4A00',
+    accent: '#AA5900',
+    accentInk: '#854500',
     accentRgb: '184, 98, 0',
     accentSoft: '#FFF0D9',
     accentSoftStrong: '#FFE6C2',
@@ -228,8 +229,8 @@ export const ROUTE_THEMES: Record<RouteThemeKey, RouteTheme> = {
   daemons: {
     key: 'daemons',
     label: 'Violet',
-    accent: '#7C5CFF',
-    accentInk: '#5B3FD6',
+    accent: '#6344E8',
+    accentInk: '#4D32C4',
     accentRgb: '124, 92, 255',
     accentSoft: '#EFEAFF',
     accentSoftStrong: '#E4DCFF',
@@ -302,33 +303,57 @@ export function resolveRouteTheme(
     : ROUTE_THEMES[activeRoute];
 }
 
-/**
- * Dark-only workspace: derive every tinted surface from the route accent so the
- * app keeps its per-route identity without any light panels.
- */
-function darkMix(accent: string, percent: number, base: string): string {
+function mixColor(accent: string, percent: number, base: string): string {
   return `color-mix(in srgb, ${accent} ${percent}%, ${base})`;
 }
 
-export function routeThemeStyle(theme: RouteTheme): CSSProperties {
+export function routeThemeStyle(
+  theme: RouteTheme,
+  mode: ResolvedTheme = 'dark'
+): CSSProperties {
+  if (mode === 'light') {
+    return {
+      '--route-accent': theme.accent,
+      '--route-accent-base': theme.accent,
+      '--route-accent-ink': theme.accentInk,
+      '--route-accent-rgb': theme.accentRgb,
+      '--route-accent-soft': `rgba(${theme.accentRgb}, 0.11)`,
+      '--route-accent-soft-strong': `rgba(${theme.accentRgb}, 0.18)`,
+      '--route-accent-border': `rgba(${theme.accentRgb}, 0.28)`,
+      '--route-accent-border-soft': `rgba(${theme.accentRgb}, 0.16)`,
+      '--route-accent-border-strong': `rgba(${theme.accentRgb}, 0.42)`,
+      '--route-accent-wash': `rgba(${theme.accentRgb}, 0.05)`,
+      '--route-accent-wash-strong': `rgba(${theme.accentRgb}, 0.09)`,
+      '--route-accent-mid': theme.accentMid,
+      '--route-accent-ring': `rgba(${theme.accentRgb}, 0.26)`,
+      '--route-shell-from': theme.shellFrom,
+      '--route-shell-via': theme.shellVia,
+      '--route-shell-to': theme.shellTo,
+      '--route-glow-a': theme.glowA,
+      '--route-glow-b': theme.glowB,
+      '--route-glow-c': theme.glowC,
+    } as CSSProperties;
+  }
+
   return {
-    '--route-accent': darkMix(theme.accent, 78, '#F5F5F5'),
-    '--route-accent-ink': darkMix(theme.accent, 30, '#F5F5F5'),
+    '--route-accent': mixColor(theme.accent, 78, '#F5F5F5'),
+    '--route-accent-base': theme.accent,
+    '--route-accent-ink': mixColor(theme.accent, 30, '#F5F5F5'),
     '--route-accent-rgb': theme.accentRgb,
-    '--route-accent-soft': darkMix(theme.accent, 10, '#141414'),
-    '--route-accent-soft-strong': darkMix(theme.accent, 16, '#191919'),
-    '--route-accent-border': darkMix(theme.accent, 28, '#363636'),
-    '--route-accent-border-soft': darkMix(theme.accent, 16, '#2A2A2A'),
-    '--route-accent-border-strong': darkMix(theme.accent, 40, '#444444'),
-    '--route-accent-wash': darkMix(theme.accent, 4, '#0A0A0A'),
-    '--route-accent-wash-strong': darkMix(theme.accent, 7, '#0D0D0D'),
-    '--route-accent-mid': darkMix(theme.accent, 55, '#9C9C9C'),
-    '--route-accent-ring': darkMix(theme.accent, 32, '#383838'),
-    '--route-shell-from': darkMix(theme.accent, 3, '#000000'),
-    '--route-shell-via': darkMix(theme.accent, 4, '#0A0A0A'),
-    '--route-shell-to': darkMix(theme.accent, 2, '#020202'),
-    '--route-glow-a': darkMix(theme.accent, 8, '#0B0B0B'),
-    '--route-glow-b': darkMix(theme.accent, 4, '#040404'),
-    '--route-glow-c': darkMix(theme.accent, 6, '#0A0A0A'),
+    '--route-accent-soft': mixColor(theme.accent, 10, '#141414'),
+    '--route-accent-soft-strong': mixColor(theme.accent, 16, '#191919'),
+    '--route-accent-border': mixColor(theme.accent, 28, '#363636'),
+    '--route-accent-border-soft': mixColor(theme.accent, 16, '#2A2A2A'),
+    '--route-accent-border-strong': mixColor(theme.accent, 40, '#444444'),
+    '--route-accent-wash': mixColor(theme.accent, 4, '#0A0A0A'),
+    '--route-accent-wash-strong': mixColor(theme.accent, 7, '#0D0D0D'),
+    '--route-accent-mid': mixColor(theme.accent, 55, '#9C9C9C'),
+    '--route-accent-ring': mixColor(theme.accent, 32, '#383838'),
+    '--route-shell-from': mixColor(theme.accent, 3, '#000000'),
+    '--route-shell-via': mixColor(theme.accent, 4, '#0A0A0A'),
+    '--route-shell-to': mixColor(theme.accent, 2, '#020202'),
+    '--route-glow-a': mixColor(theme.accent, 8, '#0B0B0B'),
+    '--route-glow-b': mixColor(theme.accent, 4, '#040404'),
+    '--route-glow-c': mixColor(theme.accent, 6, '#0A0A0A'),
   } as CSSProperties;
 }

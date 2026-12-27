@@ -51,7 +51,9 @@ export interface NotificationItem {
 export type CalendarColorName =
   | 'blue'
   | 'green'
+  | 'teal'
   | 'purple'
+  | 'pink'
   | 'orange'
   | 'red';
 

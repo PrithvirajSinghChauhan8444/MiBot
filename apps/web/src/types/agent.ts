@@ -7,6 +7,7 @@ export type HelperId =
   | 'memory'
   | 'curiosity'
   | 'github'
+  | 'computer_use'
   | 'config'
   | 'summarizer';
 
@@ -28,6 +29,39 @@ export type AvatarTintId =
   | 'rose'
   | 'obsidian';
 
+export type MascotBodyShape =
+  | 'circle'
+  | 'rectangle'
+  | 'pill'
+  | 'wedge'
+  | 'hex'
+  | 'pebble'
+  | 'cloud'
+  | 'sprout'
+  | 'droplet'
+  | 'cat'
+  | 'star'
+  | 'twin';
+
+export type MascotEyeStyle =
+  | 'pill'
+  | 'dot'
+  | 'wide'
+  | 'squint'
+  | 'star'
+  | 'visor'
+  | 'calm';
+
+export interface MascotDesign {
+  id: string;
+  name: string;
+  descriptor?: string;
+  shape: MascotBodyShape;
+  color: string;
+  eyes: MascotEyeStyle;
+  isPreset?: boolean;
+}
+
 export interface HelperVisualConfig {
   pack?: AvatarPackId;
   tint?: AvatarTintId;
@@ -42,6 +76,8 @@ export interface AgentAppearanceSettings {
   showSeatedCompanion: boolean;
   followActiveHelper: boolean;
   perHelper: Partial<Record<HelperId, HelperVisualConfig>>;
+  mascotDesigns: MascotDesign[];
+  agentAssignments: Record<string, string>;
 }
 
 export interface SpecialistHelper {

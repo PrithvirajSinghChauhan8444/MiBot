@@ -1,6 +1,7 @@
 import React from 'react';
 import { HELPER_MAP } from '../../data/helpers';
-import { MASCOT_COLORS, MASCOT_VARIANTS, MascotCharacter } from '../mascot/MascotCharacter';
+import { MascotCharacter } from '../mascot/MascotCharacter';
+import { resolveAgentMascotDesign } from '../mascot/mascotPresets';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type {
   AvatarFrameShape,
@@ -30,6 +31,7 @@ const PIP_SRC: Record<HelperId, string> = {
   memory: '/mascots/pip-memory.png',
   curiosity: '/mascots/pip-base.png',
   github: '/mascots/pip-system.png',
+  computer_use: '/mascots/pip-system.png',
   config: '/mascots/pip-safety.svg',
   summarizer: '/mascots/pip-research.png',
 };
@@ -39,22 +41,22 @@ const TINT_STYLES: Record<
  { bg: string; text: string; ring: string }
 > = {
   iris: { bg: 'bg-[var(--route-accent-soft)]', text: 'text-[var(--route-accent-ink)]', ring: 'ring-[var(--route-accent-border)]' },
-  sky: { bg: 'bg-[#122234]', text: 'text-[#7DB8F0]', ring: 'ring-[#3C3C3C]' },
-  mint: { bg: 'bg-[#10231C]', text: 'text-[#5FD3A4]', ring: 'ring-[#24503C]' },
-  amber: { bg: 'bg-[#2A2011]', text: 'text-[#F0B860]', ring: 'ring-[#5C4C2C]' },
-  violet: { bg: 'bg-[#1A1730]', text: 'text-[#B9A8FF]', ring: 'ring-[#372B59]' },
-  rose: { bg: 'bg-[#2A1520]', text: 'text-[#F48FB9]', ring: 'ring-[#582D3E]' },
+  sky: { bg: 'bg-sky-soft', text: 'text-sky-ink', ring: 'ring-sky-border' },
+  mint: { bg: 'bg-emerald-soft', text: 'text-emerald-ink', ring: 'ring-emerald-border' },
+  amber: { bg: 'bg-amber-soft', text: 'text-amber-ink', ring: 'ring-amber-border' },
+  violet: { bg: 'bg-violet-soft', text: 'text-violet-ink', ring: 'ring-line' },
+  rose: { bg: 'bg-pink-soft', text: 'text-pink-ink', ring: 'ring-line' },
   obsidian: {
     bg: 'bg-[var(--route-accent)]',
     text: 'text-white',
-    ring: 'ring-[#666666]',
+    ring: 'ring-line-strong',
   },
 };
 
 const SHAPE_CLASSES: Record<AvatarFrameShape, string> = {
-  circle: 'rounded-full border border-[#383838] shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
+  circle: 'rounded-full border border-line shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
   squircle:
- 'rounded-xl border border-[#383838] shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
+ 'rounded-xl border border-line shadow-[0_1px_2px_rgba(18,21,28,0.08)]',
   cutout: 'rounded-none border-0 bg-transparent shadow-none',
 };
 
@@ -74,8 +76,11 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
   motion,
   bare = false,
 }) => {
-  const { config } = useWorkspace();
-  const helper = HELPER_MAP[helperId] ?? HELPER_MAP.auto;
+  const { config, helpers } = useWorkspace();
+  const helper =
+    helpers.find((h) => h.id === helperId) ??
+    HELPER_MAP[helperId] ??
+    HELPER_MAP.auto;
   const appearance = config.agentAppearance;
   const override = appearance.perHelper[helperId];
 
@@ -89,14 +94,14 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
 
   const iconSrc = override?.customImageUrl || PIP_SRC[helperId] || PIP_SRC.auto;
   const usesNewMascot = !override?.customImageUrl;
-  const mascotVariant = MASCOT_VARIANTS[helperId];
+  const resolvedMascot = resolveAgentMascotDesign(appearance, helperId);
 
   const tintClasses =
     tint === 'default'
       ? {
           bg:
             pack === 'me2_mascots' || pack === 'chibi_doodles' || pack === 'spirit_totems'
-              ? 'bg-white'
+              ? 'bg-surface-elevated'
               : helper.accentBg,
           text: helper.accentText,
           ring: '',
@@ -114,8 +119,9 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
 
     return usesNewMascot ? (
       <MascotCharacter
-        variant={mascotVariant}
-        color={tint === 'default' ? MASCOT_COLORS[mascotVariant] : undefined}
+        variant={resolvedMascot.shape}
+        color={resolvedMascot.assignedDesign || tint === 'default' ? resolvedMascot.color : undefined}
+        eyes={resolvedMascot.eyes}
         className={`${imgClass} shrink-0`}
         motionEnabled={effectiveMotion !== 'static'}
         isActive={effectiveMotion === 'active'}

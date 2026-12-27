@@ -11,7 +11,10 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
+    "framer-motion": "^15.0.3",
+    "highlight.js": "^11.13.0",
     "lucide-react": "^1.16.0",
+    "mermaid": "^13.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",

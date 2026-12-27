@@ -17,6 +17,13 @@ export function loadStoredAgentAppearance(
         ...fallback.perHelper,
         ...(parsed.perHelper ?? {}),
       },
+      mascotDesigns: Array.isArray(parsed.mascotDesigns)
+        ? parsed.mascotDesigns
+        : fallback.mascotDesigns,
+      agentAssignments:
+        parsed.agentAssignments && typeof parsed.agentAssignments === 'object'
+          ? parsed.agentAssignments
+          : fallback.agentAssignments,
     };
   } catch {
     return fallback;

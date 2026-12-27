@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card';
 import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { ProfilePreferencesCard } from './ProfilePreferencesCard';
+import { ThemeSettingsCard } from './ThemeSettingsCard';
 import { useProfileVault } from './useProfileVault';
 import { WebAuthTokenCard } from './WebAuthTokenCard';
 
@@ -105,14 +106,14 @@ export const ProfileSetupPanel: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <Card className="bg-[#181818]" padding="sm">
+      <Card className="bg-surface" padding="sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-xs font-semibold text-[#F5F5F5]">
+            <h2 className="text-xs font-semibold text-ink">
               Setup Readiness
             </h2>
-            <p className="mt-0.5 text-xs text-[#A2A2A2]">
-              Saved directly into your local <span className="font-mono text-[#D4D4D4]">system.json</span> and <span className="font-mono text-[#D4D4D4]">Memory/profile.md</span>.
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Saved directly into your local <span className="font-mono text-ink-secondary">system.json</span> and <span className="font-mono text-ink-secondary">Memory/profile.md</span>.
             </p>
           </div>
           <Badge tone={completedCount === checklist.length ? 'emerald' : 'amber'}>
@@ -130,11 +131,11 @@ export const ProfileSetupPanel: React.FC = () => {
                 type="button"
                 onClick={() => item.actionTab && setConfigTab(item.actionTab)}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-                  item.actionTab ? 'cursor-pointer hover:border-[#4A4A4A]' : 'cursor-default'
+                  item.actionTab ? 'cursor-pointer hover:border-line-strong' : 'cursor-default'
                 } ${
                   item.done
-                    ? 'border-[#2B4A3C] bg-[#14231C] text-[#7FD1AE]'
-                    : 'border-[#333333] bg-[#161616] text-[#C4C4C4]'
+                    ? 'border-emerald-border bg-emerald-soft text-emerald-ink'
+                    : 'border-line bg-surface-card text-ink-secondary'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -145,20 +146,22 @@ export const ProfileSetupPanel: React.FC = () => {
         </div>
       </Card>
 
-      <Card className="bg-[#181818]">
+      <ThemeSettingsCard />
+
+      <Card className="bg-surface">
         <form onSubmit={handleSaveIdentity}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#F5F5F5]">
+              <h2 className="text-sm font-semibold text-ink">
                 Your Identity &amp; Basics
               </h2>
-              <p className="mt-1 text-xs text-[#C4C4C4]">
+              <p className="mt-1 text-xs text-ink-secondary">
                 Basic details Me2 uses for greetings, schedules, and context grounding.
               </p>
             </div>
             <div className="flex items-center gap-2">
               {savedBanner && (
-                <span className="text-xs font-medium text-[#7FD1AE]">Saved</span>
+                <span className="text-xs font-medium text-emerald-ink">Saved</span>
               )}
               {isIdentityDirty && (
                 <Button variant="ghost" size="sm" onClick={handleResetIdentity}>
@@ -180,7 +183,7 @@ export const ProfileSetupPanel: React.FC = () => {
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="cfg-user-name" className="block text-xs font-medium text-[#C4C4C4]">
+              <label htmlFor="cfg-user-name" className="block text-xs font-medium text-ink-secondary">
                 Display name
               </label>
               <input
@@ -189,12 +192,12 @@ export const ProfileSetupPanel: React.FC = () => {
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Your name"
-                className="mt-1.5 h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-3 text-sm text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                className="mt-1.5 h-9 w-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="cfg-user-handle" className="block text-xs font-medium text-[#C4C4C4]">
+              <label htmlFor="cfg-user-handle" className="block text-xs font-medium text-ink-secondary">
                 Workspace label
               </label>
               <input
@@ -203,12 +206,12 @@ export const ProfileSetupPanel: React.FC = () => {
                 value={handleInput}
                 onChange={(e) => setHandleInput(e.target.value)}
                 placeholder="e.g. Personal Workspace"
-                className="mt-1.5 h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-3 text-sm text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                className="mt-1.5 h-9 w-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="cfg-timezone" className="block text-xs font-medium text-[#C4C4C4]">
+              <label htmlFor="cfg-timezone" className="block text-xs font-medium text-ink-secondary">
                 Timezone (IANA)
               </label>
               <input
@@ -218,7 +221,7 @@ export const ProfileSetupPanel: React.FC = () => {
                 value={timezoneInput}
                 onChange={(e) => setTimezoneInput(e.target.value)}
                 placeholder="Asia/Kolkata"
-                className="mt-1.5 h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-3 font-mono text-xs text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                className="mt-1.5 h-9 w-full rounded-xl border border-line bg-surface-card px-3 font-mono text-xs text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
               />
               <datalist id="me2-timezone-options">
                 {COMMON_TIMEZONES.map((tz) => (
@@ -228,7 +231,7 @@ export const ProfileSetupPanel: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="cfg-role-focus" className="block text-xs font-medium text-[#C4C4C4]">
+              <label htmlFor="cfg-role-focus" className="block text-xs font-medium text-ink-secondary">
                 Role &amp; focus
               </label>
               <input
@@ -237,12 +240,12 @@ export const ProfileSetupPanel: React.FC = () => {
                 value={roleFocusInput}
                 onChange={(e) => setRoleFocusInput(e.target.value)}
                 placeholder="e.g. Software engineer, student, daily organizer"
-                className="mt-1.5 h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-3 text-xs text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                className="mt-1.5 h-9 w-full rounded-xl border border-line bg-surface-card px-3 text-xs text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="cfg-comm-style" className="block text-xs font-medium text-[#C4C4C4]">
+              <label htmlFor="cfg-comm-style" className="block text-xs font-medium text-ink-secondary">
                 Preferred communication style
               </label>
               <input
@@ -251,7 +254,7 @@ export const ProfileSetupPanel: React.FC = () => {
                 value={styleInput}
                 onChange={(e) => setStyleInput(e.target.value)}
                 placeholder="e.g. Concise, plain-spoken, bullet points"
-                className="mt-1.5 h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-3 text-xs text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                className="mt-1.5 h-9 w-full rounded-xl border border-line bg-surface-card px-3 text-xs text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
               />
             </div>
           </div>
@@ -261,9 +264,9 @@ export const ProfileSetupPanel: React.FC = () => {
       <ProfilePreferencesCard />
 
       {personas.length > 0 && (
-        <Card className="bg-[#181818]">
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">Assistant Persona</h2>
-          <p className="mt-1 text-xs text-[#C4C4C4]">
+        <Card className="bg-surface">
+          <h2 className="text-sm font-semibold text-ink">Assistant Persona</h2>
+          <p className="mt-1 text-xs text-ink-secondary">
             Switch Me2’s live conversational tone immediately for the next turn.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -277,14 +280,14 @@ export const ProfileSetupPanel: React.FC = () => {
                   className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                     selected
                       ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-                      : 'border-[#333333] bg-[#161616] text-[#F5F5F5] hover:border-[#4A4A4A]'
+                      : 'border-line bg-surface-card text-ink hover:border-line-strong'
                   }`}
                 >
                   <div className="font-semibold">{persona.name}</div>
                   {persona.description && (
                     <div
                       className={`mt-0.5 text-xs ${
-                        selected ? 'text-white/80' : 'text-[#C4C4C4]'
+                        selected ? 'text-white/80' : 'text-ink-secondary'
                       }`}
                     >
                       {persona.description}
@@ -297,15 +300,15 @@ export const ProfileSetupPanel: React.FC = () => {
         </Card>
       )}
 
-      <Card className="bg-[#181818]">
-        <h2 className="text-sm font-semibold text-[#F5F5F5]">Background Services</h2>
-        <div className="mt-3 divide-y divide-[#222222]">
+      <Card className="bg-surface">
+        <h2 className="text-sm font-semibold text-ink">Background Services</h2>
+        <div className="mt-3 divide-y divide-line-subtle">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-3">
             <div>
-              <div className="text-xs font-semibold text-[#F5F5F5]">
+              <div className="text-xs font-semibold text-ink">
                 Proactive Inbox Watcher
               </div>
-              <p className="mt-0.5 text-xs text-[#C4C4C4]">
+              <p className="mt-0.5 text-xs text-ink-secondary">
                 Quietly spot urgent bills, deadlines, and replies in the background.
               </p>
             </div>
@@ -318,11 +321,11 @@ export const ProfileSetupPanel: React.FC = () => {
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
             <div>
-              <div className="text-xs font-semibold text-[#F5F5F5]">
+              <div className="text-xs font-semibold text-ink">
                 Reminder &amp; Task Scheduler
               </div>
-              <p className="mt-0.5 text-xs text-[#C4C4C4]">
-                Configured in <span className="font-mono text-[#D4D4D4]">system.json</span> (`enable_scheduler`).
+              <p className="mt-0.5 text-xs text-ink-secondary">
+                Configured in <span className="font-mono text-ink-secondary">system.json</span> (`enable_scheduler`).
               </p>
             </div>
             <Badge tone={config.enableScheduler ? 'emerald' : 'neutral'}>

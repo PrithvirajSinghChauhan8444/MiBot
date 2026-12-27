@@ -1,0 +1,146 @@
+/* Markdown + syntax highlighting tokens scoped to rendered markdown surfaces. */
+.me2-markdown .hljs {
+  background: transparent;
+  color: #dce3ee;
+}
+
+.me2-markdown .hljs-comment,
+.me2-markdown .hljs-quote {
+  color: #7f8c9e;
+  font-style: italic;
+}
+
+.me2-markdown .hljs-keyword,
+.me2-markdown .hljs-selector-tag,
+.me2-markdown .hljs-literal,
+.me2-markdown .hljs-doctag {
+  color: #c792ea;
+}
+
+.me2-markdown .hljs-string,
+.me2-markdown .hljs-regexp,
+.me2-markdown .hljs-symbol,
+.me2-markdown .hljs-bullet {
+  color: #9ece6a;
+}
+
+.me2-markdown .hljs-number,
+.me2-markdown .hljs-variable,
+.me2-markdown .hljs-template-variable {
+  color: #f78c6c;
+}
+
+.me2-markdown .hljs-title,
+.me2-markdown .hljs-section,
+.me2-markdown .hljs-selector-id {
+  color: #82aaff;
+}
+
+.me2-markdown .hljs-type,
+.me2-markdown .hljs-class .hljs-title,
+.me2-markdown .hljs-built_in,
+.me2-markdown .hljs-builtin-name {
+  color: #ffcb6b;
+}
+
+.me2-markdown .hljs-tag,
+.me2-markdown .hljs-name,
+.me2-markdown .hljs-attribute,
+.me2-markdown .hljs-attr {
+  color: #ff9b93;
+}
+
+.me2-markdown .hljs-meta {
+  color: #89ddff;
+}
+
+.me2-markdown .hljs-addition {
+  color: #9ece6a;
+  background: rgba(158, 206, 106, 0.12);
+}
+
+.me2-markdown .hljs-deletion {
+  color: #ff9b93;
+  background: rgba(255, 155, 147, 0.12);
+}
+
+.me2-markdown .hljs-emphasis {
+  font-style: italic;
+}
+
+.me2-markdown .hljs-strong {
+  font-weight: 600;
+}
+
+.me2-markdown .me2-mermaid svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* Light-mode syntax highlighting tokens */
+:root[data-theme="light"] .me2-markdown .hljs {
+  background: transparent;
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-comment,
+:root[data-theme="light"] .me2-markdown .hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-keyword,
+:root[data-theme="light"] .me2-markdown .hljs-selector-tag,
+:root[data-theme="light"] .me2-markdown .hljs-literal,
+:root[data-theme="light"] .me2-markdown .hljs-doctag {
+  color: #7c3aed;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-string,
+:root[data-theme="light"] .me2-markdown .hljs-regexp,
+:root[data-theme="light"] .me2-markdown .hljs-symbol,
+:root[data-theme="light"] .me2-markdown .hljs-bullet {
+  color: #047857;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-number,
+:root[data-theme="light"] .me2-markdown .hljs-variable,
+:root[data-theme="light"] .me2-markdown .hljs-template-variable {
+  color: #c2410c;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-title,
+:root[data-theme="light"] .me2-markdown .hljs-section,
+:root[data-theme="light"] .me2-markdown .hljs-selector-id {
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-type,
+:root[data-theme="light"] .me2-markdown .hljs-class .hljs-title,
+:root[data-theme="light"] .me2-markdown .hljs-built_in,
+:root[data-theme="light"] .me2-markdown .hljs-builtin-name {
+  color: #b45309;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-tag,
+:root[data-theme="light"] .me2-markdown .hljs-name,
+:root[data-theme="light"] .me2-markdown .hljs-attribute,
+:root[data-theme="light"] .me2-markdown .hljs-attr {
+  color: #be123c;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-meta {
+  color: #0369a1;
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-addition {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+:root[data-theme="light"] .me2-markdown .hljs-deletion {
+  color: #b42318;
+  background: rgba(239, 68, 68, 0.12);
+}

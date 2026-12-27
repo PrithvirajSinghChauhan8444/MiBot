@@ -176,3 +176,14 @@ Consistent rounded rectangles scale with container hierarchy: `8px` (`sm`) for i
 - **Don't** introduce dark terminal aesthetics, neon glow gradients, or gradient heading text on this workspace.
 - **Don't** place modals in front of simple inline confirmations when an inline card or popover serves the flow.
 - **Don't** truncate labels or wrap multi-word helper pills across two lines.
+
+## Dual-Theme Architecture (Daylight Glass Light Mode & Obsidian Dark Mode)
+
+The workspace supports three user-selectable theme preferences (`light`, `dark`, and `system` auto-matching), persisted under `me2_theme_preference` in `localStorage` and resolved pre-paint on `document.documentElement.dataset.theme`:
+
+- **Daylight Glass (`[data-theme="light"]`):**
+  - **Ambient Mesh Canvas (`--me2-canvas`):** Cool alabaster ground (`#eef2f8`–`#f5f7fb`) layered with soft radial skylight pools derived from the active route theme (`--route-shell-from`, `--route-shell-to`, `--route-glow-a/c`).
+  - **Frosted Glass Shell & Floating Window (`.me2-main-window`, `.me2-sidebar__surface`):** Translucent white glass (`rgba(255, 255, 255, 0.72)`–`0.82`) with `backdrop-filter: blur(26px–28px) saturate(165%–185%)`, crisp `1px` specular top highlights (`inset 0 1px 0 rgba(255, 255, 255, 0.96)`), and hairline borders (`rgba(15, 23, 42, 0.06–0.10)`).
+  - **Cards, Composer & Popovers:** Layered frosted glass (`rgba(255, 255, 255, 0.78–0.88)`), slate-obsidian ink (`#0f172a` primary, `#475569` secondary, `#64748b` muted), WCAG AA+ route accents, and light-mode palettes for Mermaid diagrams, syntax-highlighted code blocks, and calendar events.
+- **Obsidian Dark (`[data-theme="dark"]`):** Preserves the flat near-black (`#000000` / `#0a0a0a` / `#161616`) palette and dark-mixed route tokens.
+- **Theme Switcher:** Accessible from both the Sidebar Account flyout (`Light` / `Dark` / `Auto`) and **Configuration -> Profile & Setup -> Appearance & Theme** (plus a quick toggle in Mascot Lab).

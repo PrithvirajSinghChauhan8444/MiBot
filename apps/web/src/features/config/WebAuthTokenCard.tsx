@@ -22,7 +22,7 @@ export const WebAuthTokenCard: React.FC = () => {
   };
 
   return (
-    <Card className="bg-[#181818]" padding="sm">
+    <Card className="bg-surface" padding="sm">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
@@ -30,26 +30,26 @@ export const WebAuthTokenCard: React.FC = () => {
         aria-expanded={expanded}
       >
         <div className="flex items-center gap-2.5">
-          <KeyRound className="h-4 w-4 text-[#A2A2A2]" aria-hidden="true" />
+          <KeyRound className="h-4 w-4 text-ink-muted" aria-hidden="true" />
           <div>
-            <div className="text-xs font-semibold text-[#F5F5F5]">
+            <div className="text-xs font-semibold text-ink">
               Local Server Access Token (Browser Dev Mode)
             </div>
-            <div className="text-xs text-[#A2A2A2]">
+            <div className="text-xs text-ink-muted">
               {hasStoredToken ? 'Bearer token configured in browser storage' : 'Not required for local Electron usage'}
             </div>
           </div>
         </div>
         {expanded ? (
-          <ChevronDown className="h-4 w-4 text-[#A2A2A2]" aria-hidden="true" />
+          <ChevronDown className="h-4 w-4 text-ink-muted" aria-hidden="true" />
         ) : (
-          <ChevronRight className="h-4 w-4 text-[#A2A2A2]" aria-hidden="true" />
+          <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
         )}
       </button>
 
       {expanded && (
-        <div className="mt-3 border-t border-[#262626] pt-3">
-          <p className="text-xs text-[#C4C4C4]">
+        <div className="mt-3 border-t border-line-subtle pt-3">
+          <p className="text-xs text-ink-secondary">
             Optional bearer token stored locally in this browser when the backend web server enforces token auth.
           </p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -62,7 +62,7 @@ export const WebAuthTokenCard: React.FC = () => {
                 if (savedNotice) setSavedNotice(null);
               }}
               placeholder="Paste web auth token (me2_web_auth_token)"
-              className="h-9 flex-1 rounded-xl border border-[#333333] bg-[#161616] px-3 font-mono text-xs text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+              className="h-9 flex-1 rounded-xl border border-line bg-surface-card px-3 font-mono text-xs text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
             />
             <div className="flex items-center gap-2">
               <Button variant="primary" size="sm" onClick={handleSave}>
@@ -75,7 +75,7 @@ export const WebAuthTokenCard: React.FC = () => {
               )}
             </div>
           </div>
-          {savedNotice && <p className="mt-2 text-xs text-[#7FD1AE]">{savedNotice}</p>}
+          {savedNotice && <p className="mt-2 text-xs text-emerald-ink">{savedNotice}</p>}
         </div>
       )}
     </Card>

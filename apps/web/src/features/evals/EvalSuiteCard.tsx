@@ -26,8 +26,8 @@ export const EvalSuiteCard: React.FC<EvalSuiteCardProps> = ({
     <Card
       className={`flex flex-col justify-between transition-colors ${
         isSelected
-          ? 'border-[var(--route-accent)] bg-[#181818] shadow-[0_6px_18px_rgba(18,21,28,0.06)]'
-          : 'bg-[#181818] hover:border-[#4A4A4A]'
+          ? 'border-[var(--route-accent)] bg-surface shadow-[0_6px_18px_rgba(18,21,28,0.06)]'
+          : 'bg-surface hover:border-line-strong'
       }`}
     >
       <div>
@@ -35,10 +35,10 @@ export const EvalSuiteCard: React.FC<EvalSuiteCardProps> = ({
           <div className="flex items-center gap-2">
             <HelperAvatar helperId={suite.targetHelper} size="sm" />
             <div>
-              <h3 className="text-sm font-semibold text-[#F5F5F5]">
+              <h3 className="text-sm font-semibold text-ink">
  {suite.name}
               </h3>
-              <span className="text-[14px] text-[#A2A2A2]">
+              <span className="text-[14px] text-ink-muted">
                 Last run: {suite.lastRunLabel}
               </span>
             </div>
@@ -49,23 +49,23 @@ export const EvalSuiteCard: React.FC<EvalSuiteCardProps> = ({
           </Badge>
         </div>
 
-        <p className="mt-2.5 text-xs leading-relaxed text-[#C4C4C4]">
+        <p className="mt-2.5 text-xs leading-relaxed text-ink-secondary">
  {suite.description}
         </p>
 
  {/* Pass rate bar */}
         <div className="mt-3.5">
-          <div className="flex items-center justify-between text-[14px] text-[#C4C4C4]">
+          <div className="flex items-center justify-between text-[14px] text-ink-secondary">
             <span className="tabular-nums font-medium">{passPct}% pass rate</span>
-            <span className="inline-flex items-center gap-1 tabular-nums text-[#A2A2A2]">
+            <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted">
               <Clock className="h-3 w-3" aria-hidden="true" />
  {suite.avgLatencyMs}ms avg
             </span>
           </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#222222]">
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
-                allGreen ? 'bg-[#54C79A]' : 'bg-[#E8A23C]'
+                allGreen ? 'bg-emerald-dot' : 'bg-amber-dot'
               }`}
               style={{ width: `${passPct}%` }}
             />
@@ -73,7 +73,7 @@ export const EvalSuiteCard: React.FC<EvalSuiteCardProps> = ({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#222222] pt-3">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-line-subtle pt-3">
         <Button variant="ghost" size="sm" onClick={onSelect}>
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
  {isSelected ? 'Inspecting' : 'Inspect traces'}
