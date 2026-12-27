@@ -236,11 +236,20 @@ func (s *StdioServer) CallTool(ctx context.Context, toolName string, args map[st
 		}
 	}
 
+	attachments, mediaWarnings := decodeMCPMediaAttachments(callResult.Content)
+	if len(mediaWarnings) > 0 {
+		if outputBuilder.Len() > 0 {
+			outputBuilder.WriteString("\n")
+		}
+		outputBuilder.WriteString(strings.Join(mediaWarnings, "\n"))
+	}
+
 	return &tools.ToolResult{
-		Stdout:     outputBuilder.String(),
-		IsError:    callResult.IsError,
-		ExitCode:   btoi(callResult.IsError),
-		DurationMs: durationMs,
+		Stdout:      outputBuilder.String(),
+		IsError:     callResult.IsError,
+		ExitCode:    btoi(callResult.IsError),
+		DurationMs:  durationMs,
+		Attachments: attachments,
 	}, nil
 }
 

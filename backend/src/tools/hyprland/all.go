@@ -2,9 +2,9 @@ package hyprland
 
 import "assistant/src/tools"
 
-// GetAllHyprlandTools returns all canonical Hyprland window manager controller tools.
+// GetAllHyprlandTools returns all canonical Hyprland window manager and Wayland input fallback tools.
 func GetAllHyprlandTools() []tools.Tool {
-	return []tools.Tool{
+	windowTools := []tools.Tool{
 		NewHyprGetActiveWindowTool(),
 		NewHyprGetWorkspacesTool(),
 		NewHyprGetClientsTool(),
@@ -18,4 +18,10 @@ func GetAllHyprlandTools() []tools.Tool {
 		NewHyprNotifyTool(),
 		NewHyprKeywordTool(),
 	}
+	return append(windowTools, GetHyprlandInputTools()...)
+}
+
+// GetHyprlandInputTools returns local uinput pointer/keyboard fallback tools for Wayland.
+func GetHyprlandInputTools() []tools.Tool {
+	return newHyprInputTools()
 }
