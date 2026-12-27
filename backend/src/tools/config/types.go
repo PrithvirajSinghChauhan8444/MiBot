@@ -10,6 +10,8 @@ import (
 type AgentInfo struct {
 	Identifier    string   `json:"identifier"`
 	DisplayName   string   `json:"display_name"`
+	AgentType     string   `json:"agent_type,omitempty"`
+	Aliases       []string `json:"aliases,omitempty"`
 	Enabled       bool     `json:"enabled"`
 	IsCore        bool     `json:"is_core"`
 	AssignedModel string   `json:"assigned_model"`
@@ -29,7 +31,9 @@ type ModelInfo struct {
 // AgentControlPlane abstracts Layer 1 agent catalog and model configuration operations.
 type AgentControlPlane interface {
 	ListAgents() ([]AgentInfo, error)
+	ResolveAgentID(raw string) (string, error)
 	SetAgentStatus(agentID string, enabled bool) error
+	RenameAgent(agentID string, newName string) error
 	UpdateAgentModel(agentID string, modelName string) error
 	UpdateAgentParams(agentID string, temperature *float64, maxIterations *int) error
 	ListAvailableModels(ctx context.Context, forceRefresh bool) ([]ModelInfo, error)

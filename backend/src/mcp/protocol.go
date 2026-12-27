@@ -43,8 +43,8 @@ type InitializeParams struct {
 
 // ClientCapabilities declares supported MCP client features.
 type ClientCapabilities struct {
-	Roots     *RootsCapability `json:"roots,omitempty"`
-	Sampling  map[string]any   `json:"sampling,omitempty"`
+	Roots    *RootsCapability `json:"roots,omitempty"`
+	Sampling map[string]any   `json:"sampling,omitempty"`
 }
 
 // RootsCapability indicates whether the client can supply filesystem roots.
@@ -78,8 +78,10 @@ type CallToolParams struct {
 
 // ContentItem represents an individual text or binary result block from a tool execution.
 type ContentItem struct {
-	Type string `json:"type"`
-	Text string `json:"text,omitempty"`
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	Data     string `json:"data,omitempty"`
+	MimeType string `json:"mimeType,omitempty"`
 }
 
 // CallToolResult encapsulates the content blocks returned by tools/call.

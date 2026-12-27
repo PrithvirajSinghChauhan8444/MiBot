@@ -7,6 +7,7 @@ func GetAllConfigTools(deps Dependencies) []tools.Tool {
 	return []tools.Tool{
 		NewConfigListAgentsTool(deps),
 		NewConfigSetAgentStatusTool(deps),
+		NewConfigSetAgentNameTool(deps),
 		NewConfigSetAgentModelTool(deps),
 		NewConfigListModelsTool(deps),
 		NewConfigListToolsTool(deps),
