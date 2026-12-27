@@ -33,9 +33,11 @@ class MemoryAgent:
         model_client: BaseLLMClient,
         memory_engine: Optional[MemoryEngineProtocol] = None,
         tools: Optional[List[ToolDefinition]] = None,
+        agent_name: Optional[str] = None,
     ) -> None:
         self.model_client = model_client
         self.agent_type = AgentType.MEMORY
+        self.agent_name = agent_name or "MemoryAgent"
         self.system_prompt = get_memory_prompt()
         self.tools = tools or MEMORY_WORKER_TOOLS
         self._memory_engine = memory_engine
@@ -64,7 +66,7 @@ class MemoryAgent:
 
         full_system_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
-            agent_name="MemoryAgent",
+            agent_name=self.agent_name,
             model_client=self.model_client,
             session_id=session_id,
             memory_engine=active_memory,
@@ -84,6 +86,7 @@ class MemoryAgent:
             available_tools=self.tools,
             max_iterations=max_iterations,
             attachments=list(attachments) if attachments else [],
+            agent_name=self.agent_name,
         )
 
         return await run_worker_agent(

@@ -1,0 +1,252 @@
+{
+  "$schema": "https://assistant.local/schemas/agent_manifest_v1.json",
+  "agent_identifier": "computer_use",
+  "display_name": "Computer Use Agent",
+  "version": "1.2.0",
+  "agent_aliases": [
+    "computer_use",
+    "computer",
+    "computer-use",
+    "screen",
+    "desktop",
+    "cua",
+    "agent-desktop",
+    "agent_desktop"
+  ],
+  "fallback_capability": "system",
+  "model": {
+    "default": "google:gemini-3.1-flash-lite",
+    "temperature": 0.2
+  },
+  "description": "Operates the Linux desktop through the agent-desktop MCP server: inspects accessibility trees and screenshots, clicks/types/scrolls in GUI apps, launches apps with accessibility flags, and falls back to Hyprland window tools plus local uinput pointer/keyboard tools for Wayland input.",
+  "routing_rules": [
+    "Assign when the user asks to control or inspect the native desktop screen, click/type/scroll in a GUI app, launch an app, or operate an application through its accessibility interface.",
+    "Prefer Browser Agent for browser-only web automation unless native desktop/GUI control is explicitly required."
+  ],
+  "tools": [
+    {
+      "name": "desktop__desktop_status",
+      "description": "Show agent-desktop adapter health, platform/session routes, permissions, and state-root info.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_list_displays",
+      "description": "List connected displays with bounds and scale factor for multi-monitor screenshots.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_list_apps",
+      "description": "List running GUI applications and their accessibility bus status.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_list_windows",
+      "description": "List visible windows with app name, title, window id, bounds, and focus state.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_snapshot",
+      "description": "Capture the accessibility tree of an app or window as structured JSON with @ref element ids.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_find",
+      "description": "Search elements by role, name, value, text, description, or state.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_get",
+      "description": "Read one element property (text, value, title, bounds, role, states) to verify state.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_screenshot",
+      "description": "Capture a PNG screenshot of the screen or a window; saves to output_path when given.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_clipboard_get",
+      "description": "Read plain-text or typed clipboard contents (text, auto, image, file-urls).",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_wait",
+      "description": "Wait for a duration, element, text, window, surface, menu, notification, or desktop event.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_click",
+      "description": "Click an element via its accessibility press action using a snapshot ref.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_type",
+      "description": "Insert text into a text element identified by a snapshot ref.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_set_value",
+      "description": "Set an element's value directly through its accessibility value/editable-text API.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_clear",
+      "description": "Clear a text field's value to an empty string.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_select",
+      "description": "Select an option in a list or dropdown element.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_toggle",
+      "description": "Toggle a checkbox or switch element.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_scroll_to",
+      "description": "Scroll an element into the visible area using its snapshot ref.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_scroll",
+      "description": "Scroll a scrollable element via its accessibility scroll action.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_press",
+      "description": "Send a keyboard shortcut or key combo (return, escape, ctrl+c, shift+tab, ...).",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_mouse_click",
+      "description": "Click at window-relative coordinates (headless) or absolute coordinates (requires headed mode).",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_focus_window",
+      "description": "Bring an app window to the front and confirm OS focus.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_clipboard_set",
+      "description": "Write plain text to the system clipboard.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_launch",
+      "description": "Launch a desktop application or command and return once its process is running.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "media_read",
+      "description": "Read a local image/screenshot and attach it to the model for visual inspection.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "fs_read"
+    },
+    {
+      "name": "hypr_get_active_window",
+      "description": "Gets the currently active/focused Hyprland window (title, class, address, workspace, pid, bounds).",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_get_clients",
+      "description": "Lists open Hyprland client windows with optional workspace, class, or title filters.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_focus_window",
+      "description": "Focuses a Hyprland window by title, class regex, or address.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_pointer_move",
+      "description": "Moves the real Wayland desktop pointer to absolute global desktop coordinates (x, y) using a virtual uinput device; works on Hyprland Wayland when agent-desktop coordinate input is headed-only.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_pointer_click",
+      "description": "Clicks the real mouse button at the current pointer or at absolute global desktop coordinates (x, y) via uinput; supports left/right/middle buttons and multi-click counts for Hyprland Wayland fallback.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_pointer_scroll",
+      "description": "Scrolls the mouse wheel up/down/left/right at the current pointer position via uinput, for Hyprland Wayland controls that refuse synthetic scroll.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_keyboard_type",
+      "description": "Types printable US-layout ASCII text (including newline and tab) into the focused window using a virtual uinput keyboard; local fallback when agent-desktop typing is refused on Hyprland Wayland.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_keyboard_key",
+      "description": "Presses a named key or modifier combo through a virtual uinput keyboard, e.g. Return, Escape, Tab, BackSpace, Up, F5, ctrl+l, alt+tab, shift+Tab, ctrl+shift+t.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "hyprland"
+    }
+  ]
+}

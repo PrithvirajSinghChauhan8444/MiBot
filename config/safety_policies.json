@@ -14,6 +14,12 @@
       "required_capability": "browser"
     },
     {
+      "name": "computer_use",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "computer_use"
+    },
+    {
       "name": "research",
       "risk": "LOW",
       "requires_interactive": false,
@@ -87,6 +93,12 @@
     },
     {
       "name": "config_set_agent_status",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "config"
+    },
+    {
+      "name": "config_set_agent_name",
       "risk": "MEDIUM",
       "requires_interactive": true,
       "required_capability": "config"
@@ -678,6 +690,174 @@
       "risk": "LOW",
       "requires_interactive": false,
       "required_capability": "fs_read"
+    },
+    {
+      "name": "desktop__desktop_status",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_list_displays",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_list_apps",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_list_windows",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_snapshot",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_find",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_get",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_screenshot",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_clipboard_get",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_wait",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_click",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_type",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_set_value",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_clear",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_select",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_toggle",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_scroll_to",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_scroll",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_press",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_mouse_click",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_focus_window",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_clipboard_set",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "desktop__desktop_launch",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "hypr_pointer_move",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_pointer_click",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_pointer_scroll",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_keyboard_type",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "hyprland"
+    },
+    {
+      "name": "hypr_keyboard_key",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "hyprland"
     }
   ]
 }

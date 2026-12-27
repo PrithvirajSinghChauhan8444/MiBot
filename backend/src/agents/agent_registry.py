@@ -248,9 +248,21 @@ def _load_entry_manifest(
 ) -> Optional[AgentManifest]:
     explicit_path = entry.get("config_path") or entry.get("manifest_path")
     if explicit_path:
-        candidate = Path(str(explicit_path))
-        if candidate.is_file():
-            return load_manifest(candidate)
+        raw = Path(str(explicit_path))
+        candidates = [raw]
+        if not raw.is_absolute():
+            from src.config_paths import REPO_ROOT
+
+            candidates.extend(
+                [
+                    Path.cwd() / raw,
+                    REPO_ROOT / "backend" / raw,
+                    REPO_ROOT / raw,
+                ]
+            )
+        for candidate in candidates:
+            if candidate.is_file():
+                return load_manifest(candidate)
     if agents_dir:
         found = find_agent_config(Path(agents_dir) / agent_type, agent_type)
         if found:

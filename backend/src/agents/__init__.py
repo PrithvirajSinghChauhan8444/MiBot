@@ -2,6 +2,7 @@
 
 from src.agents.Base import BaseAgent
 from src.agents.browser.agent import BrowserAgent
+from src.agents.computer_use.agent import ComputerUseAgent
 from src.agents.contracts import (
     AgentContext,
     AgentTurnResult,
@@ -37,6 +38,7 @@ __all__ = [
     "AgentType",
     "BaseAgent",
     "BrowserAgent",
+    "ComputerUseAgent",
     "MCPClientProtocol",
     "MemoryAgent",
     "MemoryEngineProtocol",

@@ -34,6 +34,13 @@
       "required_capability": "config"
     },
     {
+      "name": "config_set_agent_name",
+      "description": "Renames an agent in config/agents.json after validating ASCII format and global uniqueness, then reloads routing immediately.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "config"
+    },
+    {
       "name": "config_set_agent_model",
       "description": "Updates an agent's assigned LLM model, temperature, or max_iterations in config/agents.json.",
       "risk": "MEDIUM",

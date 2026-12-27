@@ -1,0 +1,15 @@
+{
+  "designs": [
+    {
+      "id": "custom-calm-cloud",
+      "name": "Nimbus",
+      "descriptor": "Soft cloud mascot with calm eyes",
+      "shape": "cloud",
+      "color": "#4169D8",
+      "eyes": "calm"
+    }
+  ],
+  "assignments": {
+    "manager": "custom-calm-cloud"
+  }
+}

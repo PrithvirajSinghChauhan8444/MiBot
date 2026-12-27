@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
 from src.agents.browser.agent import BrowserAgent
+from src.agents.computer_use.agent import ComputerUseAgent
 from src.agents.config.agent import ConfigAgent
 from src.agents.agent_registry import AgentIdentity, AgentRegistry, default_agent_name, normalize_agent_name
 from src.agents.contracts import AgentType
@@ -35,6 +36,7 @@ _STATIC_AGENT_CLASSES: Dict[str, type] = {
     "curiosity": CuriosityAgent,
     "config": ConfigAgent,
     "github": GithubAgent,
+    "computer_use": ComputerUseAgent,
     "summarizer": SummarizerAgent,
 }
 
@@ -202,7 +204,9 @@ def create_agent(
     kwargs: Dict[str, Any] = {"model_client": model_client}
     if tool_dispatcher is not None and "tool_dispatcher" in sig.parameters:
         kwargs["tool_dispatcher"] = tool_dispatcher
-    if "agent_type" in sig.parameters or accepts_kwargs:
+    # BaseAgent subclasses fix their own specialist type and forward **kwargs;
+    # passing agent_type there would collide with their explicit argument.
+    if "agent_type" in sig.parameters:
         kwargs["agent_type"] = identity.agent_type
     if "agent_name" in sig.parameters or accepts_kwargs:
         kwargs["agent_name"] = identity.name

@@ -3,24 +3,35 @@
     "config_path": "src/agents/browser/browser_config.json",
     "enabled": true,
     "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Tabby",
+    "temperature": 0.2
+  },
+  "computer_use": {
+    "config_path": "src/agents/computer_use/computer_use_config.json",
+    "enabled": true,
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Clicky",
     "temperature": 0.2
   },
   "config": {
     "config_path": "src/agents/config/config_config.json",
     "enabled": true,
     "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Tweak",
     "temperature": 0.1
   },
   "curiosity": {
     "config_path": "src/agents/curiosity/curiosity_config.json",
     "enabled": true,
     "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Nosy",
     "temperature": 0.2
   },
   "github": {
     "config_path": "src/agents/github/github_config.json",
     "enabled": true,
     "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Hubby",
     "temperature": 0.1
   },
   "manager": {
@@ -29,32 +40,38 @@
     "enabled": true,
     "max_parallel_workers": 4,
     "model": "google:gemini-3.5-flash-lite",
+    "name": "Boss",
     "temperature": 0.1
   },
   "memory": {
     "config_path": "src/agents/memory/memory_config.json",
     "enabled": true,
-    "model_override": "google:gemini-3.1-flash-lite"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Brain"
   },
   "productivity": {
     "config_path": "src/agents/productivity/productivity_config.json",
     "enabled": true,
-    "model_override": "google:gemini-3.5-flash-lite"
+    "model_override": "google:gemini-3.5-flash-lite",
+    "name": "Busy"
   },
   "research": {
     "config_path": "src/agents/research/research_config.json",
     "enabled": true,
     "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Sniff",
     "search_provider": "exa_first"
   },
   "summarizer": {
     "config_path": "src/agents/summarizer/summarizer_config.json",
     "enabled": true,
-    "model_override": "google:gemini-3.1-flash-lite"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Shorty"
   },
   "system": {
     "config_path": "src/agents/system/system_config.json",
     "enabled": true,
-    "model_override": "google:gemini-3.1-flash-lite"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Gremlin"
   }
 }

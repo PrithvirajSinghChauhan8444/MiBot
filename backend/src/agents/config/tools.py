@@ -28,7 +28,7 @@ CONFIG_TOOLS: List[ToolDefinition] = [
             "properties": {
                 "agent_id": {
                     "type": "string",
-                    "description": "Canonical agent ID (e.g. curiosity, browser, research, productivity, memory)",
+                    "description": "Agent ID, nickname, or alias (e.g. curiosity, Nosy, browser, Tabby)",
                 },
                 "enabled": {
                     "type": "boolean",
@@ -36,6 +36,29 @@ CONFIG_TOOLS: List[ToolDefinition] = [
                 },
             },
             "required": ["agent_id", "enabled"],
+        },
+    ),
+    ToolDefinition(
+        name="config_set_agent_name",
+        category="config",
+        description="Renames an agent in config/agents.json after validating ASCII format and global uniqueness across all agent IDs, names, and aliases, then reloads routing immediately.",
+        risk="MEDIUM",
+        execution_domain=ToolExecutionDomain.GO_NATIVE,
+        required_capability="config",
+        prompt_usage_tip="Use config_list_agents first to check existing names and aliases so the new name does not collide.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string",
+                    "description": "Target agent ID, current nickname, or alias (e.g. system, Gremlin, manager, Boss)",
+                },
+                "name": {
+                    "type": "string",
+                    "description": "New globally unique ASCII name (1-64 chars, starts with letter/digit, case-insensitive uniqueness)",
+                },
+            },
+            "required": ["agent_id", "name"],
         },
     ),
     ToolDefinition(
@@ -51,7 +74,7 @@ CONFIG_TOOLS: List[ToolDefinition] = [
             "properties": {
                 "agent_id": {
                     "type": "string",
-                    "description": "Canonical agent ID (e.g. manager, system, browser, curiosity, config)",
+                    "description": "Agent ID, nickname, or alias (e.g. manager, Boss, system, Gremlin, browser, Tabby)",
                 },
                 "model": {
                     "type": "string",

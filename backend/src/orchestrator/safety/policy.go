@@ -456,6 +456,7 @@ func (g *Gatekeeper) registerDefaults() {
 		{"memory_create", "memory"},
 		{"memory_remove", "memory"},
 		{"config_set_agent_status", "config"},
+		{"config_set_agent_name", "config"},
 		{"config_set_agent_model", "config"},
 		{"config_set_tool_status", "config"},
 		{"config_set_system", "config"},

@@ -21,9 +21,10 @@ from src.models.base import BaseLLMClient
 class SummarizerAgent:
     """Specialist worker for synthesizing subtask outputs into clean, human-readable final responses."""
 
-    def __init__(self, model_client: BaseLLMClient) -> None:
+    def __init__(self, model_client: BaseLLMClient, agent_name: Optional[str] = None) -> None:
         self.model_client = model_client
-        self.agent_name = "summarizer"
+        self.agent_type = "summarizer"
+        self.agent_name = agent_name or "SummarizerAgent"
         self.system_prompt = get_summarizer_prompt()
         self.tools = SUMMARIZER_TOOLS
 
@@ -42,7 +43,7 @@ class SummarizerAgent:
         """Executes a cognitive turn to synthesize task outputs into a human-readable final message."""
         effective_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
-            agent_name="SummarizerAgent",
+            agent_name=self.agent_name,
             model_client=self.model_client,
             session_id=session_id,
             memory_engine=memory_engine,
@@ -55,13 +56,14 @@ class SummarizerAgent:
         context = AgentContext(
             session_id=session_id,
             turn_id=turn_id,
-            agent_type=self.agent_name,
+            agent_type=self.agent_type,
             user_prompt=prompt,
             system_prompt=effective_prompt,
             conversation_history=history or [],
             available_tools=self.tools,
             max_iterations=max_iterations,
             attachments=list(attachments) if attachments else [],
+            agent_name=self.agent_name,
         )
 
         return await run_worker_agent(

@@ -62,7 +62,18 @@ func (g *Gateway) GetAgentCatalog() (*AgentCatalogSnapshot, error) {
 		}
 
 		isCore := cleanID == "manager" || cleanID == "config"
+		agentType := cleanID
+		if rawType, ok := cfg["type"].(string); ok && strings.TrimSpace(rawType) != "" {
+			agentType = strings.ToLower(strings.TrimSpace(rawType))
+		}
+		configuredName := ""
+		if rawName, ok := cfg["name"].(string); ok {
+			configuredName = strings.TrimSpace(rawName)
+		}
 		displayName := strings.ToUpper(cleanID[:1]) + cleanID[1:]
+		if configuredName != "" {
+			displayName = configuredName
+		}
 		assignedModel := "default"
 		if m, ok := cfg["model"].(string); ok && m != "" {
 			assignedModel = m
@@ -79,19 +90,21 @@ func (g *Gateway) GetAgentCatalog() (*AgentCatalogSnapshot, error) {
 			cfgPathStr = cp
 		}
 
+		var aliases []string
 		var capabilities []string
 		var declaredTools []string
 
-		// Discover manifest details if available
-		agentFolder := filepath.Join(agentsDir, cleanID)
-		manifestPath := manifest.FindAgentConfigFile(agentFolder, cleanID)
+		manifestPath := resolveCatalogManifestPath(cfgPathStr, agentsDir, agentType)
 		if manifestPath != "" {
 			if m, err := manifest.LoadManifest(manifestPath); err == nil && m != nil {
-				if m.DisplayName != "" {
+				if configuredName == "" && m.DisplayName != "" {
 					displayName = m.DisplayName
 				}
 				if m.Model.Default != "" && modelOverride == nil && assignedModel == "default" {
 					assignedModel = m.Model.Default
+				}
+				if cleanID == agentType {
+					aliases = append(aliases, m.AgentAliases...)
 				}
 				capabilities = append(capabilities, m.AgentAliases...)
 				capabilities = append(capabilities, m.RoutingRules...)
@@ -100,10 +113,13 @@ func (g *Gateway) GetAgentCatalog() (*AgentCatalogSnapshot, error) {
 				}
 			}
 		}
+		aliases = mergeUniqueAliases(aliases, cfg["aliases"])
 
 		snapshot.Agents[cleanID] = AgentStatusInfo{
 			Identifier:    cleanID,
 			DisplayName:   displayName,
+			AgentType:     agentType,
+			Aliases:       aliases,
 			Enabled:       enabled,
 			IsCore:        isCore,
 			AssignedModel: assignedModel,
@@ -117,9 +133,34 @@ func (g *Gateway) GetAgentCatalog() (*AgentCatalogSnapshot, error) {
 	return snapshot, nil
 }
 
+// ResolveAgentID resolves an agent id, nickname, or alias to its canonical id.
+func (g *Gateway) ResolveAgentID(raw string) (string, error) {
+	cleaned := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "@"))
+	if cleaned == "" {
+		return "", ErrAgentNotFound
+	}
+	if canonical, ok := canonicalAgentTarget(cleaned); ok {
+		return canonical, nil
+	}
+	return "", ErrAgentNotFound
+}
+
 // SetAgentStatus enables or disables a specialist agent and persists the update atomically.
 func (g *Gateway) SetAgentStatus(agentID string, enabled bool) error {
-	cleanID := strings.ToLower(strings.TrimSpace(agentID))
+	catalogMu.Lock()
+	defer catalogMu.Unlock()
+
+	cfgPath := manifest.ResolvePath("config/agents.json")
+	agentsDir := manifest.ResolvePath("src/agents")
+	rawRegistry, err := readRawAgentRegistry(cfgPath)
+	if err != nil {
+		return err
+	}
+
+	cleanID, exists := resolveCatalogEntryID(rawRegistry, agentsDir, agentID)
+	if !exists {
+		return ErrAgentNotFound
+	}
 	if cleanID == "manager" && !enabled {
 		return ErrCannotDisableManager
 	}
@@ -127,29 +168,11 @@ func (g *Gateway) SetAgentStatus(agentID string, enabled bool) error {
 		return ErrCannotDisableConfig
 	}
 
-	catalogMu.Lock()
-	defer catalogMu.Unlock()
-
-	cfgPath := manifest.ResolvePath("config/agents.json")
-	data, err := os.ReadFile(cfgPath)
-	if err != nil {
-		return fmt.Errorf("failed to read agents configuration %q: %w", cfgPath, err)
-	}
-
-	var rawRegistry map[string]map[string]interface{}
-	if err := json.Unmarshal(data, &rawRegistry); err != nil {
-		return fmt.Errorf("failed to parse agents configuration: %w", err)
-	}
-
-	entry, exists := rawRegistry[cleanID]
-	if !exists {
-		return ErrAgentNotFound
-	}
-
+	entry := rawRegistry[cleanID]
 	entry["enabled"] = enabled
 	rawRegistry[cleanID] = entry
 
-	if err := writeAtomicJSON(cfgPath, rawRegistry); err != nil {
+	if err := validateAndWriteRegistry(cfgPath, agentsDir, rawRegistry); err != nil {
 		return err
 	}
 
@@ -166,27 +189,37 @@ func (g *Gateway) SetAgentStatus(agentID string, enabled bool) error {
 	return nil
 }
 
-// UpdateAgentConfig modifies runtime parameters such as model override or temperature.
-func (g *Gateway) UpdateAgentConfig(agentID string, update AgentConfigUpdate) error {
-	cleanID := strings.ToLower(strings.TrimSpace(agentID))
+// RenameAgent updates an agent's unique human-facing name after validating registry uniqueness.
+func (g *Gateway) RenameAgent(agentID string, newName string) error {
+	return g.UpdateAgentConfig(agentID, AgentConfigUpdate{
+		Name: &newName,
+	})
+}
 
+// UpdateAgentConfig modifies runtime parameters such as name, model override, or temperature.
+func (g *Gateway) UpdateAgentConfig(agentID string, update AgentConfigUpdate) error {
 	catalogMu.Lock()
 	defer catalogMu.Unlock()
 
 	cfgPath := manifest.ResolvePath("config/agents.json")
-	data, err := os.ReadFile(cfgPath)
+	agentsDir := manifest.ResolvePath("src/agents")
+	rawRegistry, err := readRawAgentRegistry(cfgPath)
 	if err != nil {
-		return fmt.Errorf("failed to read agents configuration %q: %w", cfgPath, err)
+		return err
 	}
 
-	var rawRegistry map[string]map[string]interface{}
-	if err := json.Unmarshal(data, &rawRegistry); err != nil {
-		return fmt.Errorf("failed to parse agents configuration: %w", err)
-	}
-
-	entry, exists := rawRegistry[cleanID]
+	cleanID, exists := resolveCatalogEntryID(rawRegistry, agentsDir, agentID)
 	if !exists {
 		return ErrAgentNotFound
+	}
+
+	entry := rawRegistry[cleanID]
+	if update.Name != nil {
+		trimmedName := strings.TrimSpace(*update.Name)
+		if _, err := manifest.NormalizeAgentName(trimmedName); err != nil {
+			return err
+		}
+		entry["name"] = trimmedName
 	}
 
 	if update.ModelOverride != nil {
@@ -207,7 +240,7 @@ func (g *Gateway) UpdateAgentConfig(agentID string, update AgentConfigUpdate) er
 
 	rawRegistry[cleanID] = entry
 
-	if err := writeAtomicJSON(cfgPath, rawRegistry); err != nil {
+	if err := validateAndWriteRegistry(cfgPath, agentsDir, rawRegistry); err != nil {
 		return err
 	}
 
@@ -221,6 +254,92 @@ func (g *Gateway) UpdateAgentConfig(agentID string, update AgentConfigUpdate) er
 	}
 
 	return nil
+}
+
+func resolveCatalogManifestPath(cfgPathStr, agentsDir, agentType string) string {
+	if strings.TrimSpace(cfgPathStr) != "" {
+		resolved := manifest.ResolvePath(cfgPathStr)
+		if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
+			return resolved
+		}
+	}
+	return manifest.FindAgentConfigFile(filepath.Join(agentsDir, agentType), agentType)
+}
+
+func mergeUniqueAliases(base []string, rawExtra interface{}) []string {
+	seen := make(map[string]bool, len(base))
+	out := make([]string, 0, len(base))
+	add := func(item string) {
+		trimmed := strings.TrimSpace(item)
+		if trimmed == "" {
+			return
+		}
+		key := strings.ToLower(trimmed)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, trimmed)
+	}
+	for _, a := range base {
+		add(a)
+	}
+	if items, ok := rawExtra.([]interface{}); ok {
+		for _, item := range items {
+			if s, ok := item.(string); ok {
+				add(s)
+			}
+		}
+	}
+	return out
+}
+
+func readRawAgentRegistry(cfgPath string) (map[string]map[string]interface{}, error) {
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read agents configuration %q: %w", cfgPath, err)
+	}
+	var rawRegistry map[string]map[string]interface{}
+	if err := json.Unmarshal(data, &rawRegistry); err != nil {
+		return nil, fmt.Errorf("failed to parse agents configuration: %w", err)
+	}
+	if rawRegistry == nil {
+		rawRegistry = make(map[string]map[string]interface{})
+	}
+	return rawRegistry, nil
+}
+
+func resolveCatalogEntryID(rawRegistry map[string]map[string]interface{}, agentsDir, rawTarget string) (string, bool) {
+	cleaned := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rawTarget), "@"))
+	if cleaned == "" {
+		return "", false
+	}
+	lower := strings.ToLower(cleaned)
+	if _, exists := rawRegistry[lower]; exists {
+		return lower, true
+	}
+	encoded, err := json.Marshal(rawRegistry)
+	if err == nil {
+		if reg, err := manifest.ValidateAgentConfigJSON(encoded, agentsDir); err == nil {
+			if identity, ok := reg.Resolve(cleaned); ok {
+				if _, exists := rawRegistry[identity.ID]; exists {
+					return identity.ID, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+func validateAndWriteRegistry(cfgPath, agentsDir string, rawRegistry map[string]map[string]interface{}) error {
+	encoded, err := json.Marshal(rawRegistry)
+	if err != nil {
+		return fmt.Errorf("failed to serialize agents configuration: %w", err)
+	}
+	if _, err := manifest.ValidateAgentConfigJSON(encoded, agentsDir); err != nil {
+		return err
+	}
+	return writeAtomicJSON(cfgPath, rawRegistry)
 }
 
 // UpdateAgentModel modifies the assigned model for a specific agent in config/agents.json.
