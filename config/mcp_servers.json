@@ -29,6 +29,13 @@
       "command": "uvx",
       "enabled": true
     },
+    "desktop": {
+      "args": [
+        "mcp"
+      ],
+      "command": "agent-desktop",
+      "enabled": true
+    },
     "github": {
       "args": [
         "-y",

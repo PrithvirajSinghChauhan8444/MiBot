@@ -301,6 +301,7 @@ class BaseAgent:
             metadata=merged_metadata,
             local_handlers=handlers,
             attachments=list(attachments) if attachments else [],
+            agent_name=self.agent_name,
         )
 
     # Validation & Diagnostics (Delegates to subsystems)

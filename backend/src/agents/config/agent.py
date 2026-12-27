@@ -21,9 +21,10 @@ from src.models.base import BaseLLMClient
 class ConfigAgent:
     """Specialized worker for inspecting and updating assistant runtime configuration."""
 
-    def __init__(self, model_client: BaseLLMClient) -> None:
+    def __init__(self, model_client: BaseLLMClient, agent_name: Optional[str] = None) -> None:
         self.model_client = model_client
         self.agent_type = AgentType.CONFIG
+        self.agent_name = agent_name or "ConfigAgent"
         self.system_prompt = get_config_prompt()
         self.tools = CONFIG_TOOLS
 
@@ -42,7 +43,7 @@ class ConfigAgent:
         """Runs an autonomous execution turn for the config worker."""
         effective_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
-            agent_name="ConfigAgent",
+            agent_name=self.agent_name,
             model_client=self.model_client,
             session_id=session_id,
             memory_engine=memory_engine,
@@ -62,6 +63,7 @@ class ConfigAgent:
             available_tools=self.tools,
             max_iterations=max_iterations,
             attachments=list(attachments) if attachments else [],
+            agent_name=self.agent_name,
         )
 
         return await run_worker_agent(

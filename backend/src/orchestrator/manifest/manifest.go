@@ -199,9 +199,12 @@ func SyncControlRegistry(configPath, agentsDir string) error {
 			continue
 		}
 
-		if _, exists := rawData[name]; !exists {
-			rawData[name] = map[string]interface{}{
+		if !hasRegisteredAgentType(rawData, name) {
+			autoID, autoName := pickUniqueAutoIdentity(rawData, name, agentsDir)
+			rawData[autoID] = map[string]interface{}{
 				"enabled":        false,
+				"type":           name,
+				"name":           autoName,
 				"config_path":    filepath.ToSlash(foundConfigPath),
 				"model_override": nil,
 			}
@@ -221,6 +224,22 @@ func SyncControlRegistry(configPath, agentsDir string) error {
 	}
 
 	return nil
+}
+
+func hasRegisteredAgentType(rawData map[string]interface{}, agentType string) bool {
+	if _, exists := rawData[agentType]; exists {
+		return true
+	}
+	for _, entryVal := range rawData {
+		entryMap, ok := entryVal.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if rawType, ok := entryMap["type"].(string); ok && strings.EqualFold(strings.TrimSpace(rawType), agentType) {
+			return true
+		}
+	}
+	return false
 }
 
 // ResolvePath searches for path candidates across current directory and parent directories.

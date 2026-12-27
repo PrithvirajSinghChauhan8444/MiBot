@@ -22,9 +22,10 @@ from src.models.base import BaseLLMClient
 class SystemAgent:
     """Specialized worker for Linux OS, shell execution, filesystem, and Git."""
 
-    def __init__(self, model_client: BaseLLMClient) -> None:
+    def __init__(self, model_client: BaseLLMClient, agent_name: Optional[str] = None) -> None:
         self.model_client = model_client
         self.agent_type = AgentType.SYSTEM
+        self.agent_name = agent_name or "SystemAgent"
         self.system_prompt = get_system_prompt()
         self.tools = SYSTEM_TOOLS
 
@@ -46,7 +47,7 @@ class SystemAgent:
             or getattr(self.model_client, "model_id", None)
         )
         env_context = build_runtime_environment(
-            agent_name="SystemAgent",
+            agent_name=self.agent_name,
             model_name=model_name,
             session_id=session_id,
         )
@@ -96,6 +97,7 @@ class SystemAgent:
             available_tools=self.tools,
             max_iterations=max_iterations,
             attachments=list(attachments) if attachments else [],
+            agent_name=self.agent_name,
         )
 
         return await run_worker_agent(

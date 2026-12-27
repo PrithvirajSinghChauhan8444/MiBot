@@ -122,17 +122,29 @@ func LoadAgentRegistry(configPath, agentsDir string) (*AgentRegistry, error) {
 	configPath = ResolvePath(configPath)
 	agentsDir = ResolvePath(agentsDir)
 
-	registry := map[string]AgentControlEntry{}
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("read agent control registry %q: %w", configPath, err)
 	}
+	return ValidateAgentConfigJSON(data, agentsDir)
+}
+
+// ValidateAgentConfigJSON parses and validates raw agents.json bytes into a registry.
+func ValidateAgentConfigJSON(data []byte, agentsDir string) (*AgentRegistry, error) {
+	if agentsDir == "" {
+		agentsDir = ResolvePath(filepath.Join("src", "agents"))
+	}
+	registry := map[string]AgentControlEntry{}
 	if len(strings.TrimSpace(string(data))) > 0 {
 		if err := json.Unmarshal(data, &registry); err != nil {
-			return nil, fmt.Errorf("parse agent control registry %q: %w", configPath, err)
+			return nil, fmt.Errorf("parse agent control registry: %w", err)
 		}
 	}
+	return BuildAgentRegistry(registry, agentsDir)
+}
 
+// BuildAgentRegistry validates and constructs a registry from parsed control entries.
+func BuildAgentRegistry(registry map[string]AgentControlEntry, agentsDir string) (*AgentRegistry, error) {
 	ids := make([]string, 0, len(registry))
 	for id := range registry {
 		ids = append(ids, id)
@@ -218,6 +230,15 @@ func (r *AgentRegistry) Get(agentID string) (AgentIdentity, bool) {
 		return identity, true
 	}
 	return r.Resolve(key)
+}
+
+// Identities returns all configured identities in stable id order.
+func (r *AgentRegistry) Identities() []AgentIdentity {
+	identities := make([]AgentIdentity, 0, len(r.order))
+	for _, id := range r.order {
+		identities = append(identities, r.byID[id])
+	}
+	return identities
 }
 
 // Active returns enabled identities in stable id order.
@@ -308,13 +329,19 @@ func loadEntryManifest(entry AgentControlEntry, agentType, agentsDir string) *Ag
 	if target == "" {
 		target = entry.ManifestPath
 	}
-	if target == "" {
-		target = FindAgentConfigFile(filepath.Join(agentsDir, agentType), agentType)
+	if target != "" {
+		// Config paths like "src/agents/research/research_config.json" are
+		// relative to the backend root, not necessarily the process CWD.
+		resolved := ResolvePath(target)
+		if manifestSpec, err := LoadManifest(resolved); err == nil {
+			return manifestSpec
+		}
 	}
-	if target == "" {
+	fallback := FindAgentConfigFile(filepath.Join(agentsDir, agentType), agentType)
+	if fallback == "" {
 		return nil
 	}
-	manifestSpec, err := LoadManifest(target)
+	manifestSpec, err := LoadManifest(fallback)
 	if err != nil {
 		return nil
 	}
@@ -365,4 +392,41 @@ func dedupeStrings(values []string) []string {
 		result = append(result, value)
 	}
 	return result
+}
+
+func pickUniqueAutoIdentity(rawEntries map[string]interface{}, agentType, agentsDir string) (string, string) {
+	baseID := agentType
+	baseName := DefaultAgentName(agentType)
+	if baseName == "" {
+		baseName = agentType
+	}
+	encoded, err := json.Marshal(rawEntries)
+	if err != nil {
+		return baseID, baseName
+	}
+	reg, err := ValidateAgentConfigJSON(encoded, agentsDir)
+	if err != nil {
+		return baseID, baseName
+	}
+	id := baseID
+	if _, taken := reg.Resolve(id); taken {
+		for idx := 2; idx < 1000; idx++ {
+			candidate := fmt.Sprintf("%s_%d", baseID, idx)
+			if _, used := reg.Resolve(candidate); !used {
+				id = candidate
+				break
+			}
+		}
+	}
+	name := baseName
+	if _, taken := reg.Resolve(name); taken || strings.EqualFold(name, id) {
+		for idx := 2; idx < 1000; idx++ {
+			candidate := fmt.Sprintf("%s %d", baseName, idx)
+			if _, used := reg.Resolve(candidate); !used && !strings.EqualFold(candidate, id) {
+				name = candidate
+				break
+			}
+		}
+	}
+	return id, name
 }

@@ -16,6 +16,7 @@ class AgentType(str, Enum):
     CURIOSITY = "curiosity"
     CONFIG = "config"
     GITHUB = "github"
+    COMPUTER_USE = "computer_use"
     SUMMARIZER = "summarizer"
 
 
@@ -101,6 +102,7 @@ class AgentContext:
     metadata: Dict[str, Any] = field(default_factory=dict)
     local_handlers: Dict[str, Any] = field(default_factory=dict)
     attachments: List[Dict[str, Any]] = field(default_factory=list)
+    agent_name: Optional[str] = None
 
 
 @dataclass

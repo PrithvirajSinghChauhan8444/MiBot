@@ -98,6 +98,43 @@ def load_manifest(manifest_path: str | Path) -> Optional[AgentManifest]:
         return None
 
 
+def _has_registered_agent_type(registry: Dict[str, Any], agent_type: str) -> bool:
+    if agent_type in registry:
+        return True
+    for entry in registry.values():
+        if isinstance(entry, dict) and str(entry.get("type") or "").strip().lower() == agent_type:
+            return True
+    return False
+
+
+def _pick_unique_auto_identity(registry: Dict[str, Any], agent_type: str, agents_base: Path) -> Tuple[str, str]:
+    """Returns a collision-free (id, name) pair for an auto-discovered agent."""
+    from src.agents.agent_registry import AgentNameError, AgentRegistry, default_agent_name
+
+    base_name = default_agent_name(agent_type) or agent_type
+    try:
+        resolved_reg = AgentRegistry.from_config(registry, agents_dir=agents_base)
+    except AgentNameError:
+        return agent_type, base_name
+
+    entry_id = agent_type
+    if resolved_reg.resolve(entry_id) is not None:
+        for idx in range(2, 1000):
+            candidate = f"{agent_type}_{idx}"
+            if resolved_reg.resolve(candidate) is None:
+                entry_id = candidate
+                break
+
+    entry_name = base_name
+    if resolved_reg.resolve(entry_name) is not None or entry_name.lower() == entry_id.lower():
+        for idx in range(2, 1000):
+            candidate = f"{base_name} {idx}"
+            if resolved_reg.resolve(candidate) is None and candidate.lower() != entry_id.lower():
+                entry_name = candidate
+                break
+    return entry_id, entry_name
+
+
 def sync_control_registry(
     config_path: str | Path = "config/agents.json",
     agents_dir: str | Path = "src/agents",
@@ -142,9 +179,12 @@ def sync_control_registry(
         if not found_config:
             continue
 
-        if name not in registry:
-            registry[name] = {
+        if not _has_registered_agent_type(registry, name):
+            auto_id, auto_name = _pick_unique_auto_identity(registry, name, agents_base)
+            registry[auto_id] = {
                 "enabled": False,
+                "type": name,
+                "name": auto_name,
                 "config_path": found_config.as_posix(),
                 "model_override": None,
             }

@@ -21,9 +21,10 @@ from src.models.base import BaseLLMClient
 class GithubAgent:
     """Specialized worker for GitHub profile, repository, commit, branch, file, and code search."""
 
-    def __init__(self, model_client: BaseLLMClient) -> None:
+    def __init__(self, model_client: BaseLLMClient, agent_name: Optional[str] = None) -> None:
         self.model_client = model_client
         self.agent_type = AgentType.GITHUB
+        self.agent_name = agent_name or "GithubAgent"
         self.system_prompt = get_github_prompt()
         self.tools = GITHUB_TOOLS
 
@@ -42,7 +43,7 @@ class GithubAgent:
         """Runs an autonomous execution turn for the GitHub worker."""
         effective_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
-            agent_name="GithubAgent",
+            agent_name=self.agent_name,
             model_client=self.model_client,
             session_id=session_id,
             memory_engine=memory_engine,
@@ -62,6 +63,7 @@ class GithubAgent:
             available_tools=self.tools,
             max_iterations=max_iterations,
             attachments=list(attachments) if attachments else [],
+            agent_name=self.agent_name,
         )
 
         return await run_worker_agent(
