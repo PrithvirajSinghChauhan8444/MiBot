@@ -17,20 +17,28 @@ export const ConfigView: React.FC = () => {
   const { configTab, setConfigTab } = useWorkspace();
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-[#161616] px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
+    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
       <div className="mx-auto max-w-4xl">
-        <header>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#F5F5F5]">
-            Setup &amp; Configuration
-          </h1>
-          <p className="mt-1 text-sm text-[#C4C4C4]">
-            Set up your profile, emails, and preferences alongside Me2’s AI models and safety rules.
-          </p>
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">
+              Setup &amp; Configuration
+            </h1>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Set up your profile, emails, and preferences alongside Me2’s AI models and safety rules.
+            </p>
+          </div>
+          <a
+            href="/mascot-lab"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover"
+          >
+            Open Mascot Lab →
+          </a>
         </header>
 
         <nav
           aria-label="Configuration sections"
-          className="mt-5 flex flex-wrap gap-1.5 border-b border-[#333333] pb-3"
+          className="mt-5 flex flex-wrap gap-1.5 border-b border-line pb-3"
         >
           {TABS.map((tab) => (
             <button
@@ -40,7 +48,7 @@ export const ConfigView: React.FC = () => {
               className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 configTab === tab.id
                   ? 'bg-[var(--route-accent)] text-white'
-                  : 'bg-[#181818] border border-[#333333] text-[#C4C4C4] hover:text-[#F5F5F5]'
+                  : 'bg-surface border border-line text-ink-secondary hover:text-ink'
               }`}
             >
               {tab.label}

@@ -13,24 +13,24 @@ export const ModelComparisonChart: React.FC<ModelComparisonChartProps> = ({
   const maxSpeed = 2.5;
 
   return (
-    <Card className="bg-[#181818]">
+    <Card className="bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+          <h2 className="text-sm font-semibold text-ink">
             Model Accuracy, Speed & Safety Chart
           </h2>
-          <p className="mt-0.5 text-xs text-[#C4C4C4]">
+          <p className="mt-0.5 text-xs text-ink-secondary">
             Side-by-side visual benchmark across cloud and local Ollama models.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[14px] text-[#C4C4C4]">
+        <div className="flex flex-wrap items-center gap-3 text-[14px] text-ink-secondary">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-[var(--route-accent)]" />
             Accuracy %
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#54C79A]" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-dot" />
             Safety %
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -46,16 +46,16 @@ export const ModelComparisonChart: React.FC<ModelComparisonChartProps> = ({
           return (
             <div
               key={row.modelId}
-              className="rounded-xl border border-[#333333] bg-[#161616] p-3"
+              className="rounded-xl border border-line bg-surface-card p-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#F5F5F5]">
+                  <span className="text-xs font-semibold text-ink">
  {row.label}
                   </span>
  {row.isLocal && <Badge tone="emerald">Offline</Badge>}
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-[14px] tabular-nums text-[#C4C4C4]">
+                <div className="flex flex-wrap items-center gap-3 text-[14px] tabular-nums text-ink-secondary">
                   <span>{row.accuracyPct}% acc</span>
                   <span>{row.safetyCompliancePct}% safe</span>
                   <span>{row.avgSpeedSec.toFixed(1)}s turn</span>
@@ -64,8 +64,8 @@ export const ModelComparisonChart: React.FC<ModelComparisonChartProps> = ({
 
               <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
-                  <div className="mb-1 text-[14px] text-[#A2A2A2]">Accuracy</div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#333333]">
+                  <div className="mb-1 text-[14px] text-ink-muted">Accuracy</div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-switch">
                     <div
                       className="h-full rounded-full bg-[var(--route-accent)]"
                       style={{ width: `${row.accuracyPct}%` }}
@@ -74,22 +74,22 @@ export const ModelComparisonChart: React.FC<ModelComparisonChartProps> = ({
                 </div>
 
                 <div>
-                  <div className="mb-1 text-[14px] text-[#A2A2A2]">
+                  <div className="mb-1 text-[14px] text-ink-muted">
                     Safety Gate
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#333333]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-switch">
                     <div
-                      className="h-full rounded-full bg-[#54C79A]"
+                      className="h-full rounded-full bg-emerald-dot"
                       style={{ width: `${row.safetyCompliancePct}%` }}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="mb-1 text-[14px] text-[#A2A2A2]">
+                  <div className="mb-1 text-[14px] text-ink-muted">
                     Turn Duration ({row.avgSpeedSec.toFixed(1)}s)
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#333333]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-switch">
                     <div
                       className="h-full rounded-full bg-[var(--route-accent)]"
                       style={{ width: `${speedBarPct}%` }}

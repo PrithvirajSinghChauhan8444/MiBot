@@ -46,14 +46,14 @@ export const SafetyPoliciesPanel: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <Card className="bg-[#181818]">
+      <Card className="bg-surface">
         <div className="flex items-center gap-2">
           <MascotCharacter variant="hex" color="#D98218" className="h-6 w-6" motionEnabled />
-          <h3 className="text-sm font-semibold text-[#F5F5F5]">
+          <h3 className="text-sm font-semibold text-ink">
             Zero-Trust Approval Mode
           </h3>
         </div>
-        <p className="mt-1 text-xs text-[#C4C4C4]">
+        <p className="mt-1 text-xs text-ink-secondary">
           Choose how much independence Me2 has when taking actions on your computer.
         </p>
 
@@ -67,14 +67,14 @@ export const SafetyPoliciesPanel: React.FC = () => {
                 onClick={() => setSafetyMode(mode.id)}
                 className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                   active
-                    ? 'border-[var(--route-accent)] bg-[#161616]'
-                    : 'border-[#333333] bg-[#181818] hover:border-[#4A4A4A]'
+                    ? 'border-[var(--route-accent)] bg-surface-card'
+                    : 'border-line bg-surface hover:border-line-strong'
                 }`}
               >
-                <div className="text-xs font-semibold text-[#F5F5F5]">
+                <div className="text-xs font-semibold text-ink">
  {mode.title}
                 </div>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-[#C4C4C4]">
+                <p className="mt-1.5 text-[15px] leading-relaxed text-ink-secondary">
  {mode.desc}
                 </p>
               </button>
@@ -83,26 +83,26 @@ export const SafetyPoliciesPanel: React.FC = () => {
         </div>
       </Card>
 
-      <Card className="bg-[#181818]">
+      <Card className="bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-[#F5F5F5]">
+            <h3 className="text-sm font-semibold text-ink">
               Action-by-Action Approval Rules ({filteredRules.length})
             </h3>
-            <p className="mt-1 text-xs text-[#C4C4C4]">
+            <p className="mt-1 text-xs text-ink-secondary">
               Customize which actions pause for your confirmation before running.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A2A2A2]" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter tools…"
                 aria-label="Filter safety rules"
-                className="h-8 w-44 rounded-lg border border-[#333333] bg-[#161616] pl-8 pr-2.5 text-xs text-[#F5F5F5] placeholder-[#A2A2A2] focus:border-[var(--route-accent)] focus:bg-[#181818] focus:outline-none"
+                className="h-8 w-44 rounded-lg border border-line bg-surface-card pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-[var(--route-accent)] focus:bg-surface focus:outline-none"
               />
             </div>
             <div className="flex items-center gap-1">
@@ -114,7 +114,7 @@ export const SafetyPoliciesPanel: React.FC = () => {
                   className={`rounded-md px-2 py-1 text-[14px] font-medium cursor-pointer transition-colors ${
                     riskFilter === tier
                       ? 'bg-[var(--route-accent)] text-white'
-                      : 'border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:text-[#F5F5F5]'
+                      : 'border border-line bg-surface text-ink-secondary hover:text-ink'
                   }`}
                 >
  {tier === 'ALL' ? 'All' : tier}
@@ -124,7 +124,7 @@ export const SafetyPoliciesPanel: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-4 divide-y divide-[#222222]">
+        <div className="mt-4 divide-y divide-line-subtle">
  {filteredRules.map((rule) => (
             <div
               key={rule.id}
@@ -132,7 +132,7 @@ export const SafetyPoliciesPanel: React.FC = () => {
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-[#F5F5F5]">
+                  <span className="text-xs font-semibold text-ink">
  {rule.actionLabel}
                   </span>
                   <Badge
@@ -146,15 +146,15 @@ export const SafetyPoliciesPanel: React.FC = () => {
                   >
  {rule.risk}
                   </Badge>
-                  <span className="font-mono text-[14px] text-[#A2A2A2]">
+                  <span className="font-mono text-[14px] text-ink-muted">
  {rule.toolKey}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[#C4C4C4]">{rule.description}</p>
+                <p className="mt-1 text-xs text-ink-secondary">{rule.description}</p>
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-[14px] font-medium text-[#A2A2A2]">
+                <span className="text-[14px] font-medium text-ink-muted">
  {rule.requireApproval ? 'Ask first' : 'Instant'}
                 </span>
                 <Switch

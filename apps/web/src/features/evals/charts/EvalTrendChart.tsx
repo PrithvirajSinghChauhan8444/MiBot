@@ -56,31 +56,31 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
     ? [0, 25, 50, 75, 100]
     : [0, Math.round(maxVal * 0.33), Math.round(maxVal * 0.67), maxVal];
   const active = coords[hoveredIdx] ?? coords[coords.length - 1];
-  const strokeColor = isPass ? '#116B45' : 'var(--route-accent-ink)';
-  const fillColor = isPass ? '#1D9A64' : 'var(--route-accent)';
+  const strokeColor = isPass ? 'var(--me2-emerald-ink)' : 'var(--route-accent-ink)';
+  const fillColor = isPass ? 'var(--me2-emerald-dot)' : 'var(--route-accent)';
 
   return (
-    <Card className="bg-[#181818]">
+    <Card className="bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+          <h2 className="text-sm font-semibold text-ink">
             10-Run Performance Trend
           </h2>
-          <p className="mt-0.5 text-xs text-[#C4C4C4]">
+          <p className="mt-0.5 text-xs text-ink-secondary">
  {active
               ? `Run ${active.pt.runLabel} (${active.pt.dateLabel}): ${active.pt.passRatePct}% pass · ${active.pt.avgLatencyMs}ms avg`
               : 'Recent eval trajectory'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-full border border-[#333333] bg-[#161616] p-0.5">
+        <div className="flex items-center gap-1 rounded-full border border-line bg-surface-card p-0.5">
           <button
             type="button"
             onClick={() => setMetric('passRate')}
             className={`rounded-full px-2.5 py-1 text-[14px] font-medium transition-colors cursor-pointer ${
               isPass
                 ? 'bg-[var(--route-accent)] text-white'
-                : 'text-[#C4C4C4] hover:text-[#F5F5F5]'
+                : 'text-ink-secondary hover:text-ink'
             }`}
           >
             Pass Rate (%)
@@ -91,7 +91,7 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
             className={`rounded-full px-2.5 py-1 text-[14px] font-medium transition-colors cursor-pointer ${
               !isPass
                 ? 'bg-[var(--route-accent)] text-white'
-                : 'text-[#C4C4C4] hover:text-[#F5F5F5]'
+                : 'text-ink-secondary hover:text-ink'
             }`}
           >
             Avg Latency (ms)
@@ -124,14 +124,14 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="#EFEFEF"
+                  stroke="var(--me2-border-subtle)"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#A2A2A2] text-[13px] tabular-nums"
+                  className="fill-[var(--me2-ink-muted)] text-[13px] tabular-nums"
                 >
  {isPass ? `${tick}%` : `${tick}`}
                 </text>
@@ -159,7 +159,7 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
               y1={padTop}
               x2={active.x}
               y2={padTop + plotH}
-              stroke="#D3D8E2"
+              stroke="var(--me2-border-strong)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -185,7 +185,7 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   cx={c.x}
                   cy={c.y}
                   r={isHovered ? 5 : 3.2}
-                  fill={isHovered ? strokeColor : '#FFFFFF'}
+                  fill={isHovered ? strokeColor : 'var(--me2-surface-solid)'}
                   stroke={strokeColor}
                   strokeWidth="2"
                 />
@@ -194,7 +194,7 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   y={height - 8}
                   textAnchor="middle"
                   className={`text-[13px] tabular-nums ${
-                    isHovered ? 'fill-[#F5F5F5] font-semibold' : 'fill-[#A2A2A2]'
+                    isHovered ? 'fill-[var(--me2-ink)] font-semibold' : 'fill-[var(--me2-ink-muted)]'
                   }`}
                 >
  {c.pt.runLabel}

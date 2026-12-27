@@ -77,6 +77,8 @@ export const INITIAL_APP_CONFIG: AppConfig = {
     showSeatedCompanion: true,
     followActiveHelper: true,
     perHelper: {},
+    mascotDesigns: [],
+    agentAssignments: {},
   },
   safetyRules: [
     {

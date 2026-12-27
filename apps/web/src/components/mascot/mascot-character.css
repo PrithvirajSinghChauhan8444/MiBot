@@ -17,11 +17,25 @@
 .me2-mascot__shell,
 .me2-mascot__hand,
 .me2-mascot__foot { fill: currentColor; }
-.me2-mascot__eye { fill: #111315; }
 .me2-mascot__eye {
+  fill: #111315;
   transform-box: fill-box;
   transform-origin: center;
   animation: me2-mascot-blink 5.4s ease-in-out infinite;
+}
+.me2-mascot__eye--stroke {
+  fill: none;
+  stroke: #111315;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.me2-eye-glyph .me2-mascot__eye {
+  fill: currentColor;
+  animation: none;
+}
+.me2-eye-glyph .me2-mascot__eye--stroke {
+  fill: none;
+  stroke: currentColor;
 }
 .me2-mascot__eye:nth-child(2) { animation-delay: 90ms; }
 .me2-mascot__smile {

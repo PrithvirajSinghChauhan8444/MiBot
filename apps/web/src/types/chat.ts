@@ -53,6 +53,9 @@ export interface ComposerAttachment {
   id: string;
   filename: string;
   file?: File;
+  previewUrl?: string;
+  mimeType?: string;
+  kind?: 'image' | 'video' | 'audio' | 'file';
 }
 
 export interface ChatMessage {

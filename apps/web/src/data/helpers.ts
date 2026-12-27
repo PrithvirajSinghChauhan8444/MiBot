@@ -4,8 +4,8 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'auto',
     handle: '@me2',
-    name: 'Smart Planner',
-    shortLabel: 'Auto',
+    name: 'Boss',
+    shortLabel: 'Boss',
     tagline: 'Automatically picks and coordinates the right helpers',
     description:
       'Breaks everyday requests into clear steps and brings in the right specialists without you having to choose.',
@@ -22,14 +22,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'productivity',
     handle: '@productivity',
-    name: 'Inbox & Schedule',
-    shortLabel: 'Inbox',
+    name: 'Busy',
+    shortLabel: 'Busy',
     tagline: 'Gmail triage, reply drafts, Calendar events & Tasks',
     description:
       'Reads unread mail, spots upcoming deadlines, drafts polite replies for your review, and manages your schedule.',
-    accentBg: 'bg-[#122234]',
-    accentText: 'text-[#7DB8F0]',
-    accentDot: 'bg-[#2E2E2E]',
+    accentBg: 'bg-sky-soft',
+    accentText: 'text-sky-ink',
+    accentDot: 'bg-line-strong',
     enabled: true,
     model: 'google:gemini-3.5-flash-lite',
     sampleTasks: [
@@ -40,14 +40,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'research',
     handle: '@research',
-    name: 'Web & Research',
-    shortLabel: 'Research',
+    name: 'Sniff',
+    shortLabel: 'Sniff',
     tagline: 'Live web answers, comparisons & source summaries',
     description:
       'Searches the live web, reads long articles or guides, and gives you clear, cited takeaways.',
-    accentBg: 'bg-[#10231C]',
-    accentText: 'text-[#5FD3A4]',
-    accentDot: 'bg-[#54C79A]',
+    accentBg: 'bg-emerald-soft',
+    accentText: 'text-emerald-ink',
+    accentDot: 'bg-emerald-dot',
     enabled: true,
     model: 'google:gemini-3.5-flash',
     sampleTasks: [
@@ -58,14 +58,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'browser',
     handle: '@browser',
-    name: 'Web Errands',
-    shortLabel: 'Browser',
+    name: 'Tabby',
+    shortLabel: 'Tabby',
     tagline: 'Fills web forms, checks portals & captures snapshots',
     description:
       'Opens real web pages on your behalf to check order statuses, fill repetitive forms, or save snapshots.',
-    accentBg: 'bg-[#2A2011]',
-    accentText: 'text-[#F0B860]',
-    accentDot: 'bg-[#E8A23C]',
+    accentBg: 'bg-amber-soft',
+    accentText: 'text-amber-ink',
+    accentDot: 'bg-amber-dot',
     enabled: true,
     model: 'google:gemini-2.5-flash',
     sampleTasks: [
@@ -76,14 +76,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'system',
     handle: '@system',
-    name: 'Files & Desktop',
-    shortLabel: 'Files',
+    name: 'Gremlin',
+    shortLabel: 'Gremlin',
     tagline: 'Organize folders, read PDFs/sheets & manage local files',
     description:
       'Finds messy files in Downloads, reads PDFs/Word docs/spreadsheets, transcribes voice notes, and tidies folders safely.',
-    accentBg: 'bg-[#1A1730]',
-    accentText: 'text-[#B9A8FF]',
-    accentDot: 'bg-[#9B86FF]',
+    accentBg: 'bg-violet-soft',
+    accentText: 'text-violet-ink',
+    accentDot: 'bg-violet-dot',
     enabled: true,
     model: 'google:gemini-3.5-flash',
     sampleTasks: [
@@ -94,14 +94,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'memory',
     handle: '@memory',
-    name: 'Memory Vault',
-    shortLabel: 'Memory',
+    name: 'Brain',
+    shortLabel: 'Brain',
     tagline: 'Remembers your preferences, contacts & recurring rules',
     description:
       'Keeps your personal preferences—like which email account is for work vs. personal—so you never repeat yourself.',
-    accentBg: 'bg-[#2A1520]',
-    accentText: 'text-[#F48FB9]',
-    accentDot: 'bg-[#E87BA9]',
+    accentBg: 'bg-pink-soft',
+    accentText: 'text-pink-ink',
+    accentDot: 'bg-pink-dot',
     enabled: true,
     model: 'google:gemini-3.5-flash-lite',
     sampleTasks: [
@@ -112,14 +112,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'curiosity',
     handle: '@curiosity',
-    name: 'Proactive Discovery',
-    shortLabel: 'Discovery',
+    name: 'Nosy',
+    shortLabel: 'Nosy',
     tagline: 'Learns your daily setup & suggests helpful shortcuts',
     description:
       'Quietly notices your frequent folders, apps, and routines so Me2 adapts smoothly to how you actually use your computer.',
-    accentBg: 'bg-[#1C1C1C]',
-    accentText: 'text-[#7FC5D6]',
-    accentDot: 'bg-[#6AB7CC]',
+    accentBg: 'bg-cyan-soft',
+    accentText: 'text-cyan-ink',
+    accentDot: 'bg-cyan-dot',
     enabled: true,
     model: 'google:gemini-3.5-flash',
     sampleTasks: [
@@ -129,14 +129,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'github',
     handle: '@github',
-    name: 'GitHub & Repos',
-    shortLabel: 'GitHub',
+    name: 'Hubby',
+    shortLabel: 'Hubby',
     tagline: 'Inspects repos, PRs, issues, and CI runs',
     description:
       'Checks pull requests, issues, diffs, and workflow statuses across your connected repositories.',
-    accentBg: 'bg-[#222222]',
-    accentText: 'text-[#F5F5F5]',
-    accentDot: 'bg-[#8F9AAC]',
+    accentBg: 'bg-surface-muted',
+    accentText: 'text-ink',
+    accentDot: 'bg-ink-muted',
     enabled: true,
     model: 'google:gemini-3.5-flash',
     sampleTasks: [
@@ -144,16 +144,34 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
     ],
   },
   {
+    id: 'computer_use',
+    handle: '@computer_use',
+    name: 'Clicky',
+    shortLabel: 'Clicky',
+    tagline: 'Controls the desktop via agent-desktop',
+    description:
+      'Inspects accessibility trees and screenshots, clicks/types/scrolls, and launches apps through agent-desktop with local Hyprland pointer/keyboard fallback and safety approval.',
+    accentBg: 'bg-sky-soft',
+    accentText: 'text-sky-ink',
+    accentDot: 'bg-sky-ink',
+    enabled: true,
+    model: 'google:gemini-3.1-flash-lite',
+    sampleTasks: [
+      'Look at my screen and open the app I need, then click the right button',
+      'Fill in the visible form fields and verify the result on screen',
+    ],
+  },
+  {
     id: 'config',
     handle: '@config',
-    name: 'Settings & Config',
-    shortLabel: 'Config',
+    name: 'Tweak',
+    shortLabel: 'Tweak',
     tagline: 'Inspects and updates Me2 configuration and safety rules',
     description:
       'Helps inspect or adjust system configuration, agent models, and safety policies.',
-    accentBg: 'bg-[#1A1730]',
-    accentText: 'text-[#B9A8FF]',
-    accentDot: 'bg-[#A58BFF]',
+    accentBg: 'bg-violet-soft',
+    accentText: 'text-violet-ink',
+    accentDot: 'bg-violet-dot',
     enabled: true,
     model: 'google:gemini-3.5-flash-lite',
     sampleTasks: [
@@ -163,14 +181,14 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
   {
     id: 'summarizer',
     handle: '@summarizer',
-    name: 'Daily Briefings',
-    shortLabel: 'Briefings',
+    name: 'Shorty',
+    shortLabel: 'Shorty',
     tagline: 'Turns long threads, docs & recordings into crisp summaries',
     description:
       'Distills multi-step updates, long email chains, or audio recordings into concise bullet points and clear next steps.',
-    accentBg: 'bg-[#1F1F1F]',
-    accentText: 'text-[#C8C8C8]',
-    accentDot: 'bg-[#A2A2A2]',
+    accentBg: 'bg-surface-muted',
+    accentText: 'text-ink-secondary',
+    accentDot: 'bg-ink-muted',
     enabled: true,
     model: 'google:gemini-3.5-flash-lite',
     sampleTasks: [

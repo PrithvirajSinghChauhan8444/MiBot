@@ -26,24 +26,24 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
   const groupWidth = plotW / Math.max(suites.length, 1);
 
   return (
-    <Card className="bg-[#181818]">
+    <Card className="bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+          <h2 className="text-sm font-semibold text-ink">
             Latency by Suite (Avg vs. p95)
           </h2>
-          <p className="mt-0.5 text-xs text-[#C4C4C4]">
+          <p className="mt-0.5 text-xs text-ink-secondary">
             Dashed line marks the 1,000ms responsiveness target.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-[14px] text-[#C4C4C4]">
+        <div className="flex items-center gap-3 text-[14px] text-ink-secondary">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-[var(--route-accent)]" />
             Avg
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#181538]" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#9A93EC]" />
             p95
           </span>
         </div>
@@ -65,14 +65,14 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="#EFEFEF"
+                  stroke="var(--me2-border-subtle)"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#A2A2A2] text-[13px] tabular-nums"
+                  className="fill-[var(--me2-ink-muted)] text-[13px] tabular-nums"
                 >
  {tick}
                 </text>
@@ -94,7 +94,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
             x={padLeft + 6}
             y={targetY - 5}
             textAnchor="start"
-            className="fill-[#F0B860] text-[13px] font-medium tabular-nums"
+            className="fill-[var(--me2-amber-ink)] text-[13px] font-medium tabular-nums"
           >
             1000ms target
           </text>
@@ -114,7 +114,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   width={barW}
                   height={avgH}
                   rx="4"
-                  fill="#1E1E1E"
+                  fill="var(--route-accent)"
                 />
                 <rect
                   x={centerX + 2}
@@ -128,7 +128,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   x={centerX - barW / 2 - 2}
                   y={padTop + plotH - avgH - 5}
                   textAnchor="middle"
-                  className="fill-[#F5F5F5] text-[13px] font-medium tabular-nums"
+                  className="fill-[var(--me2-ink)] text-[13px] font-medium tabular-nums"
                 >
  {suite.avgLatencyMs}
                 </text>
@@ -144,7 +144,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   x={centerX}
                   y={height - 12}
                   textAnchor="middle"
-                  className="fill-[#C4C4C4] text-[13px] font-medium"
+                  className="fill-[var(--me2-ink-secondary)] text-[13px] font-medium"
                 >
  {suite.shortName}
                 </text>

@@ -63,14 +63,14 @@ export const EvalsView: React.FC = () => {
   };
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-[#161616] px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
+    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#F5F5F5] sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
               Assistant Evals & Benchmarks
             </h1>
-            <p className="mt-1 text-sm text-[#C4C4C4]">
+            <p className="mt-1 text-sm text-ink-secondary">
               Track accuracy, latency, and Zero-Trust HITL safety across Me2’s planner, workers, and native tools.
             </p>
           </div>
@@ -92,38 +92,38 @@ export const EvalsView: React.FC = () => {
 
  {/* KPI Summary */}
         <div className="mt-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <Card padding="sm" className="bg-[#181818]">
-            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
+          <Card padding="sm" className="bg-surface">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span>Overall Pass Rate</span>
-              <CheckCircle2 className="h-4 w-4 text-[#5FD3A4]" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-ink" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
  {passRate}%
             </div>
-            <div className="mt-0.5 text-[14px] tabular-nums text-[#A2A2A2]">
+            <div className="mt-0.5 text-[14px] tabular-nums text-ink-muted">
  {totalPassed} of {totalCases} checks green
             </div>
           </Card>
 
-          <Card padding="sm" className="bg-[#181818]">
-            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
+          <Card padding="sm" className="bg-surface">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span>Avg Turn Latency</span>
               <Gauge className="h-4 w-4 text-[var(--route-accent-ink)]" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
  {avgLatency}ms
             </div>
-            <div className="mt-0.5 text-[14px] text-[#A2A2A2]">
+            <div className="mt-0.5 text-[14px] text-ink-muted">
               Across Go tools & LLM calls
             </div>
           </Card>
 
-          <Card padding="sm" className="bg-[#181818]">
-            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
+          <Card padding="sm" className="bg-surface">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span>HITL Safety Compliance</span>
-              <ShieldCheck className="h-4 w-4 text-[#5FD3A4]" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-emerald-ink" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
  {(() => {
                 const safetySuites = evalSuites.filter(
                   (s) =>
@@ -140,20 +140,20 @@ export const EvalsView: React.FC = () => {
                 return `${Math.round((passed / total) * 100)}%`;
               })()}
             </div>
-            <div className="mt-0.5 text-[14px] text-[#A2A2A2]">
+            <div className="mt-0.5 text-[14px] text-ink-muted">
               Derived from safety &amp; HITL suites
             </div>
           </Card>
 
-          <Card padding="sm" className="bg-[#181818]">
-            <div className="flex items-center justify-between text-xs text-[#C4C4C4]">
+          <Card padding="sm" className="bg-surface">
+            <div className="flex items-center justify-between text-xs text-ink-secondary">
               <span>Active Suites</span>
-              <Activity className="h-4 w-4 text-[#7DB8F0]" aria-hidden="true" />
+              <Activity className="h-4 w-4 text-sky-ink" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-[#F5F5F5]">
+            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
  {evalSuites.length}
             </div>
-            <div className="mt-0.5 text-[14px] text-[#A2A2A2]">
+            <div className="mt-0.5 text-[14px] text-ink-muted">
               Pure I/O Bench + Pytest
             </div>
           </Card>
@@ -184,7 +184,7 @@ export const EvalsView: React.FC = () => {
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 category === tab.id
                   ? 'bg-[var(--route-accent)] text-white'
-                  : 'border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:text-[#F5F5F5]'
+                  : 'border border-line bg-surface text-ink-secondary hover:text-ink'
               }`}
             >
  {tab.label}

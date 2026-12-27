@@ -9,11 +9,11 @@ interface BadgeProps {
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-[#222222] text-[#C4C4C4] border-[#333333]',
+  neutral: 'bg-surface-muted text-ink-secondary border-line',
   obsidian: 'bg-[var(--route-accent)] text-white border-[var(--route-accent)]',
-  emerald: 'bg-[#10231C] text-[#5FD3A4] border-[#24503C]',
-  amber: 'bg-[#2A2011] text-[#F0B860] border-[#5C4C2C]',
-  rose: 'bg-[#2A1416] text-[#FF9B93] border-[#5A2E2B]',
+  emerald: 'bg-emerald-soft text-emerald-ink border-emerald-border',
+  amber: 'bg-amber-soft text-amber-ink border-amber-border',
+  rose: 'bg-rose-soft text-rose-ink border-rose-border',
   iris: 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)] border-[var(--route-accent-border)]',
 };
 

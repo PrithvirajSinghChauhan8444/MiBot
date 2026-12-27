@@ -99,13 +99,13 @@ export const AccountsPanel: React.FC = () => {
         onChange={(nextEmails) => saveProfileData({ ...profileData, emails: nextEmails })}
       />
 
-      <Card className="bg-[#181818]">
+      <Card className="bg-surface">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-[#F5F5F5]">
+            <h3 className="text-sm font-semibold text-ink">
               Live Backend Connections
             </h3>
-            <p className="mt-1 text-xs text-[#C4C4C4]">
+            <p className="mt-1 text-xs text-ink-secondary">
               {USE_MOCKS
                 ? 'Accounts and local folders Me2 can check when helping with your day (preview state).'
                 : 'Detected from your local OAuth tokens, Gmail watcher, Telegram env, and workspace directory.'}
@@ -128,20 +128,20 @@ export const AccountsPanel: React.FC = () => {
         </div>
 
         {pendingGoogleAuth && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#5A4620] bg-[#302810] px-3 py-2.5 text-xs text-[#F0B860]">
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-border bg-amber-soft px-3 py-2.5 text-xs text-amber-ink">
             <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <div className="font-semibold">
                 Google verification pending · {formatAuthAccountLabel(pendingGoogleAuth)}
               </div>
-              <p className="mt-0.5 text-[#D8C69D]">
+              <p className="mt-0.5 text-amber-ink">
                 Open the sign-in card in chat to approve access for this account.
               </p>
             </div>
           </div>
         )}
 
-        <div className="mt-4 divide-y divide-[#222222]">
+        <div className="mt-4 divide-y divide-line-subtle">
           {config.connectedAccounts.map((acc) => {
             const pendingMatch = pendingGoogleAuth
               ? matchesPendingGoogleAuth(acc, pendingGoogleAuth)
@@ -165,18 +165,18 @@ export const AccountsPanel: React.FC = () => {
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#222222] text-[#F5F5F5]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-ink">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-[#F5F5F5]">
+                      <span className="text-xs font-semibold text-ink">
                         {acc.label}
                       </span>
                       <Badge tone={badgeTone}>{badgeLabel}</Badge>
                       {pendingMatch && <Badge tone="amber">Verify pending</Badge>}
                     </div>
-                    <div className="truncate text-xs text-[#A2A2A2]">
+                    <div className="truncate text-xs text-ink-muted">
                       {acc.identifier} · {acc.lastSync}
                     </div>
                   </div>

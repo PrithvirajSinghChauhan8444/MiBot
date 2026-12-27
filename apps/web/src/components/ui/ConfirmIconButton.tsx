@@ -44,8 +44,8 @@ export const ConfirmIconButton: React.FC<ConfirmIconButtonProps> = ({
       title={armed ? 'Click again to confirm' : `Remove ${label}`}
       className={`inline-flex h-7 shrink-0 items-center justify-center rounded-lg px-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
         armed
-          ? 'bg-[#2A1416] text-[#FF9B93]'
-          : 'text-[#A2A2A2] hover:bg-[#2A1416] hover:text-[#FF9B93]'
+          ? 'bg-rose-soft text-rose-ink'
+          : 'text-ink-muted hover:bg-rose-soft hover:text-rose-ink'
       } ${
         revealOnHover
           ? 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 sm:focus-visible:opacity-100'
