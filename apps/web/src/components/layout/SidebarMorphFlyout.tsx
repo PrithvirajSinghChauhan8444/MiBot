@@ -23,9 +23,9 @@ const SURFACE_BORDER_PX = 2;
 
 const SHELL_SPRING = {
   type: 'spring' as const,
-  stiffness: 360,
-  damping: 32,
-  mass: 0.8,
+  stiffness: 480,
+  damping: 36,
+  mass: 0.7,
 };
 
 export const SidebarMorphFlyout: React.FC<SidebarMorphFlyoutProps> = ({
@@ -170,28 +170,25 @@ export const SidebarMorphFlyout: React.FC<SidebarMorphFlyoutProps> = ({
                 ? { opacity: 1 }
                 : {
                     opacity: 0,
-                    y: direction * 12,
-                    filter: 'blur(2px)',
+                    y: direction * 8,
                   }
             }
             animate={{
               opacity: 1,
               y: 0,
-              filter: 'blur(0px)',
             }}
             exit={
               prefersReducedMotion
                 ? { opacity: 0 }
                 : {
                     opacity: 0,
-                    y: direction * -8,
-                    filter: 'blur(2px)',
+                    y: direction * -6,
                   }
             }
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
-                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
             }
           >
             {children}

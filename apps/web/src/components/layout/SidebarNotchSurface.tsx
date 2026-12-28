@@ -1,79 +1,12 @@
 import React, { useId } from 'react';
 
-const NOTCH_WIDTH = 62;
-const CURVE_SPAN = 46;
-
 interface SidebarNotchSurfaceProps {
   height: number;
 }
 
-export const SidebarNotchSurface: React.FC<SidebarNotchSurfaceProps> = ({
-  height,
-}) => {
-  const uid = useId().replace(/:/g, '');
-  const sheenGradId = `me2-notch-sheen-${uid}`;
-
-  const safeHeight = Math.max(height || 500, 140);
-  const span = Math.min(CURVE_SPAN, Math.floor((safeHeight - 20) / 2));
-
-  const fillPath = [
-    `M 0 0`,
-    `C 0 20 ${NOTCH_WIDTH} 22 ${NOTCH_WIDTH} ${span}`,
-    `L ${NOTCH_WIDTH} ${safeHeight - span}`,
-    `C ${NOTCH_WIDTH} ${safeHeight - 22} 0 ${safeHeight - 20} 0 ${safeHeight}`,
-    `Z`,
-  ].join(' ');
-
-  const strokePath = [
-    `M 0.5 0`,
-    `C 0.5 20 ${NOTCH_WIDTH - 0.5} 22 ${NOTCH_WIDTH - 0.5} ${span}`,
-    `L ${NOTCH_WIDTH - 0.5} ${safeHeight - span}`,
-    `C ${NOTCH_WIDTH - 0.5} ${safeHeight - 22} 0.5 ${safeHeight - 20} 0.5 ${safeHeight}`,
-  ].join(' ');
-
-  const backdropPath = [
-    `M 0 0`,
-    `L 2 0`,
-    `C 2 20 ${NOTCH_WIDTH + 2} 22 ${NOTCH_WIDTH + 2} ${span}`,
-    `L ${NOTCH_WIDTH + 2} ${safeHeight - span}`,
-    `C ${NOTCH_WIDTH + 2} ${safeHeight - 22} 2 ${safeHeight - 20} 2 ${safeHeight}`,
-    `L 0 ${safeHeight}`,
-    `Z`,
-  ].join(' ');
-
-  return (
-    <div className="me2-sidebar__surface" aria-hidden="true">
-      <div
-        className="me2-sidebar__notch-backdrop"
-        style={{ clipPath: `path('${backdropPath}')` }}
-      />
-      <svg
-        className="me2-sidebar__notch-svg"
-        viewBox={`0 0 ${NOTCH_WIDTH} ${safeHeight}`}
-        width={NOTCH_WIDTH}
-        height={safeHeight}
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <linearGradient id={sheenGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="rgba(255, 255, 255, 0.12)" />
-            <stop offset="28%" stopColor="rgba(255, 255, 255, 0.02)" />
-            <stop offset="72%" stopColor="rgba(255, 255, 255, 0.01)" />
-            <stop offset="100%" stopColor="rgba(255, 255, 255, 0.06)" />
-          </linearGradient>
-        </defs>
-        <path d={fillPath} fill="var(--me2-notch-svg-fill, var(--me2-notch-fill))" />
-        <path d={fillPath} fill={`url(#${sheenGradId})`} />
-        <path
-          d={strokePath}
-          stroke="var(--me2-notch-stroke)"
-          strokeWidth="1"
-        />
-      </svg>
-    </div>
-  );
-};
+export const SidebarNotchSurface: React.FC<SidebarNotchSurfaceProps> = () => (
+  <div className="me2-sidebar__surface me2-sidebar__dock-surface" aria-hidden="true" />
+);
 
 interface SubmenuDropBridgeProps {
   state?: 'open' | 'closing';

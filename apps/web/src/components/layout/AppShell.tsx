@@ -98,8 +98,15 @@ export const AppShell: React.FC = () => {
       <MobileHeader />
 
       <div className="me2-route-shell relative flex min-h-0 flex-1 overflow-hidden">
- {/* Desktop Left Notch — permanent compact icon rail with hover flyouts */}
-        <div className="me2-sidebar-slot relative z-30 hidden shrink-0 lg:flex">
+        {/* Desktop Left Dock — compact icon rail with hover flyouts */}
+        <div
+          className="me2-sidebar-slot relative z-30 hidden shrink-0 lg:flex"
+          style={
+            showWelcomeBackdrop
+              ? ({ '--dock-accent': welcomeAccentColor } as React.CSSProperties)
+              : undefined
+          }
+        >
           <SidebarNav />
         </div>
 
