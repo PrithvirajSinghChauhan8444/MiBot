@@ -35,14 +35,15 @@ type QueuedTurn struct {
 // AutonomousConsumerFunc handles streaming events for autonomous turns in client adapters.
 type AutonomousConsumerFunc func(req InboundTurnRequest, eventCh <-chan OutboundEvent)
 
-// PriorityTurnQueue provides serialized, priority-ordered turn execution to prevent
-// race conditions, message loss, and visual interleaving across concurrent turns.
+// PriorityTurnQueue runs interactive turns serially on a dedicated lane and
+// autonomous turns (Gmail watcher, scheduler, signals) on an independent parallel
+// lane, while preserving per-session mutual exclusion and event ordering.
 type PriorityTurnQueue struct {
 	mu           sync.Mutex
 	cond         *sync.Cond
 	interactive  []*QueuedTurn
 	autonomous   []*QueuedTurn
-	activeTurn   *QueuedTurn
+	activeTurns  map[*QueuedTurn]struct{}
 	running      bool
 	closed       bool
 	turnExecutor func(ctx context.Context, req InboundTurnRequest, clientEventCh chan OutboundEvent)
@@ -55,13 +56,14 @@ type PriorityTurnQueue struct {
 func NewPriorityTurnQueue(executor func(ctx context.Context, req InboundTurnRequest, clientEventCh chan OutboundEvent)) *PriorityTurnQueue {
 	pq := &PriorityTurnQueue{
 		turnExecutor: executor,
+		activeTurns:  make(map[*QueuedTurn]struct{}),
 		consumers:    make(map[string]AutonomousConsumerFunc),
 	}
 	pq.cond = sync.NewCond(&pq.mu)
 	return pq
 }
 
-// Start spawns the background queue worker.
+// Start spawns one worker loop per execution lane.
 func (pq *PriorityTurnQueue) Start(ctx context.Context) {
 	pq.mu.Lock()
 	if pq.running {
@@ -72,7 +74,8 @@ func (pq *PriorityTurnQueue) Start(ctx context.Context) {
 	pq.closed = false
 	pq.mu.Unlock()
 
-	go pq.workerLoop(ctx)
+	go pq.workerLoop(ctx, PriorityInteractive)
+	go pq.workerLoop(ctx, PriorityAutonomous)
 }
 
 // Stop cleanly terminates the queue worker and cancels pending items.
@@ -142,23 +145,25 @@ func (pq *PriorityTurnQueue) enqueue(
 		pq.autonomous = append(pq.autonomous, qt)
 	}
 
-	pq.cond.Signal()
+	pq.cond.Broadcast()
 	return eventCh, nil
 }
 
-// CancelSession cancels the active turn and removes queued turns for the session.
+// CancelSession cancels any active turn and removes queued turns for the session across both lanes.
 func (pq *PriorityTurnQueue) CancelSession(sessionID string) (active bool, queued int) {
 	if sessionID == "" {
 		return false, 0
 	}
 
 	pq.mu.Lock()
-	var activeToCancel *QueuedTurn
+	var activeToCancel []*QueuedTurn
 
-	if pq.activeTurn != nil && pq.activeTurn.Request.SessionID == sessionID {
-		active = true
-		activeToCancel = pq.activeTurn
-		activeToCancel.cancelled.Store(true)
+	for turn := range pq.activeTurns {
+		if turn.Request.SessionID == sessionID {
+			active = true
+			turn.cancelled.Store(true)
+			activeToCancel = append(activeToCancel, turn)
+		}
 	}
 
 	keptInteractive := make([]*QueuedTurn, 0, len(pq.interactive))
@@ -182,10 +187,13 @@ func (pq *PriorityTurnQueue) CancelSession(sessionID string) (active bool, queue
 		keptAutonomous = append(keptAutonomous, qt)
 	}
 	pq.autonomous = keptAutonomous
+	pq.cond.Broadcast()
 	pq.mu.Unlock()
 
-	if activeToCancel != nil && activeToCancel.cancel != nil {
-		activeToCancel.cancel()
+	for _, turn := range activeToCancel {
+		if turn.cancel != nil {
+			turn.cancel()
+		}
 	}
 	return active, queued
 }
@@ -222,11 +230,11 @@ func (pq *PriorityTurnQueue) UnregisterAutonomousConsumer(sessionID string) {
 	delete(pq.consumers, sessionID)
 }
 
-// IsBusy reports whether any turn is currently in-flight.
+// IsBusy reports whether any turn is currently in-flight on either lane.
 func (pq *PriorityTurnQueue) IsBusy() bool {
 	pq.mu.Lock()
 	defer pq.mu.Unlock()
-	return pq.activeTurn != nil
+	return len(pq.activeTurns) > 0
 }
 
 // IsSessionBusy reports whether the given session has an active or queued turn.
@@ -237,7 +245,7 @@ func (pq *PriorityTurnQueue) IsSessionBusy(sessionID string) bool {
 	pq.mu.Lock()
 	defer pq.mu.Unlock()
 
-	if pq.activeTurn != nil && pq.activeTurn.Request.SessionID == sessionID {
+	if pq.sessionActiveLocked(sessionID) {
 		return true
 	}
 	for _, qt := range pq.interactive {
@@ -260,33 +268,24 @@ func (pq *PriorityTurnQueue) PendingCount() (interactive int, autonomous int) {
 	return len(pq.interactive), len(pq.autonomous)
 }
 
-func (pq *PriorityTurnQueue) workerLoop(ctx context.Context) {
+func (pq *PriorityTurnQueue) workerLoop(ctx context.Context, priority TurnPriority) {
 	for {
 		pq.mu.Lock()
-		for len(pq.interactive) == 0 && len(pq.autonomous) == 0 && !pq.closed && ctx.Err() == nil {
+		var next *QueuedTurn
+		for {
+			if pq.closed || ctx.Err() != nil {
+				pq.mu.Unlock()
+				return
+			}
+			candidate := pq.peekLocked(priority)
+			if candidate != nil && !pq.sessionActiveLocked(candidate.Request.SessionID) {
+				next = pq.popLocked(priority)
+				pq.activeTurns[next] = struct{}{}
+				break
+			}
 			pq.cond.Wait()
 		}
-
-		if pq.closed || ctx.Err() != nil {
-			pq.mu.Unlock()
-			return
-		}
-
-		var next *QueuedTurn
-		if len(pq.interactive) > 0 {
-			next = pq.interactive[0]
-			pq.interactive = pq.interactive[1:]
-		} else if len(pq.autonomous) > 0 {
-			next = pq.autonomous[0]
-			pq.autonomous = pq.autonomous[1:]
-		}
-
-		pq.activeTurn = next
 		pq.mu.Unlock()
-
-		if next == nil {
-			continue
-		}
 
 		pq.executeTurn(next)
 		if next.cancel != nil {
@@ -294,10 +293,48 @@ func (pq *PriorityTurnQueue) workerLoop(ctx context.Context) {
 		}
 
 		pq.mu.Lock()
-		pq.activeTurn = nil
+		delete(pq.activeTurns, next)
 		close(next.DoneCh)
+		pq.cond.Broadcast()
 		pq.mu.Unlock()
 	}
+}
+
+func (pq *PriorityTurnQueue) laneQueueLocked(priority TurnPriority) *[]*QueuedTurn {
+	if priority == PriorityInteractive {
+		return &pq.interactive
+	}
+	return &pq.autonomous
+}
+
+func (pq *PriorityTurnQueue) peekLocked(priority TurnPriority) *QueuedTurn {
+	queue := pq.laneQueueLocked(priority)
+	if len(*queue) == 0 {
+		return nil
+	}
+	return (*queue)[0]
+}
+
+func (pq *PriorityTurnQueue) popLocked(priority TurnPriority) *QueuedTurn {
+	queue := pq.laneQueueLocked(priority)
+	if len(*queue) == 0 {
+		return nil
+	}
+	next := (*queue)[0]
+	*queue = (*queue)[1:]
+	return next
+}
+
+func (pq *PriorityTurnQueue) sessionActiveLocked(sessionID string) bool {
+	if sessionID == "" {
+		return false
+	}
+	for turn := range pq.activeTurns {
+		if turn.Request.SessionID == sessionID {
+			return true
+		}
+	}
+	return false
 }
 
 const turnCancelDrainGrace = 5 * time.Second
