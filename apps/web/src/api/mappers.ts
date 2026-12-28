@@ -4,12 +4,14 @@ import type {
   AuthRequirement,
   ChatMessage,
   ChatSession,
+  FailedCallSummary,
   MessageAttachment,
   PlanStep,
   PlanStepStatus,
 } from '../types/chat';
 import type {
   BackendAuthInfo,
+  BackendFailedCallInfo,
   BackendHITLPrompt,
   BackendPlanInfo,
   BackendSubtaskInfo,
@@ -148,6 +150,18 @@ export function mapSubtaskToPlanStep(subtask: BackendSubtaskInfo): PlanStep {
 export function mapPlanToPlanSteps(plan?: BackendPlanInfo): PlanStep[] {
   if (!plan?.subtasks) return [];
   return plan.subtasks.map(mapSubtaskToPlanStep);
+}
+
+export function mapFailedCalls(
+  calls?: BackendFailedCallInfo[]
+): FailedCallSummary[] | undefined {
+  if (!calls || calls.length === 0) return undefined;
+  return calls.map((call, idx) => ({
+    id: call.call_id || call.subtask_id || `${call.kind || 'call'}-${idx}`,
+    kind: call.kind || 'call',
+    name: call.name || call.tool_name || 'Failed step',
+    error: call.error,
+  }));
 }
 
 export function mapHITLPromptToApproval(
@@ -320,6 +334,7 @@ export function mapSessionInfoToChatSession(
     messageCount: detail ? detail.history.length : (info.message_count ?? 0),
     status,
     pinned,
+    inFlight: Boolean(info.has_in_flight_turn),
     helpers: Array.from(helperSet),
     messages,
   };

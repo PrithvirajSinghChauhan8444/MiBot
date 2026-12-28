@@ -64,6 +64,16 @@ export interface BackendAuthInfo {
   message?: string;
 }
 
+export interface BackendFailedCallInfo {
+  call_id?: string;
+  kind: string;
+  name: string;
+  tool_name?: string;
+  subtask_id?: string;
+  error?: string;
+  timestamp?: string;
+}
+
 export interface OutboundEventDto {
   session_id: string;
   turn_id?: string;
@@ -77,6 +87,8 @@ export interface OutboundEventDto {
   hitl?: BackendHITLPrompt;
   auth?: BackendAuthInfo;
   error?: string;
+  retryable?: boolean;
+  failed_calls?: BackendFailedCallInfo[];
   tool_call?: BackendToolCallInfo;
   tool_result?: BackendToolResultInfo;
   plan?: BackendPlanInfo;
@@ -92,6 +104,8 @@ export interface TurnSnapshotDto {
   subtasks?: BackendSubtaskInfo[];
   pending_hitl?: BackendHITLPrompt;
   pending_auth?: BackendAuthInfo;
+  failed_calls?: BackendFailedCallInfo[];
+  retryable?: boolean;
   thoughts_buffer?: string;
   answer_buffer?: string;
 }
@@ -119,6 +133,7 @@ const STREAM_EVENT_NAMES = [
   'AGENT_STATUS_CHANGED',
   'TURN_COMPLETE',
   'TURN_ERROR',
+  'TURN_CANCELLED',
 ] as const;
 
 export interface SessionStreamOptions {

@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { USE_MOCKS } from '../api/client';
+import { ApiError, USE_MOCKS } from '../api/client';
 import {
   listArtifacts as apiListArtifacts,
   shareArtifactToTelegram as apiShareArtifactToTelegram,
@@ -49,16 +49,19 @@ import {
   mergeCatalogWithFallbackHelpers,
 } from '../api/mappers';
 import {
+  cancelTurn as apiCancelTurn,
   createSession as apiCreateSession,
   deleteSession as apiDeleteSession,
   getSession as apiGetSession,
   listSessions as apiListSessions,
   patchSession as apiPatchSession,
+  retryTurn as apiRetryTurn,
   submitTurn as apiSubmitTurn,
   uploadAttachments as apiUploadAttachments,
 } from '../api/sessions';
 import {
   createSessionStream,
+  type OutboundEventDto,
   type StreamConnectionStatus,
 } from '../api/stream';
 import {
@@ -220,6 +223,8 @@ interface WorkspaceContextValue {
     helper?: HelperId,
     attachments?: ComposerAttachment[]
   ) => void;
+  cancelTurn: (sessionId: string) => void;
+  retryTurn: (sessionId: string) => void;
 
   selectedHelper: HelperId;
   setSelectedHelper: (helper: HelperId) => void;
@@ -476,6 +481,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             messages: existing.messages,
             helpers:
               existing.helpers.length > 0 ? existing.helpers : mapped.helpers,
+            retryable: existing.retryable,
+            failedCalls: existing.failedCalls,
           };
         });
       });
@@ -493,10 +500,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       const detail = await apiGetSession(sessionId);
       const hydrated = mapSessionInfoToChatSession(detail.session, detail);
       setSessions((prev) => {
-        const exists = prev.some((s) => s.id === sessionId);
+        const existing = prev.find((s) => s.id === sessionId);
+        const withPreservedFlags =
+          existing && !detail.snapshot
+            ? {
+                ...hydrated,
+                retryable: existing.retryable,
+                failedCalls: existing.failedCalls,
+              }
+            : hydrated;
+        const exists = Boolean(existing);
         const next = exists
-          ? prev.map((s) => (s.id === sessionId ? hydrated : s))
-          : [hydrated, ...prev];
+          ? prev.map((s) => (s.id === sessionId ? withPreservedFlags : s))
+          : [withPreservedFlags, ...prev];
         return detail.snapshot
           ? applyStreamEventToSessions(next, 'snapshot', detail.snapshot)
           : next;
@@ -811,7 +827,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setSessions((prev) =>
           applyStreamEventToSessions(prev, eventName, payload)
         );
-        if (eventName === 'TURN_COMPLETE' || eventName === 'TURN_ERROR') {
+        if (
+          eventName === 'TURN_COMPLETE' ||
+          eventName === 'TURN_ERROR' ||
+          eventName === 'TURN_CANCELLED'
+        ) {
           void refreshSessionsList();
         }
         if (eventName === 'HITL_REQUEST' || eventName === 'SYSTEM_LOG') {
@@ -994,6 +1014,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
                 updatedAtLabel: 'Just now',
                 updatedAtIso: new Date().toISOString(),
                 status: 'active',
+                inFlight: true,
+                retryable: false,
+                failedCalls: undefined,
                 helpers: Array.from(new Set([...s.helpers, chosenHelper])),
                 messages: [...s.messages, userMessage, streamingPlaceholder],
               }
@@ -1029,11 +1052,117 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             if (last?.role === 'assistant' && !last.content) {
               msgs[msgs.length - 1] = { ...last, content: `Error: ${msg}` };
             }
-            return { ...s, messages: msgs };
+            return {
+              ...s,
+              messages: msgs,
+              inFlight: false,
+              retryable: false,
+              failedCalls: undefined,
+              status: 'active',
+            };
           })
         );
       }
     }
+  };
+
+  const cancelTurn = (sessionId: string) => {
+    if (!sessionId) return;
+    if (USE_MOCKS) {
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, inFlight: false, retryable: true }
+            : s
+        )
+      );
+      return;
+    }
+    void apiCancelTurn(sessionId)
+      .then(() => {
+        const cancelledEvent: OutboundEventDto = {
+          session_id: sessionId,
+          trace_id: '',
+          type: 'TURN_CANCELLED',
+          phase: 'CANCELLED',
+          timestamp: new Date().toISOString(),
+          agent_name: 'Orchestrator',
+          status_msg: 'Turn cancelled by user.',
+        };
+        setSessions((prev) =>
+          applyStreamEventToSessions(prev, 'TURN_CANCELLED', cancelledEvent)
+        );
+        setBackendError(null);
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.code === 'no_active_turn') {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === sessionId ? { ...s, inFlight: false } : s
+            )
+          );
+        }
+        reportBackendError('Failed to cancel turn', err);
+      });
+  };
+
+  const retryTurn = (sessionId: string) => {
+    if (!sessionId) return;
+    if (USE_MOCKS) {
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, inFlight: false, retryable: false, failedCalls: undefined }
+            : s
+        )
+      );
+      return;
+    }
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.id !== sessionId) return s;
+        const messages = [...s.messages];
+        for (let i = messages.length - 1; i >= 0; i -= 1) {
+          if (messages[i].role === 'assistant') {
+            messages[i] = { ...messages[i], statusNote: 'Retrying failed calls…' };
+            break;
+          }
+        }
+        return {
+          ...s,
+          status: 'active',
+          inFlight: true,
+          retryable: false,
+          failedCalls: undefined,
+          messages,
+        };
+      })
+    );
+    void apiRetryTurn(sessionId)
+      .then(() => {
+        setBackendError(null);
+      })
+      .catch((err) => {
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== sessionId) return s;
+            const messages = s.messages.map((msg, idx) =>
+              idx === s.messages.length - 1 &&
+              msg.role === 'assistant' &&
+              msg.statusNote === 'Retrying failed calls…'
+                ? { ...msg, statusNote: undefined }
+                : msg
+            );
+            return {
+              ...s,
+              inFlight: false,
+              retryable: true,
+              messages,
+            };
+          })
+        );
+        reportBackendError('Failed to retry turn', err);
+      });
   };
 
   const toggleSessionChecked = (id: string) => {
@@ -1789,6 +1918,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         createNewChat,
         clearActiveSession,
         submitPrompt,
+        cancelTurn,
+        retryTurn,
         selectedHelper,
         setSelectedHelper,
         helperFilter,

@@ -88,6 +88,13 @@ export function hasPendingApproval(msg: ChatMessage): boolean {
 
 export type SessionFilterTab = 'all' | 'active' | 'needs_approval' | 'archived';
 
+export interface FailedCallSummary {
+  id: string;
+  kind: string;
+  name: string;
+  error?: string;
+}
+
 export interface ChatSession {
   id: string;
   title: string;
@@ -98,6 +105,9 @@ export interface ChatSession {
   pendingApprovals?: number;
   messageCount?: number;
   pinned?: boolean;
+  inFlight?: boolean;
+  retryable?: boolean;
+  failedCalls?: FailedCallSummary[];
   helpers: HelperId[];
   messages: ChatMessage[];
   previewCard?: {

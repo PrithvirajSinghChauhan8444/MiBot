@@ -105,3 +105,17 @@ export async function submitTurn(input: {
     },
   });
 }
+
+export async function cancelTurn(sessionId: string): Promise<void> {
+  await apiRequest('/api/turn/cancel', {
+    method: 'POST',
+    body: { session_id: sessionId },
+  });
+}
+
+export async function retryTurn(sessionId: string): Promise<TurnAcceptedResponse> {
+  return apiRequest<TurnAcceptedResponse>('/api/turn/retry', {
+    method: 'POST',
+    body: { session_id: sessionId },
+  });
+}

@@ -1,5 +1,6 @@
 import {
   mapAuthInfoToRequirement,
+  mapFailedCalls,
   mapHelperId,
   mapHITLPromptToApproval,
   mapPlanToPlanSteps,
@@ -50,56 +51,69 @@ function applySnapshot(
       snap.phase === 'PLANNING' ||
       snap.phase === 'EXECUTING' ||
       snap.phase === 'WAITING_APPROVAL';
-    if (!isInFlight && !snap.pending_hitl && !snap.pending_auth) {
-      return session;
-    }
+    const failedCalls = mapFailedCalls(snap.failed_calls);
+    const retryable = Boolean(snap.retryable) || Boolean(failedCalls?.length);
+    let updated = session;
 
-    const updated = withStreamingAssistantMessage(session, (msg) => {
-      const specificHelper = mapSpecificHelperId(snap.active_agent);
-      const next: ChatMessage = {
-        ...msg,
-        helper:
-          msg.helper && msg.helper !== 'auto'
-            ? msg.helper
-            : specificHelper ?? msg.helper ?? mapHelperId(snap.active_agent),
-      };
-      if (snap.thoughts_buffer && !next.thoughts) {
-        next.thoughts = snap.thoughts_buffer;
-      }
-      if (snap.answer_buffer && !next.content) {
-        next.content = snap.answer_buffer;
-      }
-      if (snap.plan && (!next.planSteps || next.planSteps.length === 0)) {
-        next.planSteps = mapPlanToPlanSteps(snap.plan);
-      }
-      let updatedMessage = next;
-      if (snap.pending_hitl && getMessageApprovals(updatedMessage).length === 0) {
-        const approval = mapHITLPromptToApproval(
-          snap.pending_hitl,
-          snap.session_id,
-          snap.active_agent
-        );
-        updatedMessage = appendUniqueApproval(updatedMessage, approval);
-      }
-      if (snap.pending_auth) {
-        const pendingAuth = {
-          ...mapAuthInfoToRequirement(snap.pending_auth, snap.session_id),
-          status: 'pending' as const,
+    if (isInFlight || snap.pending_hitl || snap.pending_auth) {
+      updated = withStreamingAssistantMessage(session, (msg) => {
+        const specificHelper = mapSpecificHelperId(snap.active_agent);
+        const next: ChatMessage = {
+          ...msg,
+          helper:
+            msg.helper && msg.helper !== 'auto'
+              ? msg.helper
+              : specificHelper ?? msg.helper ?? mapHelperId(snap.active_agent),
         };
-        if (
-          !updatedMessage.auth ||
-          updatedMessage.auth.id !== pendingAuth.id ||
-          updatedMessage.auth.status !== 'pending'
-        ) {
-          updatedMessage = { ...updatedMessage, auth: pendingAuth };
+        if (snap.thoughts_buffer && !next.thoughts) {
+          next.thoughts = snap.thoughts_buffer;
         }
-      }
-      return updatedMessage;
-    });
+        if (snap.answer_buffer && !next.content) {
+          next.content = snap.answer_buffer;
+        }
+        if (snap.plan && (!next.planSteps || next.planSteps.length === 0)) {
+          next.planSteps = mapPlanToPlanSteps(snap.plan);
+        }
+        let updatedMessage = next;
+        if (snap.pending_hitl && getMessageApprovals(updatedMessage).length === 0) {
+          const approval = mapHITLPromptToApproval(
+            snap.pending_hitl,
+            snap.session_id,
+            snap.active_agent
+          );
+          updatedMessage = appendUniqueApproval(updatedMessage, approval);
+        }
+        if (snap.pending_auth) {
+          const pendingAuth = {
+            ...mapAuthInfoToRequirement(snap.pending_auth, snap.session_id),
+            status: 'pending' as const,
+          };
+          if (
+            !updatedMessage.auth ||
+            updatedMessage.auth.id !== pendingAuth.id ||
+            updatedMessage.auth.status !== 'pending'
+          ) {
+            updatedMessage = { ...updatedMessage, auth: pendingAuth };
+          }
+        }
+        return updatedMessage;
+      });
+    }
 
     return {
       ...updated,
-      status: snap.pending_hitl ? 'needs_approval' : 'active',
+      status: snap.pending_hitl
+        ? 'needs_approval'
+        : isInFlight
+          ? 'active'
+          : updated.status,
+      inFlight: isInFlight,
+      retryable: isInFlight ? false : retryable,
+      failedCalls: isInFlight
+        ? undefined
+        : retryable
+          ? failedCalls ?? updated.failedCalls
+          : undefined,
     };
   });
 }
@@ -156,6 +170,9 @@ function applyOutboundEventToSession(
 
     case 'TURN_ERROR':
       return applyTurnError(session, ev);
+
+    case 'TURN_CANCELLED':
+      return applyTurnCancelled(session, ev);
 
     default:
       return session;
@@ -276,10 +293,40 @@ function applyStatusEvent(
 
   if (eventName === 'PHASE_CHANGE') {
     if (ev.phase === 'WAITING_APPROVAL') {
-      return { ...updated, status: 'needs_approval', updatedAtLabel: 'Just now' };
+      return {
+        ...updated,
+        status: 'needs_approval',
+        inFlight: true,
+        retryable: false,
+        updatedAtLabel: 'Just now',
+      };
     }
     if (ev.phase === 'EXECUTING' || ev.phase === 'PLANNING') {
-      return { ...updated, status: 'active', updatedAtLabel: 'Just now' };
+      return {
+        ...updated,
+        status: 'active',
+        inFlight: true,
+        retryable: false,
+        failedCalls: undefined,
+        updatedAtLabel: 'Just now',
+      };
+    }
+    if (ev.phase === 'CANCELLED' || ev.phase === 'FAILED') {
+      return {
+        ...updated,
+        status: 'active',
+        inFlight: false,
+        retryable: true,
+        failedCalls: mapFailedCalls(ev.failed_calls) ?? updated.failedCalls,
+        updatedAtLabel: 'Just now',
+      };
+    }
+    if (ev.phase === 'COMPLETED') {
+      return {
+        ...updated,
+        inFlight: false,
+        updatedAtLabel: 'Just now',
+      };
     }
   }
   return updated;
@@ -402,10 +449,15 @@ function applyTurnComplete(
       ),
     };
   });
+  const failedCalls = mapFailedCalls(ev.failed_calls);
+  const retryable = Boolean(ev.retryable) || Boolean(failedCalls?.length);
   const last = next.messages[next.messages.length - 1];
   return {
     ...next,
     status: next.messages.some(hasPendingApproval) ? 'needs_approval' : 'completed',
+    inFlight: false,
+    retryable,
+    failedCalls,
     preview: last?.content || next.preview,
     updatedAtLabel: 'Just now',
     updatedAtIso: ev.timestamp || new Date().toISOString(),
@@ -433,7 +485,36 @@ function applyTurnError(
   return {
     ...next,
     status: 'active',
+    inFlight: false,
+    retryable: true,
+    failedCalls: mapFailedCalls(ev.failed_calls),
     updatedAtLabel: 'Just now',
+  };
+}
+
+function applyTurnCancelled(
+  session: ChatSession,
+  ev: OutboundEventDto
+): ChatSession {
+  const note = ev.status_msg || 'Turn cancelled.';
+  const next = withStreamingAssistantMessage(session, (msg) => ({
+    ...msg,
+    streamingAgent: undefined,
+    statusNote: note,
+    planSteps: msg.planSteps?.map((step) =>
+      step.status === 'running' || step.status === 'waiting_approval'
+        ? { ...step, status: 'pending' }
+        : step
+    ),
+  }));
+  return {
+    ...next,
+    status: 'active',
+    inFlight: false,
+    retryable: true,
+    failedCalls: mapFailedCalls(ev.failed_calls),
+    updatedAtLabel: 'Just now',
+    updatedAtIso: ev.timestamp || new Date().toISOString(),
   };
 }
 
