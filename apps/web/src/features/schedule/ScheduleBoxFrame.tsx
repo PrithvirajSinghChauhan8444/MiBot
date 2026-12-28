@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GripHorizontal } from 'lucide-react';
 import { BOX_MIN_SIZES, type ScheduleBoxId } from './scheduleLayoutStorage';
+import type { ScheduleDropZone } from './scheduleTilingTree';
 
 export type ScheduleCorner = 'nw' | 'ne' | 'sw' | 'se';
 
@@ -18,6 +19,7 @@ interface ScheduleBoxFrameProps {
   isResizing: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
+  dropZone?: ScheduleDropZone | null;
   activeCorner?: ScheduleCorner | null;
   cornerEdges?: CornerResizeEdges;
   className?: string;
@@ -76,6 +78,7 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
   isResizing,
   isDragging,
   isDropTarget,
+  dropZone = null,
   activeCorner = null,
   cornerEdges,
   className = '',
@@ -138,6 +141,29 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
       >
         <GripHorizontal className="h-3 w-3" aria-hidden="true" />
       </button>
+
+      {dropZone && (
+        <div
+          aria-hidden="true"
+          className="me2-schedule-drop-overlay pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-2xl"
+        >
+          <span
+            className={`me2-schedule-drop-preview me2-schedule-drop-preview--${dropZone}`}
+          >
+            <span className="me2-schedule-drop-preview__label">
+              {dropZone === 'center'
+                ? 'Swap'
+                : dropZone === 'left'
+                  ? 'Split left'
+                  : dropZone === 'right'
+                    ? 'Split right'
+                    : dropZone === 'top'
+                      ? 'Split up'
+                      : 'Split down'}
+            </span>
+          </span>
+        </div>
+      )}
 
       {children}
 
