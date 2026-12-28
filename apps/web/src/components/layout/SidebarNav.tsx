@@ -589,22 +589,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
   return (
     <>
-      {!isDrawer && (
-        <button
-          type="button"
-          onClick={() => handleNavClick('home')}
-          className="me2-brand-corner me2-sidebar__tip"
-          aria-label="Me2 — go to Home"
-        >
-          <span className="me2-sidebar__brand-orb">
-            <Me2Emblem variant="mark" className="h-full w-full" />
-          </span>
-          <span className="me2-brand-corner__tooltip" aria-hidden="true">
-            Me2 · Home
-          </span>
-        </button>
-      )}
-
       <aside
         ref={asideRef}
         className="me2-sidebar"

@@ -1,9 +1,11 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { AlertTriangle, WifiOff, X } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
 import { resolveAgentMascotDesign } from '../mascot/mascotPresets';
+import { getBotAccent } from '../../features/workspace/composerBots';
 import { MainStage } from '../../features/workspace/MainStage';
 import { RightChatPanel } from '../../features/workspace/RightChatPanel';
+import { WelcomeHalftoneBackdrop } from '../../features/workspace/WelcomeHalftoneBackdrop';
 import { resolveRouteTheme, routeThemeStyle } from '../../lib/routeThemes';
 import { useThemeMode } from '../../state/appearance/ThemeContext';
 import { useWorkspace } from '../../state/WorkspaceContext';
@@ -33,101 +35,19 @@ export const AppShell: React.FC = () => {
     streamStatus,
     config,
     selectedHelper,
+    activeSession,
   } = useWorkspace();
-
-  const rootRef = useRef<HTMLDivElement>(null);
-  const rafRef = useRef<number | null>(null);
-  const pointerRef = useRef({
-    initialized: false,
-    x: 0,
-    y: 0,
-    targetX: 0,
-    targetY: 0,
-    lastTime: 0,
-  });
-  const [glowActive, setGlowActive] = useState(false);
 
   const { resolvedTheme } = useThemeMode();
   const theme = resolveRouteTheme(activeRoute, historyMode);
-  const pageGlowAccent =
-    activeRoute === 'home' && historyMode !== 'expanded'
-      ? resolveAgentMascotDesign(
-          config.agentAppearance,
-          selectedHelper === 'auto' ? 'manager' : selectedHelper
-        ).color
-      : 'var(--route-accent)';
+  const showWelcomeBackdrop =
+    activeRoute === 'home' && historyMode !== 'expanded' && !activeSession;
 
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
-  }, []);
-
-  const applyGlowPosition = (node: HTMLDivElement, x: number, y: number) => {
-    node.style.setProperty('--page-mx', `${x.toFixed(1)}px`);
-    node.style.setProperty('--page-my', `${y.toFixed(1)}px`);
-  };
-
-  const stepGlow = (now: number) => {
-    const node = rootRef.current;
-    const pointer = pointerRef.current;
-    if (!node) {
-      rafRef.current = null;
-      return;
-    }
-    const elapsed = Math.min(Math.max(now - pointer.lastTime, 0), 48);
-    pointer.lastTime = now;
-    const follow = 1 - Math.exp(-elapsed / 55);
-    pointer.x += (pointer.targetX - pointer.x) * follow;
-    pointer.y += (pointer.targetY - pointer.y) * follow;
-    applyGlowPosition(node, pointer.x, pointer.y);
-
-    const remainingX = Math.abs(pointer.targetX - pointer.x);
-    const remainingY = Math.abs(pointer.targetY - pointer.y);
-    if (remainingX < 0.4 && remainingY < 0.4) {
-      applyGlowPosition(node, pointer.targetX, pointer.targetY);
-      rafRef.current = null;
-      return;
-    }
-    rafRef.current = window.requestAnimationFrame(stepGlow);
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const node = rootRef.current;
-    if (!node) return;
-    const pointer = pointerRef.current;
-    pointer.targetX = event.clientX;
-    pointer.targetY = event.clientY;
-
-    if (!pointer.initialized) {
-      pointer.initialized = true;
-      pointer.x = pointer.targetX;
-      pointer.y = pointer.targetY;
-      applyGlowPosition(node, pointer.x, pointer.y);
-      return;
-    }
-
-    if (rafRef.current === null) {
-      pointer.lastTime = performance.now();
-      rafRef.current = window.requestAnimationFrame(stepGlow);
-    }
-  };
-
-  const handlePointerEnter = () => {
-    setGlowActive(true);
-  };
-
-  const handlePointerLeave = () => {
-    setGlowActive(false);
-    pointerRef.current.initialized = false;
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  };
+  const welcomeAccentColor = resolveAgentMascotDesign(
+    config.agentAppearance,
+    selectedHelper === 'auto' ? 'manager' : selectedHelper,
+    getBotAccent(selectedHelper)
+  ).color;
 
   const showStreamBanner =
     !USE_MOCKS && (streamStatus === 'reconnecting' || streamStatus === 'offline');
@@ -171,22 +91,10 @@ export const AppShell: React.FC = () => {
 
   return (
     <div
-      ref={rootRef}
-      onPointerMove={handlePointerMove}
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
       className="me2-route-root relative flex h-dvh w-full flex-col overflow-hidden"
       data-route-theme={theme.key}
-      style={{
-        ...routeThemeStyle(theme, resolvedTheme),
-        '--page-glow-accent': pageGlowAccent,
-      } as React.CSSProperties}
+      style={routeThemeStyle(theme, resolvedTheme)}
     >
-      <div
-        aria-hidden="true"
-        data-visible={glowActive}
-        className="me2-page-cursor-glow pointer-events-none fixed z-[35]"
-      />
       <MobileHeader />
 
       <div className="me2-route-shell relative flex min-h-0 flex-1 overflow-hidden">
@@ -195,10 +103,25 @@ export const AppShell: React.FC = () => {
           <SidebarNav />
         </div>
 
- {/* Fluid Center Workspace — glass window floating beside the rail */}
+        {/* Fluid Center Workspace — glass window floating beside the rail */}
         <main className="me2-main-window relative z-20 flex min-w-0 flex-1 flex-col overflow-hidden">
+          {showWelcomeBackdrop && (
+            <div
+              aria-hidden="true"
+              style={{ '--stage-accent': welcomeAccentColor } as React.CSSProperties}
+              className="pointer-events-none absolute inset-0 z-0 isolate overflow-hidden rounded-[inherit]"
+            >
+              <div className="me2-welcome-spotlight absolute inset-0" />
+              <WelcomeHalftoneBackdrop
+                accentColor={welcomeAccentColor}
+                theme={resolvedTheme}
+                agentKey={selectedHelper}
+              />
+              <div className="me2-welcome-glass-veil absolute inset-0" />
+            </div>
+          )}
  {(backendError || showStreamBanner) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-elevated px-4 py-2 text-xs">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-elevated px-4 py-2 text-xs">
               <div className="flex min-w-0 items-center gap-2">
  {backendError ? (
                   <>
@@ -231,7 +154,7 @@ export const AppShell: React.FC = () => {
               )}
             </div>
           )}
-          <div className="flex min-h-0 flex-1">
+          <div className="relative z-10 flex min-h-0 flex-1">
             <div
               key={viewKey}
               className="me2-animate-view flex min-w-0 flex-1 flex-col overflow-hidden"

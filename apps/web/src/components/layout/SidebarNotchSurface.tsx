@@ -10,6 +10,9 @@ interface SidebarNotchSurfaceProps {
 export const SidebarNotchSurface: React.FC<SidebarNotchSurfaceProps> = ({
   height,
 }) => {
+  const uid = useId().replace(/:/g, '');
+  const sheenGradId = `me2-notch-sheen-${uid}`;
+
   const safeHeight = Math.max(height || 500, 140);
   const span = Math.min(CURVE_SPAN, Math.floor((safeHeight - 20) / 2));
 
@@ -52,7 +55,16 @@ export const SidebarNotchSurface: React.FC<SidebarNotchSurfaceProps> = ({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <defs>
+          <linearGradient id={sheenGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(255, 255, 255, 0.12)" />
+            <stop offset="28%" stopColor="rgba(255, 255, 255, 0.02)" />
+            <stop offset="72%" stopColor="rgba(255, 255, 255, 0.01)" />
+            <stop offset="100%" stopColor="rgba(255, 255, 255, 0.06)" />
+          </linearGradient>
+        </defs>
         <path d={fillPath} fill="var(--me2-notch-svg-fill, var(--me2-notch-fill))" />
+        <path d={fillPath} fill={`url(#${sheenGradId})`} />
         <path
           d={strokePath}
           stroke="var(--me2-notch-stroke)"

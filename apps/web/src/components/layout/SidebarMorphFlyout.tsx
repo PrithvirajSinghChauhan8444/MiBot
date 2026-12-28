@@ -128,8 +128,7 @@ export const SidebarMorphFlyout: React.FC<SidebarMorphFlyoutProps> = ({
               y: targetY,
               width: collapsedWidth,
               height: targetHeight,
-              borderTopRightRadius: targetRadius,
-              borderBottomRightRadius: targetRadius,
+              borderRadius: targetRadius,
               opacity: 0,
             }
           : { opacity: 0 }
@@ -142,8 +141,7 @@ export const SidebarMorphFlyout: React.FC<SidebarMorphFlyoutProps> = ({
                 y: targetY,
                 width: collapsedWidth,
                 height: targetHeight,
-                borderTopRightRadius: targetRadius,
-                borderBottomRightRadius: targetRadius,
+                borderRadius: targetRadius,
                 opacity: 0,
               }
             : {
@@ -151,8 +149,7 @@ export const SidebarMorphFlyout: React.FC<SidebarMorphFlyoutProps> = ({
                 y: targetY,
                 width: targetWidth,
                 height: targetHeight,
-                borderTopRightRadius: targetRadius,
-                borderBottomRightRadius: targetRadius,
+                borderRadius: targetRadius,
                 opacity: 1,
               }
           : { opacity: 0 }
@@ -161,44 +158,6 @@ export const SidebarMorphFlyout: React.FC<SidebarMorphFlyoutProps> = ({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <svg
-        className="me2-sidebar__morph-fillet me2-sidebar__morph-fillet--top"
-        viewBox="0 0 14 14"
-        width="14"
-        height="14"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M 0 0 A 13.5 13.5 0 0 0 13.5 13.5 L 14 13.5 L 14 14 L 0 14 Z"
-          fill="var(--me2-morph-fill, #000000)"
-        />
-        <path
-          d="M 0.5 0 A 13.5 13.5 0 0 0 14 13.5"
-          stroke="var(--me2-morph-stroke, #26262a)"
-          strokeWidth="1"
-        />
-      </svg>
-
-      <svg
-        className="me2-sidebar__morph-fillet me2-sidebar__morph-fillet--bottom"
-        viewBox="0 0 14 14"
-        width="14"
-        height="14"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M 0 14 A 13.5 13.5 0 0 1 13.5 0.5 L 14 0.5 L 14 0 L 0 0 Z"
-          fill="var(--me2-morph-fill, #000000)"
-        />
-        <path
-          d="M 0.5 14 A 13.5 13.5 0 0 1 14 0.5"
-          stroke="var(--me2-morph-stroke, #26262a)"
-          strokeWidth="1"
-        />
-      </svg>
-
       <div className="me2-sidebar__morph-inner">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
