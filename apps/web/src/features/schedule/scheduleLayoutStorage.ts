@@ -5,15 +5,25 @@ export type ScheduleBoxId =
   | 'tasks'
   | 'classroom';
 
+export type ScheduleLayoutOrientation = 'horizontal' | 'vertical';
+
 export interface ScheduleLayoutState {
+  orientation: ScheduleLayoutOrientation;
   leftOrder: ScheduleBoxId[];
   rightOrder: ScheduleBoxId[];
-  leftWidthPx: number;
-  expandedRightWidthPx: number;
-  boxHeights: Partial<Record<ScheduleBoxId, number>>;
+  /** Tiling split ratio for the left column in compact horizontal mode (0..1). */
+  leftWidthRatio: number;
+  /** Tiling split ratio for the top row in compact vertical mode (0..1). */
+  topHeightRatio: number;
+  /** Tiling split ratio for the right rail in expanded calendar mode (0..1). */
+  expandedRightWidthRatio: number;
+  /** Tiling split ratio between adjacent Tasks & Classroom panes (0..1). */
+  pairSplitRatio: number;
+  /** Relative flex-grow weights for tiled panes. */
+  boxWeights: Record<ScheduleBoxId, number>;
 }
 
-const STORAGE_KEY = 'me2.schedule.overview.layout.v1';
+const STORAGE_KEY = 'me2.schedule.overview.layout.v2';
 
 const ALL_BOX_IDS: readonly ScheduleBoxId[] = [
   'calendar',
@@ -23,23 +33,51 @@ const ALL_BOX_IDS: readonly ScheduleBoxId[] = [
   'classroom',
 ];
 
-export const MIN_LEFT_WIDTH_PX = 260;
-export const MAX_LEFT_WIDTH_PX = 620;
-export const MIN_EXPANDED_RIGHT_WIDTH_PX = 280;
-export const MAX_EXPANDED_RIGHT_WIDTH_PX = 560;
-export const MIN_BOX_HEIGHT_PX = 160;
-export const MAX_BOX_HEIGHT_PX = 760;
+/**
+ * Content-aware minimum dimensions for each box so headers, controls,
+ * and primary content remain legible and never clip.
+ */
+export const BOX_MIN_SIZES: Record<
+  ScheduleBoxId,
+  { minHeightPx: number; minWidthPx: number }
+> = {
+  calendar: { minHeightPx: 268, minWidthPx: 276 },
+  selectedDay: { minHeightPx: 175, minWidthPx: 256 },
+  upcoming: { minHeightPx: 190, minWidthPx: 280 },
+  tasks: { minHeightPx: 200, minWidthPx: 256 },
+  classroom: { minHeightPx: 200, minWidthPx: 256 },
+};
+
+export const MIN_LEFT_RATIO = 0.22;
+export const MAX_LEFT_RATIO = 0.62;
+export const MIN_TOP_RATIO = 0.26;
+export const MAX_TOP_RATIO = 0.72;
+export const MIN_EXPANDED_RIGHT_RATIO = 0.22;
+export const MAX_EXPANDED_RIGHT_RATIO = 0.48;
+export const MIN_PAIR_SPLIT_RATIO = 0.34;
+export const MAX_PAIR_SPLIT_RATIO = 0.66;
+export const MIN_BOX_WEIGHT = 0.35;
+export const MAX_BOX_WEIGHT = 4.0;
 
 export const DEFAULT_SCHEDULE_LAYOUT: ScheduleLayoutState = {
+  orientation: 'horizontal',
   leftOrder: ['calendar', 'selectedDay'],
   rightOrder: ['upcoming', 'tasks', 'classroom'],
-  leftWidthPx: 336,
-  expandedRightWidthPx: 348,
-  boxHeights: {},
+  leftWidthRatio: 0.285,
+  topHeightRatio: 0.44,
+  expandedRightWidthRatio: 0.295,
+  pairSplitRatio: 0.5,
+  boxWeights: {
+    calendar: 1.05,
+    selectedDay: 1.0,
+    upcoming: 0.92,
+    tasks: 1.15,
+    classroom: 1.15,
+  },
 };
 
 function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Math.round(value)));
+  return Math.min(max, Math.max(min, value));
 }
 
 function isBoxId(value: unknown): value is ScheduleBoxId {
@@ -75,7 +113,6 @@ function sanitizeOrders(
     }
   }
 
-  // Ensure any missing default boxes are restored to their default column.
   for (const id of DEFAULT_SCHEDULE_LAYOUT.leftOrder) {
     if (!seen.has(id)) {
       seen.add(id);
@@ -92,15 +129,13 @@ function sanitizeOrders(
   return { leftOrder, rightOrder };
 }
 
-function sanitizeHeights(
-  rawHeights: unknown
-): Partial<Record<ScheduleBoxId, number>> {
-  if (!rawHeights || typeof rawHeights !== 'object') return {};
-  const result: Partial<Record<ScheduleBoxId, number>> = {};
+function sanitizeWeights(rawWeights: unknown): Record<ScheduleBoxId, number> {
+  const result = { ...DEFAULT_SCHEDULE_LAYOUT.boxWeights };
+  if (!rawWeights || typeof rawWeights !== 'object') return result;
   for (const id of ALL_BOX_IDS) {
-    const val = (rawHeights as Record<string, unknown>)[id];
+    const val = (rawWeights as Record<string, unknown>)[id];
     if (typeof val === 'number' && Number.isFinite(val)) {
-      result[id] = clamp(val, MIN_BOX_HEIGHT_PX, MAX_BOX_HEIGHT_PX);
+      result[id] = clamp(val, MIN_BOX_WEIGHT, MAX_BOX_WEIGHT);
     }
   }
   return result;
@@ -116,27 +151,46 @@ export function loadScheduleLayout(): ScheduleLayoutState {
       parsed.leftOrder,
       parsed.rightOrder
     );
-    const leftWidthPx =
-      typeof parsed.leftWidthPx === 'number' && Number.isFinite(parsed.leftWidthPx)
-        ? clamp(parsed.leftWidthPx, MIN_LEFT_WIDTH_PX, MAX_LEFT_WIDTH_PX)
-        : DEFAULT_SCHEDULE_LAYOUT.leftWidthPx;
-    const expandedRightWidthPx =
-      typeof parsed.expandedRightWidthPx === 'number' &&
-      Number.isFinite(parsed.expandedRightWidthPx)
+    const orientation: ScheduleLayoutOrientation =
+      parsed.orientation === 'vertical' ? 'vertical' : 'horizontal';
+    const leftWidthRatio =
+      typeof parsed.leftWidthRatio === 'number' &&
+      Number.isFinite(parsed.leftWidthRatio)
+        ? clamp(parsed.leftWidthRatio, MIN_LEFT_RATIO, MAX_LEFT_RATIO)
+        : DEFAULT_SCHEDULE_LAYOUT.leftWidthRatio;
+    const topHeightRatio =
+      typeof parsed.topHeightRatio === 'number' &&
+      Number.isFinite(parsed.topHeightRatio)
+        ? clamp(parsed.topHeightRatio, MIN_TOP_RATIO, MAX_TOP_RATIO)
+        : DEFAULT_SCHEDULE_LAYOUT.topHeightRatio;
+    const expandedRightWidthRatio =
+      typeof parsed.expandedRightWidthRatio === 'number' &&
+      Number.isFinite(parsed.expandedRightWidthRatio)
         ? clamp(
-            parsed.expandedRightWidthPx,
-            MIN_EXPANDED_RIGHT_WIDTH_PX,
-            MAX_EXPANDED_RIGHT_WIDTH_PX
+            parsed.expandedRightWidthRatio,
+            MIN_EXPANDED_RIGHT_RATIO,
+            MAX_EXPANDED_RIGHT_RATIO
           )
-        : DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthPx;
-    const boxHeights = sanitizeHeights(parsed.boxHeights);
+        : DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthRatio;
+    const pairSplitRatio =
+      typeof parsed.pairSplitRatio === 'number' &&
+      Number.isFinite(parsed.pairSplitRatio)
+        ? clamp(
+            parsed.pairSplitRatio,
+            MIN_PAIR_SPLIT_RATIO,
+            MAX_PAIR_SPLIT_RATIO
+          )
+        : DEFAULT_SCHEDULE_LAYOUT.pairSplitRatio;
 
     return {
+      orientation,
       leftOrder,
       rightOrder,
-      leftWidthPx,
-      expandedRightWidthPx,
-      boxHeights,
+      leftWidthRatio,
+      topHeightRatio,
+      expandedRightWidthRatio,
+      pairSplitRatio,
+      boxWeights: sanitizeWeights(parsed.boxWeights),
     };
   } catch {
     return DEFAULT_SCHEDULE_LAYOUT;
@@ -161,22 +215,56 @@ export function resetScheduleLayout(): ScheduleLayoutState {
     }
   }
   return {
+    orientation: DEFAULT_SCHEDULE_LAYOUT.orientation,
     leftOrder: [...DEFAULT_SCHEDULE_LAYOUT.leftOrder],
     rightOrder: [...DEFAULT_SCHEDULE_LAYOUT.rightOrder],
-    leftWidthPx: DEFAULT_SCHEDULE_LAYOUT.leftWidthPx,
-    expandedRightWidthPx: DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthPx,
-    boxHeights: {},
+    leftWidthRatio: DEFAULT_SCHEDULE_LAYOUT.leftWidthRatio,
+    topHeightRatio: DEFAULT_SCHEDULE_LAYOUT.topHeightRatio,
+    expandedRightWidthRatio: DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthRatio,
+    pairSplitRatio: DEFAULT_SCHEDULE_LAYOUT.pairSplitRatio,
+    boxWeights: { ...DEFAULT_SCHEDULE_LAYOUT.boxWeights },
   };
 }
 
 export function isDefaultScheduleLayout(layout: ScheduleLayoutState): boolean {
-  if (layout.leftWidthPx !== DEFAULT_SCHEDULE_LAYOUT.leftWidthPx) return false;
+  if (layout.orientation !== DEFAULT_SCHEDULE_LAYOUT.orientation) {
+    return false;
+  }
   if (
-    layout.expandedRightWidthPx !== DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthPx
+    Math.abs(layout.leftWidthRatio - DEFAULT_SCHEDULE_LAYOUT.leftWidthRatio) >
+    0.002
   ) {
     return false;
   }
-  if (Object.keys(layout.boxHeights).length > 0) return false;
+  if (
+    Math.abs(layout.topHeightRatio - DEFAULT_SCHEDULE_LAYOUT.topHeightRatio) >
+    0.002
+  ) {
+    return false;
+  }
+  if (
+    Math.abs(
+      layout.expandedRightWidthRatio -
+        DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthRatio
+    ) > 0.002
+  ) {
+    return false;
+  }
+  if (
+    Math.abs(layout.pairSplitRatio - DEFAULT_SCHEDULE_LAYOUT.pairSplitRatio) >
+    0.002
+  ) {
+    return false;
+  }
+  for (const id of ALL_BOX_IDS) {
+    if (
+      Math.abs(
+        layout.boxWeights[id] - DEFAULT_SCHEDULE_LAYOUT.boxWeights[id]
+      ) > 0.01
+    ) {
+      return false;
+    }
+  }
   if (
     layout.leftOrder.length !== DEFAULT_SCHEDULE_LAYOUT.leftOrder.length ||
     layout.leftOrder.some(

@@ -2,6 +2,15 @@ import React, { useState } from 'react';
 import { GripHorizontal } from 'lucide-react';
 import { BOX_MIN_SIZES, type ScheduleBoxId } from './scheduleLayoutStorage';
 
+export type ScheduleCorner = 'nw' | 'ne' | 'sw' | 'se';
+
+export interface CornerResizeEdges {
+  top?: boolean;
+  bottom?: boolean;
+  left?: boolean;
+  right?: boolean;
+}
+
 interface ScheduleBoxFrameProps {
   boxId: ScheduleBoxId;
   label: string;
@@ -9,13 +18,56 @@ interface ScheduleBoxFrameProps {
   isResizing: boolean;
   isDragging: boolean;
   isDropTarget: boolean;
+  activeCorner?: ScheduleCorner | null;
+  cornerEdges?: CornerResizeEdges;
   className?: string;
   onDragStartBox: (id: ScheduleBoxId) => void;
   onDragOverBox: (e: React.DragEvent, id: ScheduleBoxId) => void;
   onDropOnBox: (e: React.DragEvent, id: ScheduleBoxId) => void;
   onDragEndBox: () => void;
+  onCornerPointerDown?: (
+    e: React.PointerEvent<HTMLDivElement>,
+    corner: ScheduleCorner
+  ) => void;
   children: React.ReactNode;
 }
+
+const CORNER_META: {
+  id: ScheduleCorner;
+  posClass: string;
+  cursorClass: string;
+  borderClass: string;
+  requires: (edges: CornerResizeEdges) => boolean;
+}[] = [
+  {
+    id: 'nw',
+    posClass: 'top-0 left-0',
+    cursorClass: 'cursor-nwse-resize',
+    borderClass: 'top-1 left-1 border-t-2 border-l-2',
+    requires: (e) => Boolean(e.top || e.left),
+  },
+  {
+    id: 'ne',
+    posClass: 'top-0 right-0',
+    cursorClass: 'cursor-nesw-resize',
+    borderClass: 'top-1 right-1 border-t-2 border-r-2',
+    requires: (e) => Boolean(e.top || e.right),
+  },
+  {
+    id: 'sw',
+    posClass: 'bottom-0 left-0',
+    cursorClass: 'cursor-nesw-resize',
+    borderClass: 'bottom-1 left-1 border-b-2 border-l-2',
+    requires: (e) => Boolean(e.bottom || e.left),
+  },
+  {
+    id: 'se',
+    posClass: 'bottom-0 right-0',
+    cursorClass: 'cursor-nwse-resize',
+    borderClass: 'bottom-1 right-1 border-b-2 border-r-2',
+    requires: (e) => Boolean(e.bottom || e.right),
+  },
+];
 
 export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
   boxId,
@@ -24,15 +76,18 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
   isResizing,
   isDragging,
   isDropTarget,
+  activeCorner = null,
+  cornerEdges,
   className = '',
   onDragStartBox,
   onDragOverBox,
   onDropOnBox,
   onDragEndBox,
+  onCornerPointerDown,
   children,
 }) => {
   const [dragArmed, setDragArmed] = useState(false);
-  const { minHeightPx } = BOX_MIN_SIZES[boxId];
+  const { minHeightPx, minWidthPx } = BOX_MIN_SIZES[boxId];
 
   return (
     <div
@@ -61,8 +116,9 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
         flexShrink: 1,
         flexBasis: '0%',
         minHeight: `${minHeightPx}px`,
+        minWidth: `min(100%, ${minWidthPx}px)`,
       }}
-      className={`group/box relative flex min-w-0 flex-col rounded-2xl ${
+      className={`group/box relative flex flex-col rounded-2xl ${
         isResizing ? 'select-none' : 'me2-schedule-pane-elastic'
       } ${isDragging ? 'opacity-50 scale-[0.985]' : ''} ${
         isDropTarget
@@ -84,6 +140,31 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
       </button>
 
       {children}
+
+      {/* Corner resize handles (desktop lg+) */}
+      {onCornerPointerDown &&
+        cornerEdges &&
+        CORNER_META.map((corner) => {
+          if (!corner.requires(cornerEdges)) return null;
+          const isActive = activeCorner === corner.id;
+          return (
+            <div
+              key={corner.id}
+              aria-label={`Resize ${label} from ${corner.id} corner`}
+              title="Drag corner to resize"
+              onPointerDown={(e) => onCornerPointerDown(e, corner.id)}
+              className={`group/corner absolute z-30 hidden h-4 w-4 select-none lg:block ${corner.posClass} ${corner.cursorClass}`}
+            >
+              <span
+                className={`me2-schedule-splitter-pill pointer-events-none absolute h-2.5 w-2.5 ${corner.borderClass} ${
+                  isActive
+                    ? 'scale-125 border-[var(--route-accent)] opacity-100'
+                    : 'border-line-strong/70 opacity-0 group-hover/box:opacity-80 group-hover/corner:scale-125 group-hover/corner:border-[var(--route-accent)] group-hover/corner:opacity-100'
+                }`}
+              />
+            </div>
+          );
+        })}
     </div>
   );
 };
@@ -121,9 +202,7 @@ export const ScheduleTilingSplitter: React.FC<ScheduleTilingSplitterProps> = ({
         onDoubleClick();
       }}
       className={`group/splitter flex shrink-0 items-center justify-center select-none ${
-        isVertical
-          ? 'w-3 cursor-col-resize'
-          : 'h-3 cursor-row-resize'
+        isVertical ? 'w-3 cursor-col-resize' : 'h-3 cursor-row-resize'
       } ${className}`}
     >
       <span
@@ -133,9 +212,13 @@ export const ScheduleTilingSplitter: React.FC<ScheduleTilingSplitterProps> = ({
           active
             ? atLimit
               ? 'bg-amber-dot opacity-100 shadow-[0_0_10px_rgba(245,158,11,0.5)] ' +
-                (isVertical ? 'scale-y-110 scale-x-125' : 'scale-x-110 scale-y-125')
+                (isVertical
+                  ? 'scale-y-110 scale-x-125'
+                  : 'scale-x-110 scale-y-125')
               : 'bg-[var(--route-accent)] opacity-100 shadow-[0_0_10px_rgba(var(--route-accent-rgb),0.45)] ' +
-                (isVertical ? 'scale-y-125 scale-x-110' : 'scale-x-125 scale-y-110')
+                (isVertical
+                  ? 'scale-y-125 scale-x-110'
+                  : 'scale-x-125 scale-y-110')
             : 'bg-line-strong/55 opacity-0 group-hover/splitter:opacity-100 group-hover/splitter:bg-[var(--route-accent)] ' +
               (isVertical
                 ? 'group-hover/splitter:scale-y-110'
