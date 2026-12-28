@@ -62,10 +62,10 @@ export const AuthRequiredCard: React.FC<AuthRequiredCardProps> = ({ auth }) => {
     <div
       className={`mt-3 rounded-2xl border p-4 transition-all duration-200 ${
         isPending
-          ? 'border-[#5A4620] bg-[#302810]'
+          ? 'border-amber-border bg-amber-soft'
           : isSuccess
-            ? 'border-[#24503C] bg-[#172A1F]'
-            : 'border-[#4A2B2B] bg-[#211416]'
+            ? 'border-emerald-border bg-emerald-soft'
+            : 'border-rose-border bg-rose-soft'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,15 +73,15 @@ export const AuthRequiredCard: React.FC<AuthRequiredCardProps> = ({ auth }) => {
           <span
             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
               isPending
-                ? 'bg-[#3D3118] text-[#F0B860]'
+                ? 'bg-amber-soft text-amber-ink'
                 : isSuccess
-                  ? 'bg-[#1D3B2C] text-[#5FD3A4]'
-                  : 'bg-[#3A1F20] text-[#FF9B93]'
+                  ? 'bg-emerald-soft text-emerald-ink'
+                  : 'bg-rose-soft text-rose-ink'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <span className="text-sm font-semibold text-[#F5F5F5]">
+          <span className="text-sm font-semibold text-ink">
             {isPending
               ? `${providerName} verification required`
               : isSuccess
@@ -107,31 +107,31 @@ export const AuthRequiredCard: React.FC<AuthRequiredCardProps> = ({ auth }) => {
         )}
       </div>
 
-      <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#3A3A3A]/70 bg-[#181818]/80 px-3 py-2.5">
-        <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-[#C4C4C4]" aria-hidden="true" />
+      <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-line bg-surface/80 px-3 py-2.5">
+        <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary" aria-hidden="true" />
         <div className="min-w-0">
-          <div className="text-[13px] font-medium text-[#A2A2A2]">
+          <div className="text-[13px] font-medium text-ink-muted">
             {isPending ? 'Account being verified' : 'Account'}
           </div>
-          <div className="break-all text-sm font-semibold text-[#F5F5F5]">
+          <div className="break-all text-sm font-semibold text-ink">
             {autoAccount ? 'Any Google account (you choose on Google)' : label}
           </div>
           {isPending && autoAccount && (
-            <p className="mt-1 text-xs text-[#C4C4C4]">
+            <p className="mt-1 text-xs text-ink-secondary">
               No specific email was requested. Pick the account you want Me2 to use on the Google
               sign-in screen.
             </p>
           )}
           {!isPending && auth.message && (
-            <p className="mt-1 text-xs text-[#C4C4C4]">{auth.message}</p>
+            <p className="mt-1 text-xs text-ink-secondary">{auth.message}</p>
           )}
         </div>
       </div>
 
       {isPending && auth.authUrl && (
         <>
-          <p className="mt-3 text-[16px] leading-relaxed text-[#C4C4C4]">
-            Sign in with <span className="font-semibold text-[#F5F5F5]">{autoAccount ? 'the account you want to connect' : label}</span> and
+          <p className="mt-3 text-[16px] leading-relaxed text-ink-secondary">
+            Sign in with <span className="font-semibold text-ink">{autoAccount ? 'the account you want to connect' : label}</span> and
             approve access. This card updates automatically once Google redirects back.
           </p>
 
@@ -158,15 +158,15 @@ export const AuthRequiredCard: React.FC<AuthRequiredCardProps> = ({ auth }) => {
                 href={altUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-[#C4C4C4] underline-offset-2 transition-colors hover:text-[#F5F5F5] hover:underline"
+                className="inline-flex h-8 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-ink-secondary underline-offset-2 transition-colors hover:text-ink hover:underline"
               >
                 Use a different account
               </a>
             )}
           </div>
 
-          <details className="mt-3 rounded-xl border border-[#3A3A3A]/70 bg-[#181818]/70 px-3 py-2 text-xs text-[#C4C4C4]">
-            <summary className="cursor-pointer select-none font-medium text-[#C8C8C8]">
+          <details className="mt-3 rounded-xl border border-line bg-surface/70 px-3 py-2 text-xs text-ink-secondary">
+            <summary className="cursor-pointer select-none font-medium text-ink-secondary">
               Sign-in opened on another device?
             </summary>
             <p className="mt-2 leading-relaxed">
@@ -180,7 +180,7 @@ export const AuthRequiredCard: React.FC<AuthRequiredCardProps> = ({ auth }) => {
                 value={callbackInput}
                 onChange={(event) => setCallbackInput(event.target.value)}
                 placeholder="http://localhost:9915/?state=...&code=..."
-                className="min-w-0 flex-1 rounded-lg border border-[#3A3A3A] bg-[#141414] px-2.5 py-1.5 text-xs text-[#F5F5F5] placeholder:text-[#7A7A7A] focus:border-[var(--route-accent-border)] focus:outline-none"
+                className="min-w-0 flex-1 rounded-lg border border-line bg-surface-input px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-[var(--route-accent-border)] focus:outline-none"
                 aria-label="Paste Google redirect URL"
               />
               <Button
@@ -193,16 +193,16 @@ export const AuthRequiredCard: React.FC<AuthRequiredCardProps> = ({ auth }) => {
               </Button>
             </div>
             {callbackState === 'sent' && (
-              <p className="mt-1.5 text-[#5FD3A4]">Callback sent — waiting for Google to confirm.</p>
+              <p className="mt-1.5 text-emerald-ink">Callback sent — waiting for Google to confirm.</p>
             )}
             {callbackState === 'error' && (
-              <p className="mt-1.5 text-[#FF9B93]">{callbackError || 'Could not forward the callback.'}</p>
+              <p className="mt-1.5 text-rose-ink">{callbackError || 'Could not forward the callback.'}</p>
             )}
           </details>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#A2A2A2]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-ink-muted">
             <span>Waiting for browser approval (up to 3 minutes).</span>
-            <span className="break-all text-[#8A8A8A]">
+            <span className="break-all text-ink-muted">
               Token target: Google Workspace
             </span>
           </div>

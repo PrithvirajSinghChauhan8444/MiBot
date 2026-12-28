@@ -82,10 +82,10 @@ const ArtifactFileRow: React.FC<{
       onClick={() => onSelect(artifact)}
       aria-current={selected ? 'true' : undefined}
       title={artifact.filename}
-      className={`relative flex min-h-9 w-full items-center gap-2 rounded-md pr-2 text-left transition-colors before:absolute before:left-[-5px] before:top-1/2 before:w-2 before:border-t before:border-[#363636] ${
+      className={`relative flex min-h-9 w-full items-center gap-2 rounded-md pr-2 text-left transition-colors before:absolute before:left-[-5px] before:top-1/2 before:w-2 before:border-t before:border-line ${
         selected
           ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-          : 'text-[#C4C4C4] hover:bg-[#121212] hover:text-[#F5F5F5]'
+          : 'text-ink-secondary hover:bg-surface-inset hover:text-ink'
       }`}
       style={{ paddingLeft: `${12 + depth * 18}px` }}
     >
@@ -118,7 +118,7 @@ const DirectoryBranch: React.FC<{
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="relative flex min-h-9 w-full items-center gap-2 rounded-md pr-2 text-left text-[#C4C4C4] transition-colors before:absolute before:left-[-5px] before:top-1/2 before:w-2 before:border-t before:border-[#363636] hover:bg-[#303030] hover:text-[#F5F5F5]"
+          className="relative flex min-h-9 w-full items-center gap-2 rounded-md pr-2 text-left text-ink-secondary transition-colors before:absolute before:left-[-5px] before:top-1/2 before:w-2 before:border-t before:border-line hover:bg-surface-switch hover:text-ink"
           style={{ paddingLeft: `${8 + depth * 18}px` }}
         >
  {open ? (
@@ -127,21 +127,21 @@ const DirectoryBranch: React.FC<{
             <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           )}
  {open ? (
-            <FolderOpen className="h-4 w-4 shrink-0 text-[#D9B871]" aria-hidden="true" />
+            <FolderOpen className="h-4 w-4 shrink-0 text-amber-ink" aria-hidden="true" />
           ) : (
-            <Folder className="h-4 w-4 shrink-0 text-[#D9B871]" aria-hidden="true" />
+            <Folder className="h-4 w-4 shrink-0 text-amber-ink" aria-hidden="true" />
           )}
           <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
  {node.name}
           </span>
-          <span className="text-[13px] tabular-nums text-[#A2A2A2]">
+          <span className="text-[13px] tabular-nums text-ink-muted">
  {countFiles(node)}
           </span>
         </button>
       )}
 
  {(depth === 0 || open) && (
-        <div className={depth === 0 ? '' : 'ml-[17px] border-l border-[#474747] pl-1'}>
+        <div className={depth === 0 ? '' : 'ml-[17px] border-l border-line-strong pl-1'}>
  {folders.map((folder) => (
             <DirectoryBranch
               key={folder.name}
@@ -177,14 +177,14 @@ export const ArtifactDirectoryTree: React.FC<ArtifactDirectoryTreeProps> = ({
     <nav aria-label="Artifact folders" className="flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
-          <h2 className="text-xs font-semibold text-[#ECECEC]">
+          <h2 className="text-xs font-semibold text-ink">
             Your files
           </h2>
-          <p className="mt-1 text-[14px] text-[#909090]">
+          <p className="mt-1 text-[14px] text-ink-muted">
  {artifacts.length} items
           </p>
         </div>
-        <FolderOpen className="h-4 w-4 text-[#909090]" aria-hidden="true" />
+        <FolderOpen className="h-4 w-4 text-ink-muted" aria-hidden="true" />
       </div>
       <div className="me2-scroll min-h-0 flex-1 overflow-y-auto p-2">
         <DirectoryBranch

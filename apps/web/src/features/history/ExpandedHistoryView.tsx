@@ -11,7 +11,6 @@ import {
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
-import { SPECIALIST_HELPERS } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { SessionFilterTab } from '../../types/chat';
 import { HistoryHeader } from './HistoryHeader';
@@ -26,6 +25,7 @@ const FILTER_TABS: { id: SessionFilterTab; label: string }[] = [
 
 export const ExpandedHistoryView: React.FC = () => {
   const {
+    helpers,
     sessions,
     activeSessionId,
     selectSession,
@@ -66,8 +66,8 @@ export const ExpandedHistoryView: React.FC = () => {
   });
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col bg-[#161616]">
-      <div className="border-b border-[#333333] bg-[#181818]">
+    <section className="flex min-h-0 flex-1 flex-col bg-surface-subtle">
+      <div className="border-b border-line bg-surface">
         <div className="mx-auto max-w-5xl">
           <HistoryHeader
             mode={historyMode}
@@ -86,7 +86,7 @@ export const ExpandedHistoryView: React.FC = () => {
                   className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     historyFilterTab === tab.id
                       ? 'bg-[var(--route-accent)] text-white'
-                      : 'bg-[#222222] text-[#C4C4C4] hover:bg-[#333333] hover:text-[#F5F5F5]'
+                      : 'bg-surface-muted text-ink-secondary hover:bg-surface-switch hover:text-ink'
                   }`}
                 >
  {tab.label}
@@ -99,12 +99,12 @@ export const ExpandedHistoryView: React.FC = () => {
                 aria-label="Filter by specialist helper"
                 value={helperFilter}
                 onChange={(e) => setHelperFilter(e.target.value as typeof helperFilter)}
-                className="h-8 rounded-xl border border-[#333333] bg-[#161616] px-2.5 text-xs font-medium text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                className="h-8 rounded-xl border border-line bg-surface-card px-2.5 text-xs font-medium text-ink focus:border-line-focus focus:outline-none"
               >
                 <option value="all">All helpers</option>
- {SPECIALIST_HELPERS.filter((h) => h.id !== 'auto').map((h) => (
+                {helpers.filter((h) => h.id !== 'auto').map((h) => (
                   <option key={h.id} value={h.id}>
- {h.name}
+                    {h.name}
                   </option>
                 ))}
               </select>
@@ -130,11 +130,11 @@ export const ExpandedHistoryView: React.FC = () => {
       <div className="me2-scroll flex-1 overflow-y-auto px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
         <div className="mx-auto max-w-5xl">
  {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#414141] bg-[#181818] p-10 text-center">
-              <h3 className="text-sm font-semibold text-[#F5F5F5]">
+            <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-10 text-center">
+              <h3 className="text-sm font-semibold text-ink">
                 No matching conversations
               </h3>
-              <p className="mt-1 text-xs text-[#C4C4C4]">
+              <p className="mt-1 text-xs text-ink-secondary">
                 Try clearing your search filter or start a fresh chat with Me2.
               </p>
               <div className="mt-4">
@@ -151,10 +151,10 @@ export const ExpandedHistoryView: React.FC = () => {
                 return (
                   <div
                     key={session.id}
-                    className={`flex flex-col justify-between rounded-2xl border bg-[#181818] p-4 transition-all ${
+                    className={`flex flex-col justify-between rounded-2xl border bg-surface p-4 transition-all ${
                       isActive
                         ? 'border-[var(--route-accent)] shadow-[0_6px_18px_rgba(18,21,28,0.06)]'
-                        : 'border-[#333333] hover:border-[#4A4A4A]'
+                        : 'border-line hover:border-line-strong'
                     }`}
                   >
                     <div>
@@ -169,17 +169,17 @@ export const ExpandedHistoryView: React.FC = () => {
                             className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors cursor-pointer ${
                               isChecked
                                 ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-                                : 'border-[#4A4A4A] bg-[#181818] hover:border-[#767676]'
+                                : 'border-line-strong bg-surface hover:border-line-focus'
                             }`}
                           >
  {isChecked && <Check className="h-3 w-3" strokeWidth={2.5} />}
                           </button>
 
                           <div className="min-w-0">
-                            <h3 className="truncate text-sm font-semibold text-[#F5F5F5]">
+                            <h3 className="truncate text-sm font-semibold text-ink">
  {session.title}
                             </h3>
-                            <span className="text-[14px] tabular-nums text-[#A2A2A2]">
+                            <span className="text-[14px] tabular-nums text-ink-muted">
                               Updated {session.updatedAtLabel} · {session.messages.length || session.messageCount || 0} messages
                             </span>
                           </div>
@@ -198,23 +198,23 @@ export const ExpandedHistoryView: React.FC = () => {
                         </div>
                       </div>
 
-                      <p className="mt-2.5 line-clamp-2 text-[16px] leading-relaxed text-[#C4C4C4]">
+                      <p className="mt-2.5 line-clamp-2 text-[16px] leading-relaxed text-ink-secondary">
  {session.preview}
                       </p>
 
  {session.previewCard && (
-                        <div className="mt-3 rounded-xl border border-[#333333] bg-[#161616] px-3 py-2 text-xs">
-                          <div className="font-semibold text-[#F5F5F5]">
+                        <div className="mt-3 rounded-xl border border-line bg-surface-card px-3 py-2 text-xs">
+                          <div className="font-semibold text-ink">
  {session.previewCard.title}
                           </div>
-                          <div className="text-[14px] text-[#C4C4C4]">
+                          <div className="text-[14px] text-ink-secondary">
  {session.previewCard.subtitle}
                           </div>
                         </div>
                       )}
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#222222] pt-3">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
                       <div className="flex flex-wrap items-center gap-1.5">
  {session.helpers.map((h) => (
                           <HelperAvatar key={h} helperId={h} size="xs" showLabel />
@@ -230,7 +230,7 @@ export const ExpandedHistoryView: React.FC = () => {
                           className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                             session.pinned
                               ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                              : 'text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5]'
+                              : 'text-ink-muted hover:bg-surface-muted hover:text-ink'
                           }`}
                         >
                           <Pin className="h-3.5 w-3.5" />
@@ -240,7 +240,7 @@ export const ExpandedHistoryView: React.FC = () => {
                           onClick={() => archiveSessions([session.id])}
                           title="Archive session"
                           aria-label="Archive session"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
                         >
                           <Archive className="h-3.5 w-3.5" />
                         </button>
@@ -249,7 +249,7 @@ export const ExpandedHistoryView: React.FC = () => {
                           onClick={() => deleteSessions([session.id])}
                           title="Delete session"
                           aria-label="Delete session"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#A2A2A2] hover:bg-[#2A1416] hover:text-[#FF9B93] cursor-pointer"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

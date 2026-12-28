@@ -8,8 +8,7 @@ import {
   Minus,
   Plus,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { MarkdownContent } from '../../components/markdown/MarkdownContent';
 
 interface ArtifactTextPreviewProps {
   filename: string;
@@ -56,14 +55,14 @@ function renderHighlightedJSON(content: string): React.ReactNode[] {
     if (index > previousIndex) rows.push(content.slice(previousIndex, index));
     const token = match[0];
     const tokenClass = match[1]
-      ? 'text-[#E2D8CA]'
+      ? 'text-[#E2D8CA] light:text-[#92400E]'
       : match[2]
-        ? 'text-[#7FD1AE]'
+        ? 'text-emerald-ink'
         : match[3]
         ? 'text-[var(--route-accent)]'
         : match[4]
-          ? 'text-[#DFCDD5]'
-          : 'text-[#A2A2A2]';
+          ? 'text-[#DFCDD5] light:text-[#7C3AED]'
+          : 'text-ink-muted';
     rows.push(
       <span key={`token-${tokenIndex++}`} className={tokenClass}>
  {token}
@@ -74,69 +73,6 @@ function renderHighlightedJSON(content: string): React.ReactNode[] {
   if (previousIndex < content.length) rows.push(content.slice(previousIndex));
   return rows;
 }
-
-const MARKDOWN_COMPONENTS = {
-  h1: ({ children }: React.PropsWithChildren) => (
-    <h1 className="mb-4 mt-7 text-2xl font-bold text-[#F5F5F5] first:mt-0">
- {children}
-    </h1>
-  ),
-  h2: ({ children }: React.PropsWithChildren) => (
-    <h2 className="mb-3 mt-7 text-xl font-semibold text-[#F5F5F5]">{children}</h2>
-  ),
-  h3: ({ children }: React.PropsWithChildren) => (
-    <h3 className="mb-2 mt-5 text-base font-semibold text-[#F5F5F5]">{children}</h3>
-  ),
-  p: ({ children }: React.PropsWithChildren) => (
-    <p className="mb-4 leading-7 text-[#CACACA]">{children}</p>
-  ),
-  ul: ({ children }: React.PropsWithChildren) => (
-    <ul className="mb-4 ml-6 list-disc space-y-1.5 text-[#CACACA]">{children}</ul>
-  ),
-  ol: ({ children }: React.PropsWithChildren) => (
-    <ol className="mb-4 ml-6 list-decimal space-y-1.5 text-[#CACACA]">{children}</ol>
-  ),
-  li: ({ children }: React.PropsWithChildren) => <li className="pl-1 leading-7">{children}</li>,
-  blockquote: ({ children }: React.PropsWithChildren) => (
-    <blockquote className="mb-4 border-l-4 border-[#3F3F3F] pl-4 text-[#C4C4C4]">
- {children}
-    </blockquote>
-  ),
-  hr: () => <hr className="my-6 border-[#333333]" />,
-  table: ({ children }: React.PropsWithChildren) => (
-    <div className="mb-4 overflow-x-auto">
-      <table className="w-full border-collapse text-left text-sm">{children}</table>
-    </div>
-  ),
-  th: ({ children }: React.PropsWithChildren) => (
-    <th className="border-b border-[#3F3F3F] px-3 py-2 font-semibold text-[#F5F5F5]">
- {children}
-    </th>
-  ),
-  td: ({ children }: React.PropsWithChildren) => (
-    <td className="border-b border-[#333333] px-3 py-2 text-[#CACACA]">{children}</td>
-  ),
-  a: ({ children, href }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="text-[var(--route-accent-ink)] underline decoration-[#332E5A] underline-offset-2 hover:decoration-[var(--route-accent-ink)]"
-    >
- {children}
-    </a>
-  ),
-  code: ({ children, className }: React.HTMLAttributes<HTMLElement>) => (
-    <code className={`rounded bg-[#2F2F2F] px-1.5 py-0.5 font-mono text-[0.9em] text-[#CACACA] ${className ?? ''}`}>
- {children}
-    </code>
-  ),
-  pre: ({ children }: React.HTMLAttributes<HTMLPreElement>) => (
-    <pre className="mb-4 overflow-x-auto rounded-lg border border-[#333333] bg-[#2D2D2D] p-4 text-xs leading-relaxed">
- {children}
-    </pre>
-  ),
-};
 
 export const ArtifactTextPreview: React.FC<ArtifactTextPreviewProps> = ({
   filename,
@@ -154,10 +90,8 @@ export const ArtifactTextPreview: React.FC<ArtifactTextPreviewProps> = ({
 
   if (isMarkdown) {
     return (
-      <div className="mx-auto max-w-4xl bg-[#181818] px-5 py-6 sm:px-9 sm:py-8">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
- {content}
-        </ReactMarkdown>
+      <div className="mx-auto max-w-4xl bg-surface px-5 py-6 text-ink-secondary sm:px-9 sm:py-8">
+        <MarkdownContent content={content} />
       </div>
     );
   }
@@ -169,7 +103,7 @@ export const ArtifactTextPreview: React.FC<ArtifactTextPreviewProps> = ({
 
   const text = isJSON || isDrawing ? formatJSON(content) : content;
   return (
-    <pre className="min-h-full whitespace-pre-wrap break-words bg-[#181818] p-4 font-mono text-xs leading-relaxed text-[#DCE3EE]">
+    <pre className="min-h-full whitespace-pre-wrap break-words bg-surface p-4 font-mono text-xs leading-relaxed text-ink-code">
  {isJSON || isDrawing ? renderHighlightedJSON(text) : text}
     </pre>
   );
@@ -195,7 +129,7 @@ function renderExcalidraw(content: string): React.ReactNode | null {
 
   if (elements.length === 0) {
     return (
-      <div className="flex min-h-64 items-center justify-center text-sm text-[#A2A2A2]">
+      <div className="flex min-h-64 items-center justify-center text-sm text-ink-muted">
         This drawing has no visible elements.
       </div>
     );
@@ -300,14 +234,14 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
   };
 
   return (
-    <div className="relative h-full min-h-[520px] overflow-hidden rounded-xl bg-[#181818]">
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-xl bg-[#1D1D1D] p-1 shadow-[0_2px_12px_rgba(20,23,31,0.12)] ring-1 ring-black/[0.06]">
+    <div className="relative h-full min-h-[520px] overflow-hidden rounded-xl bg-surface">
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-xl bg-surface-elevated p-1 shadow-[0_2px_12px_rgba(20,23,31,0.12)] ring-1 ring-black/[0.06]">
         <button
           type="button"
           aria-label="Zoom out"
           title="Zoom out"
           onClick={() => zoom(1.25)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#B6B6B6] transition-colors hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <Minus className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -316,7 +250,7 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
           aria-label="Reset zoom to fit"
           title="Fit diagram"
           onClick={() => setViewBox(initialViewBox)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#B6B6B6] transition-colors hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <Maximize2 className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -325,25 +259,25 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
           aria-label="Zoom in"
           title="Zoom in"
           onClick={() => zoom(0.8)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[#B6B6B6] transition-colors hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <p className="pointer-events-none absolute bottom-3 left-4 z-10 text-[14px] text-[#909090]">
+      <p className="pointer-events-none absolute bottom-3 left-4 z-10 text-[14px] text-ink-muted">
         Drag canvas or use the move pad
       </p>
       <div
         role="group"
         aria-label="Move diagram"
-        className="absolute bottom-3 right-3 z-10 grid grid-cols-3 gap-0.5 rounded-xl bg-[#1D1D1D] p-1 shadow-[0_2px_12px_rgba(20,23,31,0.12)] ring-1 ring-black/[0.06]"
+        className="absolute bottom-3 right-3 z-10 grid grid-cols-3 gap-0.5 rounded-xl bg-surface-elevated p-1 shadow-[0_2px_12px_rgba(20,23,31,0.12)] ring-1 ring-black/[0.06]"
       >
         <span />
         <button
           type="button"
           aria-label="Move diagram up"
           onClick={() => panBy(0, -0.15)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#B6B6B6] hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <ArrowUp className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -352,18 +286,18 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
           type="button"
           aria-label="Move diagram left"
           onClick={() => panBy(-0.15, 0)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#B6B6B6] hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </button>
-        <span className="flex h-8 w-8 items-center justify-center text-[11px] font-medium text-[#909090]">
+        <span className="flex h-8 w-8 items-center justify-center text-[11px] font-medium text-ink-muted">
           MOVE
         </span>
         <button
           type="button"
           aria-label="Move diagram right"
           onClick={() => panBy(0.15, 0)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#B6B6B6] hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -372,7 +306,7 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
           type="button"
           aria-label="Move diagram down"
           onClick={() => panBy(0, 0.15)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#B6B6B6] hover:bg-[#1F1F1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--route-accent)]"
         >
           <ArrowDown className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -397,7 +331,7 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
           const y = element.y ?? 0;
           const width = Math.max(element.width ?? 0, 1);
           const height = Math.max(element.height ?? 0, 1);
-          const stroke = element.strokeColor || '#404040';
+          const stroke = element.strokeColor || 'var(--me2-ink-secondary)';
           const fill =
             element.fillStyle === 'solid' && element.backgroundColor
               ? element.backgroundColor
@@ -493,7 +427,7 @@ const ExcalidrawPreview: React.FC<{ elements: DrawingElement[] }> = ({
         })}
         <defs>
           <marker id="artifact-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-            <path d="M0,0 L8,4 L0,8" fill="none" stroke="#404040" strokeWidth="1.5" />
+            <path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--me2-ink-secondary)" strokeWidth="1.5" />
           </marker>
         </defs>
       </svg>

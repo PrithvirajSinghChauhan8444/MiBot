@@ -38,13 +38,13 @@ export const UserPill: React.FC<UserPillProps> = ({ compact = false }) => {
         onClick={handleOpenConfig}
         title={`${config.userName} · ${safetyLabel}`}
         aria-label={`${config.userName} (${safetyLabel})`}
-        className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#181818] text-xs font-semibold text-[#F5F5F5] shadow-[0_2px_8px_rgba(20,23,31,0.06)] transition-shadow shadow-[0_3px_12px_rgba(20,23,31,0.1)] cursor-pointer"
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink shadow-[0_2px_8px_rgba(20,23,31,0.06)] transition-shadow shadow-[0_3px_12px_rgba(20,23,31,0.1)] cursor-pointer"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--route-accent-soft)] text-[14px] font-bold text-[var(--route-accent-ink)]">
  {initials || 'ME'}
         </span>
         <span
-          className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#383838] bg-[#5FD3A4]"
+          className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-line bg-emerald-dot"
           aria-hidden="true"
         />
       </button>
@@ -56,21 +56,21 @@ export const UserPill: React.FC<UserPillProps> = ({ compact = false }) => {
       type="button"
       onClick={handleOpenConfig}
       title={`${config.userName} · ${safetyLabel}`}
-      className="group inline-flex items-center gap-2.5 rounded-full bg-[#1D1D1D] py-1 pr-3 pl-1  shadow-[0_2px_10px_rgba(20,23,31,0.05)] transition-all hover:bg-[#181818] cursor-pointer"
+      className="group inline-flex items-center gap-2.5 rounded-full bg-surface-elevated py-1 pr-3 pl-1  shadow-[0_2px_10px_rgba(20,23,31,0.05)] transition-all hover:bg-surface cursor-pointer"
     >
       <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--route-accent-soft)] text-[14px] font-bold text-[var(--route-accent-ink)]">
  {initials || 'ME'}
         <span
-          className="absolute right-0 bottom-0 h-2 w-2 rounded-full border-[1.5px] border-[#383838] bg-[#5FD3A4]"
+          className="absolute right-0 bottom-0 h-2 w-2 rounded-full border-[1.5px] border-line bg-emerald-dot"
           aria-hidden="true"
         />
       </div>
 
       <div className="text-left">
-        <div className="text-[16px] font-semibold leading-tight text-[#F5F5F5]">
+        <div className="text-[16px] font-semibold leading-tight text-ink">
  {config.userName}
         </div>
-        <div className="text-[14px] leading-tight text-[#A2A2A2]">
+        <div className="text-[14px] leading-tight text-ink-muted">
  {config.useLocalOllama ? 'Local Private' : config.userHandle}
         </div>
       </div>

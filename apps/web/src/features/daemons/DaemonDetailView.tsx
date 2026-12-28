@@ -50,11 +50,11 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
 
   return (
     <>
-      <header className="shrink-0 border-b border-[#303030] pb-4">
+      <header className="shrink-0 border-b border-line pb-4">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] font-medium text-[#A6A6A6] transition-colors hover:text-[#F5F5F5] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] font-medium text-ink-muted transition-colors hover:text-ink cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           All daemons
@@ -62,12 +62,12 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
 
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#303030] bg-[#1D1D1D] text-[var(--route-accent)]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-elevated text-[var(--route-accent)]">
               <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[22px] font-semibold tracking-tight text-[#F5F5F5]">
+                <h1 className="text-[22px] font-semibold tracking-tight text-ink">
                   {displayName}
                 </h1>
                 <Badge tone={daemonBadgeTone(daemon)}>
@@ -78,16 +78,16 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
                   {stateLabel}
                 </Badge>
                 {!daemon.controllable && (
-                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#7A7A7A]">
+                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-faint">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                     core
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 break-words text-[15px] leading-relaxed text-[#A6A6A6]">
+              <p className="mt-0.5 break-words text-[15px] leading-relaxed text-ink-muted">
                 {detail}
               </p>
-              <p className="mt-0.5 font-mono text-[13px] text-[#6E6E6E]">
+              <p className="mt-0.5 font-mono text-[13px] text-ink-faint">
                 {daemon.name}
               </p>
             </div>
@@ -97,7 +97,7 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {pending && (
                 <LoaderCircle
-                  className="h-4 w-4 animate-spin text-[#A6A6A6]"
+                  className="h-4 w-4 animate-spin text-ink-muted"
                   aria-hidden="true"
                 />
               )}
@@ -141,7 +141,7 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
         {error && (
           <div
             role="alert"
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#4A2320] bg-[#1A0F0E] px-4 py-2.5 text-[14px] text-[#FFB4AC]"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-2.5 text-[14px] text-rose-ink"
           >
             <span className="flex items-start gap-2">
               <TriangleAlert
@@ -153,7 +153,7 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
             <button
               type="button"
               onClick={onRetry}
-              className="rounded-lg px-2 py-1 text-[13px] font-medium text-[#FFD0CA] transition-colors hover:bg-[#2A1715] cursor-pointer"
+              className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
             >
               Retry
             </button>
@@ -167,45 +167,45 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
         <SchedulerDaemonPanel />
       ) : (
         <div className="me2-scroll min-h-0 flex-1 overflow-y-auto pt-3 pr-1">
-          <div className="rounded-2xl border border-[#303030] bg-[#141414] p-4">
-            <h2 className="text-[17px] font-semibold text-[#F5F5F5]">
+          <div className="rounded-2xl border border-line bg-surface-input p-4">
+            <h2 className="text-[17px] font-semibold text-ink">
               Runtime details
             </h2>
-            <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-[#A6A6A6]">
+            <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-ink-muted">
               This service runs quietly in the background. Its status is
               refreshed with the rest of the runtime, and dedicated interaction
               panels will appear here as this daemon gains them.
             </p>
             <dl className="mt-4 grid grid-cols-1 gap-2 text-[14px] sm:grid-cols-2">
-              <div className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-[#8F8F8F]">
+              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
+                <dt className="text-[13px] font-medium text-ink-muted">
                   State
                 </dt>
-                <dd className="mt-0.5 font-medium text-[#F5F5F5]">
+                <dd className="mt-0.5 font-medium text-ink">
                   {stateLabel}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-[#8F8F8F]">
+              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
+                <dt className="text-[13px] font-medium text-ink-muted">
                   Active
                 </dt>
-                <dd className="mt-0.5 font-medium text-[#F5F5F5]">
+                <dd className="mt-0.5 font-medium text-ink">
                   {daemon.active ? 'Yes' : 'No'}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-[#8F8F8F]">
+              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
+                <dt className="text-[13px] font-medium text-ink-muted">
                   Service ID
                 </dt>
-                <dd className="mt-0.5 break-all font-mono text-[13px] font-medium text-[#F5F5F5]">
+                <dd className="mt-0.5 break-all font-mono text-[13px] font-medium text-ink">
                   {daemon.name}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-[#8F8F8F]">
+              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
+                <dt className="text-[13px] font-medium text-ink-muted">
                   Lifecycle
                 </dt>
-                <dd className="mt-0.5 font-medium text-[#F5F5F5]">
+                <dd className="mt-0.5 font-medium text-ink">
                   {daemon.controllable
                     ? 'Controllable'
                     : 'Managed by core runtime'}

@@ -94,14 +94,14 @@ export const DailyAgendaCard: React.FC = () => {
   return (
     <Card
       padding="md"
-      className="me2-panel-switch flex h-full min-h-0 flex-col overflow-hidden bg-[#181818]"
+      className="me2-panel-switch flex h-full min-h-0 flex-col overflow-hidden bg-surface"
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--route-accent-soft)] text-[var(--route-accent)]">
             <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+          <h2 className="text-sm font-semibold text-ink">
             Today&apos;s agenda
           </h2>
           <Badge tone="neutral">{entries.length}</Badge>
@@ -131,7 +131,7 @@ export const DailyAgendaCard: React.FC = () => {
         </div>
       </div>
 
-      <p className="mt-1 shrink-0 text-[14px] font-medium text-[#A2A2A2]">
+      <p className="mt-1 shrink-0 text-[14px] font-medium text-ink-muted">
  {now.toLocaleDateString(undefined, {
           weekday: 'long',
           month: 'long',
@@ -172,7 +172,7 @@ export const DailyAgendaCard: React.FC = () => {
             ))}
           </div>
         ) : entries.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#333333] bg-[#121212] px-4 py-8 text-center text-xs text-[#A2A2A2]">
+          <div className="rounded-2xl border border-dashed border-line bg-surface-inset px-4 py-8 text-center text-xs text-ink-muted">
             Nothing on today&apos;s agenda. Click{' '}
             <span className="font-semibold text-[var(--route-accent)]">+ Event</span> or open
             the schedule to plan the day.
@@ -186,7 +186,7 @@ export const DailyAgendaCard: React.FC = () => {
               return (
                 <div
                   key={`${event.id}-${occurrence.getTime()}`}
-                  className="group flex items-start justify-between gap-3 rounded-2xl border border-transparent bg-[#121212] px-3.5 py-2.5 hover:border-[var(--route-accent-border)] hover:bg-[#181818]"
+                  className="group flex items-start justify-between gap-3 rounded-2xl border border-transparent bg-surface-inset px-3.5 py-2.5 hover:border-[var(--route-accent-border)] hover:bg-surface"
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <span
@@ -195,7 +195,7 @@ export const DailyAgendaCard: React.FC = () => {
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[16px] font-semibold text-[#F5F5F5]">
+                        <span className="text-[16px] font-semibold text-ink">
  {event.title}
                         </span>
  {event.recurrence && (
@@ -211,10 +211,10 @@ export const DailyAgendaCard: React.FC = () => {
                           <Badge tone="neutral">Continues</Badge>
                         )}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[15px] text-[#C4C4C4]">
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[15px] text-ink-secondary">
                         <span className="inline-flex items-center gap-1 tabular-nums">
                           <Clock
-                            className="h-3 w-3 text-[#A2A2A2]"
+                            className="h-3 w-3 text-ink-muted"
                             aria-hidden="true"
                           />
  {allDay
@@ -227,7 +227,7 @@ export const DailyAgendaCard: React.FC = () => {
  {event.location && (
                           <span className="inline-flex items-center gap-1">
                             <MapPin
-                              className="h-3 w-3 text-[#A2A2A2]"
+                              className="h-3 w-3 text-ink-muted"
                               aria-hidden="true"
                             />
                             <span className="truncate">{event.location}</span>
@@ -252,7 +252,7 @@ export const DailyAgendaCard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="me2-interactive-row mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#333333] bg-[#181818] px-3 py-2 text-xs font-semibold text-[var(--route-accent)] hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
+                className="me2-interactive-row mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-[var(--route-accent)] hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
               >
                 Show {Math.min(PAGE_SIZE, remainingCount)} more (
  {remainingCount} left)

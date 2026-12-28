@@ -1,9 +1,11 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, WifiOff, X } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
+import { resolveAgentMascotDesign } from '../mascot/mascotPresets';
 import { MainStage } from '../../features/workspace/MainStage';
 import { RightChatPanel } from '../../features/workspace/RightChatPanel';
 import { resolveRouteTheme, routeThemeStyle } from '../../lib/routeThemes';
+import { useThemeMode } from '../../state/appearance/ThemeContext';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { MobileHeader } from './MobileHeader';
 import { SidebarNav } from './SidebarNav';
@@ -29,9 +31,103 @@ export const AppShell: React.FC = () => {
     backendError,
     clearBackendError,
     streamStatus,
+    config,
+    selectedHelper,
   } = useWorkspace();
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const rafRef = useRef<number | null>(null);
+  const pointerRef = useRef({
+    initialized: false,
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    lastTime: 0,
+  });
+  const [glowActive, setGlowActive] = useState(false);
+
+  const { resolvedTheme } = useThemeMode();
   const theme = resolveRouteTheme(activeRoute, historyMode);
+  const pageGlowAccent =
+    activeRoute === 'home' && historyMode !== 'expanded'
+      ? resolveAgentMascotDesign(
+          config.agentAppearance,
+          selectedHelper === 'auto' ? 'manager' : selectedHelper
+        ).color
+      : 'var(--route-accent)';
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
+  const applyGlowPosition = (node: HTMLDivElement, x: number, y: number) => {
+    node.style.setProperty('--page-mx', `${x.toFixed(1)}px`);
+    node.style.setProperty('--page-my', `${y.toFixed(1)}px`);
+  };
+
+  const stepGlow = (now: number) => {
+    const node = rootRef.current;
+    const pointer = pointerRef.current;
+    if (!node) {
+      rafRef.current = null;
+      return;
+    }
+    const elapsed = Math.min(Math.max(now - pointer.lastTime, 0), 48);
+    pointer.lastTime = now;
+    const follow = 1 - Math.exp(-elapsed / 55);
+    pointer.x += (pointer.targetX - pointer.x) * follow;
+    pointer.y += (pointer.targetY - pointer.y) * follow;
+    applyGlowPosition(node, pointer.x, pointer.y);
+
+    const remainingX = Math.abs(pointer.targetX - pointer.x);
+    const remainingY = Math.abs(pointer.targetY - pointer.y);
+    if (remainingX < 0.4 && remainingY < 0.4) {
+      applyGlowPosition(node, pointer.targetX, pointer.targetY);
+      rafRef.current = null;
+      return;
+    }
+    rafRef.current = window.requestAnimationFrame(stepGlow);
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const node = rootRef.current;
+    if (!node) return;
+    const pointer = pointerRef.current;
+    pointer.targetX = event.clientX;
+    pointer.targetY = event.clientY;
+
+    if (!pointer.initialized) {
+      pointer.initialized = true;
+      pointer.x = pointer.targetX;
+      pointer.y = pointer.targetY;
+      applyGlowPosition(node, pointer.x, pointer.y);
+      return;
+    }
+
+    if (rafRef.current === null) {
+      pointer.lastTime = performance.now();
+      rafRef.current = window.requestAnimationFrame(stepGlow);
+    }
+  };
+
+  const handlePointerEnter = () => {
+    setGlowActive(true);
+  };
+
+  const handlePointerLeave = () => {
+    setGlowActive(false);
+    pointerRef.current.initialized = false;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  };
 
   const showStreamBanner =
     !USE_MOCKS && (streamStatus === 'reconnecting' || streamStatus === 'offline');
@@ -75,34 +171,46 @@ export const AppShell: React.FC = () => {
 
   return (
     <div
-      className="me2-route-root flex h-dvh w-full flex-col overflow-hidden bg-[#000000]"
+      ref={rootRef}
+      onPointerMove={handlePointerMove}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      className="me2-route-root relative flex h-dvh w-full flex-col overflow-hidden"
       data-route-theme={theme.key}
-      style={routeThemeStyle(theme)}
+      style={{
+        ...routeThemeStyle(theme, resolvedTheme),
+        '--page-glow-accent': pageGlowAccent,
+      } as React.CSSProperties}
     >
+      <div
+        aria-hidden="true"
+        data-visible={glowActive}
+        className="me2-page-cursor-glow pointer-events-none fixed z-[35]"
+      />
       <MobileHeader />
 
       <div className="me2-route-shell relative flex min-h-0 flex-1 overflow-hidden">
- {/* Desktop Left Rail — lives inside the tinted shell */}
-        <div className="relative z-10 hidden shrink-0 lg:flex lg:w-[288px] xl:w-[304px]">
+ {/* Desktop Left Notch — permanent compact icon rail with hover flyouts */}
+        <div className="me2-sidebar-slot relative z-30 hidden shrink-0 lg:flex">
           <SidebarNav />
         </div>
 
- {/* Fluid Center Workspace — dark window floating over the shell */}
-        <main className="me2-main-window relative z-20 flex min-w-0 flex-1 flex-col overflow-hidden lg:-ml-[44px] lg:my-3 lg:rounded-l-[28px]">
+ {/* Fluid Center Workspace — glass window floating beside the rail */}
+        <main className="me2-main-window relative z-20 flex min-w-0 flex-1 flex-col overflow-hidden">
  {(backendError || showStreamBanner) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333333] bg-[#1D1D1D] px-4 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-elevated px-4 py-2 text-xs">
               <div className="flex min-w-0 items-center gap-2">
  {backendError ? (
                   <>
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FF8A7A]" aria-hidden="true" />
-                    <span className="truncate font-medium text-[#FFC2B8]" role="alert">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-ink" aria-hidden="true" />
+                    <span className="truncate font-medium text-rose-ink-strong" role="alert">
  {backendError}
                     </span>
                   </>
                 ) : (
                   <>
-                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#F0A860]" aria-hidden="true" />
-                    <span className="font-medium text-[#FFC6A3]">
+                    <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-ink" aria-hidden="true" />
+                    <span className="font-medium text-amber-ink">
  {streamStatus === 'reconnecting'
                         ? 'Reconnecting live event stream…'
                         : 'Live event stream is offline.'}
@@ -115,7 +223,7 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={clearBackendError}
                   aria-label="Dismiss error"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[#C4C4C4] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-secondary hover:bg-surface-hover hover:text-ink cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Dismiss</span>
@@ -140,11 +248,11 @@ export const AppShell: React.FC = () => {
  {/* Mobile & Tablet Left Navigation Drawer */}
  {mobileNavOpen && (
         <div
-          className="me2-animate-backdrop fixed inset-0 z-50 flex bg-black/70 lg:hidden"
+          className="me2-animate-backdrop fixed inset-0 z-50 flex bg-black/70 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         >
           <div
-            className="me2-animate-drawer-left h-full"
+            className="me2-sidebar-drawer-shell me2-animate-drawer-left h-full"
             onClick={(e) => e.stopPropagation()}
           >
             <SidebarNav

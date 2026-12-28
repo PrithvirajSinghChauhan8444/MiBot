@@ -20,7 +20,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-3 pt-2 pb-3">
-      <div className="grid shrink-0 grid-cols-7 pb-1 text-center text-[13px] font-semibold uppercase tracking-[0.08em] text-[#A2A2A2]">
+      <div className="grid shrink-0 grid-cols-7 pb-1 text-center text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
  {weekdays.map((date) => (
           <span key={date.toISOString()}>{formatWeekdayShort(date)}</span>
         ))}
@@ -34,12 +34,12 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
               key={cell.date.toISOString()}
               className={`flex min-h-[48px] flex-col overflow-hidden rounded-[8px] border p-1 transition-colors ${
                 cell.isToday
-                  ? 'border-[var(--route-accent-border-strong)] bg-[#131031]'
+                  ? 'border-[var(--route-accent-border-strong)] bg-[var(--route-accent-soft)]'
                   : cell.isSelected
-                    ? 'border-[var(--route-accent-border-strong)] bg-[var(--route-accent-wash)]'
+                    ? 'border-[var(--route-accent-border)] bg-[var(--route-accent-wash-strong)]'
                     : cell.inMonth
-                      ? 'border-[#333333] bg-[#181818]'
-                      : 'border-[#222222] bg-[#2B2B2B] opacity-60'
+                      ? 'border-line-subtle bg-surface-card'
+                      : 'border-line-subtle bg-surface-subtle opacity-55'
               }`}
             >
               <button
@@ -57,8 +57,8 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                     : cell.isSelected
                       ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
                       : cell.inMonth
-                        ? 'text-[#C4C4C4] hover:bg-[#222222]'
-                        : 'text-[#B8BBC0]'
+                        ? 'text-ink-secondary hover:bg-surface-muted'
+                        : 'text-ink-secondary'
                 }`}
               >
  {cell.date.getDate()}
@@ -89,7 +89,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectDay(cell.date)}
-                    className="block w-full pl-1 text-left text-[13px] font-semibold text-[#A2A2A2] hover:text-[var(--route-accent)] cursor-pointer"
+                    className="block w-full pl-1 text-left text-[13px] font-semibold text-ink-muted hover:text-[var(--route-accent)] cursor-pointer"
                   >
                     +{overflow} more
                   </button>

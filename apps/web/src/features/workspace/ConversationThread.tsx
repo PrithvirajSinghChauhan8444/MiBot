@@ -31,7 +31,7 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header
-        className={`flex items-center justify-between gap-2 border-b border-[#353535] bg-[#1D1D1D]  ${
+        className={`flex items-center justify-between gap-2 border-b border-line bg-surface-elevated  ${
           compact ? 'px-3.5 py-2.5' : 'px-5 py-3'
         }`}
       >
@@ -41,12 +41,12 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
             onClick={createNewChat}
             title="Back to Home"
             aria-label="Back to welcome stage"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:bg-[#161616] hover:text-[#F5F5F5] cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-surface-card hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-[#F5F5F5]">
+            <h2 className="truncate text-sm font-semibold text-ink">
  {session.title}
             </h2>
             <div className="mt-0.5 flex items-center gap-1.5">
@@ -55,7 +55,7 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
                   <HelperAvatar key={h} helperId={h} size="xs" />
                 ))}
               </div>
-              <span className="text-[15px] text-[#A2A2A2]">
+              <span className="text-[15px] text-ink-muted">
                 Updated {session.updatedAtLabel}
               </span>
             </div>

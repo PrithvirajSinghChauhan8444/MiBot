@@ -29,30 +29,30 @@ export const IntegrationsView: React.FC = () => {
   } = useWorkspace();
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-[#161616] px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
+    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
       <div className="mx-auto max-w-5xl">
         <header>
-          <h1 className="text-xl font-semibold tracking-tight text-[#F5F5F5] sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
             Connections, Plugins & Voice
           </h1>
-          <p className="mt-1 text-sm text-[#C4C4C4]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Manage Me2’s MCP tool plugins (YouTube, Excalidraw, Web Browser), local neural speech, and remote Telegram companion.
           </p>
         </header>
 
  {/* Voice & Telegram Companion Row */}
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card className="bg-[#181818]">
+          <Card className="bg-surface">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]">
                   <Volume2 className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                  <h2 className="text-sm font-semibold text-ink">
                     Local Neural Voice (Kokoro / Piper)
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#C4C4C4]">
+                  <p className="mt-0.5 text-xs text-ink-secondary">
                     Speak summaries aloud offline without sending audio to cloud APIs.
                   </p>
                 </div>
@@ -68,7 +68,7 @@ export const IntegrationsView: React.FC = () => {
               <div>
                 <label
                   htmlFor="voice-select"
-                  className="block text-[14px] font-medium text-[#A2A2A2]"
+                  className="block text-[14px] font-medium text-ink-muted"
                 >
                   Voice preset
                 </label>
@@ -76,7 +76,7 @@ export const IntegrationsView: React.FC = () => {
                   id="voice-select"
                   value={speechSettings.voice}
                   onChange={(e) => updateSpeechSettings({ voice: e.target.value })}
-                  className="mt-1 h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                  className="mt-1 h-9 w-full rounded-xl border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                 >
  {VOICE_CHOICES.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -89,7 +89,7 @@ export const IntegrationsView: React.FC = () => {
               <div>
                 <label
                   htmlFor="voice-speed"
-                  className="block text-[14px] font-medium text-[#A2A2A2]"
+                  className="block text-[14px] font-medium text-ink-muted"
                 >
                   Playback speed ({speechSettings.speed.toFixed(1)}x)
                 </label>
@@ -103,7 +103,7 @@ export const IntegrationsView: React.FC = () => {
                   onChange={(e) =>
                     updateSpeechSettings({ speed: Number(e.target.value) })
                   }
-                  className="mt-2.5 w-full accent-[#F5F5F5]"
+                  className="mt-2.5 w-full accent-[var(--route-accent)]"
                 />
               </div>
             </div>
@@ -123,15 +123,15 @@ export const IntegrationsView: React.FC = () => {
             </div>
           </Card>
 
-          <Card className="flex flex-col justify-between bg-[#181818]">
+          <Card className="flex flex-col justify-between bg-surface">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#122234] text-[#7DB8F0]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-soft text-sky-ink">
                   <Send className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                    <h2 className="text-sm font-semibold text-ink">
                       Telegram Mobile Companion
                     </h2>
  {(() => {
@@ -146,15 +146,15 @@ export const IntegrationsView: React.FC = () => {
                       );
                     })()}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[#C4C4C4]">
+                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
                     Chat with Me2 from your phone, send files straight to your PC, and tap Approve/Decline on remote HITL alerts.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#222222] pt-3 text-xs">
-              <span className="font-mono text-[#A2A2A2]">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3 text-xs">
+              <span className="font-mono text-ink-muted">
  {config.connectedAccounts.find((a) => a.provider === 'Telegram')
                   ?.lastSync || 'TELEGRAM_BOT_TOKEN not set'}
               </span>
@@ -175,27 +175,27 @@ export const IntegrationsView: React.FC = () => {
         </div>
 
  {/* MCP Servers / Plugins */}
-        <h2 className="mt-7 text-base font-semibold text-[#F5F5F5]">
+        <h2 className="mt-7 text-base font-semibold text-ink">
           MCP Tool Plugins
         </h2>
-        <p className="mt-1 text-xs text-[#C4C4C4]">
+        <p className="mt-1 text-xs text-ink-secondary">
           Toggle extra abilities Me2 can reach for—like YouTube transcripts or Excalidraw diagrams.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
  {mcpPlugins.map((plugin) => (
-            <Card key={plugin.id} className="flex flex-col justify-between bg-[#181818]">
+            <Card key={plugin.id} className="flex flex-col justify-between bg-surface">
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#222222] text-[#F5F5F5]">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-ink">
                       <Plug className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div>
-                      <h3 className="text-sm font-semibold text-[#F5F5F5]">
+                      <h3 className="text-sm font-semibold text-ink">
  {plugin.name}
                       </h3>
-                      <span className="text-[14px] text-[#A2A2A2]">
+                      <span className="text-[14px] text-ink-muted">
  {plugin.runtimeLabel}
                       </span>
                     </div>
@@ -207,12 +207,12 @@ export const IntegrationsView: React.FC = () => {
                   />
                 </div>
 
-                <p className="mt-3 text-xs leading-relaxed text-[#C4C4C4]">
+                <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
  {plugin.description}
                 </p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-[#222222] pt-3">
+              <div className="mt-4 flex items-center justify-between border-t border-line-subtle pt-3">
                 <Badge tone={plugin.enabled ? 'emerald' : 'neutral'}>
  {plugin.enabled ? 'Enabled' : 'Disabled'}
                 </Badge>

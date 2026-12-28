@@ -35,14 +35,14 @@ export const CalendarDayList: React.FC<CalendarDayListProps> = ({
     <div className="me2-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <h3 className="text-[17px] font-bold tracking-tight text-[#F5F5F5]">
+          <h3 className="text-[17px] font-bold tracking-tight text-ink">
  {date.toLocaleDateString(undefined, {
               weekday: 'long',
               month: 'long',
               day: 'numeric',
             })}
           </h3>
-          <p className="mt-0.5 text-[14px] font-medium text-[#A2A2A2]">
+          <p className="mt-0.5 text-[14px] font-medium text-ink-muted">
  {isToday ? 'Today · ' : ''}
  {entries.length} {entries.length === 1 ? 'item' : 'items'} scheduled
           </p>
@@ -54,12 +54,12 @@ export const CalendarDayList: React.FC<CalendarDayListProps> = ({
       </div>
 
  {entries.length === 0 ? (
-        <div className="mt-3 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--route-accent-border)] bg-[#161616] px-4 py-7 text-center">
-          <CalendarDays className="h-5 w-5 text-[#A2A2A2]" aria-hidden="true" />
-          <p className="mt-2 text-[15px] font-semibold text-[#F5F5F5]">
+        <div className="mt-3 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--route-accent-border)] bg-surface-card px-4 py-7 text-center">
+          <CalendarDays className="h-5 w-5 text-ink-muted" aria-hidden="true" />
+          <p className="mt-2 text-[15px] font-semibold text-ink">
             Nothing scheduled
           </p>
-          <p className="mt-0.5 text-[14px] text-[#A2A2A2]">
+          <p className="mt-0.5 text-[14px] text-ink-muted">
             Keep the day open or add a plan.
           </p>
           <Button variant="secondary" size="sm" className="mt-3" onClick={onAdd}>
@@ -105,11 +105,11 @@ export const CalendarDayList: React.FC<CalendarDayListProps> = ({
                 className="grid grid-cols-[46px_1fr] items-start gap-2.5"
               >
                 <div className="pt-1 text-right">
-                  <div className="text-[13px] font-semibold tabular-nums text-[#C4C4C4]">
+                  <div className="text-[13px] font-semibold tabular-nums text-ink-secondary">
  {start || formatTimeOfDay(event.occurrenceStart)}
                   </div>
  {end && (
-                    <div className="text-[13px] tabular-nums text-[#A2A2A2]">
+                    <div className="text-[13px] tabular-nums text-ink-muted">
  {end}
                     </div>
                   )}

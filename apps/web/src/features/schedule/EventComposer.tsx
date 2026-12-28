@@ -24,6 +24,8 @@ export interface EventComposerInput {
 
 interface EventComposerProps {
   defaultDate?: Date;
+  /** Optional decimal hour (e.g. 14.5 = 2:30 PM) to pre-fill start and +1h end. */
+  defaultStartHour?: number;
   onCreate: (input: EventComposerInput) => void;
   onCancel?: () => void;
   submitLabel?: string;
@@ -38,9 +40,16 @@ const RECURRENCE_OPTIONS = [
  { value: '@monthly', label: 'Every month' },
 ];
 
-function defaultStart(date: Date): Date {
+function defaultStart(date: Date, defaultStartHour?: number): Date {
   const now = new Date();
   const base = new Date(date);
+  if (defaultStartHour !== undefined) {
+    const clamped = Math.max(0, Math.min(23.5, defaultStartHour));
+    const hour = Math.floor(clamped);
+    const minute = Math.round((clamped - hour) * 60);
+    base.setHours(hour, minute, 0, 0);
+    return base;
+  }
   if (!isSameDay(base, now)) {
     base.setHours(9, 0, 0, 0);
     return base;
@@ -53,13 +62,14 @@ function defaultStart(date: Date): Date {
 /** Shared event form used by the agenda, calendar widget and schedule view. */
 export const EventComposer: React.FC<EventComposerProps> = ({
   defaultDate = new Date(),
+  defaultStartHour,
   onCreate,
   onCancel,
   submitLabel = 'Add event',
   className = '',
   autoFocusTitle = false,
 }) => {
-  const initialStart = defaultStart(defaultDate);
+  const initialStart = defaultStart(defaultDate, defaultStartHour);
   const initialEnd = new Date(initialStart.getTime() + 60 * 60 * 1000);
   const [title, setTitle] = useState('');
   const [dateValue, setDateValue] = useState(toDateInputValue(initialStart));
@@ -125,23 +135,23 @@ export const EventComposer: React.FC<EventComposerProps> = ({
         placeholder="Event title"
         aria-label="Event title"
         autoFocus={autoFocusTitle}
-        className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] placeholder-[#A2A2A2] focus:border-[var(--route-accent)] focus:outline-none"
+        className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-surface px-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-[var(--route-accent)] focus:outline-none"
       />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1.3fr_1fr_1fr]">
         <label className="block">
-          <span className="mb-1 block text-[13px] font-medium text-[#A2A2A2]">
+          <span className="mb-1 block text-[13px] font-medium text-ink-muted">
             Date
           </span>
           <input
             type="date"
             value={dateValue}
             onChange={(e) => setDateValue(e.target.value)}
-            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2 text-[14px] text-[#F5F5F5] focus:border-[var(--route-accent)] focus:outline-none"
+            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-surface px-2 text-[14px] text-ink focus:border-[var(--route-accent)] focus:outline-none"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-medium text-[#A2A2A2]">
+          <span className="mb-1 block text-[13px] font-medium text-ink-muted">
             Start
           </span>
           <input
@@ -149,11 +159,11 @@ export const EventComposer: React.FC<EventComposerProps> = ({
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
             disabled={allDay}
-            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2 text-[14px] tabular-nums text-[#F5F5F5] focus:border-[var(--route-accent)] focus:outline-none disabled:opacity-50"
+            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-surface px-2 text-[14px] tabular-nums text-ink focus:border-[var(--route-accent)] focus:outline-none disabled:opacity-50"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-medium text-[#A2A2A2]">
+          <span className="mb-1 block text-[13px] font-medium text-ink-muted">
             End
           </span>
           <input
@@ -161,27 +171,27 @@ export const EventComposer: React.FC<EventComposerProps> = ({
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
             disabled={allDay}
-            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2 text-[14px] tabular-nums text-[#F5F5F5] focus:border-[var(--route-accent)] focus:outline-none disabled:opacity-50"
+            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-surface px-2 text-[14px] tabular-nums text-ink focus:border-[var(--route-accent)] focus:outline-none disabled:opacity-50"
           />
         </label>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <label className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#C4C4C4]">
+        <label className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-secondary">
           <input
             type="checkbox"
             checked={allDay}
             onChange={(e) => setAllDay(e.target.checked)}
-            className="h-3.5 w-3.5 rounded border-[#474747] text-[var(--route-accent)] focus:ring-[var(--route-accent)]"
+            className="h-3.5 w-3.5 rounded border-line-strong text-[var(--route-accent)] focus:ring-[var(--route-accent)]"
           />
           All day
         </label>
-        <label className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#C4C4C4]">
+        <label className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-secondary">
           Repeat
           <select
             value={recurrence}
             onChange={(e) => setRecurrence(e.target.value)}
-            className="h-7 rounded-lg border border-[var(--route-accent-border)] bg-[#181818] px-1.5 text-[14px] text-[#F5F5F5] focus:border-[var(--route-accent)] focus:outline-none"
+            className="h-7 rounded-lg border border-[var(--route-accent-border)] bg-surface px-1.5 text-[14px] text-ink focus:border-[var(--route-accent)] focus:outline-none"
           >
  {RECURRENCE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -198,12 +208,12 @@ export const EventComposer: React.FC<EventComposerProps> = ({
         onChange={(e) => setLocation(e.target.value)}
         placeholder="Location or link (optional)"
         aria-label="Event location"
-        className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] placeholder-[#A2A2A2] focus:border-[var(--route-accent)] focus:outline-none"
+        className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-surface px-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-[var(--route-accent)] focus:outline-none"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <span className="text-[13px] font-medium text-[#A2A2A2]">Color</span>
+          <span className="text-[13px] font-medium text-ink-muted">Color</span>
  {CALENDAR_COLOR_ORDER.map((id) => {
             const active = color === id;
             const token = CALENDAR_COLORS[id];
@@ -243,7 +253,7 @@ export const EventComposer: React.FC<EventComposerProps> = ({
       </div>
 
  {error && (
-        <p role="alert" className="text-[14px] font-medium text-[#FF9B93]">
+        <p role="alert" className="text-[14px] font-medium text-rose-ink">
  {error}
         </p>
       )}

@@ -59,10 +59,10 @@ export const ApprovalsView: React.FC = () => {
  {/* Header */}
         <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#F5F5F5] sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
               Notifications &amp; Approvals
             </h1>
-            <p className="mt-0.5 text-xs text-[#A2A2A2]">
+            <p className="mt-0.5 text-xs text-ink-muted">
               Review paused actions before Me2 makes changes, plus proactive inbox alerts.
             </p>
           </div>
@@ -82,10 +82,10 @@ export const ApprovalsView: React.FC = () => {
  {/* Left: 1-Click Approvals */}
           <Card
             padding="md"
-            className="flex min-h-0 flex-col overflow-hidden bg-[#181818] lg:col-span-5"
+            className="flex min-h-0 flex-col overflow-hidden bg-surface lg:col-span-5"
           >
             <div className="flex shrink-0 items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#F5F5F5]">
+              <h2 className="text-sm font-semibold text-ink">
                 Waiting for your 1-click OK
               </h2>
               <Badge tone={pendingItems.length > 0 ? 'amber' : 'emerald'}>
@@ -95,15 +95,15 @@ export const ApprovalsView: React.FC = () => {
 
             <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
  {pendingItems.length === 0 ? (
-                <div className="flex items-start gap-3 rounded-2xl border border-dashed border-[#333333] bg-[#121212] p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#10231C] text-[#5FD3A4]">
+                <div className="flex items-start gap-3 rounded-2xl border border-dashed border-line bg-surface-inset p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-soft text-emerald-ink">
                     <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
                   </span>
                   <div>
-                    <div className="text-sm font-semibold text-[#F5F5F5]">
+                    <div className="text-sm font-semibold text-ink">
                       No actions waiting right now
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-[#A2A2A2]">
+                    <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
                       Whenever Me2 stages an email, file move, or form submission, it appears here for one-click sign-off.
                     </p>
                   </div>
@@ -130,17 +130,17 @@ export const ApprovalsView: React.FC = () => {
  {/* Right: Proactive Activity Feed */}
           <Card
             padding="md"
-            className="flex min-h-0 flex-col overflow-hidden bg-[#181818] lg:col-span-7"
+            className="flex min-h-0 flex-col overflow-hidden bg-surface lg:col-span-7"
           >
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                <h2 className="text-sm font-semibold text-ink">
                   Proactive activity feed
                 </h2>
                 <Badge tone="neutral">{visibleNotifications.length}</Badge>
               </div>
 
-              <div className="inline-flex rounded-full border border-[#333333] bg-[#121212] p-0.5">
+              <div className="inline-flex rounded-full border border-line bg-surface-inset p-0.5">
  {(['all', 'unread', 'inbox'] as FeedFilter[]).map((tab) => (
                   <button
                     key={tab}
@@ -149,7 +149,7 @@ export const ApprovalsView: React.FC = () => {
                     className={`rounded-full px-2.5 py-0.5 text-[14px] font-semibold capitalize transition-all cursor-pointer ${
                       feedFilter === tab
                         ? 'bg-[var(--route-accent)] text-white shadow-[0_1px_2px_rgba(20,23,31,0.06)]'
-                        : 'text-[#A2A2A2] hover:text-[#F5F5F5]'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
  {tab}
@@ -160,7 +160,7 @@ export const ApprovalsView: React.FC = () => {
 
             <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
  {visibleNotifications.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#333333] bg-[#121212] px-4 py-6 text-center text-xs text-[#A2A2A2]">
+                <div className="rounded-2xl border border-dashed border-line bg-surface-inset px-4 py-6 text-center text-xs text-ink-muted">
                   No notifications in this view.
                 </div>
               ) : (
@@ -170,17 +170,17 @@ export const ApprovalsView: React.FC = () => {
                     className={`me2-interactive-row flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 ${
                       notif.unread
                         ? 'border-[var(--route-accent-border)] bg-[var(--route-accent-wash)]/60'
-                        : 'border-[#222222] bg-[#161616]'
+                        : 'border-line-subtle bg-surface-card'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2.5">
                       <span
                         className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                           notif.kind === 'inbox'
-                            ? 'bg-[#122234] text-[#7DB8F0]'
+                            ? 'bg-sky-soft text-sky-ink'
                             : notif.kind === 'calendar'
-                            ? 'bg-[#10231C] text-[#5FD3A4]'
-                            : 'bg-[#2A2011] text-[#F0B860]'
+                            ? 'bg-emerald-soft text-emerald-ink'
+                            : 'bg-amber-soft text-amber-ink'
                         }`}
                       >
  {notif.kind === 'inbox' ? (
@@ -193,7 +193,7 @@ export const ApprovalsView: React.FC = () => {
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-xs font-semibold text-[#F5F5F5]">
+                          <span className="truncate text-xs font-semibold text-ink">
  {notif.title}
                           </span>
  {notif.unread && (
@@ -203,14 +203,14 @@ export const ApprovalsView: React.FC = () => {
                             />
                           )}
                         </div>
-                        <p className="mt-0.5 line-clamp-2 text-[14px] text-[#A2A2A2]">
+                        <p className="mt-0.5 line-clamp-2 text-[14px] text-ink-muted">
  {notif.description}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-[14px] tabular-nums text-[#A2A2A2]">
+                      <span className="text-[14px] tabular-nums text-ink-muted">
  {notif.timeAgo}
                       </span>
  {notif.sessionId ? (

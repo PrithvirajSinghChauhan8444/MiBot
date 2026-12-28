@@ -86,6 +86,7 @@ const KNOWN_HELPERS: HelperId[] = [
   'memory',
   'curiosity',
   'github',
+  'computer_use',
   'config',
   'summarizer',
 ];
@@ -350,8 +351,10 @@ export function mergeCatalogWithFallbackHelpers(
     const key = helper.id === 'auto' ? 'manager' : helper.id;
     const live = byId.get(key);
     if (!live) return helper;
+    const liveName = live.display_name?.trim();
     return {
       ...helper,
+      ...(liveName ? { name: liveName, shortLabel: liveName } : {}),
       enabled: live.enabled,
       model: live.model_override || live.assigned_model || helper.model,
     };

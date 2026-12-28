@@ -77,7 +77,9 @@ export interface WorkspaceSyncSnapshot {
 const VALID_COLORS: CalendarColorName[] = [
   'blue',
   'green',
+  'teal',
   'purple',
+  'pink',
   'orange',
   'red',
 ];
@@ -182,6 +184,7 @@ export function mapSyncedEventToScheduleEvent(
     account: ev.account,
     source: 'google_calendar',
     startIso: ev.start,
+    endIso: ev.end || undefined,
   };
 }
 

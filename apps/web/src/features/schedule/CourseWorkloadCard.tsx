@@ -15,7 +15,9 @@ export const CourseWorkloadCard: React.FC<CourseWorkloadCardProps> = ({
   assignments,
 }) => {
   const now = useNow();
-  const open = assignments.filter((item) => !item.submitted);
+  const open = assignments.filter(
+    (item) => !item.submitted && parseDue(item.due ?? item.dueLabel, now) !== null
+  );
 
   const urgencyOf = (item: CourseAssignment) => {
     const parsed = parseDue(item.due ?? item.dueLabel, now);
@@ -38,17 +40,17 @@ export const CourseWorkloadCard: React.FC<CourseWorkloadCardProps> = ({
   ].filter((segment) => segment.value > 0);
 
   return (
-    <Card className="mt-5 bg-[#181818]">
+    <Card className="mt-5 bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--route-accent-soft)] text-[#F5F5F5]">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--route-accent-soft)] text-ink">
             <BookOpen className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-[#F5F5F5]">
+            <h2 className="text-sm font-semibold text-ink">
               Course workload
             </h2>
-            <p className="mt-0.5 text-[14px] text-[#A2A2A2]">
+            <p className="mt-0.5 text-[14px] text-ink-muted">
  {open.length} open · {overdue} overdue · {dueSoon} due soon
             </p>
           </div>
@@ -83,9 +85,9 @@ export const CourseWorkloadCard: React.FC<CourseWorkloadCardProps> = ({
           ].map((segment) => (
             <div
               key={segment.label}
-              className="flex items-center justify-between gap-3 rounded-xl bg-[#1F281A] px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded-xl bg-emerald-soft px-3 py-2"
             >
-              <span className="inline-flex items-center gap-2 text-[14px] font-medium text-[#C4C4C4]">
+              <span className="inline-flex items-center gap-2 text-[14px] font-medium text-ink-secondary">
                 <span
                   className="h-2 w-2 rounded-[3px]"
                   style={{ backgroundColor: segment.color }}
@@ -93,7 +95,7 @@ export const CourseWorkloadCard: React.FC<CourseWorkloadCardProps> = ({
                 />
  {segment.label}
               </span>
-              <span className="tabular-nums text-[14px] font-semibold text-[#F5F5F5]">
+              <span className="tabular-nums text-[14px] font-semibold text-ink">
  {segment.value}
               </span>
             </div>

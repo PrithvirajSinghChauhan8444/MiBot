@@ -74,9 +74,9 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
   return (
     <div ref={scrollRef} className="me2-scroll min-h-0 flex-1 overflow-auto">
       <div className="min-w-[560px]">
-        <div className="sticky top-0 z-30 border-y border-[#333333] bg-[#161616]">
+        <div className="sticky top-0 z-30 border-y border-line bg-surface-card">
           <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))]">
-            <div className="border-r border-[#222222]" />
+            <div className="border-r border-line-subtle" />
  {days.map((day) => (
               <button
                 key={day.date.toISOString()}
@@ -89,13 +89,13 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                   month: 'long',
                   day: 'numeric',
                 })}`}
-                className={`group flex min-w-0 flex-col items-center justify-center gap-1 border-r border-[#222222] py-2 transition-colors last:border-r-0 cursor-pointer hover:bg-[#181818] ${
+                className={`group flex min-w-0 flex-col items-center justify-center gap-1 border-r border-line-subtle py-2 transition-colors last:border-r-0 cursor-pointer hover:bg-surface ${
                   day.inMonth ? '' : 'opacity-45'
                 }`}
               >
                 <span
                   className={`text-[13px] font-semibold uppercase tracking-[0.08em] ${
-                    day.isToday ? 'text-[var(--route-accent)]' : 'text-[#A2A2A2]'
+                    day.isToday ? 'text-[var(--route-accent)]' : 'text-ink-muted'
                   }`}
                 >
  {day.date.toLocaleDateString(undefined, { weekday: 'short' })}
@@ -106,7 +106,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                       ? 'bg-[var(--route-accent)] text-white shadow-[0_2px_8px_rgba(var(--route-accent-rgb),0.32)]'
                       : day.isSelected
                         ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                        : 'text-[#F5F5F5] group-hover:bg-[var(--route-accent-wash-strong)]'
+                        : 'text-ink group-hover:bg-[var(--route-accent-wash-strong)]'
                   }`}
                 >
  {day.date.getDate()}
@@ -115,8 +115,8 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
             ))}
           </div>
 
-          <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-t border-[#222222]">
-            <div className="flex items-start justify-end border-r border-[#222222] pr-1 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-[#A2A2A2]">
+          <div className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-t border-line-subtle">
+            <div className="flex items-start justify-end border-r border-line-subtle pr-1 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted">
               All day
             </div>
  {days.map((day) => {
@@ -124,7 +124,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
               return (
                 <div
                   key={`allday-${day.date.toISOString()}`}
-                  className="min-h-[30px] space-y-0.5 border-r border-[#222222] p-0.5 last:border-r-0"
+                  className="min-h-[30px] space-y-0.5 border-r border-line-subtle p-0.5 last:border-r-0"
                 >
  {allDay.slice(0, 2).map((event) => {
                     const token = CALENDAR_COLORS[event.color];
@@ -144,7 +144,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectDay(day.date)}
-                      className="w-full text-left text-[11px] font-semibold text-[#A2A2A2] hover:text-[var(--route-accent)] cursor-pointer"
+                      className="w-full text-left text-[11px] font-semibold text-ink-muted hover:text-[var(--route-accent)] cursor-pointer"
                     >
                       +{allDay.length - 2} more
                     </button>
@@ -159,7 +159,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
           className="relative grid grid-cols-[56px_repeat(7,minmax(0,1fr))]"
           style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}
         >
-          <div className="sticky left-0 z-20 border-r border-[#222222] bg-[#161616]">
+          <div className="sticky left-0 z-20 border-r border-line-subtle bg-surface-card">
  {HOURS.map((hour) => (
               <div
                 key={hour}
@@ -167,7 +167,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                 style={{ height: `${HOUR_HEIGHT}px` }}
               >
                 <span
-                  className={`absolute right-2 text-[13px] font-medium tabular-nums leading-none text-[#A2A2A2] ${
+                  className={`absolute right-2 text-[13px] font-medium tabular-nums leading-none text-ink-muted ${
                     hour === 0 ? 'top-0.5' : '-top-1.5'
                   }`}
                 >
@@ -183,19 +183,19 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
             return (
               <div
                 key={day.date.toISOString()}
-                className={`relative overflow-hidden border-r border-[#222222] last:border-r-0 ${
+                className={`relative overflow-hidden border-r border-line-subtle last:border-r-0 ${
                   day.isToday
                     ? 'bg-[var(--route-accent-wash)]'
                     : isWeekend
-                      ? 'bg-[#181818]'
-                      : 'bg-[#181818]'
+                      ? 'bg-surface'
+                      : 'bg-surface'
                 }`}
               >
  {HOURS.map((hour) => (
                   <div
                     key={hour}
                     className={`border-b ${
-                      hour % 6 === 5 ? 'border-[#333333]' : 'border-[#444444]'
+                      hour % 6 === 5 ? 'border-line' : 'border-line-strong'
                     }`}
                     style={{ height: `${HOUR_HEIGHT}px` }}
                   />
@@ -319,19 +319,19 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
             day: 'numeric',
             year: 'numeric',
           })}`}
-          className="me2-animate-popover fixed z-[100] w-[280px] cursor-pointer rounded-xl border border-[#4A4A4A] bg-[#181818] p-3 text-left shadow-[0_12px_36px_rgba(0,0,0,0.35)] transition-[left,top] duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+          className="me2-animate-popover fixed z-[100] w-[280px] cursor-pointer rounded-xl border border-line-strong bg-surface p-3 text-left shadow-[0_12px_36px_rgba(0,0,0,0.35)] transition-[left,top] duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
           style={{ left: Math.max(8, hoveredEvent.x), top: Math.max(8, hoveredEvent.y) }}
         >
-          <p className="truncate text-sm font-semibold text-[#F5F5F5]">{hoveredEvent.event.title}</p>
-          <p className="mt-1 text-xs text-[#C4C4C4]">
+          <p className="truncate text-sm font-semibold text-ink">{hoveredEvent.event.title}</p>
+          <p className="mt-1 text-xs text-ink-secondary">
             {hoveredEvent.event.allDay ? 'All day' : hoveredEvent.event.timeRange}
             {' · '}
             {hoveredEvent.event.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
           </p>
           {hoveredEvent.event.location && (
-            <p className="mt-1 truncate text-xs text-[#A2A2A2]">{hoveredEvent.event.location}</p>
+            <p className="mt-1 truncate text-xs text-ink-muted">{hoveredEvent.event.location}</p>
           )}
-          <p className="mt-1 truncate text-xs text-[#A2A2A2]">{hoveredEvent.event.calendarName}</p>
+          <p className="mt-1 truncate text-xs text-ink-muted">{hoveredEvent.event.calendarName}</p>
         </button>
       )}
     </div>

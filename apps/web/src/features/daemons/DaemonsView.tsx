@@ -118,17 +118,17 @@ export const DaemonsView: React.FC = () => {
           <>
             <header className="flex shrink-0 flex-wrap items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-[#8F8F8F]">
+                <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
                   <Cpu
                     className="h-3.5 w-3.5 text-[var(--route-accent)]"
                     aria-hidden="true"
                   />
                   Background runtime
                 </div>
-                <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F5F5F5] sm:text-[28px]">
+                <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
                   Daemons
                 </h1>
-                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#A6A6A6]">
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
                   Open a daemon to interact with it — read the Gmail watcher&apos;s
                   private triage chat, inspect scheduler runs, or manage a
                   service. New daemons appear here automatically.
@@ -159,7 +159,7 @@ export const DaemonsView: React.FC = () => {
             {error && (
               <div
                 role="alert"
-                className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#4A2320] bg-[#1A0F0E] px-4 py-3 text-[14px] text-[#FFB4AC]"
+                className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-3 text-[14px] text-rose-ink"
               >
                 <span className="flex items-start gap-2">
                   <TriangleAlert
@@ -171,21 +171,21 @@ export const DaemonsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void refresh()}
-                  className="rounded-lg px-2 py-1 text-[13px] font-medium text-[#FFD0CA] transition-colors hover:bg-[#2A1715] cursor-pointer"
+                  className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
                 >
                   Retry
                 </button>
               </div>
             )}
 
-            <div className="mt-4 flex shrink-0 items-center justify-between gap-3 border-b border-[#303030] pb-3">
-              <span className="text-[15px] text-[#A6A6A6]">
+            <div className="mt-4 flex shrink-0 items-center justify-between gap-3 border-b border-line pb-3">
+              <span className="text-[15px] text-ink-muted">
                 {loading
                   ? 'Reading runtime status…'
                   : `${daemons.length} service${daemons.length === 1 ? '' : 's'} · ${activeCount} active`}
               </span>
               {updatedLabel && (
-                <span className="text-[13px] tabular-nums text-[#6E6E6E]">
+                <span className="text-[13px] tabular-nums text-ink-faint">
                   Updated {updatedLabel}
                 </span>
               )}
@@ -193,25 +193,25 @@ export const DaemonsView: React.FC = () => {
 
             <div className="me2-scroll mt-4 min-h-0 flex-1 overflow-y-auto pr-1 pb-2">
               {loading ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-[#303030] bg-[#141414] px-4 py-12 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface-input px-4 py-12 text-center">
                   <LoaderCircle
-                    className="h-5 w-5 animate-spin text-[#A6A6A6]"
+                    className="h-5 w-5 animate-spin text-ink-muted"
                     aria-hidden="true"
                   />
-                  <p className="mt-2 text-[15px] text-[#A6A6A6]">
+                  <p className="mt-2 text-[15px] text-ink-muted">
                     Reading runtime status…
                   </p>
                 </div>
               ) : daemons.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-[#303030] bg-[#141414] px-4 py-12 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface-input px-4 py-12 text-center">
                   <Server
-                    className="h-6 w-6 text-[#6E6E6E]"
+                    className="h-6 w-6 text-ink-faint"
                     aria-hidden="true"
                   />
-                  <h2 className="mt-3 text-[15px] font-semibold text-[#F5F5F5]">
+                  <h2 className="mt-3 text-[15px] font-semibold text-ink">
                     No daemons reported
                   </h2>
-                  <p className="mt-1 max-w-sm text-[14px] leading-relaxed text-[#A6A6A6]">
+                  <p className="mt-1 max-w-sm text-[14px] leading-relaxed text-ink-muted">
                     Background services attached to the backend will show up
                     here as soon as they start.
                   </p>
@@ -233,7 +233,7 @@ export const DaemonsView: React.FC = () => {
               )}
 
               {USE_MOCKS && (
-                <p className="mt-4 text-[13px] text-[#6E6E6E]">
+                <p className="mt-4 text-[13px] text-ink-faint">
                   Showing sample daemon data because mock mode is enabled.
                 </p>
               )}

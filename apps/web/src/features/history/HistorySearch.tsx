@@ -29,8 +29,8 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
       />
 
  {checkedCount > 0 && (
-        <div className="mt-2.5 flex items-center justify-between rounded-xl border border-[#333333] bg-[#161616] px-2.5 py-1.5 text-xs">
-          <span className="font-medium tabular-nums text-[#F5F5F5]">
+        <div className="mt-2.5 flex items-center justify-between rounded-xl border border-line bg-surface-card px-2.5 py-1.5 text-xs">
+          <span className="font-medium tabular-nums text-ink">
  {checkedCount} selected
           </span>
           <div className="flex items-center gap-1">
@@ -38,7 +38,7 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
               type="button"
               onClick={onArchiveChecked}
               title="Archive selected"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-[#C4C4C4] hover:bg-[#181818] hover:text-[#F5F5F5] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-ink-secondary hover:bg-surface hover:text-ink cursor-pointer"
             >
               <Archive className="h-3 w-3" aria-hidden="true" />
               Archive
@@ -47,7 +47,7 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
               type="button"
               onClick={onDeleteChecked}
               title="Delete selected"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-[#FF9B93] hover:bg-[#2A1416] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-rose-ink hover:bg-rose-soft cursor-pointer"
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
               Delete
@@ -55,7 +55,7 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
             <button
               type="button"
               onClick={onClearChecked}
-              className="rounded-lg px-1.5 py-1 text-[14px] text-[#A2A2A2] hover:text-[#F5F5F5] cursor-pointer"
+              className="rounded-lg px-1.5 py-1 text-[14px] text-ink-muted hover:text-ink cursor-pointer"
             >
               Clear
             </button>

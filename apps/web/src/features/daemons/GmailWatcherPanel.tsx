@@ -87,34 +87,34 @@ const WatcherEmailEventCard: React.FC<{
   event: WatcherEmailEvent;
   timestamp: string;
 }> = ({ event, timestamp }) => (
-  <div className="rounded-2xl border border-[#303030] bg-[#1C1C1C] px-4 py-3">
+  <div className="rounded-2xl border border-line bg-surface-elevated px-4 py-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#303030] bg-[#212121] text-[var(--route-accent)]">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-hover text-[var(--route-accent)]">
           <Mail className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
         <span className="min-w-0">
-          <span className="block text-[13px] font-medium uppercase tracking-[0.08em] text-[#7A7A7A]">
+          <span className="block text-[13px] font-medium uppercase tracking-[0.08em] text-ink-faint">
             Incoming email
           </span>
-          <span className="block truncate text-[13px] text-[#8F8F8F]">
+          <span className="block truncate text-[13px] text-ink-muted">
             {event.account}
           </span>
         </span>
       </div>
-      <span className="text-[13px] text-[#6E6E6E]">{timestamp}</span>
+      <span className="text-[13px] text-ink-faint">{timestamp}</span>
     </div>
 
     <div className="mt-2.5">
-      <p className="break-words text-[15px] font-semibold text-[#F5F5F5]">
+      <p className="break-words text-[15px] font-semibold text-ink">
         {event.subject}
       </p>
-      <p className="mt-0.5 break-words text-[14px] text-[#A6A6A6]">
+      <p className="mt-0.5 break-words text-[14px] text-ink-muted">
         {event.from}
       </p>
       {event.body && (
-        <details className="mt-2 text-[14px] text-[#A6A6A6]">
-          <summary className="cursor-pointer select-none text-[13px] font-medium text-[#8F8F8F] hover:text-[#F5F5F5]">
+        <details className="mt-2 text-[14px] text-ink-muted">
+          <summary className="cursor-pointer select-none text-[13px] font-medium text-ink-muted hover:text-ink">
             Email preview
           </summary>
           <p className="mt-1.5 break-words leading-relaxed">{event.body}</p>
@@ -325,10 +325,10 @@ export const GmailWatcherPanel: React.FC = () => {
     <section className="flex min-h-0 flex-1 flex-col pt-3">
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-2 pb-3">
         <div>
-          <h2 className="text-[17px] font-semibold text-[#F5F5F5]">
+          <h2 className="text-[17px] font-semibold text-ink">
             Watcher activity
           </h2>
-          <p className="mt-0.5 max-w-2xl text-[14px] leading-relaxed text-[#A6A6A6]">
+          <p className="mt-0.5 max-w-2xl text-[14px] leading-relaxed text-ink-muted">
             The Gmail watcher&apos;s private triage conversation. Send guidance
             here and approve drafts in place — it stays out of your main chats.
           </p>
@@ -351,7 +351,7 @@ export const GmailWatcherPanel: React.FC = () => {
       {error && (
         <div
           role="alert"
-          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#4A2320] bg-[#1A0F0E] px-4 py-2.5 text-[14px] text-[#FFB4AC]"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-2.5 text-[14px] text-rose-ink"
         >
           <span className="flex items-start gap-2">
             <TriangleAlert
@@ -363,20 +363,20 @@ export const GmailWatcherPanel: React.FC = () => {
           <button
             type="button"
             onClick={handleRefresh}
-            className="rounded-lg px-2 py-1 text-[13px] font-medium text-[#FFD0CA] transition-colors hover:bg-[#2A1715] cursor-pointer"
+            className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
           >
             Retry
           </button>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#141414]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface-input">
         <div
           ref={scrollRef}
           className="me2-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4"
         >
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-[14px] text-[#A6A6A6]">
+            <div className="flex items-center justify-center gap-2 py-10 text-[14px] text-ink-muted">
               <LoaderCircle
                 className="h-4 w-4 animate-spin"
                 aria-hidden="true"
@@ -386,13 +386,13 @@ export const GmailWatcherPanel: React.FC = () => {
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
               <MessageSquare
-                className="h-6 w-6 text-[#6E6E6E]"
+                className="h-6 w-6 text-ink-faint"
                 aria-hidden="true"
               />
-              <h3 className="mt-3 text-[15px] font-semibold text-[#F5F5F5]">
+              <h3 className="mt-3 text-[15px] font-semibold text-ink">
                 {missing ? 'No watcher activity yet' : 'Watcher is quiet'}
               </h3>
-              <p className="mt-1 max-w-sm text-[14px] leading-relaxed text-[#A6A6A6]">
+              <p className="mt-1 max-w-sm text-[14px] leading-relaxed text-ink-muted">
                 New incoming email triage will appear here. You can also send
                 the watcher a note below to steer how it handles mail.
               </p>
@@ -429,7 +429,7 @@ export const GmailWatcherPanel: React.FC = () => {
           )}
 
           {awaitingReply && (
-            <div className="flex items-center gap-2 text-[14px] text-[#A6A6A6]">
+            <div className="flex items-center gap-2 text-[14px] text-ink-muted">
               <LoaderCircle
                 className="h-3.5 w-3.5 animate-spin"
                 aria-hidden="true"
@@ -444,9 +444,9 @@ export const GmailWatcherPanel: React.FC = () => {
             event.preventDefault();
             void handleSend();
           }}
-          className="shrink-0 border-t border-[#303030] p-3"
+          className="shrink-0 border-t border-line p-3"
         >
-          <div className="flex items-end gap-2 rounded-2xl border border-[#3A3A3A] bg-[#181818] p-2 transition-colors focus-within:border-[#4A4A4A]">
+          <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 transition-colors focus-within:border-line-strong">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -456,7 +456,7 @@ export const GmailWatcherPanel: React.FC = () => {
               placeholder="Message the Gmail watcher…"
               aria-label="Message the Gmail watcher"
               disabled={sending}
-              className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-[15px] leading-relaxed text-[#F5F5F5] placeholder:text-[#7A7A7A] focus:outline-none disabled:opacity-60"
+              className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-[15px] leading-relaxed text-ink placeholder:text-ink-faint focus:outline-none disabled:opacity-60"
             />
             <Button
               type="submit"

@@ -158,7 +158,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
   };
 
   const renderViewSwitch = () => (
-    <div className="inline-flex shrink-0 rounded-[10px] border border-[#333333] bg-[#121212] p-0.5">
+    <div className="inline-flex shrink-0 rounded-[10px] border border-line bg-surface-inset p-0.5">
  {(['day', 'week', 'month'] as const).map((mode) => {
         const active = viewMode === mode;
         return (
@@ -170,7 +170,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
             className={`h-8 rounded-lg px-2.5 text-[14px] font-semibold capitalize transition-all duration-150 cursor-pointer max-sm:h-10 ${
               active
                 ? 'bg-[var(--route-accent)] text-white shadow-[0_1px_3px_rgba(20,23,31,0.08)]'
-                : 'text-[#A2A2A2] hover:text-[#F5F5F5]'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
  {mode}
@@ -187,35 +187,35 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
       className={
         splitMode
           ? 'flex h-full min-h-0 flex-col gap-3'
-          : 'me2-surface-card relative flex h-full min-h-0 flex-col overflow-hidden rounded-[18px] border bg-[#141414]'
+          : 'me2-surface-card relative flex h-full min-h-0 flex-col overflow-hidden rounded-[18px] border bg-surface-input'
       }
     >
       <div
         className={
           splitMode
-            ? 'flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#303030] bg-[#141414] px-4 py-3'
-            : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#303030] px-4 py-3'
+            ? 'flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-input px-4 py-3'
+            : 'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3'
         }
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h2 className="truncate text-[19px] font-bold tracking-tight text-[#F5F5F5]">
+            <h2 className="truncate text-[19px] font-bold tracking-tight text-ink">
  {monthName}
             </h2>
-            <span className="text-[15px] font-medium tabular-nums text-[#A2A2A2]">
+            <span className="text-[15px] font-medium tabular-nums text-ink-muted">
  {anchorDate.getFullYear()}
             </span>
-            <span className="hidden text-[14px] tabular-nums text-[#A2A2A2] md:inline">
+            <span className="hidden text-[14px] tabular-nums text-ink-muted md:inline">
               · {summary}
             </span>
           </div>
-          <p className="mt-0.5 text-[14px] tabular-nums text-[#A2A2A2] md:hidden">
+          <p className="mt-0.5 text-[14px] tabular-nums text-ink-muted md:hidden">
  {summary}
           </p>
         </div>
 
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-          <div className="flex items-center rounded-[10px] border border-[#333333] bg-[#181818] p-0.5 shadow-[0_1px_2px_rgba(20,23,31,0.03)]">
+          <div className="flex items-center rounded-[10px] border border-line bg-surface p-0.5 shadow-[0_1px_2px_rgba(20,23,31,0.03)]">
             <button
               type="button"
               onClick={() => shift(-1)}
@@ -226,14 +226,14 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                     ? 'Previous day'
                     : 'Previous week'
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A2A2A2] transition-colors hover:bg-[#121212] hover:text-[#F5F5F5] cursor-pointer max-sm:h-10 max-sm:w-10"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10 max-sm:w-10"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={goToday}
-              className="h-8 rounded-lg px-2.5 text-[14px] font-semibold text-[#C4C4C4] transition-colors hover:bg-[#121212] hover:text-[#F5F5F5] cursor-pointer max-sm:h-10"
+              className="h-8 rounded-lg px-2.5 text-[14px] font-semibold text-ink-secondary transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10"
             >
               Today
             </button>
@@ -247,7 +247,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                     ? 'Next day'
                     : 'Next week'
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A2A2A2] transition-colors hover:bg-[#121212] hover:text-[#F5F5F5] cursor-pointer max-sm:h-10 max-sm:w-10"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10 max-sm:w-10"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -265,7 +265,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
               setAnchorDate(new Date(year, month - 1, day));
               setViewMode('day');
             }}
-            className="hidden h-8 max-w-[132px] rounded-lg border border-[#333333] bg-[#161616] px-2 text-[14px] text-[#F5F5F5] [color-scheme:dark] sm:block"
+            className="hidden h-8 max-w-[132px] rounded-lg border border-line bg-surface-card px-2 text-[14px] text-ink [color-scheme:inherit] sm:block"
           />
 
           <Button
@@ -323,7 +323,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                   }`}
                   aria-hidden="true"
                 />
-                <p className="truncate text-[15px] font-bold text-[#F5F5F5]">
+                <p className="truncate text-[15px] font-bold text-ink">
  {selectedEvent.title}
                 </p>
  {selectedEvent.recurrence && (
@@ -333,7 +333,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                   </Badge>
                 )}
               </div>
-              <p className="mt-1 text-[14px] font-medium tabular-nums text-[#C4C4C4]">
+              <p className="mt-1 text-[14px] font-medium tabular-nums text-ink-secondary">
  {selectedEvent.allDay
                   ? 'All day'
                   : selectedEvent.timeRange}{' '}
@@ -341,7 +341,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
  {formatMonthDayYear(selectedEvent.date, now)}
               </p>
  {selectedEvent.location && (
-                <p className="mt-1 flex items-center gap-1 text-[14px] text-[#A2A2A2]">
+                <p className="mt-1 flex items-center gap-1 text-[14px] text-ink-muted">
                   <MapPin className="h-3 w-3" aria-hidden="true" />
                   <span className="truncate">{selectedEvent.location}</span>
                 </p>
@@ -361,7 +361,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                 type="button"
                 onClick={() => setSelectedEvent(null)}
                 aria-label="Close event details"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#A2A2A2] hover:bg-[var(--route-accent-soft)] hover:text-[#F5F5F5] cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-[var(--route-accent-soft)] hover:text-ink cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -372,7 +372,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
 
       {splitMode ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#141414]">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface-input">
             <CalendarWeekGrid
               days={weekDays}
               now={now}
@@ -382,7 +382,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
             />
           </div>
           <aside className="me2-scroll flex min-h-0 shrink-0 flex-col gap-3 overflow-y-auto pr-0.5 pb-1 xl:w-[34%] xl:min-w-[310px] xl:max-w-[400px]">
-            <div className="shrink-0 overflow-hidden rounded-2xl border border-[#303030] bg-[#141414]">
+            <div className="shrink-0 overflow-hidden rounded-2xl border border-line bg-surface-input">
               <CalendarMonthGrid
                 cells={monthCells}
                 selectedEventId={selectedEvent?.id}

@@ -81,14 +81,14 @@ export const MemoryVaultView: React.FC = () => {
   };
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-[#161616] px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
+    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#F5F5F5] sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
               Memory & Knowledge Vault
             </h1>
-            <p className="mt-1 text-sm text-[#C4C4C4]">
+            <p className="mt-1 text-sm text-ink-secondary">
               Preferences, Markdown vault notes, and quick Curiosity questions Me2 uses to stay helpful.
             </p>
           </div>
@@ -106,7 +106,7 @@ export const MemoryVaultView: React.FC = () => {
 
         <nav
           aria-label="Memory vault sections"
-          className="mt-5 flex flex-wrap gap-1.5 border-b border-[#333333] pb-3"
+          className="mt-5 flex flex-wrap gap-1.5 border-b border-line pb-3"
         >
  {MEMORY_TABS.map((tab) => (
             <button
@@ -116,7 +116,7 @@ export const MemoryVaultView: React.FC = () => {
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 memoryTab === tab.id
                   ? 'bg-[var(--route-accent)] text-white'
-                  : 'border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:text-[#F5F5F5]'
+                  : 'border border-line bg-surface text-ink-secondary hover:text-ink'
               }`}
             >
  {tab.label}
@@ -127,17 +127,17 @@ export const MemoryVaultView: React.FC = () => {
  {memoryTab === 'entries' && (
           <>
  {showAddForm && (
-              <Card className="mt-5 bg-[#181818]">
+              <Card className="mt-5 bg-surface">
                 <form onSubmit={handleSave} className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                    <h2 className="text-sm font-semibold text-ink">
                       Teach Me2 something new
                     </h2>
                     <select
                       aria-label="Memory category"
                       value={newTier}
                       onChange={(e) => setNewTier(e.target.value as MemoryTier)}
-                      className="h-8 rounded-xl border border-[#333333] bg-[#161616] px-2.5 text-xs font-medium text-[#F5F5F5]"
+                      className="h-8 rounded-xl border border-line bg-surface-card px-2.5 text-xs font-medium text-ink"
                     >
                       <option value="preference">Preference & Rule</option>
                       <option value="account">Account & Path</option>
@@ -149,14 +149,14 @@ export const MemoryVaultView: React.FC = () => {
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="Short rule or fact (e.g., Always format meeting summaries as 3 bullet points)"
-                    className="h-9 w-full rounded-xl border border-[#333333] bg-[#161616] px-3 text-sm text-[#F5F5F5] placeholder-[#A2A2A2] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                    className="h-9 w-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink placeholder:text-ink-muted focus:border-line-focus focus:bg-surface focus:outline-none"
                   />
                   <textarea
                     rows={2}
                     value={newDetail}
                     onChange={(e) => setNewDetail(e.target.value)}
                     placeholder="Extra context for when Me2 should apply this..."
-                    className="w-full rounded-xl border border-[#333333] bg-[#161616] p-3 text-sm text-[#F5F5F5] placeholder-[#A2A2A2] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm text-ink placeholder:text-ink-muted focus:border-line-focus focus:bg-surface focus:outline-none"
                   />
                   <div className="flex justify-end gap-2">
                     <Button
@@ -189,7 +189,7 @@ export const MemoryVaultView: React.FC = () => {
                     className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       tierFilter === tab.id
                         ? 'bg-[var(--route-accent)] text-white'
-                        : 'border border-[#333333] bg-[#181818] text-[#C4C4C4] hover:text-[#F5F5F5]'
+                        : 'border border-line bg-surface text-ink-secondary hover:text-ink'
                     }`}
                   >
  {tab.label}
@@ -208,7 +208,7 @@ export const MemoryVaultView: React.FC = () => {
 
             <div className="mt-4 space-y-2.5">
  {visible.length === 0 ? (
-                <Card className="text-center text-sm text-[#C4C4C4]">
+                <Card className="text-center text-sm text-ink-secondary">
                   No matching memories found. Add a preference or clear your search filter.
                 </Card>
               ) : (
@@ -236,33 +236,33 @@ export const MemoryVaultView: React.FC = () => {
                     onClick={() => handleSelectDoc(doc.id)}
                     className={`w-full rounded-2xl border p-3.5 text-left transition-colors cursor-pointer ${
                       selected
-                        ? 'border-[var(--route-accent)] bg-[#181818] shadow-sm'
-                        : 'border-[#333333] bg-[#1D1D1D] hover:bg-[#181818]'
+                        ? 'border-[var(--route-accent)] bg-surface shadow-sm'
+                        : 'border-line bg-surface-elevated hover:bg-surface'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5F5F5]">
-                        <FileCode2 className="h-3.5 w-3.5 text-[#C4C4C4]" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                        <FileCode2 className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
  {doc.title}
                       </span>
-                      <span className="font-mono text-[14px] text-[#A2A2A2]">
+                      <span className="font-mono text-[14px] text-ink-muted">
  {doc.filename}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-[#C4C4C4]">{doc.description}</p>
+                    <p className="mt-1 text-xs text-ink-secondary">{doc.description}</p>
                   </button>
                 );
               })}
             </div>
 
  {activeDoc && (
-              <Card className="lg:col-span-2 bg-[#181818]">
+              <Card className="lg:col-span-2 bg-surface">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                    <h2 className="text-sm font-semibold text-ink">
  {activeDoc.title}
                     </h2>
-                    <span className="font-mono text-[14px] text-[#A2A2A2]">
+                    <span className="font-mono text-[14px] text-ink-muted">
                       Memory/{activeDoc.filename} · {activeDoc.updatedAt}
                     </span>
                   </div>
@@ -281,7 +281,7 @@ export const MemoryVaultView: React.FC = () => {
                   value={docDraft}
                   onChange={(e) => setDocDraft(e.target.value)}
                   aria-label={`Edit ${activeDoc.filename}`}
-                  className="mt-3 w-full rounded-xl border border-[#333333] bg-[#161616] p-3.5 font-mono text-xs leading-relaxed text-[#F5F5F5] focus:border-[#555555] focus:bg-[#181818] focus:outline-none"
+                  className="mt-3 w-full rounded-xl border border-line bg-surface-card p-3.5 font-mono text-xs leading-relaxed text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
                 />
               </Card>
             )}
@@ -291,14 +291,14 @@ export const MemoryVaultView: React.FC = () => {
  {memoryTab === 'curiosity' && (
           <div className="mt-5 space-y-3.5">
  {curiosityQuestions.map((item) => (
-              <Card key={item.id} className="bg-[#181818]">
+              <Card key={item.id} className="bg-surface">
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1C1C1C]">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-elevated">
                     <MascotCharacter variant="circle" color="#83B51A" className="h-6 w-6" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-sm font-semibold text-[#F5F5F5]">
+                      <h2 className="text-sm font-semibold text-ink">
  {item.question}
                       </h2>
  {item.answeredValue && (
@@ -308,7 +308,7 @@ export const MemoryVaultView: React.FC = () => {
                         </Badge>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-[#C4C4C4]">{item.context}</p>
+                    <p className="mt-1 text-xs text-ink-secondary">{item.context}</p>
 
                     <div className="mt-3 flex flex-wrap gap-2">
  {item.suggestions.map((option) => (
@@ -319,7 +319,7 @@ export const MemoryVaultView: React.FC = () => {
                           className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                             item.answeredValue === option
                               ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-                              : 'border-[#333333] bg-[#161616] text-[#F5F5F5] hover:border-[#4A4A4A] hover:bg-[#181818]'
+                              : 'border-line bg-surface-card text-ink hover:border-line-strong hover:bg-surface'
                           }`}
                         >
  {option}

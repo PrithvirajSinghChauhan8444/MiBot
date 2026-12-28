@@ -18,6 +18,8 @@ import { USE_MOCKS } from '../../api/client';
 import { DAILY_ROUTINES } from '../../data/mockRoutines';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { useNow } from '../../hooks/useNow';
+import { parseDue } from '../../lib/datetime';
+import { resolveUserFirstName } from '../../lib/userName';
 import { DailyAgendaCard } from './DailyAgendaCard';
 import { TasksWidget } from './TasksWidget';
 import { WeatherWidget } from './WeatherWidget';
@@ -46,7 +48,7 @@ export const DailyHubView: React.FC = () => {
   const [deadlinesLimit, setDeadlinesLimit] = useState(PAGE_SIZE);
   const [deadlineDone, setDeadlineDone] = useState(false);
 
-  const firstName = config.userName.trim().split(' ')[0] || 'there';
+  const firstName = resolveUserFirstName(config.userName);
   const todayBadge = now.toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
@@ -60,7 +62,10 @@ export const DailyHubView: React.FC = () => {
   const openTaskCount = tasks.filter((t) => !t.completed).length;
   const inboxCount = USE_MOCKS ? 2 : inboxNotifications.length;
 
-  const openAssignments = assignments.filter((item) => !item.submitted);
+  const openAssignments = assignments.filter(
+    (item) =>
+      !item.submitted && parseDue(item.due ?? item.dueLabel, now) !== null
+  );
   const submittedAssignments = assignments.filter((item) => item.submitted);
   const deadlineSource = deadlineDone ? submittedAssignments : openAssignments;
   const visibleInbox = inboxNotifications.slice(0, inboxLimit);
@@ -92,18 +97,18 @@ export const DailyHubView: React.FC = () => {
         <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold tracking-tight text-[#F5F5F5] sm:text-2xl">
+              <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
  {greeting}, {firstName}
               </h1>
               <span className="inline-flex items-center gap-1 rounded-full border border-[var(--route-accent-border)] bg-[var(--route-accent-soft)] px-2.5 py-0.5 text-[14px] font-semibold text-[var(--route-accent-ink)]">
                 <Sparkles
-                  className="me2-sparkle-pulse h-3 w-3 text-[#DAC79D]"
+                  className="me2-sparkle-pulse h-3 w-3 text-amber-ink"
                   aria-hidden="true"
                 />
  {todayBadge}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-[#A2A2A2] tabular-nums">
+            <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
  {scheduleEvents.length} scheduled · {openTaskCount} open{' '}
  {openTaskCount === 1 ? 'task' : 'tasks'} · {inboxCount} inbox{' '}
  {inboxCount === 1 ? 'highlight' : 'highlights'}
@@ -113,7 +118,7 @@ export const DailyHubView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <WeatherWidget variant="pill" />
             <div className="flex items-center gap-1.5">
-              <span className="text-[14px] font-medium tabular-nums text-[#A2A2A2]">
+              <span className="text-[14px] font-medium tabular-nums text-ink-muted">
  {lastGoogleSyncLabel}
               </span>
               <Button
@@ -163,7 +168,7 @@ export const DailyHubView: React.FC = () => {
 
             <Card
               padding="md"
-              className="flex min-h-[190px] flex-[2] flex-col overflow-hidden bg-[#181818]"
+              className="flex min-h-[190px] flex-[2] flex-col overflow-hidden bg-surface"
             >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1">
@@ -172,13 +177,13 @@ export const DailyHubView: React.FC = () => {
                     onClick={() => setSecondaryTab('deadlines')}
                     className={`inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold transition-all cursor-pointer ${
                       secondaryTab === 'deadlines'
-                        ? 'bg-[var(--route-accent-soft)] text-[#F5F5F5]'
-                        : 'text-[#A2A2A2] hover:bg-[#121212] hover:text-[#F5F5F5]'
+                        ? 'bg-[var(--route-accent-soft)] text-ink'
+                        : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
                     }`}
                   >
                     <BookOpen className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
                     <span>Deadlines</span>
-                    <span className="tabular-nums text-[13px] text-[#A2A2A2]">
+                    <span className="tabular-nums text-[13px] text-ink-muted">
  {openAssignments.length}
                     </span>
                   </button>
@@ -187,13 +192,13 @@ export const DailyHubView: React.FC = () => {
                     onClick={() => setSecondaryTab('inbox')}
                     className={`inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold transition-all cursor-pointer ${
                       secondaryTab === 'inbox'
-                        ? 'bg-[var(--route-accent-soft)] text-[#F5F5F5]'
-                        : 'text-[#A2A2A2] hover:bg-[#121212] hover:text-[#F5F5F5]'
+                        ? 'bg-[var(--route-accent-soft)] text-ink'
+                        : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
                     }`}
                   >
-                    <Mail className="h-3 w-3 text-[#F0A860]" aria-hidden="true" />
+                    <Mail className="h-3 w-3 text-amber-ink" aria-hidden="true" />
                     <span>Inbox</span>
-                    <span className="tabular-nums text-[13px] text-[#A2A2A2]">
+                    <span className="tabular-nums text-[13px] text-ink-muted">
  {inboxCount}
                     </span>
                   </button>
@@ -202,13 +207,13 @@ export const DailyHubView: React.FC = () => {
                     onClick={() => setSecondaryTab('routines')}
                     className={`inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold transition-all cursor-pointer ${
                       secondaryTab === 'routines'
-                        ? 'bg-[var(--route-accent-soft)] text-[#F5F5F5]'
-                        : 'text-[#A2A2A2] hover:bg-[#121212] hover:text-[#F5F5F5]'
+                        ? 'bg-[var(--route-accent-soft)] text-ink'
+                        : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
                     }`}
                   >
                     <Play className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
                     <span>Routines</span>
-                    <span className="tabular-nums text-[13px] text-[#A2A2A2]">
+                    <span className="tabular-nums text-[13px] text-ink-muted">
  {routines.length}
                     </span>
                   </button>
@@ -238,7 +243,7 @@ export const DailyHubView: React.FC = () => {
                     <ArrowRight className="h-3 w-3" aria-hidden="true" />
                   </button>
                 ) : (
-                  <span className="text-[14px] font-medium text-[#A2A2A2]">
+                  <span className="text-[14px] font-medium text-ink-muted">
                     1-click run
                   </span>
                 )}
@@ -269,7 +274,7 @@ export const DailyHubView: React.FC = () => {
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                               active
                                 ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                                : 'text-[#A2A2A2] hover:bg-[#121212] hover:text-[#F5F5F5]'
+                                : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
                             }`}
                           >
  {option.label}
@@ -288,7 +293,7 @@ export const DailyHubView: React.FC = () => {
                         ))}
                       </div>
                     ) : visibleDeadlines.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#333333] bg-[#121212] px-3 py-4 text-xs text-[#A2A2A2]">
+                      <div className="rounded-xl border border-dashed border-line bg-surface-inset px-3 py-4 text-xs text-ink-muted">
  {deadlineDone
                           ? 'No turned-in coursework yet.'
                           : 'No upcoming deadlines synced.'}
@@ -298,13 +303,13 @@ export const DailyHubView: React.FC = () => {
  {visibleDeadlines.map((item) => (
                           <div
                             key={item.id}
-                            className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#121212] px-3 py-2"
+                            className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-surface-inset px-3 py-2"
                           >
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-[#F5F5F5]">
+                              <div className="truncate text-xs font-semibold text-ink">
  {item.title}
                               </div>
-                              <div className="truncate text-[14px] text-[#A2A2A2]">
+                              <div className="truncate text-[14px] text-ink-muted">
  {item.courseName}
  {item.points ? ` · ${item.points} pts` : ''}
                               </div>
@@ -322,7 +327,7 @@ export const DailyHubView: React.FC = () => {
                             onClick={() =>
                               setDeadlinesLimit((prev) => prev + PAGE_SIZE)
                             }
-                            className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-[#333333] bg-[#181818] py-1.5 text-[14px] font-semibold text-[var(--route-accent)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
+                            className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-line bg-surface py-1.5 text-[14px] font-semibold text-[var(--route-accent)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
                           >
                             Load {Math.min(PAGE_SIZE, remainingDeadlines)} more (
  {remainingDeadlines} left)
@@ -343,23 +348,23 @@ export const DailyHubView: React.FC = () => {
                       </div>
                     ) : USE_MOCKS ? (
                       <>
-                        <div className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#121212] px-3 py-2">
+                        <div className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-surface-inset px-3 py-2">
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#F5F5F5]">
+                            <div className="truncate text-xs font-semibold text-ink">
                               Prof. Miller · Final Submission
                             </div>
-                            <div className="truncate text-[14px] text-[#A2A2A2]">
+                            <div className="truncate text-[14px] text-ink-muted">
                               Confirmation reply draft ready
                             </div>
                           </div>
                           <Badge tone="iris">Draft</Badge>
                         </div>
-                        <div className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#121212] px-3 py-2">
+                        <div className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-surface-inset px-3 py-2">
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#F5F5F5]">
+                            <div className="truncate text-xs font-semibold text-ink">
                               City Power · Electricity Bill
                             </div>
-                            <div className="truncate text-[14px] text-[#A2A2A2]">
+                            <div className="truncate text-[14px] text-ink-muted">
                               $64.20 · Reminder added
                             </div>
                           </div>
@@ -367,7 +372,7 @@ export const DailyHubView: React.FC = () => {
                         </div>
                       </>
                     ) : visibleInbox.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#333333] bg-[#121212] px-3 py-4 text-xs text-[#A2A2A2]">
+                      <div className="rounded-xl border border-dashed border-line bg-surface-inset px-3 py-4 text-xs text-ink-muted">
                         No inbox alerts yet. Click &ldquo;Triage&rdquo; to check unread mail.
                       </div>
                     ) : (
@@ -375,13 +380,13 @@ export const DailyHubView: React.FC = () => {
  {visibleInbox.map((notif) => (
                           <div
                             key={notif.id}
-                            className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-[#121212] px-3 py-2"
+                            className="me2-interactive-row flex items-center justify-between gap-2 rounded-xl bg-surface-inset px-3 py-2"
                           >
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-[#F5F5F5]">
+                              <div className="truncate text-xs font-semibold text-ink">
  {notif.title}
                               </div>
-                              <div className="truncate text-[14px] text-[#A2A2A2]">
+                              <div className="truncate text-[14px] text-ink-muted">
  {notif.description}
                               </div>
                             </div>
@@ -394,7 +399,7 @@ export const DailyHubView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setInboxLimit((prev) => prev + PAGE_SIZE)}
-                            className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-[#333333] bg-[#181818] py-1.5 text-[14px] font-semibold text-[var(--route-accent)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
+                            className="me2-interactive-row flex w-full items-center justify-center rounded-xl border border-line bg-surface py-1.5 text-[14px] font-semibold text-[var(--route-accent)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
                           >
                             Load {Math.min(PAGE_SIZE, remainingInbox)} older (
  {remainingInbox} left)
@@ -408,7 +413,7 @@ export const DailyHubView: React.FC = () => {
  {secondaryTab === 'routines' && (
                   <>
  {routines.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#333333] bg-[#121212] px-3 py-4 text-xs text-[#A2A2A2]">
+                      <div className="rounded-xl border border-dashed border-line bg-surface-inset px-3 py-4 text-xs text-ink-muted">
                         No quick routines configured.
                       </div>
                     ) : (
@@ -417,15 +422,15 @@ export const DailyHubView: React.FC = () => {
                           key={routine.id}
                           type="button"
                           onClick={() => submitPrompt(routine.prompt, routine.helper)}
-                          className="me2-interactive-row group flex w-full items-center justify-between gap-2 rounded-xl border border-transparent bg-[#121212] px-3 py-2 text-left hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash-strong)] cursor-pointer"
+                          className="me2-interactive-row group flex w-full items-center justify-between gap-2 rounded-xl border border-transparent bg-surface-inset px-3 py-2 text-left hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash-strong)] cursor-pointer"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <HelperAvatar helperId={routine.helper} size="xs" />
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-[#F5F5F5]">
+                              <div className="truncate text-xs font-semibold text-ink">
  {routine.title}
                               </div>
-                              <div className="mt-0.5 flex items-center gap-1 text-[14px] tabular-nums text-[#A2A2A2]">
+                              <div className="mt-0.5 flex items-center gap-1 text-[14px] tabular-nums text-ink-muted">
                                 <Clock className="h-2.5 w-2.5" aria-hidden="true" />
  {routine.estimatedTime}
                               </div>

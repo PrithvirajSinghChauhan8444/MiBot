@@ -1,47 +1,51 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Activity,
-  Bell,
-  Brain,
-  CalendarDays,
-  ChevronRight,
+  ChevronDown,
   ChevronsUpDown,
-  Cpu,
-  FolderArchive,
-  Home,
+  History,
   LayoutGrid,
-  Maximize2,
-  Pin,
-  Plug,
   Plus,
-  Search,
-  Settings,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { Me2Emblem } from '../ui/Me2Emblem';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import type { NavRoute } from '../../types/navigation';
+import type { DaemonInfo } from '../../types/daemons';
+import type { ConfigTab, NavRoute } from '../../types/navigation';
+import { SidebarAccountFlyout } from './SidebarAccountFlyout';
+import {
+  buildWorkspaceNavItems,
+  formatSafetyLabel,
+  getInitials,
+  TOOL_NAV_ITEMS,
+  type NavItemConfig,
+} from './sidebarConfig';
+import { SidebarMoreFlyout } from './SidebarMoreFlyout';
+import { SidebarMorphFlyout } from './SidebarMorphFlyout';
+import { getFlyoutDirection, type FlyoutKind } from './sidebarMorphGeometry';
+import {
+  SidebarNotchSurface,
+} from './SidebarNotchSurface';
+import {
+  isQuickWidgetRoute,
+  SidebarQuickWidget,
+  type QuickWidgetRoute,
+} from './SidebarQuickWidget';
+import { SidebarRecentsPanel } from './SidebarRecentsPanel';
 
 interface SidebarNavProps {
   onCloseMobile?: () => void;
   variant?: 'desktop' | 'drawer';
 }
 
-const RECENT_CHAT_LIMIT = 7;
-
-const SIDEBAR_SURFACE = {
-  desktop: 'w-full bg-transparent px-3.5 py-4 pr-[52px]',
-  drawer:
- 'me2-sidebar-drawer m-3 h-[calc(100%-1.5rem)] w-[282px] max-w-[calc(100vw-1.5rem)] shrink-0 rounded-[24px] border border-[#383838] px-3.5 py-4 shadow-[0_24px_60px_-18px_rgba(20,23,31,0.28)]',
-} as const;
-
-interface NavItemConfig {
-  id: NavRoute;
-  label: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-  badge?: number;
+interface NavPillStyle extends React.CSSProperties {
+  '--active-index': number;
 }
+
+const SidebarTooltip: React.FC<{ label: string }> = ({ label }) => (
+  <span className="me2-sidebar__tooltip" aria-hidden="true">
+    {label}
+  </span>
+);
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({
   onCloseMobile,
@@ -61,379 +65,832 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     historySearch,
     setHistorySearch,
     config,
+    configTab,
     setConfigTab,
   } = useWorkspace();
 
-  const [moreOpen, setMoreOpen] = useState(false);
+  const isDrawer = variant === 'drawer';
+  const sidebarUid = useId();
+  const moreMenuId = `me2-sidebar-more-${sidebarUid}`;
+  const recentsPanelId = `me2-sidebar-recents-${sidebarUid}`;
+  const accountMenuId = `me2-sidebar-account-${sidebarUid}`;
+
+  const [flyout, setFlyout] = useState<FlyoutKind | null>(null);
+  const [renderedFlyout, setRenderedFlyout] = useState<{
+    kind: FlyoutKind;
+    closing: boolean;
+  } | null>(null);
+  const [flyoutDirection, setFlyoutDirection] = useState<-1 | 0 | 1>(0);
+  const [desktopIndicatorY, setDesktopIndicatorY] = useState<number | null>(null);
+  const [hoverIndicator, setHoverIndicator] = useState<{
+    y: number;
+    round: boolean;
+    visible: boolean;
+  } | null>(null);
+  const [notchHeight, setNotchHeight] = useState<number>(500);
+  const [cachedDaemons, setCachedDaemons] = useState<DaemonInfo[] | null>(null);
+  const handleCacheDaemons = useCallback((list: DaemonInfo[]) => {
+    setCachedDaemons(list);
+  }, []);
+  const asideRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const activeDesktopBtnRef = useRef<HTMLButtonElement | null>(null);
+  const recentsAnchorRef = useRef<HTMLDivElement>(null);
+  const recentsButtonRef = useRef<HTMLButtonElement>(null);
+  const moreWrapRef = useRef<HTMLDivElement>(null);
+  const morePanelRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const accountAnchorRef = useRef<HTMLDivElement>(null);
+  const accountPanelRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const quickAnchorsRef = useRef<Partial<Record<QuickWidgetRoute, HTMLDivElement | null>>>({});
+  const quickButtonsRef = useRef<Partial<Record<QuickWidgetRoute, HTMLButtonElement | null>>>({});
+  const morphShellRef = useRef<HTMLDivElement>(null);
+  const flyoutOpenTimerRef = useRef<number | null>(null);
+  const flyoutCloseTimerRef = useRef<number | null>(null);
+  const flyoutExitTimerRef = useRef<number | null>(null);
+  const flyoutSourceRef = useRef<'hover' | 'click' | null>(null);
+  const asideHoveredRef = useRef(false);
 
   const badgeCount = pendingApprovalCount + unreadNotificationCount;
+  const safetyLabel = formatSafetyLabel(config.safetyMode);
+  const initials = getInitials(config.userName);
 
-  const safetyLabel =
-    config.safetyMode === 'supervised'
-      ? 'Supervised'
-      : config.safetyMode === 'read_only'
-      ? 'Read-Only'
-      : 'Auto-Safe';
+  const workspaceItems = buildWorkspaceNavItems(badgeCount);
+  const toolItems = TOOL_NAV_ITEMS;
 
-  const initials =
-    config.userName
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'ME';
+  const showActiveRoute = historyMode !== 'expanded';
+  const activeDrawerIndex = showActiveRoute
+    ? workspaceItems.findIndex((item) => item.id === activeRoute)
+    : -1;
+  const activeToolItem = showActiveRoute
+    ? toolItems.find((item) => item.id === activeRoute)
+    : undefined;
+  const isConfigActive = showActiveRoute && activeRoute === 'config';
+
+  const drawerPillStyle: NavPillStyle = {
+    '--active-index': Math.max(activeDrawerIndex, 0),
+    opacity: activeDrawerIndex >= 0 ? 1 : 0,
+  };
+
+  const moreLabel = activeToolItem ? activeToolItem.label : 'Workspace tools';
+  const MoreIcon = activeToolItem ? activeToolItem.icon : LayoutGrid;
+  const moreOpen = flyout === 'more';
+  const recentsOpen = flyout === 'recents';
+  const accountOpen = flyout === 'account';
+  const moreRendered = renderedFlyout?.kind === 'more';
+  const flyoutState: 'open' | 'closing' = renderedFlyout?.closing ? 'closing' : 'open';
+
+  const visibleSessions = sessions.filter((session) => {
+    if (session.status === 'archived') return false;
+    if (!historySearch.trim()) return true;
+    const query = historySearch.toLowerCase();
+    return (
+      session.title.toLowerCase().includes(query) ||
+      session.preview.toLowerCase().includes(query)
+    );
+  });
+
+  useLayoutEffect(() => {
+    if (isDrawer) return;
+    const aside = asideRef.current;
+    if (!aside) return;
+
+    const measure = () => {
+      const asideRect = aside.getBoundingClientRect();
+      if (asideRect.height > 0) {
+        setNotchHeight(Math.round(asideRect.height));
+      }
+      const contentEl = contentRef.current;
+      const activeBtn = activeDesktopBtnRef.current;
+      if (!activeBtn || !showActiveRoute || !contentEl) {
+        setDesktopIndicatorY(null);
+        return;
+      }
+      const contentRect = contentEl.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      const centerOffset = btnRect.top - contentRect.top + (btnRect.height - 40) / 2;
+      setDesktopIndicatorY(Math.round(centerOffset));
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(aside);
+    if (contentRef.current) {
+      observer.observe(contentRef.current);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [isDrawer, activeRoute, historyMode, showActiveRoute]);
+
+  const updateHoverIndicator = (
+    btn: HTMLButtonElement | null,
+    round = false
+  ) => {
+    if (isDrawer || !btn) return;
+    const aside = asideRef.current;
+    if (!aside) return;
+    const asideRect = aside.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    const centerOffset = Math.round(
+      btnRect.top - asideRect.top + (btnRect.height - 40) / 2
+    );
+    setHoverIndicator({ y: centerOffset, round, visible: true });
+  };
+
+  const hideHoverIndicator = () => {
+    setHoverIndicator((prev) => (prev ? { ...prev, visible: false } : null));
+  };
+
+  const clearFlyoutTimers = () => {
+    if (flyoutOpenTimerRef.current !== null) {
+      window.clearTimeout(flyoutOpenTimerRef.current);
+      flyoutOpenTimerRef.current = null;
+    }
+    if (flyoutCloseTimerRef.current !== null) {
+      window.clearTimeout(flyoutCloseTimerRef.current);
+      flyoutCloseTimerRef.current = null;
+    }
+    if (flyoutExitTimerRef.current !== null) {
+      window.clearTimeout(flyoutExitTimerRef.current);
+      flyoutExitTimerRef.current = null;
+    }
+  };
+
+  const beginFlyoutRetract = () => {
+    flyoutSourceRef.current = null;
+    setFlyout(null);
+    if (flyoutExitTimerRef.current !== null) {
+      window.clearTimeout(flyoutExitTimerRef.current);
+    }
+    setRenderedFlyout((prev) =>
+      prev ? { kind: prev.kind, closing: true } : null
+    );
+    flyoutExitTimerRef.current = window.setTimeout(() => {
+      flyoutExitTimerRef.current = null;
+      setRenderedFlyout(null);
+    }, 210);
+  };
+
+  const closeFlyout = () => {
+    clearFlyoutTimers();
+    beginFlyoutRetract();
+  };
+
+  const openFlyout = (kind: FlyoutKind, source: 'hover' | 'click') => {
+    if (flyoutExitTimerRef.current !== null) {
+      window.clearTimeout(flyoutExitTimerRef.current);
+      flyoutExitTimerRef.current = null;
+    }
+    const prevKind = flyout ?? renderedFlyout?.kind ?? null;
+    setFlyoutDirection(getFlyoutDirection(prevKind, kind));
+    flyoutSourceRef.current = source;
+    setFlyout(kind);
+    setRenderedFlyout({ kind, closing: false });
+  };
+
+  useEffect(() => {
+    beginFlyoutRetract();
+  }, [activeRoute, historyMode]);
+
+  useEffect(() => {
+    if (!flyout) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      const insideQuick = Object.values(quickAnchorsRef.current).some((el) =>
+        el?.contains(target)
+      );
+      const insideAny =
+        insideQuick ||
+        recentsAnchorRef.current?.contains(target) ||
+        moreWrapRef.current?.contains(target) ||
+        accountAnchorRef.current?.contains(target) ||
+        morphShellRef.current?.contains(target);
+      if (!insideAny) {
+        beginFlyoutRetract();
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const trigger =
+        flyout === 'more'
+          ? moreButtonRef.current
+          : flyout === 'account'
+          ? accountButtonRef.current
+          : flyout === 'recents'
+          ? recentsButtonRef.current
+          : quickButtonsRef.current[flyout];
+      beginFlyoutRetract();
+      trigger?.focus();
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [flyout]);
+
+  useEffect(() => {
+    if (!onCloseMobile) return;
+
+    const handleDrawerEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !flyout) {
+        onCloseMobile();
+      }
+    };
+
+    document.addEventListener('keydown', handleDrawerEscape);
+    return () => document.removeEventListener('keydown', handleDrawerEscape);
+  }, [flyout, onCloseMobile]);
+
+  useEffect(() => () => clearFlyoutTimers(), []);
+
+  const handleFlyoutPointerEnter =
+    (kind: FlyoutKind) => (event: React.PointerEvent<HTMLDivElement>) => {
+      if (isDrawer || event.pointerType === 'touch') return;
+      if (flyoutCloseTimerRef.current !== null) {
+        window.clearTimeout(flyoutCloseTimerRef.current);
+        flyoutCloseTimerRef.current = null;
+      }
+      if (flyout === kind) return;
+      if (flyout !== null || renderedFlyout !== null) {
+        openFlyout(kind, 'hover');
+        return;
+      }
+      if (flyoutOpenTimerRef.current !== null) {
+        window.clearTimeout(flyoutOpenTimerRef.current);
+      }
+      flyoutOpenTimerRef.current = window.setTimeout(() => {
+        flyoutOpenTimerRef.current = null;
+        openFlyout(kind, 'hover');
+      }, 65);
+    };
+
+  const handleFlyoutPointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (isDrawer || event.pointerType === 'touch') return;
+    if (flyoutOpenTimerRef.current !== null) {
+      window.clearTimeout(flyoutOpenTimerRef.current);
+      flyoutOpenTimerRef.current = null;
+    }
+    if (flyoutCloseTimerRef.current !== null) {
+      window.clearTimeout(flyoutCloseTimerRef.current);
+    }
+    flyoutCloseTimerRef.current = window.setTimeout(() => {
+      flyoutCloseTimerRef.current = null;
+      const activeElement = document.activeElement;
+      const typingInPanel =
+        activeElement instanceof HTMLInputElement &&
+        (recentsAnchorRef.current?.contains(activeElement) ||
+          morphShellRef.current?.contains(activeElement));
+      if (typingInPanel) return;
+      beginFlyoutRetract();
+      if (!asideHoveredRef.current) {
+        hideHoverIndicator();
+      }
+    }, 220);
+  };
+
+  const toggleFlyout = (kind: FlyoutKind) => {
+    clearFlyoutTimers();
+    if (flyout !== kind) {
+      openFlyout(kind, 'click');
+      return;
+    }
+    if (flyoutSourceRef.current === 'hover') {
+      flyoutSourceRef.current = 'click';
+      return;
+    }
+    closeFlyout();
+  };
+
+  const handleNewChat = () => {
+    closeFlyout();
+    createNewChat();
+    onCloseMobile?.();
+  };
 
   const handleNavClick = (route: NavRoute) => {
-    setMoreOpen(false);
+    closeFlyout();
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
     }
-    if (route === 'home') {
-      createNewChat();
-    } else {
-      setActiveRoute(route);
-    }
+    setActiveRoute(route);
     onCloseMobile?.();
   };
 
   const handleSelectHistorySession = (sessionId: string) => {
+    closeFlyout();
     selectSession(sessionId);
     onCloseMobile?.();
   };
 
-  const handleOpenProfile = () => {
+  const handleOpenSettings = (tab?: ConfigTab) => {
+    closeFlyout();
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
     }
-    setConfigTab('safety');
+    if (tab) {
+      setConfigTab(tab);
+    }
     setActiveRoute('config');
     onCloseMobile?.();
   };
 
-  const workspaceItems: NavItemConfig[] = [
- { id: 'home', label: 'Home', icon: Home },
- { id: 'schedule', label: 'Schedule', icon: CalendarDays },
- { id: 'artifacts', label: 'Artifacts & Files', icon: FolderArchive },
- {
-      id: 'approvals',
-      label: 'Notifications',
-      icon: Bell,
-      badge: badgeCount > 0 ? badgeCount : undefined,
-    },
-    { id: 'daemons', label: 'Daemons', icon: Cpu },
-  ];
+  const handleToggleHistoryView = () => {
+    closeFlyout();
+    setHistoryMode(historyMode === 'expanded' ? 'compact' : 'expanded');
+    onCloseMobile?.();
+  };
 
-  const systemItems: NavItemConfig[] = [
- { id: 'memory', label: 'Memory Vault', icon: Brain },
- { id: 'helpers', label: 'All Helpers', icon: Sparkles },
- { id: 'integrations', label: 'Connections', icon: Plug },
- { id: 'evals', label: 'Evals', icon: Activity },
- { id: 'config', label: 'Settings', icon: Settings },
-  ];
-
-
-  const visibleSessions = sessions.filter((s) => {
-    if (s.status === 'archived') return false;
-    if (!historySearch.trim()) return true;
-    const q = historySearch.toLowerCase();
-    return (
-      s.title.toLowerCase().includes(q) || s.preview.toLowerCase().includes(q)
-    );
-  });
-
-  const renderStaticHeader = (label: string, trailing?: React.ReactNode) => (
-    <div className="flex items-center justify-between px-3 pt-2 pb-1.5">
-      <span className="text-[15px] font-medium tracking-[0.01em] text-[#A2A2A2]">
- {label}
-      </span>
- {trailing}
-    </div>
-  );
+  const handleFlyoutTriggerKeyDown =
+    (
+      kind: FlyoutKind,
+      panelRef: React.RefObject<HTMLDivElement | null>
+    ) =>
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      if (flyout !== kind) {
+        openFlyout(kind, 'click');
+        return;
+      }
+      const menuButtons = Array.from(
+        panelRef.current?.querySelectorAll<HTMLButtonElement>('button, a') ?? []
+      );
+      if (menuButtons.length === 0) return;
+      const target =
+        event.key === 'ArrowDown'
+          ? menuButtons[0]
+          : menuButtons[menuButtons.length - 1];
+      target.focus();
+    };
 
   const renderNavButton = (item: NavItemConfig) => {
     const Icon = item.icon;
-    const active = activeRoute === item.id && historyMode !== 'expanded';
-    return (
+    const active = showActiveRoute && activeRoute === item.id;
+    const hasQuickWidget = !isDrawer && isQuickWidgetRoute(item.id);
+
+    const buttonEl = (
       <button
-        key={item.id}
+        key={hasQuickWidget ? undefined : item.id}
+        ref={(el) => {
+          if (!isDrawer && active) {
+            activeDesktopBtnRef.current = el;
+          }
+          if (hasQuickWidget) {
+            quickButtonsRef.current[item.id as QuickWidgetRoute] = el;
+          }
+        }}
         type="button"
         onClick={() => handleNavClick(item.id)}
+        onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
         aria-current={active ? 'page' : undefined}
-        className={`flex w-full items-center gap-2.5 rounded-[13px] px-2.5 py-2 text-[17px] transition-all duration-150 active:scale-[0.98] cursor-pointer ${
-          active
-            ? 'border border-[#383838] bg-[#1D1D1D] font-semibold text-[#F5F5F5] shadow-[0_6px_20px_rgba(var(--route-accent-rgb),0.18)] '
-            : 'border border-transparent font-medium text-[#C4C4C4] hover:translate-x-[2px] hover:border-[#383838] hover:bg-[#1D1D1D] hover:text-[#F5F5F5] '
-        }`}
+        aria-label={
+          item.badge !== undefined
+            ? `${item.label}, ${item.badge} items need attention`
+            : item.label
+        }
+        className="me2-sidebar__item me2-sidebar__tip"
       >
         <Icon
-          className={`h-[17px] w-[17px] shrink-0 transition-colors ${
-            active ? 'text-[var(--route-accent)]' : 'text-[#B0B0B0]'
-          }`}
-          strokeWidth={active ? 2.1 : 1.8}
+          className="me2-sidebar__icon"
+          strokeWidth={active ? 2.15 : 1.75}
           aria-hidden="true"
         />
-        <span className="flex-1 truncate text-left">{item.label}</span>
-
- {item.badge !== undefined && (
-          <span className="ml-1 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--route-accent)] px-1.5 text-[13px] font-semibold tabular-nums text-white shadow-[0_2px_6px_rgba(var(--route-accent-rgb),0.32)]">
- {item.badge}
-          </span>
+        <span className="me2-sidebar__item-label">{item.label}</span>
+        {item.badge !== undefined && (
+          <span className="me2-sidebar__badge">{item.badge}</span>
         )}
+        {!hasQuickWidget && <SidebarTooltip label={item.label} />}
       </button>
+    );
+
+    if (!hasQuickWidget) {
+      return buttonEl;
+    }
+
+    const widgetRoute = item.id as QuickWidgetRoute;
+    const widgetOpen = flyout === widgetRoute;
+
+    return (
+      <div
+        key={item.id}
+        ref={(el) => {
+          quickAnchorsRef.current[widgetRoute] = el;
+        }}
+        className="me2-sidebar__flyout-anchor me2-sidebar__quick-anchor"
+        data-open={widgetOpen ? 'true' : 'false'}
+        onPointerEnter={handleFlyoutPointerEnter(widgetRoute)}
+        onPointerLeave={handleFlyoutPointerLeave}
+      >
+        {buttonEl}
+      </div>
     );
   };
 
-  return (
-    <aside
-      className={`relative flex flex-col overflow-hidden ${
-        variant === 'desktop' ? 'h-full' : 'h-[calc(100%-1.5rem)]'
-      } ${SIDEBAR_SURFACE[variant]}`}
+  const renderMoreWrap = (placement: 'above' | 'right') => (
+    <div
+      ref={moreWrapRef}
+      className="me2-sidebar__more-wrap"
+      data-open={moreOpen ? 'true' : 'false'}
+      onPointerEnter={handleFlyoutPointerEnter('more')}
+      onPointerLeave={handleFlyoutPointerLeave}
     >
- {/* Brand Header */}
-      <div className="relative flex items-center justify-between px-2.5 pt-1 pb-4">
+      {isDrawer && (
+        <span
+          className="me2-sidebar__nav-pill"
+          style={{ opacity: activeToolItem && !moreOpen ? 1 : 0 }}
+          aria-hidden="true"
+        />
+      )}
+      <button
+        ref={(el) => {
+          moreButtonRef.current = el;
+          if (!isDrawer && activeToolItem) {
+            activeDesktopBtnRef.current = el;
+          }
+        }}
+        type="button"
+        onClick={() => toggleFlyout('more')}
+        onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
+        onKeyDown={handleFlyoutTriggerKeyDown('more', morePanelRef)}
+        aria-expanded={moreOpen}
+        aria-haspopup="true"
+        aria-controls={moreMenuId}
+        aria-current={activeToolItem ? 'page' : undefined}
+        aria-label={moreLabel}
+        className="me2-sidebar__item me2-sidebar__more-button me2-sidebar__tip"
+      >
+        <MoreIcon
+          className="me2-sidebar__icon"
+          strokeWidth={activeToolItem ? 2.15 : 1.75}
+          aria-hidden="true"
+        />
+        <span className="me2-sidebar__item-label">{moreLabel}</span>
+        <ChevronDown className="me2-sidebar__more-chevron" aria-hidden="true" />
+        <SidebarTooltip label={moreLabel} />
+      </button>
+
+      {isDrawer && moreRendered && (
+        <SidebarMoreFlyout
+          key="more"
+          menuId={moreMenuId}
+          panelRef={morePanelRef}
+          placement={placement}
+          state={flyoutState}
+          items={toolItems}
+          activeRoute={activeRoute}
+          showActiveRoute={showActiveRoute}
+          onSelectRoute={handleNavClick}
+        />
+      )}
+    </div>
+  );
+
+  const renderRecents = () => (
+    <SidebarRecentsPanel
+      sessions={visibleSessions}
+      activeSessionId={activeSessionId}
+      activeRoute={activeRoute}
+      historyMode={historyMode}
+      search={historySearch}
+      onSearchChange={setHistorySearch}
+      onToggleHistoryView={handleToggleHistoryView}
+      onSelectSession={handleSelectHistorySession}
+    />
+  );
+
+  const indicatorStyle: React.CSSProperties =
+    desktopIndicatorY !== null
+      ? {
+          transform: `translate3d(-50%, ${desktopIndicatorY}px, 0)`,
+          opacity: 1,
+        }
+      : { opacity: 0 };
+
+  const hoverStyle: React.CSSProperties = hoverIndicator
+    ? {
+        transform: `translate3d(-50%, ${hoverIndicator.y}px, 0) scale(${
+          hoverIndicator.visible ? (hoverIndicator.round ? 0.96 : 1) : 0.88
+        })`,
+        opacity: hoverIndicator.visible ? 1 : 0,
+      }
+    : {
+        transform: 'translate3d(-50%, 0, 0) scale(0.88)',
+        opacity: 0,
+      };
+
+  return (
+    <>
+      {!isDrawer && (
         <button
           type="button"
           onClick={() => handleNavClick('home')}
-          className="flex items-center gap-2.5 text-left cursor-pointer"
+          className="me2-brand-corner me2-sidebar__tip"
+          aria-label="Me2 — go to Home"
         >
-          <Me2Emblem variant="mark" className="h-8 w-8" />
-          <span className="text-[21px] font-bold tracking-[-0.02em] text-[#F5F5F5]">
-            Me2
+          <span className="me2-sidebar__brand-orb">
+            <Me2Emblem variant="mark" className="h-full w-full" />
+          </span>
+          <span className="me2-brand-corner__tooltip" aria-hidden="true">
+            Me2 · Home
           </span>
         </button>
+      )}
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (historyMode === 'expanded') {
-                setHistoryMode('compact');
-              }
-              createNewChat();
-              onCloseMobile?.();
-            }}
-            title="New chat"
-            aria-label="New chat"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--route-accent)] text-white shadow-[0_4px_14px_rgba(var(--route-accent-rgb),0.38)] transition-all hover:bg-[var(--route-accent-ink)] active:scale-95 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-          </button>
-
- {onCloseMobile && (
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              aria-label="Close navigation"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#C4C4C4] transition-colors hover:bg-[#1D1D1D] lg:hidden cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
- {/* Primary navigation (fixed) */}
-      <div className="shrink-0 pb-4">
-        <nav aria-label="Main navigation" className="space-y-1">
- {workspaceItems.map(renderNavButton)}
-        </nav>
-      </div>
-
- {/* Recents — only this list scrolls */}
-      <div className="flex min-h-0 flex-1 flex-col border-t border-[#2E2E2E] pt-3">
- {renderStaticHeader(
- 'Recents',
-          <div className="flex items-center gap-1">
-            <span className="rounded-full bg-[#1D1D1D] px-2 py-0.5 text-[13px] font-semibold tabular-nums text-[#A8B2C1]">
- {visibleSessions.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setHistoryMode(
-                  historyMode === 'expanded' ? 'compact' : 'expanded'
-                );
-                onCloseMobile?.();
-              }}
-              title="Expand chat history"
-              aria-label="Expand chat history"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#B0B0B0] transition-colors hover:bg-[#1D1D1D] hover:text-[#F5F5F5] cursor-pointer"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
+      <aside
+        ref={asideRef}
+        className="me2-sidebar"
+        data-expanded={isDrawer ? 'true' : 'false'}
+        data-variant={variant}
+        data-flyout={flyout ?? 'none'}
+        data-more-open={moreOpen ? 'true' : 'false'}
+        onPointerEnter={() => {
+          asideHoveredRef.current = true;
+        }}
+        onPointerLeave={() => {
+          asideHoveredRef.current = false;
+          if (!flyout) hideHoverIndicator();
+        }}
+        aria-label="Primary sidebar"
+      >
+        {isDrawer ? (
+          <div className="me2-sidebar__surface" aria-hidden="true" />
+        ) : (
+          <SidebarNotchSurface height={notchHeight} />
         )}
 
-        <div className="relative mb-3 px-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[#A2A2A2]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={historySearch}
-            onChange={(e) => setHistorySearch(e.target.value)}
-            placeholder="Search chats"
-            aria-label="Search chat history"
-            className="h-9 w-full rounded-[11px] border border-[#383838] bg-[#1D1D1D] pr-2.5 pl-8 text-[15px] text-[#F5F5F5] placeholder:text-[#B0B0B0] transition-colors focus:bg-[#222222] focus:outline-none focus:ring-1 focus:ring-[var(--route-accent-ring)]"
-          />
-        </div>
+        <div ref={contentRef} className="me2-sidebar__content">
+          {!isDrawer && (
+            <>
+              <span
+                className="me2-sidebar__hover-square"
+                data-round={hoverIndicator?.round ? 'true' : 'false'}
+                style={hoverStyle}
+                aria-hidden="true"
+              />
+              <span
+                className="me2-sidebar__active-square"
+                style={indicatorStyle}
+                aria-hidden="true"
+              />
+            </>
+          )}
+          {isDrawer && (
+            <header className="me2-sidebar__header">
+              <button
+                type="button"
+                onClick={() => handleNavClick('home')}
+                className="me2-sidebar__brand me2-sidebar__tip"
+                aria-label="Me2 — go to Home"
+              >
+                <span className="me2-sidebar__brand-orb">
+                  <Me2Emblem variant="mark" className="h-full w-full" />
+                </span>
+                <span className="me2-sidebar__brand-copy">
+                  <span className="me2-sidebar__brand-name">Me2</span>
+                  <span className="me2-sidebar__brand-sub">Workspace</span>
+                </span>
+              </button>
 
-        <div className="me2-scroll min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 pb-2">
- {visibleSessions.length === 0 ? (
-            <div className="rounded-2xl px-3 py-5 text-center text-[15px] text-[#A2A2A2]">
-              No matching chats.
-            </div>
-          ) : (
-            visibleSessions.slice(0, RECENT_CHAT_LIMIT).map((session) => {
-              const isActive =
-                activeSessionId === session.id &&
-                activeRoute === 'home' &&
-                historyMode !== 'expanded';
-              return (
+              {onCloseMobile && (
                 <button
-                  key={session.id}
                   type="button"
-                  onClick={() => handleSelectHistorySession(session.id)}
-                  className={`group flex w-full flex-col rounded-[12px] px-3 py-2.5 text-left transition-all duration-150 cursor-pointer ${
-                    isActive
-                      ? 'border border-[#383838] bg-[#1D1D1D] shadow-[0_4px_16px_rgba(var(--route-accent-rgb),0.14)] '
-                      : 'border border-transparent hover:border-[#383838] hover:bg-[#1D1D1D] '
-                  }`}
+                  onClick={onCloseMobile}
+                  aria-label="Close navigation"
+                  title="Close navigation"
+                  className="me2-sidebar__toggle"
                 >
-                  <div className="flex w-full items-center justify-between gap-1.5">
-                    <span className="truncate text-[16px] font-semibold text-[#F5F5F5]">
- {session.title}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-1">
- {session.status === 'needs_approval' && (
-                        <span
-                          className="h-1.5 w-1.5 rounded-full bg-[#403315]"
-                          title="Needs 1-click approval"
-                        />
-                      )}
- {session.pinned && (
-                        <Pin
-                          className="h-3 w-3 text-[#A2A2A2]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <p className="mt-0.5 w-full truncate text-[14px] text-[#A2A2A2]">
- {session.preview}
-                  </p>
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
-              );
-            })
+              )}
+            </header>
           )}
 
- {visibleSessions.length > RECENT_CHAT_LIMIT && (
-            <button
-              type="button"
-              onClick={() => {
-                setHistoryMode(
-                  historyMode === 'expanded' ? 'compact' : 'expanded'
-                );
-                onCloseMobile?.();
-              }}
-              className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[14px] font-medium text-[#A2A2A2] transition-colors hover:bg-[#1D1D1D] hover:text-[#F5F5F5] cursor-pointer"
-            >
-              <span>View all {visibleSessions.length} chats</span>
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-
- {/* Secondary destinations tucked into a compact menu */}
-      <div className="relative mt-1 border-t border-[#2E2E2E] pt-2">
-        {moreOpen && (
-          <nav
-            aria-label="More destinations"
-            className="absolute bottom-full left-0 z-30 mb-2 w-full rounded-2xl border border-[#3A3A3A] bg-[#1C1C1C] p-1.5 shadow-[0_18px_44px_-14px_rgba(0,0,0,0.95)]"
-          >
-            {systemItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeRoute === item.id && historyMode !== 'expanded';
-              return (
+          {isDrawer ? (
+            <>
+              <div className="me2-sidebar__quick">
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => handleNavClick(item.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[16px] transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#222222] font-semibold text-[#F5F5F5]'
-                      : 'font-medium text-[#C4C4C4] hover:bg-[#212121] hover:text-[#F5F5F5]'
-                  }`}
+                  onClick={handleNewChat}
+                  aria-label="New chat"
+                  className="me2-sidebar__new-chat me2-sidebar__tip"
                 >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      active ? 'text-[var(--route-accent)]' : 'text-[#A2A2A2]'
-                    }`}
-                    strokeWidth={active ? 2 : 1.8}
+                  <span className="me2-sidebar__new-chat-icon">
+                    <Plus
+                      className="h-[18px] w-[18px]"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="me2-sidebar__new-chat-label">New chat</span>
+                </button>
+              </div>
+
+              <div className="me2-sidebar__scroll">
+                <div className="me2-sidebar__section-label" aria-hidden="true">
+                  Workspace
+                </div>
+
+                <nav aria-label="Main navigation" className="me2-sidebar__nav">
+                  <span
+                    className="me2-sidebar__nav-pill"
+                    style={drawerPillStyle}
                     aria-hidden="true"
                   />
-                  <span className="flex-1 truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
+                  {workspaceItems.map(renderNavButton)}
+                </nav>
 
-        <button
-          type="button"
-          onClick={() => setMoreOpen((prev) => !prev)}
-          aria-expanded={moreOpen}
-          aria-haspopup="true"
-          className="flex w-full items-center gap-2.5 rounded-[13px] border border-transparent px-2.5 py-2 text-left text-[17px] font-medium text-[#C4C4C4] transition-colors hover:border-[#383838] hover:bg-[#1D1D1D] hover:text-[#F5F5F5] cursor-pointer"
+                {renderMoreWrap('above')}
+                {renderRecents()}
+              </div>
+            </>
+          ) : (
+            <nav
+              aria-label="Main navigation"
+              className="me2-sidebar__nav me2-sidebar__rail-nav"
+            >
+              {renderNavButton(workspaceItems[0])}
+
+              <button
+                type="button"
+                onClick={handleNewChat}
+                onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
+                aria-label="New chat"
+                className="me2-sidebar__item me2-sidebar__tip"
+              >
+                <Plus
+                  className="me2-sidebar__icon"
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                <SidebarTooltip label="New chat" />
+              </button>
+
+              <div
+                ref={recentsAnchorRef}
+                className="me2-sidebar__flyout-anchor me2-sidebar__recents-anchor"
+                data-open={recentsOpen ? 'true' : 'false'}
+                onPointerEnter={handleFlyoutPointerEnter('recents')}
+                onPointerLeave={handleFlyoutPointerLeave}
+              >
+                <button
+                  ref={recentsButtonRef}
+                  type="button"
+                  onClick={() => toggleFlyout('recents')}
+                  onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
+                  aria-label="Recent chats"
+                  aria-expanded={recentsOpen}
+                  aria-haspopup="true"
+                  aria-controls={recentsPanelId}
+                  className="me2-sidebar__item me2-sidebar__tip"
+                >
+                  <History
+                    className="me2-sidebar__icon"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <SidebarTooltip label="Recent chats" />
+                </button>
+              </div>
+
+              {workspaceItems.slice(1).map(renderNavButton)}
+              {renderMoreWrap('right')}
+            </nav>
+          )}
+
+        <footer className="me2-sidebar__footer">
+          <div
+            ref={accountAnchorRef}
+            className="me2-sidebar__flyout-anchor me2-sidebar__account-anchor"
+            data-open={accountOpen ? 'true' : 'false'}
+            onPointerEnter={handleFlyoutPointerEnter('account')}
+            onPointerLeave={handleFlyoutPointerLeave}
+          >
+            <button
+              ref={(el) => {
+                accountButtonRef.current = el;
+                if (!isDrawer && isConfigActive) {
+                  activeDesktopBtnRef.current = el;
+                }
+              }}
+              type="button"
+              onClick={() => handleOpenSettings()}
+              onPointerEnter={(e) => updateHoverIndicator(e.currentTarget, true)}
+              onKeyDown={handleFlyoutTriggerKeyDown('account', accountPanelRef)}
+              aria-current={isConfigActive ? 'page' : undefined}
+              aria-expanded={!isDrawer ? accountOpen : undefined}
+              aria-haspopup={!isDrawer ? 'true' : undefined}
+              aria-controls={!isDrawer ? accountMenuId : undefined}
+              aria-label={`${config.userName}, ${safetyLabel}. Open settings`}
+              className="me2-sidebar__profile me2-sidebar__tip"
+            >
+              <span className="me2-sidebar__avatar">
+                {initials}
+                <span className="me2-sidebar__presence" aria-hidden="true" />
+              </span>
+              <span className="me2-sidebar__profile-copy">
+                <span className="me2-sidebar__profile-name">
+                  {config.userName}
+                </span>
+                <span className="me2-sidebar__profile-meta">
+                  Settings · {safetyLabel}
+                </span>
+              </span>
+              <ChevronsUpDown
+                className="me2-sidebar__profile-chevron"
+                aria-hidden="true"
+              />
+              <SidebarTooltip label={`${config.userName} · Settings`} />
+            </button>
+          </div>
+        </footer>
+      </div>
+
+      {!isDrawer && renderedFlyout && (
+        <SidebarMorphFlyout
+          flyoutKind={renderedFlyout.kind}
+          flyoutState={flyoutState}
+          direction={flyoutDirection}
+          asideRef={asideRef}
+          anchorElement={
+            renderedFlyout.kind === 'recents'
+              ? recentsAnchorRef.current
+              : renderedFlyout.kind === 'more'
+              ? moreWrapRef.current
+              : renderedFlyout.kind === 'account'
+              ? accountAnchorRef.current
+              : quickAnchorsRef.current[renderedFlyout.kind] ?? null
+          }
+          shellRef={morphShellRef}
+          onPointerEnter={(event) => {
+            if (isDrawer || event.pointerType === 'touch') return;
+            if (flyoutCloseTimerRef.current !== null) {
+              window.clearTimeout(flyoutCloseTimerRef.current);
+              flyoutCloseTimerRef.current = null;
+            }
+            if (renderedFlyout.closing) {
+              openFlyout(renderedFlyout.kind, 'hover');
+            }
+          }}
+          onPointerLeave={handleFlyoutPointerLeave}
         >
-          <LayoutGrid
-            className="h-[17px] w-[17px] shrink-0 text-[#B0B0B0]"
-            strokeWidth={1.8}
-            aria-hidden="true"
-          />
-          <span className="flex-1 truncate">More</span>
-          {systemItems.some((item) => item.id === activeRoute) && (
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-[var(--route-accent)]"
-              aria-hidden="true"
+          {renderedFlyout.kind === 'recents' && (
+            <div
+              id={recentsPanelId}
+              className="me2-sidebar__recents-flyout me2-sidebar__flyout--embedded"
+              role="region"
+              aria-label="Recent chats"
+            >
+              {renderRecents()}
+            </div>
+          )}
+          {renderedFlyout.kind === 'more' && (
+            <SidebarMoreFlyout
+              menuId={moreMenuId}
+              panelRef={morePanelRef}
+              placement="right"
+              embedded
+              items={toolItems}
+              activeRoute={activeRoute}
+              showActiveRoute={showActiveRoute}
+              onSelectRoute={handleNavClick}
             />
           )}
-        </button>
-      </div>
-
- {/* Account / profile — pinned to the bottom */}
-      <div className="relative mt-1 border-t border-[var(--route-accent)]/[0.07] pt-2.5">
-        <button
-          type="button"
-          onClick={handleOpenProfile}
-          title={`${config.userName} · ${safetyLabel}`}
-          className="group flex w-full items-center gap-2.5 rounded-[16px] border border-[#383838] bg-[#1D1D1D] p-2 pr-2.5 text-left shadow-[0_8px_22px_-8px_rgba(20,23,31,0.16)]  transition-all hover:bg-[#1D1D1D] cursor-pointer"
-        >
-          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--route-accent-soft)] text-[15px] font-bold text-[var(--route-accent-ink)]">
- {initials}
-            <span
-              className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-[#383838] bg-[#5FD3A4]"
-              aria-hidden="true"
+          {renderedFlyout.kind === 'account' && (
+            <SidebarAccountFlyout
+              menuId={accountMenuId}
+              panelRef={accountPanelRef}
+              state={flyoutState}
+              userName={config.userName}
+              userHandle={config.userHandle}
+              safetyLabel={safetyLabel}
+              activeRoute={activeRoute}
+              configTab={configTab}
+              showActiveRoute={showActiveRoute}
+              onSelectTab={(tab) => handleOpenSettings(tab)}
+              onClose={closeFlyout}
             />
-          </span>
-
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[16px] font-semibold leading-tight text-[#F5F5F5]">
- {config.userName}
-            </span>
-            <span className="mt-0.5 block truncate text-[14px] leading-tight text-[#A2A2A2]">
- {safetyLabel} · {config.userHandle}
-            </span>
-          </span>
-
-          <ChevronsUpDown
-            className="h-4 w-4 shrink-0 text-[#A2A2A2] transition-colors group-hover:text-[#F5F5F5]"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
+          )}
+          {isQuickWidgetRoute(renderedFlyout.kind) && (
+            <SidebarQuickWidget
+              route={renderedFlyout.kind}
+              state={flyoutState}
+              cachedDaemons={cachedDaemons}
+              onCacheDaemons={handleCacheDaemons}
+              onOpenRoute={(route) => handleNavClick(route)}
+            />
+          )}
+        </SidebarMorphFlyout>
+      )}
     </aside>
+    </>
   );
 };
