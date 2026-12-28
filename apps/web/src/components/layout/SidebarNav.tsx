@@ -82,11 +82,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   } | null>(null);
   const [flyoutDirection, setFlyoutDirection] = useState<-1 | 0 | 1>(0);
   const [desktopIndicatorY, setDesktopIndicatorY] = useState<number | null>(null);
-  const [hoverIndicator, setHoverIndicator] = useState<{
-    y: number;
-    round: boolean;
-    visible: boolean;
-  } | null>(null);
   const [notchHeight, setNotchHeight] = useState<number>(500);
   const [cachedDaemons, setCachedDaemons] = useState<DaemonInfo[] | null>(null);
   const handleCacheDaemons = useCallback((list: DaemonInfo[]) => {
@@ -94,6 +89,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   }, []);
   const asideRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const hoverSquareRef = useRef<HTMLSpanElement>(null);
+  const hoverLastYRef = useRef<number>(0);
   const activeDesktopBtnRef = useRef<HTMLButtonElement | null>(null);
   const recentsAnchorRef = useRef<HTMLDivElement>(null);
   const recentsButtonRef = useRef<HTMLButtonElement>(null);
@@ -190,19 +187,25 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     btn: HTMLButtonElement | null,
     round = false
   ) => {
-    if (isDrawer || !btn) return;
+    const hoverEl = hoverSquareRef.current;
     const aside = asideRef.current;
-    if (!aside) return;
+    if (isDrawer || !btn || !hoverEl || !aside) return;
     const asideRect = aside.getBoundingClientRect();
     const btnRect = btn.getBoundingClientRect();
     const centerOffset = Math.round(
       btnRect.top - asideRect.top + (btnRect.height - 40) / 2
     );
-    setHoverIndicator({ y: centerOffset, round, visible: true });
+    hoverLastYRef.current = centerOffset;
+    hoverEl.dataset.round = round ? 'true' : 'false';
+    hoverEl.style.transform = `translate3d(-50%, ${centerOffset}px, 0) scale(${round ? 0.96 : 1})`;
+    hoverEl.style.opacity = '1';
   };
 
   const hideHoverIndicator = () => {
-    setHoverIndicator((prev) => (prev ? { ...prev, visible: false } : null));
+    const hoverEl = hoverSquareRef.current;
+    if (!hoverEl) return;
+    hoverEl.style.transform = `translate3d(-50%, ${hoverLastYRef.current}px, 0) scale(0.88)`;
+    hoverEl.style.opacity = '0';
   };
 
   const clearFlyoutTimers = () => {
@@ -330,7 +333,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       flyoutOpenTimerRef.current = window.setTimeout(() => {
         flyoutOpenTimerRef.current = null;
         openFlyout(kind, 'hover');
-      }, 65);
+      }, 25);
     };
 
   const handleFlyoutPointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -575,18 +578,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         }
       : { opacity: 0 };
 
-  const hoverStyle: React.CSSProperties = hoverIndicator
-    ? {
-        transform: `translate3d(-50%, ${hoverIndicator.y}px, 0) scale(${
-          hoverIndicator.visible ? (hoverIndicator.round ? 0.96 : 1) : 0.88
-        })`,
-        opacity: hoverIndicator.visible ? 1 : 0,
-      }
-    : {
-        transform: 'translate3d(-50%, 0, 0) scale(0.88)',
-        opacity: 0,
-      };
-
   return (
     <>
       <aside
@@ -615,9 +606,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           {!isDrawer && (
             <>
               <span
+                ref={hoverSquareRef}
                 className="me2-sidebar__hover-square"
-                data-round={hoverIndicator?.round ? 'true' : 'false'}
-                style={hoverStyle}
+                data-round="false"
+                style={{
+                  transform: 'translate3d(-50%, 0, 0) scale(0.88)',
+                  opacity: 0,
+                }}
                 aria-hidden="true"
               />
               <span
