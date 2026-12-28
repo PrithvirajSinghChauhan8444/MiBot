@@ -29,7 +29,9 @@ import { useWorkspace } from '../../state/WorkspaceContext';
 import type { CourseAssignment, TodoTask } from '../../types/memory';
 import type { MonthCell, PositionedEvent } from '../daily/calendarModel';
 import {
+  type CornerResizeEdges,
   ScheduleBoxFrame,
+  type ScheduleCorner,
   ScheduleTilingSplitter,
 } from './ScheduleBoxFrame';
 import { ScheduleInteractiveCalendar } from './ScheduleInteractiveCalendar';
@@ -42,10 +44,12 @@ import {
   MAX_EXPANDED_RIGHT_RATIO,
   MAX_LEFT_RATIO,
   MAX_PAIR_SPLIT_RATIO,
+  MAX_TOP_RATIO,
   MIN_BOX_WEIGHT,
   MIN_EXPANDED_RIGHT_RATIO,
   MIN_LEFT_RATIO,
   MIN_PAIR_SPLIT_RATIO,
+  MIN_TOP_RATIO,
   moveScheduleBox,
   resetScheduleLayout,
   saveScheduleLayout,
@@ -183,6 +187,10 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   );
   const [activeSplitter, setActiveSplitter] = useState<string | null>(null);
   const [limitSplitter, setLimitSplitter] = useState<string | null>(null);
+  const [activeCorner, setActiveCorner] = useState<{
+    boxId: ScheduleBoxId;
+    corner: ScheduleCorner;
+  } | null>(null);
   const boardRowRef = useRef<HTMLDivElement | null>(null);
   const leftColRef = useRef<HTMLDivElement | null>(null);
   const rightColRef = useRef<HTMLDivElement | null>(null);
@@ -197,14 +205,17 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     [layout]
   );
 
-  const isResizingAny = activeSplitter !== null;
+  const isResizingAny = activeSplitter !== null || activeCorner !== null;
+  const isVerticalBoard = !calendarExpanded && layout.orientation === 'vertical';
 
   const startTilingDrag = (
     splitterId: string,
-    onMoveFrame: (moveEvent: PointerEvent) => boolean
+    onMoveFrame: (moveEvent: PointerEvent) => boolean,
+    cornerInfo?: { boxId: ScheduleBoxId; corner: ScheduleCorner }
   ) => {
     setActiveSplitter(splitterId);
     setLimitSplitter(null);
+    if (cornerInfo) setActiveCorner(cornerInfo);
 
     const onMove = (moveEvent: PointerEvent) => {
       const hitLimit = onMoveFrame(moveEvent);
@@ -214,6 +225,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     const onUp = () => {
       setActiveSplitter(null);
       setLimitSplitter(null);
+      setActiveCorner(null);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
@@ -258,17 +270,14 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     setLayout((prev) => moveScheduleBox(prev, sourceId, targetColumn));
   };
 
-  const handleColumnDividerPointerDown = (
-    e: React.PointerEvent<HTMLDivElement>
-  ) => {
-    e.preventDefault();
+  const buildMainSplitUpdater = (): ((moveEvent: PointerEvent) => boolean) | null => {
     const container = boardRowRef.current;
-    if (!container) return;
+    if (!container) return null;
 
     const bounds = container.getBoundingClientRect();
-    const totalWidth = Math.max(1, bounds.width);
 
     if (calendarExpanded) {
+      const totalWidth = Math.max(1, bounds.width);
       const minRightPx = Math.max(
         280,
         ...['selectedDay', 'tasks', 'classroom'].map(
@@ -285,7 +294,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         1 - minLeftPx / totalWidth
       );
 
-      startTilingDrag('col-main', (moveEvent) => {
+      return (moveEvent: PointerEvent) => {
         const rawRatio = (bounds.right - moveEvent.clientX) / totalWidth;
         const clamped = Math.min(maxRatio, Math.max(minRatio, rawRatio));
         setLayout((prev) =>
@@ -294,46 +303,82 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
             : { ...prev, expandedRightWidthRatio: clamped }
         );
         return rawRatio <= minRatio || rawRatio >= maxRatio;
-      });
-    } else {
-      const leftMinPx = Math.max(
-        276,
-        ...layout.leftOrder.map((id) => BOX_MIN_SIZES[id].minWidthPx)
-      );
-      const hasPair =
-        layout.rightOrder.includes('tasks') &&
-        layout.rightOrder.includes('classroom');
-      const rightMinPx = Math.max(
-        hasPair && totalWidth >= 1280 ? 520 : 280,
-        ...layout.rightOrder.map((id) => BOX_MIN_SIZES[id].minWidthPx)
-      );
-      const minRatio = Math.max(MIN_LEFT_RATIO, leftMinPx / totalWidth);
-      const maxRatio = Math.min(MAX_LEFT_RATIO, 1 - rightMinPx / totalWidth);
+      };
+    }
 
-      startTilingDrag('col-main', (moveEvent) => {
-        const rawRatio = (moveEvent.clientX - bounds.left) / totalWidth;
+    if (layout.orientation === 'vertical') {
+      const totalHeight = Math.max(1, bounds.height);
+      const topMinPx = Math.max(
+        180,
+        ...layout.leftOrder.map((id) => BOX_MIN_SIZES[id].minHeightPx)
+      );
+      const bottomMinPx = Math.max(
+        180,
+        ...layout.rightOrder.map((id) => BOX_MIN_SIZES[id].minHeightPx)
+      );
+      const minRatio = Math.max(MIN_TOP_RATIO, topMinPx / totalHeight);
+      const maxRatio = Math.min(MAX_TOP_RATIO, 1 - bottomMinPx / totalHeight);
+
+      return (moveEvent: PointerEvent) => {
+        const rawRatio = (moveEvent.clientY - bounds.top) / totalHeight;
         const clamped = Math.min(
           Math.max(minRatio, maxRatio),
           Math.max(minRatio, rawRatio)
         );
         setLayout((prev) =>
-          Math.abs(prev.leftWidthRatio - clamped) < 0.001
+          Math.abs(prev.topHeightRatio - clamped) < 0.001
             ? prev
-            : { ...prev, leftWidthRatio: clamped }
+            : { ...prev, topHeightRatio: clamped }
         );
         return rawRatio <= minRatio || rawRatio >= maxRatio;
-      });
+      };
     }
+
+    const totalWidth = Math.max(1, bounds.width);
+    const leftMinPx = Math.max(
+      276,
+      ...layout.leftOrder.map((id) => BOX_MIN_SIZES[id].minWidthPx)
+    );
+    const hasPair =
+      layout.rightOrder.includes('tasks') &&
+      layout.rightOrder.includes('classroom');
+    const rightMinPx = Math.max(
+      hasPair && totalWidth >= 1280 ? 520 : 280,
+      ...layout.rightOrder.map((id) => BOX_MIN_SIZES[id].minWidthPx)
+    );
+    const minRatio = Math.max(MIN_LEFT_RATIO, leftMinPx / totalWidth);
+    const maxRatio = Math.min(MAX_LEFT_RATIO, 1 - rightMinPx / totalWidth);
+
+    return (moveEvent: PointerEvent) => {
+      const rawRatio = (moveEvent.clientX - bounds.left) / totalWidth;
+      const clamped = Math.min(
+        Math.max(minRatio, maxRatio),
+        Math.max(minRatio, rawRatio)
+      );
+      setLayout((prev) =>
+        Math.abs(prev.leftWidthRatio - clamped) < 0.001
+          ? prev
+          : { ...prev, leftWidthRatio: clamped }
+      );
+      return rawRatio <= minRatio || rawRatio >= maxRatio;
+    };
   };
 
-  const handlePairSplitterPointerDown = (
-    e: React.PointerEvent<HTMLDivElement>,
-    firstId: ScheduleBoxId,
-    secondId: ScheduleBoxId
+  const handleColumnDividerPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>
   ) => {
     e.preventDefault();
+    const updater = buildMainSplitUpdater();
+    if (!updater) return;
+    startTilingDrag('col-main', updater);
+  };
+
+  const buildPairSplitUpdater = (
+    firstId: ScheduleBoxId,
+    secondId: ScheduleBoxId
+  ): ((moveEvent: PointerEvent) => boolean) | null => {
     const container = pairRowRef.current;
-    if (!container) return;
+    if (!container) return null;
 
     const bounds = container.getBoundingClientRect();
     const totalWidth = Math.max(1, bounds.width);
@@ -346,7 +391,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
       1 - BOX_MIN_SIZES[secondId].minWidthPx / totalWidth
     );
 
-    startTilingDrag('pair-split', (moveEvent) => {
+    return (moveEvent: PointerEvent) => {
       const rawRatio = (moveEvent.clientX - bounds.left) / totalWidth;
       const clamped = Math.min(
         Math.max(minRatio, maxRatio),
@@ -358,7 +403,18 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           : { ...prev, pairSplitRatio: clamped }
       );
       return rawRatio <= minRatio || rawRatio >= maxRatio;
-    });
+    };
+  };
+
+  const handlePairSplitterPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    firstId: ScheduleBoxId,
+    secondId: ScheduleBoxId
+  ) => {
+    e.preventDefault();
+    const updater = buildPairSplitUpdater(firstId, secondId);
+    if (!updater) return;
+    startTilingDrag('pair-split', updater);
   };
 
   const dayInitialCount = calendarExpanded ? 2 : 3;
@@ -908,7 +964,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           </span>
         </div>
 
-        <div className="mt-2 flex items-center gap-1">
+        <div className="mt-2 flex flex-wrap items-center gap-1">
           {(
             [
               { id: 'active', label: `Active (${buckets.active.length})` },
@@ -1039,7 +1095,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           No upcoming calendar events.
         </p>
       ) : (
-        <div className="me2-scroll mt-2.5 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] content-start gap-2.5 overflow-y-auto overscroll-contain pr-0.5">
+        <div className="me2-scroll mt-2.5 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(185px,1fr))] content-start gap-2.5 overflow-y-auto overscroll-contain pr-0.5">
           {visibleUpcoming.map((ev) => {
             const token = CALENDAR_COLORS[ev.color];
             return (
@@ -1047,7 +1103,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
                 key={ev.id}
                 type="button"
                 onClick={() => onSelectEvent(ev)}
-                className={`me2-schedule-hover-cell flex min-h-[106px] min-w-0 flex-col justify-between rounded-xl border border-line-subtle bg-surface-subtle px-3.5 py-3 text-left hover:border-line-strong hover:bg-surface-hover hover:-translate-y-[1px] hover:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.25)] cursor-pointer ${
+                className={`me2-schedule-hover-cell flex min-h-[92px] min-w-0 flex-col justify-between rounded-xl border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-left hover:border-line-strong hover:bg-surface-hover hover:-translate-y-[1px] hover:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.25)] cursor-pointer ${
                   selectedEventId === ev.id
                     ? 'ring-1 ring-[var(--route-accent)]'
                     : ''
@@ -1139,10 +1195,19 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     },
   };
 
+  interface BoxRenderConfig {
+    cornerEdges?: CornerResizeEdges;
+    onCornerPointerDown?: (
+      e: React.PointerEvent<HTMLDivElement>,
+      corner: ScheduleCorner
+    ) => void;
+  }
+
   const renderBox = (
     boxId: ScheduleBoxId,
     weight: number,
-    extraClass = ''
+    extraClass = '',
+    config?: BoxRenderConfig
   ) => {
     const meta = boxMeta[boxId];
     return (
@@ -1154,6 +1219,10 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         isResizing={isResizingAny}
         isDragging={draggedBoxId === boxId}
         isDropTarget={dropTargetBoxId === boxId && draggedBoxId !== boxId}
+        activeCorner={
+          activeCorner?.boxId === boxId ? activeCorner.corner : null
+        }
+        cornerEdges={config?.cornerEdges}
         className={extraClass}
         onDragStartBox={(id) => setDraggedBoxId(id)}
         onDragOverBox={(e, id) => {
@@ -1166,6 +1235,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           setDraggedBoxId(null);
           setDropTargetBoxId(null);
         }}
+        onCornerPointerDown={config?.onCornerPointerDown}
       >
         {meta.render()}
       </ScheduleBoxFrame>
@@ -1173,31 +1243,39 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   };
 
   type TiledRow =
-    | { type: 'single'; id: ScheduleBoxId; weight: number; minHeightPx: number }
+    | {
+        type: 'single';
+        id: ScheduleBoxId;
+        weight: number;
+        minHeightPx: number;
+        minWidthPx: number;
+      }
     | {
         type: 'pair';
         first: ScheduleBoxId;
         second: ScheduleBoxId;
         weight: number;
         minHeightPx: number;
+        minWidthPx: number;
       };
 
   const buildTiledRows = (
     order: ScheduleBoxId[],
-    column: 'left' | 'right'
+    column: 'left' | 'right',
+    allowPairs: boolean
   ): TiledRow[] => {
     const rows: TiledRow[] = [];
     for (let i = 0; i < order.length; i += 1) {
       const current = order[i];
       const next = order[i + 1];
       const isPair =
+        allowPairs &&
         column === 'right' &&
         ((current === 'tasks' && next === 'classroom') ||
           (current === 'classroom' && next === 'tasks'));
 
       if (isPair) {
-        const w =
-          (layout.boxWeights[current] + layout.boxWeights[next]) / 2;
+        const w = (layout.boxWeights[current] + layout.boxWeights[next]) / 2;
         rows.push({
           type: 'pair',
           first: current,
@@ -1207,6 +1285,10 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
             BOX_MIN_SIZES[current].minHeightPx,
             BOX_MIN_SIZES[next].minHeightPx
           ),
+          minWidthPx:
+            BOX_MIN_SIZES[current].minWidthPx +
+            BOX_MIN_SIZES[next].minWidthPx +
+            12,
         });
         i += 1;
       } else {
@@ -1215,52 +1297,66 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           id: current,
           weight: layout.boxWeights[current],
           minHeightPx: BOX_MIN_SIZES[current].minHeightPx,
+          minWidthPx: BOX_MIN_SIZES[current].minWidthPx,
         });
       }
     }
     return rows;
   };
 
-  const handleRowSplitterPointerDown = (
-    e: React.PointerEvent<HTMLDivElement>,
+  const buildZoneSplitterUpdater = (
     column: 'left' | 'right',
     rows: TiledRow[],
-    rowIndex: number
-  ) => {
-    e.preventDefault();
+    rowIndex: number,
+    axis: 'vertical' | 'horizontal'
+  ): ((moveEvent: PointerEvent) => boolean) | null => {
     const colEl = column === 'left' ? leftColRef.current : rightColRef.current;
-    if (!colEl) return;
+    if (!colEl) return null;
 
     const rowA = rows[rowIndex];
     const rowB = rows[rowIndex + 1];
-    if (!rowA || !rowB) return;
+    if (!rowA || !rowB) return null;
 
-    const splitterId = `${column}-row-${rowIndex}`;
-    const colHeight = colEl.getBoundingClientRect().height;
+    const bounds = colEl.getBoundingClientRect();
+    const totalSize = axis === 'vertical' ? bounds.height : bounds.width;
     const splitterSpace = Math.max(0, rows.length - 1) * 12;
-    const availableHeight = Math.max(1, colHeight - splitterSpace);
+    const availableSize = Math.max(1, totalSize - splitterSpace);
     const totalWeight = rows.reduce((sum, r) => sum + r.weight, 0);
     const pairWeight = rowA.weight + rowB.weight;
-    const pairHeightPx = Math.max(
-      rowA.minHeightPx + rowB.minHeightPx,
-      (pairWeight / totalWeight) * availableHeight
+
+    const minA = axis === 'vertical' ? rowA.minHeightPx : rowA.minWidthPx;
+    const minB = axis === 'vertical' ? rowB.minHeightPx : rowB.minWidthPx;
+    const pairSizePx = Math.max(
+      minA + minB,
+      (pairWeight / totalWeight) * availableSize
     );
-    const startY = e.clientY;
-    const startHeightA = (rowA.weight / pairWeight) * pairHeightPx;
 
-    startTilingDrag(splitterId, (moveEvent) => {
-      const deltaY = moveEvent.clientY - startY;
-      const rawHeightA = startHeightA + deltaY;
-      const maxHeightA = Math.max(
-        rowA.minHeightPx,
-        pairHeightPx - rowB.minHeightPx
-      );
-      const clampedHeightA = Math.min(
-        maxHeightA,
-        Math.max(rowA.minHeightPx, rawHeightA)
-      );
+    const startWeightA = rowA.weight;
+    const startWeightB = rowB.weight;
+    const startSizeA = (startWeightA / pairWeight) * pairSizePx;
+    const startPos = axis === 'vertical' ? bounds.top : bounds.left;
+    const offsetBeforePair =
+      rows
+        .slice(0, rowIndex)
+        .reduce(
+          (sum, r) => sum + (r.weight / totalWeight) * availableSize,
+          0
+        ) +
+      rowIndex * 12;
+    const pairStart = startPos + offsetBeforePair;
 
-      let nextWeightA = (clampedHeightA / pairHeightPx) * pairWeight;
+    return (moveEvent: PointerEvent) => {
+      const pointerPos =
+        axis === 'vertical' ? moveEvent.clientY : moveEvent.clientX;
+      const rawSizeA = pointerPos - pairStart;
+      const maxSizeA = Math.max(minA, pairSizePx - minB);
+      const clampedSizeA = Math.min(maxSizeA, Math.max(minA, rawSizeA));
+
+      if (Math.abs(clampedSizeA - startSizeA) < 0.5 && startWeightA === rowA.weight && startWeightB === rowB.weight) {
+        // Keep updating smoothly during continuous drag
+      }
+
+      let nextWeightA = (clampedSizeA / pairSizePx) * pairWeight;
       nextWeightA = Math.min(
         MAX_BOX_WEIGHT,
         Math.max(MIN_BOX_WEIGHT, nextWeightA)
@@ -1287,8 +1383,21 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         return { ...prev, boxWeights: nextWeights };
       });
 
-      return rawHeightA <= rowA.minHeightPx || rawHeightA >= maxHeightA;
-    });
+      return rawSizeA <= minA || rawSizeA >= maxSizeA;
+    };
+  };
+
+  const handleRowSplitterPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    column: 'left' | 'right',
+    rows: TiledRow[],
+    rowIndex: number,
+    axis: 'vertical' | 'horizontal'
+  ) => {
+    e.preventDefault();
+    const updater = buildZoneSplitterUpdater(column, rows, rowIndex, axis);
+    if (!updater) return;
+    startTilingDrag(`${column}-row-${rowIndex}`, updater);
   };
 
   const resetRowPairWeights = (rowA: TiledRow, rowB: TiledRow) => {
@@ -1309,16 +1418,146 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     });
   };
 
+  const handleCornerDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    boxId: ScheduleBoxId,
+    corner: ScheduleCorner,
+    opts: {
+      column: 'left' | 'right';
+      rows: TiledRow[];
+      rowIndex: number;
+      pairFirst?: ScheduleBoxId;
+      pairSecond?: ScheduleBoxId;
+      pairRole?: 'first' | 'second';
+    }
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const updaters: ((moveEvent: PointerEvent) => boolean)[] = [];
+    const { column, rows, rowIndex, pairFirst, pairSecond, pairRole } = opts;
+
+    if (!isVerticalBoard) {
+      // Vertical axis: top/bottom row splitters
+      if ((corner === 'nw' || corner === 'ne') && rowIndex > 0) {
+        const up = buildZoneSplitterUpdater(
+          column,
+          rows,
+          rowIndex - 1,
+          'vertical'
+        );
+        if (up) updaters.push(up);
+      }
+      if ((corner === 'sw' || corner === 'se') && rowIndex < rows.length - 1) {
+        const up = buildZoneSplitterUpdater(column, rows, rowIndex, 'vertical');
+        if (up) updaters.push(up);
+      }
+
+      // Horizontal axis: column main split or pair split
+      const wantsRight = corner === 'ne' || corner === 'se';
+      const wantsLeft = corner === 'nw' || corner === 'sw';
+      if (column === 'left' && wantsRight) {
+        const up = buildMainSplitUpdater();
+        if (up) updaters.push(up);
+      } else if (column === 'right') {
+        if (pairRole === 'first' && wantsRight && pairFirst && pairSecond) {
+          const up = buildPairSplitUpdater(pairFirst, pairSecond);
+          if (up) updaters.push(up);
+        } else if (
+          pairRole === 'second' &&
+          wantsLeft &&
+          pairFirst &&
+          pairSecond
+        ) {
+          const up = buildPairSplitUpdater(pairFirst, pairSecond);
+          if (up) updaters.push(up);
+        } else if (pairRole !== 'second' && wantsLeft) {
+          const up = buildMainSplitUpdater();
+          if (up) updaters.push(up);
+        }
+      }
+    } else {
+      // Vertical board: boxes sit horizontally side-by-side in each zone
+      if ((corner === 'nw' || corner === 'sw') && rowIndex > 0) {
+        const up = buildZoneSplitterUpdater(
+          column,
+          rows,
+          rowIndex - 1,
+          'horizontal'
+        );
+        if (up) updaters.push(up);
+      }
+      if ((corner === 'ne' || corner === 'se') && rowIndex < rows.length - 1) {
+        const up = buildZoneSplitterUpdater(
+          column,
+          rows,
+          rowIndex,
+          'horizontal'
+        );
+        if (up) updaters.push(up);
+      }
+
+      const wantsBottom = corner === 'sw' || corner === 'se';
+      const wantsTop = corner === 'nw' || corner === 'ne';
+      if ((column === 'left' && wantsBottom) || (column === 'right' && wantsTop)) {
+        const up = buildMainSplitUpdater();
+        if (up) updaters.push(up);
+      }
+    }
+
+    if (updaters.length === 0) return;
+
+    startTilingDrag(
+      `corner-${boxId}-${corner}`,
+      (moveEvent) => {
+        let anyLimit = false;
+        for (const fn of updaters) {
+          if (fn(moveEvent)) anyLimit = true;
+        }
+        return anyLimit;
+      },
+      { boxId, corner }
+    );
+  };
+
   const renderColumnBoxes = (
     order: ScheduleBoxId[],
     column: 'left' | 'right'
   ) => {
-    const rows = buildTiledRows(order, column);
+    const allowPairs = !isVerticalBoard;
+    const rows = buildTiledRows(order, column, allowPairs);
     const nodes: React.ReactNode[] = [];
+    const zoneAxis: 'vertical' | 'horizontal' = isVerticalBoard
+      ? 'horizontal'
+      : 'vertical';
 
     rows.forEach((row, idx) => {
       if (row.type === 'single') {
-        nodes.push(renderBox(row.id, row.weight));
+        const cornerEdges: CornerResizeEdges = isVerticalBoard
+          ? {
+              left: idx > 0,
+              right: idx < rows.length - 1,
+              top: column === 'right',
+              bottom: column === 'left',
+            }
+          : {
+              top: idx > 0,
+              bottom: idx < rows.length - 1,
+              left: column === 'right',
+              right: column === 'left',
+            };
+
+        nodes.push(
+          renderBox(row.id, row.weight, '', {
+            cornerEdges,
+            onCornerPointerDown: (e, corner) =>
+              handleCornerDrag(e, row.id, corner, {
+                column,
+                rows,
+                rowIndex: idx,
+              }),
+          })
+        );
       } else {
         const firstId = row.first;
         const secondId = row.second;
@@ -1347,7 +1586,24 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
                   : compactRightTab === (firstId === 'tasks' ? 'tasks' : 'courses')
                     ? 'hidden lg:flex'
                     : 'hidden xl:flex'
-              }`
+              }`,
+              {
+                cornerEdges: {
+                  top: idx > 0,
+                  bottom: idx < rows.length - 1,
+                  left: true,
+                  right: true,
+                },
+                onCornerPointerDown: (e, corner) =>
+                  handleCornerDrag(e, firstId, corner, {
+                    column,
+                    rows,
+                    rowIndex: idx,
+                    pairFirst: firstId,
+                    pairSecond: secondId,
+                    pairRole: 'first',
+                  }),
+              }
             )}
             <ScheduleTilingSplitter
               orientation="vertical"
@@ -1377,7 +1633,24 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
                       (secondId === 'tasks' ? 'tasks' : 'courses')
                     ? 'hidden lg:flex'
                     : 'hidden xl:flex'
-              }`
+              }`,
+              {
+                cornerEdges: {
+                  top: idx > 0,
+                  bottom: idx < rows.length - 1,
+                  left: true,
+                  right: false,
+                },
+                onCornerPointerDown: (e, corner) =>
+                  handleCornerDrag(e, secondId, corner, {
+                    column,
+                    rows,
+                    rowIndex: idx,
+                    pairFirst: firstId,
+                    pairSecond: secondId,
+                    pairRole: 'second',
+                  }),
+              }
             )}
           </div>
         );
@@ -1389,13 +1662,13 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         nodes.push(
           <ScheduleTilingSplitter
             key={splitterId}
-            orientation="horizontal"
+            orientation={isVerticalBoard ? 'vertical' : 'horizontal'}
             label="Resize tiled panes"
             active={activeSplitter === splitterId}
             atLimit={limitSplitter === splitterId}
             className="hidden lg:flex"
             onPointerDown={(e) =>
-              handleRowSplitterPointerDown(e, column, rows, idx)
+              handleRowSplitterPointerDown(e, column, rows, idx, zoneAxis)
             }
             onDoubleClick={() => resetRowPairWeights(row, nextRow)}
           />
@@ -1408,6 +1681,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
 
   const boardCssVars = {
     '--sched-left-pct': `${(layout.leftWidthRatio * 100).toFixed(2)}%`,
+    '--sched-top-pct': `${(layout.topHeightRatio * 100).toFixed(2)}%`,
     '--sched-exp-right-pct': `${(layout.expandedRightWidthRatio * 100).toFixed(
       2
     )}%`,
@@ -1419,12 +1693,8 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
       style={boardCssVars}
       className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
     >
-      {/* Mobile / narrow viewport tab switch + Reset layout action */}
-      <div
-        className={`shrink-0 items-center justify-between gap-2 ${
-          layoutCustomized ? 'flex' : 'flex lg:hidden'
-        }`}
-      >
+      {/* Mobile / narrow viewport tab switch + Layout orientation & Reset controls */}
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="inline-flex rounded-[10px] border border-line bg-surface-subtle p-0.5 lg:hidden">
           {(
             [
@@ -1448,8 +1718,130 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           ))}
         </div>
 
-        {layoutCustomized && (
-          <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto hidden items-center gap-1.5 lg:flex">
+          {!calendarExpanded && (
+            <div
+              role="group"
+              aria-label="Card layout preview"
+              className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface-subtle p-1"
+            >
+              {/* Horizontal columns layout preview */}
+              <button
+                type="button"
+                onClick={() =>
+                  setLayout((prev) => ({ ...prev, orientation: 'horizontal' }))
+                }
+                aria-label="Columns layout"
+                aria-pressed={layout.orientation === 'horizontal'}
+                title="Columns arrangement (side-by-side)"
+                className={`me2-schedule-hover-cell group/prev flex h-6 w-9 items-stretch gap-[2px] rounded-lg border p-[3px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                  layout.orientation === 'horizontal'
+                    ? 'border-[var(--route-accent)] bg-[var(--route-accent-wash-strong)] shadow-xs'
+                    : 'border-transparent bg-surface/60 hover:border-line-strong hover:bg-surface-hover'
+                }`}
+              >
+                <span className="flex w-[34%] flex-col gap-[2px]">
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'horizontal'
+                        ? 'bg-[var(--route-accent)]/75'
+                        : 'bg-ink-faint/45 group-hover/prev:bg-ink-muted/70'
+                    }`}
+                  />
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'horizontal'
+                        ? 'bg-[var(--route-accent)]/45'
+                        : 'bg-ink-faint/30 group-hover/prev:bg-ink-muted/50'
+                    }`}
+                  />
+                </span>
+                <span className="flex flex-1 flex-col gap-[2px]">
+                  <span
+                    className={`h-[44%] rounded-[2px] transition-colors ${
+                      layout.orientation === 'horizontal'
+                        ? 'bg-[var(--route-accent)]/60'
+                        : 'bg-ink-faint/35 group-hover/prev:bg-ink-muted/60'
+                    }`}
+                  />
+                  <span className="flex flex-1 gap-[2px]">
+                    <span
+                      className={`flex-1 rounded-[2px] transition-colors ${
+                        layout.orientation === 'horizontal'
+                          ? 'bg-[var(--route-accent)]/40'
+                          : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
+                      }`}
+                    />
+                    <span
+                      className={`flex-1 rounded-[2px] transition-colors ${
+                        layout.orientation === 'horizontal'
+                          ? 'bg-[var(--route-accent)]/40'
+                          : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
+                      }`}
+                    />
+                  </span>
+                </span>
+              </button>
+
+              {/* Vertical rows layout preview */}
+              <button
+                type="button"
+                onClick={() =>
+                  setLayout((prev) => ({ ...prev, orientation: 'vertical' }))
+                }
+                aria-label="Rows layout"
+                aria-pressed={layout.orientation === 'vertical'}
+                title="Rows arrangement (top & bottom)"
+                className={`me2-schedule-hover-cell group/prev flex h-6 w-9 flex-col items-stretch gap-[2px] rounded-lg border p-[3px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                  layout.orientation === 'vertical'
+                    ? 'border-[var(--route-accent)] bg-[var(--route-accent-wash-strong)] shadow-xs'
+                    : 'border-transparent bg-surface/60 hover:border-line-strong hover:bg-surface-hover'
+                }`}
+              >
+                <span className="flex h-[46%] gap-[2px]">
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'vertical'
+                        ? 'bg-[var(--route-accent)]/75'
+                        : 'bg-ink-faint/45 group-hover/prev:bg-ink-muted/70'
+                    }`}
+                  />
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'vertical'
+                        ? 'bg-[var(--route-accent)]/50'
+                        : 'bg-ink-faint/35 group-hover/prev:bg-ink-muted/55'
+                    }`}
+                  />
+                </span>
+                <span className="flex flex-1 gap-[2px]">
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'vertical'
+                        ? 'bg-[var(--route-accent)]/55'
+                        : 'bg-ink-faint/35 group-hover/prev:bg-ink-muted/55'
+                    }`}
+                  />
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'vertical'
+                        ? 'bg-[var(--route-accent)]/40'
+                        : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
+                    }`}
+                  />
+                  <span
+                    className={`flex-1 rounded-[2px] transition-colors ${
+                      layout.orientation === 'vertical'
+                        ? 'bg-[var(--route-accent)]/40'
+                        : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+          )}
+
+          {layoutCustomized && (
             <button
               type="button"
               onClick={() => setLayout(resetScheduleLayout())}
@@ -1459,16 +1851,18 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>Reset layout</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* EXPANDED CALENDAR LAYOUT vs COMPACT TILING LAYOUT */}
       <div
         ref={boardRowRef}
-        className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-0"
+        className={`flex min-h-0 flex-1 flex-col gap-3 lg:gap-0 ${
+          isVerticalBoard ? 'lg:flex-col' : 'lg:flex-row'
+        }`}
       >
-        {/* LEFT COLUMN */}
+        {/* ZONE 1 (LEFT COLUMN or TOP ROW) */}
         <div
           ref={leftColRef}
           onDragOver={(e) => {
@@ -1479,12 +1873,16 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           onDrop={(e) => {
             if (!calendarExpanded) handleDropOnColumn(e, 'left');
           }}
-          className={`me2-scroll min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain lg:gap-0 ${
+          className={`me2-scroll min-h-0 min-w-0 gap-3 overflow-auto overscroll-contain lg:gap-0 ${
             isResizingAny ? '' : 'me2-schedule-col-transition'
+          } ${
+            isVerticalBoard ? 'flex-col lg:flex-row' : 'flex-col'
           } ${
             calendarExpanded
               ? 'w-full flex-1 lg:w-[calc(100%-var(--sched-exp-right-pct)-6px)] lg:flex-none'
-              : 'w-full shrink-0 lg:w-[calc(var(--sched-left-pct)-6px)]'
+              : isVerticalBoard
+                ? 'w-full shrink-0 lg:h-[calc(var(--sched-top-pct)-6px)] lg:flex-none'
+                : 'w-full shrink-0 lg:w-[calc(var(--sched-left-pct)-6px)]'
           } ${narrowSection === 'calendar' ? 'flex' : 'hidden lg:flex'}`}
         >
           {calendarExpanded ? (
@@ -1506,10 +1904,14 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           )}
         </div>
 
-        {/* COLUMN TILING SPLITTER (desktop lg+) */}
+        {/* MAIN TILING SPLITTER (desktop lg+) */}
         <ScheduleTilingSplitter
-          orientation="vertical"
-          label="Resize schedule columns"
+          orientation={isVerticalBoard ? 'horizontal' : 'vertical'}
+          label={
+            isVerticalBoard
+              ? 'Resize top and bottom schedule rows'
+              : 'Resize schedule columns'
+          }
           active={activeSplitter === 'col-main'}
           atLimit={limitSplitter === 'col-main'}
           className="hidden lg:flex"
@@ -1518,16 +1920,21 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
             setLayout((prev) => ({
               ...prev,
               leftWidthRatio: DEFAULT_SCHEDULE_LAYOUT.leftWidthRatio,
+              topHeightRatio: DEFAULT_SCHEDULE_LAYOUT.topHeightRatio,
               expandedRightWidthRatio:
                 DEFAULT_SCHEDULE_LAYOUT.expandedRightWidthRatio,
             }))
           }
         />
 
-        {/* RIGHT COLUMN */}
+        {/* ZONE 2 (RIGHT COLUMN or BOTTOM ROW) */}
         <div
           ref={rightColRef}
-          key={calendarExpanded ? 'expanded-rail' : 'compact-rail'}
+          key={
+            calendarExpanded
+              ? 'expanded-rail'
+              : `compact-rail-${layout.orientation}`
+          }
           onDragOver={(e) => {
             if (calendarExpanded) return;
             e.preventDefault();
@@ -1536,12 +1943,16 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           onDrop={(e) => {
             if (!calendarExpanded) handleDropOnColumn(e, 'right');
           }}
-          className={`me2-scroll me2-schedule-rail-in min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain lg:gap-0 ${
+          className={`me2-scroll me2-schedule-rail-in min-h-0 min-w-0 gap-3 overflow-auto overscroll-contain lg:gap-0 ${
             isResizingAny ? '' : 'me2-schedule-col-transition'
+          } ${
+            isVerticalBoard ? 'flex-col lg:flex-row' : 'flex-col'
           } ${
             calendarExpanded
               ? 'w-full shrink-0 lg:w-[calc(var(--sched-exp-right-pct)-6px)]'
-              : 'w-full flex-1 lg:w-[calc(100%-var(--sched-left-pct)-6px)] lg:flex-none'
+              : isVerticalBoard
+                ? 'w-full flex-1 lg:h-[calc(100%-var(--sched-top-pct)-6px)] lg:flex-none'
+                : 'w-full flex-1 lg:w-[calc(100%-var(--sched-left-pct)-6px)] lg:flex-none'
           } ${narrowSection === 'calendar' ? 'hidden lg:flex' : 'flex'}`}
         >
           {calendarExpanded ? (
