@@ -145,3 +145,47 @@ func (t *TasksUpdateTool) Execute(ctx context.Context, argsJSON string) (*tools.
 	}
 	return &tools.ToolResult{Stdout: result}, nil
 }
+
+// TasksDeleteArgs is defined by the Google connector.
+type TasksDeleteArgs = tasks.TasksDeleteArgs
+
+type TasksDeleteTool struct {
+	client *tasks.Service
+}
+
+func NewTasksDeleteTool(client *tasks.Service) *TasksDeleteTool {
+	return &TasksDeleteTool{client: client}
+}
+
+func (t *TasksDeleteTool) Metadata() tools.ToolMetadata {
+	return tools.ToolMetadata{
+		Name:        "tasks_delete",
+		Category:    "workspace",
+		Description: "Permanently deletes a task from Google Tasks by task ID.",
+		ParameterSchema: `{
+			"type": "object",
+			"properties": {
+				"account": {"type": "string", "description": "Complete email address of the account (e.g. 'user@example.com')"},
+				"task_list_id": {"type": "string", "description": "Optional task list ID (defaults to '@default')"},
+				"task_id": {"type": "string", "description": "ID of the task to delete (from tasks_list)"}
+			},
+			"required": ["task_id"]
+		}`,
+		PromptUsageTip:     "Use tasks_delete only when explicitly asked to remove a Google Task after finding its task_id with tasks_list.",
+		Risk:               tools.RiskHigh,
+		RequiredCapability: "workspace:write",
+	}
+}
+
+func (t *TasksDeleteTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
+	var args tasks.TasksDeleteArgs
+	if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+		return errorToolResult(fmt.Sprintf("invalid arguments: %v", err)), nil
+	}
+
+	result, err := t.client.DeleteGoogleTask(ctx, args)
+	if err != nil {
+		return errorToolResult(err.Error()), nil
+	}
+	return &tools.ToolResult{Stdout: result}, nil
+}

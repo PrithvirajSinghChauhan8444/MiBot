@@ -21,17 +21,20 @@ type ClassroomListPostsArgs struct {
 
 // ClassroomPostItem unifies Classroom announcements, course materials, and assignments into one feed item.
 type ClassroomPostItem struct {
-	ID            string                     `json:"id"`
-	Kind          string                     `json:"kind"` // "announcement", "material", or "assignment"
-	Title         string                     `json:"title"`
-	Text          string                     `json:"text,omitempty"`
-	AlternateLink string                     `json:"alternate_link,omitempty"`
-	CreatedAt     string                     `json:"created_at,omitempty"`
-	UpdatedAt     string                     `json:"updated_at,omitempty"`
-	DueDate       string                     `json:"due_date,omitempty"`
-	MaxPoints     *float64                   `json:"max_points,omitempty"`
-	State         string                     `json:"state,omitempty"`
-	Materials     []ClassroomMaterialSummary `json:"materials,omitempty"`
+	ID              string                     `json:"id"`
+	Kind            string                     `json:"kind"` // "announcement", "material", or "assignment"
+	Title           string                     `json:"title"`
+	Text            string                     `json:"text,omitempty"`
+	AlternateLink   string                     `json:"alternate_link,omitempty"`
+	CreatedAt       string                     `json:"created_at,omitempty"`
+	UpdatedAt       string                     `json:"updated_at,omitempty"`
+	DueDate         string                     `json:"due_date,omitempty"`
+	HasDeadline     *bool                      `json:"has_deadline,omitempty"`
+	MaxPoints       *float64                   `json:"max_points,omitempty"`
+	State           string                     `json:"state,omitempty"`
+	SubmissionState string                     `json:"submission_state,omitempty"`
+	Submitted       *bool                      `json:"submitted,omitempty"`
+	Materials       []ClassroomMaterialSummary `json:"materials,omitempty"`
 }
 
 // ListClassroomPosts returns the unified posts feed (announcements + materials + assignments).
@@ -208,20 +211,33 @@ func fetchCourseWorkAsPosts(
 		return nil, err
 	}
 
-	items := make([]ClassroomPostItem, 0, len(data.CourseWork))
+	courseworkIDs := make([]string, 0, len(data.CourseWork))
 	for _, cw := range data.CourseWork {
+		courseworkIDs = append(courseworkIDs, cw.ID)
+	}
+	submissionStates := fetchSubmissionStates(ctx, client, account, courseID, courseworkIDs)
+
+	items := make([]ClassroomPostItem, 0, len(data.CourseWork))
+	for idx, cw := range data.CourseWork {
+		dueDate := formatClassroomDue(cw.DueDate, cw.DueTime)
+		hasDeadline := dueDate != ""
+		state := submissionStates[idx]
+		submitted := submissionIsTurnedIn(state)
 		items = append(items, ClassroomPostItem{
-			ID:            cw.ID,
-			Kind:          "assignment",
-			Title:         cw.Title,
-			Text:          cw.Description,
-			AlternateLink: cw.AlternateLink,
-			CreatedAt:     cw.CreationTime,
-			UpdatedAt:     cw.UpdateTime,
-			DueDate:       formatClassroomDue(cw.DueDate, cw.DueTime),
-			MaxPoints:     cw.MaxPoints,
-			State:         cw.State,
-			Materials:     summarizeClassroomMaterials(cw.Materials),
+			ID:              cw.ID,
+			Kind:            "assignment",
+			Title:           cw.Title,
+			Text:            cw.Description,
+			AlternateLink:   cw.AlternateLink,
+			CreatedAt:       cw.CreationTime,
+			UpdatedAt:       cw.UpdateTime,
+			DueDate:         dueDate,
+			HasDeadline:     &hasDeadline,
+			MaxPoints:       cw.MaxPoints,
+			State:           cw.State,
+			SubmissionState: state,
+			Submitted:       &submitted,
+			Materials:       summarizeClassroomMaterials(cw.Materials),
 		})
 	}
 	return items, nil

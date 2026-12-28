@@ -24,7 +24,7 @@ func (t *ClassroomListPostsTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:        "classroom_list_posts",
 		Category:    "workspace",
-		Description: "Lists all posts in a Google Classroom course (announcements, study materials, and assignments) in one unified chronological feed with attached materials.",
+		Description: "Lists all posts in a Google Classroom course (announcements, study materials, and assignments) in one unified chronological feed with attached materials. Assignment posts include `due_date`, `has_deadline`, `submission_state`, and `submitted`.",
 		ParameterSchema: `{
 			"type": "object",
 			"properties": {
@@ -34,7 +34,7 @@ func (t *ClassroomListPostsTool) Metadata() tools.ToolMetadata {
 			},
 			"required": ["course_id"]
 		}`,
-		PromptUsageTip:     "Primary Classroom lookup tool: fetches announcements, classwork materials, and assignments together so teacher posts and attachments are never missed regardless of category. Pass the returned 'id' as item_id to classroom_download_materials.",
+		PromptUsageTip:     "Primary Classroom lookup tool: fetches announcements, classwork materials, and assignments together so teacher posts and attachments are never missed regardless of category. Pass the returned 'id' as item_id to classroom_download_materials. For assignment posts, skip `submitted: true` items and do not repeatedly surface undated work (`has_deadline: false`) unless the user asks.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "workspace:read",
 	}
