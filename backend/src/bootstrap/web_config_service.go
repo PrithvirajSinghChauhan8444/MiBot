@@ -160,10 +160,7 @@ func (s *webConfigService) readSystemConfigLocked(ctx context.Context) (*web.Web
 	if p, ok := raw["persona"].(string); ok && strings.TrimSpace(p) != "" {
 		persona = strings.TrimSpace(p)
 	}
-	userName := "User"
-	if u, ok := raw["user_name"].(string); ok && strings.TrimSpace(u) != "" {
-		userName = strings.TrimSpace(u)
-	}
+	userName := resolveUserDisplayName(raw, s.configDir, s.workspaceDir)
 	userHandle := "Personal Workspace"
 	if h, ok := raw["user_handle"].(string); ok && strings.TrimSpace(h) != "" {
 		userHandle = strings.TrimSpace(h)
@@ -365,6 +362,49 @@ func applySystemPatch(raw map[string]interface{}, patch web.WebSystemConfigPatch
 	if len(modelsMap) > 0 {
 		raw["models"] = modelsMap
 	}
+}
+
+func resolveUserDisplayName(raw map[string]interface{}, configDir, workspaceDir string) string {
+	if u, ok := raw["user_name"].(string); ok {
+		trimmed := strings.TrimSpace(u)
+		if trimmed != "" && !strings.EqualFold(trimmed, "user") {
+			return trimmed
+		}
+	}
+
+	memDir := resolveMemoryDir(Config{
+		ConfigDir:    configDir,
+		WorkspaceDir: workspaceDir,
+	})
+	if data, err := os.ReadFile(filepath.Join(memDir, "profile.md")); err == nil {
+		if name := parseProfileNameFromMarkdown(string(data)); name != "" {
+			return name
+		}
+	}
+	return "USER"
+}
+
+func parseProfileNameFromMarkdown(content string) string {
+	section := ""
+	for _, rawLine := range strings.Split(content, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if strings.HasPrefix(line, "## ") {
+			section = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "## ")))
+			continue
+		}
+		if section != "" && section != "identity" && section != "profile" {
+			continue
+		}
+		line = strings.TrimSpace(strings.TrimLeft(line, "-*"))
+		if len(line) < 5 || !strings.EqualFold(line[:5], "name:") {
+			continue
+		}
+		val := strings.TrimSpace(line[5:])
+		if val != "" && !strings.EqualFold(val, "user") {
+			return val
+		}
+	}
+	return ""
 }
 
 func readJSONMapOrEmpty(path string) map[string]interface{} {

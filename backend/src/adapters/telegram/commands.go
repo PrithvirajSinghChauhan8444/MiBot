@@ -180,8 +180,8 @@ func (s *BotService) handleAgentsListCommand(ctx context.Context, chatID int64, 
 		if strings.EqualFold(activeAgent, k) || ((activeAgent == "" || activeAgent == "auto") && k == "manager") {
 			tags += " ◄ <i>ACTIVE</i>"
 		}
-		sb.WriteString(fmt.Sprintf("%s <code>@%s</code> — <code>%s</code>%s\n",
-			icon, html.EscapeString(ag.Identifier), html.EscapeString(ag.AssignedModel), tags))
+		sb.WriteString(fmt.Sprintf("%s <b>%s</b> (<code>@%s</code>) — <code>%s</code>%s\n",
+			icon, html.EscapeString(ag.DisplayName), html.EscapeString(ag.Identifier), html.EscapeString(ag.AssignedModel), tags))
 		if len(ag.DeclaredTools) > 0 {
 			sb.WriteString(fmt.Sprintf("   <i>%d tools:</i> %s\n", len(ag.DeclaredTools), html.EscapeString(strings.Join(ag.DeclaredTools, ", "))))
 		}

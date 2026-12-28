@@ -62,6 +62,7 @@ const (
 	PhaseWaitingApproval ExecutionPhase = "WAITING_APPROVAL"
 	PhaseCompleted       ExecutionPhase = "COMPLETED"
 	PhaseFailed          ExecutionPhase = "FAILED"
+	PhaseCancelled       ExecutionPhase = "CANCELLED"
 )
 
 // EventType defines streaming event categories sent back to Layer 1.
@@ -89,12 +90,15 @@ const (
 	EventAgentStatusChanged EventType = "AGENT_STATUS_CHANGED" // Dynamic pipeline agent status update
 	EventTurnComplete       EventType = "TURN_COMPLETE"        // Final completion
 	EventTurnError          EventType = "TURN_ERROR"           // Failure event
+	EventTurnCancelled      EventType = "TURN_CANCELLED"       // User or client cancellation
 )
 
 // AgentStatusInfo represents the runtime metadata and status of an individual agent in the swarm.
 type AgentStatusInfo struct {
 	Identifier    string   `json:"identifier"`
 	DisplayName   string   `json:"display_name"`
+	AgentType     string   `json:"agent_type,omitempty"`
+	Aliases       []string `json:"aliases,omitempty"`
 	Enabled       bool     `json:"enabled"`
 	IsCore        bool     `json:"is_core"`
 	AssignedModel string   `json:"assigned_model"`
@@ -114,6 +118,7 @@ type AgentCatalogSnapshot struct {
 
 // AgentConfigUpdate specifies runtime property modifications for an agent.
 type AgentConfigUpdate struct {
+	Name          *string  `json:"name,omitempty"`
 	ModelOverride *string  `json:"model_override,omitempty"`
 	Temperature   *float64 `json:"temperature,omitempty"`
 	MaxIterations *int     `json:"max_iterations,omitempty"`
@@ -195,6 +200,17 @@ type ActiveActionInfo struct {
 	ElapsedMs int64          `json:"elapsed_ms"`
 }
 
+// FailedCallInfo captures a failed tool, subtask, or provider API call for UI diagnostics and retry.
+type FailedCallInfo struct {
+	CallID    string    `json:"call_id,omitempty"`
+	Kind      string    `json:"kind"` // "tool", "subtask", or "api"
+	Name      string    `json:"name"`
+	ToolName  string    `json:"tool_name,omitempty"`
+	SubtaskID string    `json:"subtask_id,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	Timestamp time.Time `json:"timestamp,omitempty"`
+}
+
 // TurnSnapshot provides a complete, point-in-time snapshot of the execution state.
 type TurnSnapshot struct {
 	SessionID      string              `json:"session_id"`
@@ -207,6 +223,8 @@ type TurnSnapshot struct {
 	Subtasks       []SubtaskItemInfo   `json:"subtasks,omitempty"`
 	PendingHITL    *HITLApprovalPrompt `json:"pending_hitl,omitempty"`
 	PendingAuth    *AuthInfo           `json:"pending_auth,omitempty"`
+	FailedCalls    []FailedCallInfo    `json:"failed_calls,omitempty"`
+	Retryable      bool                `json:"retryable,omitempty"`
 	ThoughtsBuffer string              `json:"thoughts_buffer,omitempty"`
 	AnswerBuffer   string              `json:"answer_buffer,omitempty"`
 	RecentLogs     []LogEntry          `json:"recent_logs,omitempty"`
@@ -247,12 +265,14 @@ type OutboundEvent struct {
 	AgentName string `json:"agent_name"` // "Orchestrator", "SystemAgent", "BrowserAgent", etc.
 
 	// Payload Fields (populated based on Type)
-	TextDelta string              `json:"text_delta,omitempty"` // For tokens and thoughts
-	StatusMsg string              `json:"status_msg,omitempty"` // For status updates
-	HITL      *HITLApprovalPrompt `json:"hitl,omitempty"`       // For approval requests
-	Auth      *AuthInfo           `json:"auth,omitempty"`       // For provider OAuth verification events
-	Metrics   *TurnMetrics        `json:"metrics,omitempty"`    // For turn completion
-	Error     string              `json:"error,omitempty"`      // For errors
+	TextDelta   string              `json:"text_delta,omitempty"`   // For tokens and thoughts
+	StatusMsg   string              `json:"status_msg,omitempty"`   // For status updates
+	HITL        *HITLApprovalPrompt `json:"hitl,omitempty"`         // For approval requests
+	Auth        *AuthInfo           `json:"auth,omitempty"`         // For provider OAuth verification events
+	Metrics     *TurnMetrics        `json:"metrics,omitempty"`      // For turn completion
+	Error       string              `json:"error,omitempty"`        // For errors
+	Retryable   bool                `json:"retryable,omitempty"`    // Failed work can be retried without replanning
+	FailedCalls []FailedCallInfo    `json:"failed_calls,omitempty"` // Failed tool/subtask/API calls on terminal events
 
 	// Tool execution fields
 	ToolCall   *ToolCallInfo   `json:"tool_call,omitempty"`   // Populated when Type == EventToolCall

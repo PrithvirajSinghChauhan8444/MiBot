@@ -20,10 +20,14 @@ type webAttachmentsService struct {
 }
 
 func newWebAttachmentsService(stack *Stack) *webAttachmentsService {
-	if stack == nil || strings.TrimSpace(stack.Config.WorkspaceDir) == "" {
-		return nil
+	workspaceDir := ""
+	if stack != nil {
+		workspaceDir = strings.TrimSpace(stack.Config.WorkspaceDir)
 	}
-	dir := filepath.Join(stack.Config.WorkspaceDir, "uploads")
+	if workspaceDir == "" {
+		workspaceDir = filepath.Join(".", "workspace")
+	}
+	dir := filepath.Join(workspaceDir, "uploads")
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}

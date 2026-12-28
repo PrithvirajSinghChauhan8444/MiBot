@@ -24,8 +24,10 @@ func (c *Controller) resolvePlan(
 	plan, err := c.planTurn(ctx, turn)
 	if err != nil {
 		emitPlanningFailure(turn, err, eventCh)
+		c.storePlanningRetryState(turn)
 		return nil, fmt.Errorf("manager planning failed: %w", err)
 	}
+	c.clearRetryState(turn.SessionID)
 	return plan, nil
 }
 

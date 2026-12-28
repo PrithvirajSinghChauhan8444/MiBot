@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -90,11 +89,11 @@ func normalizeAgentTarget(agentID string) (string, error) {
 	if cleanID == "auto" || cleanID == "manager" || cleanID == "none" || cleanID == "" {
 		return "", nil
 	}
-	validAgents := resolveValidAgents()
-	if !slices.Contains(validAgents, cleanID) {
-		return "", fmt.Errorf("unknown agent %q. Valid agents: %s", agentID, strings.Join(validAgents, ", "))
+	canonical, ok := canonicalAgentTarget(cleanID)
+	if !ok {
+		return "", fmt.Errorf("unknown agent %q. Valid agents: %s", agentID, strings.Join(resolveValidAgents(), ", "))
 	}
-	return cleanID, nil
+	return canonical, nil
 }
 
 func (g *Gateway) setCachedActiveAgent(sessionID, cleanID string) {
@@ -433,6 +432,10 @@ func (g *Gateway) runTurnPipeline(ctx context.Context, req InboundTurnRequest, c
 		defer close(internalEventCh)
 		err := g.handler.ExecuteTurn(ctx, req, internalEventCh)
 		if err != nil {
+			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+				g.emitTurnCancelled(internalEventCh, req)
+				return
+			}
 			g.emitTurnError(internalEventCh, req, err)
 		}
 	}()
@@ -441,9 +444,40 @@ func (g *Gateway) runTurnPipeline(ctx context.Context, req InboundTurnRequest, c
 		if ev.Timestamp.IsZero() {
 			ev.Timestamp = time.Now().UTC()
 		}
+		if ctx.Err() != nil {
+			ev = normalizeCancelledEvent(ev)
+		}
 		g.hub.ProcessEvent(ctx, ev)
 		clientEventCh <- ev
 	}
+}
+
+func normalizeCancelledEvent(ev OutboundEvent) OutboundEvent {
+	switch ev.Type {
+	case EventTurnError:
+		ev.Type = EventTurnCancelled
+		ev.Phase = PhaseCancelled
+		ev.Error = ""
+		ev.TextDelta = ""
+		if ev.StatusMsg == "" {
+			ev.StatusMsg = "Turn cancelled."
+		}
+	case EventTurnComplete:
+		ev.Type = EventTurnCancelled
+		ev.Phase = PhaseCancelled
+		ev.Metrics = nil
+		if ev.StatusMsg == "" {
+			ev.StatusMsg = "Turn cancelled."
+		}
+	case EventPhaseChange:
+		if ev.Phase == PhaseFailed {
+			ev.Phase = PhaseCancelled
+			if ev.StatusMsg == "" {
+				ev.StatusMsg = "Turn cancelled."
+			}
+		}
+	}
+	return ev
 }
 
 func (g *Gateway) emitTurnError(eventCh chan<- OutboundEvent, req InboundTurnRequest, err error) {
@@ -455,5 +489,17 @@ func (g *Gateway) emitTurnError(eventCh chan<- OutboundEvent, req InboundTurnReq
 		AgentName: req.TargetAgent,
 		Timestamp: time.Now().UTC(),
 		Error:     err.Error(),
+	}
+}
+
+func (g *Gateway) emitTurnCancelled(eventCh chan<- OutboundEvent, req InboundTurnRequest) {
+	eventCh <- OutboundEvent{
+		SessionID: req.SessionID,
+		TraceID:   req.TraceID,
+		Type:      EventTurnCancelled,
+		Phase:     PhaseCancelled,
+		AgentName: req.TargetAgent,
+		Timestamp: time.Now().UTC(),
+		StatusMsg: "Turn cancelled by user.",
 	}
 }

@@ -181,6 +181,20 @@
       "required_capability": "workspace"
     },
     {
+      "name": "tasks_update",
+      "description": "Updates an existing Google Task: mark it done/reopened or edit its title, notes, or due date.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "workspace:write"
+    },
+    {
+      "name": "tasks_delete",
+      "description": "Permanently deletes a task from Google Tasks by task ID.",
+      "risk": "HIGH",
+      "execution_domain": "go_native",
+      "required_capability": "workspace:write"
+    },
+    {
       "name": "drive_list",
       "description": "Lists or searches files and folders on Google Drive.",
       "risk": "LOW",
@@ -231,14 +245,14 @@
     },
     {
       "name": "classroom_list_posts",
-      "description": "Lists all posts in a Google Classroom course (announcements, study materials, and assignments) in one unified chronological feed with attached materials.",
+      "description": "Lists all posts in a Google Classroom course (announcements, study materials, and assignments) in one unified chronological feed with attached materials and assignment deadline/submission status.",
       "risk": "LOW",
       "execution_domain": "go_native",
       "required_capability": "workspace:read"
     },
     {
       "name": "classroom_list_assignments",
-      "description": "Lists coursework assignments and due dates for a Google Classroom course.",
+      "description": "Lists coursework assignments, due dates, deadlines, and submission status for a Google Classroom course.",
       "risk": "LOW",
       "execution_domain": "go_native",
       "required_capability": "workspace"

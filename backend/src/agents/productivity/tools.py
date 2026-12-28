@@ -379,6 +379,42 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
             "required": ["title"],
         },
     ),
+    ToolDefinition(
+        name="tasks_update",
+        category="workspace",
+        description="Updates an existing Google Task: mark it complete or reopen it, change its title, notes, or due date.",
+        risk="MEDIUM",
+        prompt_usage_tip="Use after tasks_list to mark a Google Task done/reopened or to edit its title, notes, or due date.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
+                "task_list_id": {"type": "string", "description": "Optional task list ID (defaults to '@default')"},
+                "task_id": {"type": "string", "description": "ID of the task to update (from tasks_list)"},
+                "completed": {"type": "boolean", "description": "true marks the task done, false reopens it"},
+                "title": {"type": "string", "description": "New task title"},
+                "notes": {"type": "string", "description": "New task notes"},
+                "due": {"type": "string", "description": "New RFC3339 due timestamp"},
+            },
+            "required": ["task_id"],
+        },
+    ),
+    ToolDefinition(
+        name="tasks_delete",
+        category="workspace",
+        description="Permanently deletes a task from Google Tasks by task ID.",
+        risk="HIGH",
+        prompt_usage_tip="Use only when explicitly asked to delete a Google Task after locating its task_id with tasks_list.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "account": {"type": "string", "description": "Complete email address of the connected account from user profile/accounts context (never use placeholder emails). Choose the matching email from the connected accounts in the user profile context."},
+                "task_list_id": {"type": "string", "description": "Optional task list ID (defaults to '@default')"},
+                "task_id": {"type": "string", "description": "ID of the task to delete (from tasks_list)"},
+            },
+            "required": ["task_id"],
+        },
+    ),
 
     # Google Drive Tools
     ToolDefinition(
@@ -496,9 +532,9 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
     ToolDefinition(
         name="classroom_list_posts",
         category="workspace",
-        description="Lists all posts in a Google Classroom course (announcements, study materials, and assignments) in one unified chronological feed with attached materials.",
+        description="Lists all posts in a Google Classroom course (announcements, study materials, and assignments) in one unified chronological feed with attached materials. Assignment posts include due_date, has_deadline, submission_state, and submitted.",
         risk="LOW",
-        prompt_usage_tip="Primary Classroom lookup tool: fetches announcements, classwork materials, and assignments together so teacher posts and attachments are never missed regardless of category. Pass the returned 'id' as item_id to classroom_download_materials.",
+        prompt_usage_tip="Primary Classroom lookup tool: fetches announcements, classwork materials, and assignments together so teacher posts and attachments are never missed regardless of category. Pass the returned 'id' as item_id to classroom_download_materials. For assignment posts, skip submitted=true items and do not repeatedly surface undated work (has_deadline=false) unless the user asks.",
         parameters={
             "type": "object",
             "properties": {
@@ -512,9 +548,9 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
     ToolDefinition(
         name="classroom_list_assignments",
         category="workspace",
-        description="Lists coursework assignments, due dates, and point values for a specified Google Classroom course.",
+        description="Lists coursework assignments, due dates, point values, submission status (submitted, submission_state), and whether each item has a deadline (has_deadline) for a Google Classroom course.",
         risk="LOW",
-        prompt_usage_tip="Use to inspect upcoming homework, projects, and due dates for a course.",
+        prompt_usage_tip="Use to inspect upcoming homework, projects, and due dates for a course. Skip items with submitted=true (TURNED_IN/RETURNED), and treat has_deadline=false/empty due_date as undated work rather than an urgent deadline.",
         parameters={
             "type": "object",
             "properties": {
@@ -528,7 +564,7 @@ PRODUCTIVITY_TOOLS: List[ToolDefinition] = [
     ToolDefinition(
         name="classroom_get_assignment",
         category="workspace",
-        description="Retrieves complete details, description, due date, and points for a specific Google Classroom assignment.",
+        description="Retrieves complete details, description, due date, points, and submission status for a specific Google Classroom assignment.",
         risk="LOW",
         prompt_usage_tip="Use after obtaining assignment IDs from classroom_list_assignments to inspect complete instructions.",
         parameters={

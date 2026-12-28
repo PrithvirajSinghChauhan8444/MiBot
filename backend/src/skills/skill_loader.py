@@ -318,7 +318,7 @@ def get_skill_loader(refresh: bool = False) -> SkillLoader:
 
 
 def build_skill_index_prompt(
-    agent_name: Optional[str] = None,
+    agent_name: Optional[Union[str, Iterable[str]]] = None,
     max_skills: Optional[int] = None,
 ) -> str:
     """Builds a compact progressive-disclosure skill index for system prompts."""

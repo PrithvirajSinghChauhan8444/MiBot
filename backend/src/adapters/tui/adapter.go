@@ -54,11 +54,14 @@ func NewTUIAdapter(gw *gateway.Gateway, in io.Reader, out io.Writer, sessionID s
 	state := NewUIState(sessionID)
 	demuxer := NewEventDemuxer(state)
 
-	var agents []string
+	var agentSuggestions []AgentSuggestion
 	if gw != nil {
 		if catalog, err := gw.GetAgentCatalog(); err == nil {
-			for name := range catalog.Agents {
-				agents = append(agents, name)
+			for id, ag := range catalog.Agents {
+				agentSuggestions = append(agentSuggestions, AgentSuggestion{
+					ID:          id,
+					DisplayName: ag.DisplayName,
+				})
 			}
 			if mgr, ok := catalog.Agents["manager"]; ok && mgr.AssignedModel != "" {
 				state.AssignedModel = mgr.AssignedModel
@@ -68,11 +71,12 @@ func NewTUIAdapter(gw *gateway.Gateway, in io.Reader, out io.Writer, sessionID s
 			state.ActiveAgent = active
 		}
 	}
-	if len(agents) == 0 {
-		agents = []string{"system", "browser", "research", "productivity", "memory", "curiosity", "config"}
+	var engine *SuggestionEngine
+	if len(agentSuggestions) == 0 {
+		engine = NewSuggestionEngine([]string{"system", "browser", "research", "productivity", "memory", "curiosity", "config"})
+	} else {
+		engine = NewSuggestionEngineWithAgents(agentSuggestions)
 	}
-
-	engine := NewSuggestionEngine(agents)
 	if initialSkills, err := skills.Discover(); err == nil {
 		engine.SetSkills(initialSkills)
 	}

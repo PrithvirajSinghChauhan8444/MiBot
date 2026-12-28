@@ -373,8 +373,8 @@ func (r *TerminalREPL) handleAgentsListCommand() {
 			activeSwitchTag = DimStyle.Render("◄ [DEFAULT AUTO]")
 		}
 
-		b.WriteString(fmt.Sprintf("  • @%-14s %s model:%-24s %s %s\n",
-			ag.Identifier, statusStr, ag.AssignedModel, coreTag, activeSwitchTag))
+		b.WriteString(fmt.Sprintf("  • %-12s (@%-12s) %s model:%-24s %s %s\n",
+			ag.DisplayName, ag.Identifier, statusStr, ag.AssignedModel, coreTag, activeSwitchTag))
 		if len(ag.DeclaredTools) > 0 {
 			b.WriteString(fmt.Sprintf("      %s %s\n",
 				DimStyle.Render(fmt.Sprintf("tools (%d):", len(ag.DeclaredTools))),

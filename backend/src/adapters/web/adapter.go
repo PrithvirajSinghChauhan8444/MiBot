@@ -34,6 +34,7 @@ type WebAdapter struct {
 	attachmentSvc    AttachmentService
 	evalSvc          EvalService
 	workspaceSyncSvc WorkspaceSyncService
+	mascotSvc        MascotService
 	security         SecurityConfig
 	staticHandler    http.Handler
 	notifMu          sync.RWMutex
@@ -58,6 +59,11 @@ type TurnSubmissionPayload struct {
 	Trigger             gateway.TriggerType       `json:"trigger,omitempty"`
 	AllowedCapabilities []string                  `json:"allowed_capabilities,omitempty"`
 	Attachments         []gateway.MediaAttachment `json:"attachments,omitempty"`
+}
+
+// TurnControlPayload represents JSON body for POST /api/turn/cancel and /api/turn/retry.
+type TurnControlPayload struct {
+	SessionID string `json:"session_id"`
 }
 
 // HITLSubmissionPayload represents JSON body for POST /api/hitl.
@@ -98,6 +104,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerAttachmentRoutes()
 	adapter.registerEvalRoutes()
 	adapter.registerGoogleAuthRoutes()
+	adapter.registerMascotRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 
 	return adapter
@@ -124,6 +131,8 @@ func (a *WebAdapter) OnEvent(ctx context.Context, ev gateway.OutboundEvent) {
 
 func (a *WebAdapter) registerRoutes() {
 	a.mux.HandleFunc("/api/turn", a.handleTurn)
+	a.mux.HandleFunc("/api/turn/cancel", a.handleTurnCancel)
+	a.mux.HandleFunc("/api/turn/retry", a.handleTurnRetry)
 	a.mux.HandleFunc("/api/snapshot", a.handleSnapshot)
 	a.mux.HandleFunc("/api/logs", a.handleLogs)
 	a.mux.HandleFunc("/api/hitl", a.handleHITL)
@@ -220,6 +229,87 @@ func (a *WebAdapter) handleTurn(w http.ResponseWriter, r *http.Request) {
 		"status":     "accepted",
 		"session_id": normalizedReq.SessionID,
 		"trace_id":   normalizedReq.TraceID,
+	})
+}
+
+// POST /api/turn/cancel - Cancel the active or queued turn for a session
+func (a *WebAdapter) handleTurnCancel(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var payload TurnControlPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, fmt.Sprintf("invalid JSON body: %v", err), http.StatusBadRequest)
+		return
+	}
+	sessionID := strings.TrimSpace(payload.SessionID)
+	if sessionID == "" {
+		writeAPIError(w, http.StatusBadRequest, "invalid_request", "session_id is required")
+		return
+	}
+
+	if err := a.gw.CancelTurn(r.Context(), sessionID); err != nil {
+		switch {
+		case errors.Is(err, gateway.ErrEmptySessionID):
+			writeAPIError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		case errors.Is(err, gateway.ErrNoActiveTurn):
+			writeAPIError(w, http.StatusNotFound, "no_active_turn", err.Error())
+		default:
+			writeAPIError(w, http.StatusInternalServerError, "cancel_failed", err.Error())
+		}
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"status":     "cancelled",
+		"session_id": sessionID,
+	})
+}
+
+// POST /api/turn/retry - Retry only failed calls/subtasks for a session without replanning
+func (a *WebAdapter) handleTurnRetry(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var payload TurnControlPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		http.Error(w, fmt.Sprintf("invalid JSON body: %v", err), http.StatusBadRequest)
+		return
+	}
+	sessionID := strings.TrimSpace(payload.SessionID)
+	if sessionID == "" {
+		writeAPIError(w, http.StatusBadRequest, "invalid_request", "session_id is required")
+		return
+	}
+
+	googleconnector.RegisterSessionAuthHandler(sessionID, NewWebSessionAuthHandler(a, sessionID))
+	eventCh, err := a.gw.RetryTurn(context.WithoutCancel(r.Context()), sessionID)
+	if err != nil {
+		googleconnector.UnregisterSessionAuthHandler(sessionID)
+		switch {
+		case errors.Is(err, gateway.ErrEmptySessionID):
+			writeAPIError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		case errors.Is(err, gateway.ErrNoRetryableTurn):
+			writeAPIError(w, http.StatusNotFound, "no_retryable_turn", err.Error())
+		case errors.Is(err, gateway.ErrRetryUnavailable):
+			writeAPIError(w, http.StatusNotImplemented, "retry_unavailable", err.Error())
+		default:
+			writeAPIError(w, http.StatusInternalServerError, "retry_failed", err.Error())
+		}
+		return
+	}
+
+	go func() {
+		defer googleconnector.UnregisterSessionAuthHandler(sessionID)
+		for range eventCh {
+		}
+	}()
+
+	writeJSON(w, http.StatusAccepted, map[string]interface{}{
+		"status":     "accepted",
+		"session_id": sessionID,
 	})
 }
 

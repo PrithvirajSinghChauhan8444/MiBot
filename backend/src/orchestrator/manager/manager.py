@@ -101,6 +101,14 @@ DEFAULT_WORKER_SPECS = [
             "Assign when the user asks about GitHub profiles, repositories, branches, commits, recent GitHub activity, reading files/directories in a GitHub repo, or searching code on GitHub.",
         ],
     },
+    {
+        "name": "computer_use",
+        "description": "Native Linux desktop control through the agent-desktop MCP server and local Hyprland uinput fallback: inspects accessibility trees and screenshots, clicks/types/scrolls in GUI apps, launches apps with accessibility flags, and falls back to Hyprland window/pointer/keyboard tools.",
+        "routing_rules": [
+            "Assign when the user asks to control or inspect the native desktop screen, click/type/scroll in a GUI app, launch an app, or operate an application through its accessibility interface.",
+            "Prefer Browser Agent for browser-only web automation unless native screen control is explicitly required.",
+        ],
+    },
 ]
 
 
@@ -279,6 +287,7 @@ class ManagerAgent:
         goal: str,
         context_data: Optional[Dict[str, Any]] = None,
         conversation_history: Optional[List[Dict[str, Any]]] = None,
+        attachments: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """Asynchronously decomposes the goal into a validated TaskPlan DAG."""
         goal = (goal or "").strip()
@@ -324,6 +333,18 @@ class ManagerAgent:
             active_terminals=self._load_active_terminal_sessions() or None,
         )
         user_content = planner_payload.user_prompt
+        if attachments:
+            names = []
+            for item in attachments:
+                if isinstance(item, dict):
+                    label = item.get("filename") or item.get("path") or item.get("url") or "attachment"
+                    names.append(str(label))
+            if names:
+                user_content = (
+                    user_content
+                    + "\n\n[Attached media/files available for this request]: "
+                    + ", ".join(names)
+                )
 
         client_kwargs: Dict[str, Any] = {}
         if self._is_ollama_model():
@@ -338,6 +359,7 @@ class ManagerAgent:
         raw_output = await client.generate(
             system_prompt=self._system_prompt,
             user_prompt=user_content,
+            attachments=list(attachments) if attachments else None,
         )
         parsed_plan = self._extract_and_validate_json(raw_output, goal)
         return parsed_plan

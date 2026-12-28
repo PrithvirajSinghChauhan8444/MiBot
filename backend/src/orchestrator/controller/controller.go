@@ -24,6 +24,7 @@ type Controller struct {
 	taskRouter       *router.TaskRouter
 	activeDAGs       sync.Map // sessionID -> *activeDAGContext
 	interceptors     sync.Map // id -> TaskInterceptor
+	retryStates      sync.Map // sessionID -> *CheckpointTurnState
 	agentsConfigPath string
 }
 
@@ -124,20 +125,29 @@ func (c *Controller) ResumeDAG(
 
 	startTime := time.Now()
 	turn := *state.TurnContext
-	for i := range state.Plan.SubTasks {
-		if state.Plan.SubTasks[i].Status == planner.StatusInProgress {
-			state.Plan.SubTasks[i].Status = planner.StatusPending
+	plan := state.Plan
+	for i := range plan.SubTasks {
+		st := &plan.SubTasks[i]
+		if output, ok := state.CompletedOutputs[st.ID]; ok && st.Status == planner.StatusCompleted {
+			st.Output = output
+			st.Error = ""
+			continue
+		}
+		if st.Status != planner.StatusCompleted {
+			st.Status = planner.StatusPending
+			st.Output = ""
+			st.Error = ""
 		}
 	}
-	c.appendTerminalSummarizerIfEnabled(state.Plan, turn)
+	c.appendTerminalSummarizerIfEnabled(plan, turn)
 
-	sched := newParallelScheduler(state.Plan)
+	sched := newParallelScheduler(plan)
 	for id, output := range state.CompletedOutputs {
 		_ = sched.MarkCompleted(id, output)
 	}
 
-	accumulator := preloadCompletedOutputs(state.Plan)
-	c.emitExecutionStarted(turn, len(state.Plan.SubTasks), true, eventCh)
+	accumulator := preloadCompletedOutputs(plan)
+	c.emitExecutionStarted(turn, len(plan.SubTasks), true, eventCh)
 	finalResponse := c.runDAGAndFinalize(ctx, sched, turn, accumulator, "Resumed turn completed successfully.", startTime, eventCh)
 	return finalResponse, nil
 }
@@ -178,6 +188,19 @@ func (c *Controller) runDAGAndFinalize(
 	accumulated := accumulator.String()
 	duration := time.Since(startTime).Milliseconds()
 
+	if ctx.Err() != nil {
+		c.storeRetryState(turn, plan, collectCompletedOutputs(plan))
+		partial := selectFinalResponse(plan, accumulated)
+		emitTurnCancelled(turn, duration, eventCh)
+		return partial
+	}
+	retryable := planNeedsRetry(plan)
+	if retryable {
+		c.storeRetryState(turn, plan, collectCompletedOutputs(plan))
+	} else {
+		c.clearRetryState(turn.SessionID)
+	}
+
 	if errSummary, failedOnly := hasOnlyFailedSubtasks(plan, accumulated); failedOnly {
 		emitTurnFailed(turn, errSummary, duration, eventCh)
 		return ""
@@ -186,6 +209,6 @@ func (c *Controller) runDAGAndFinalize(
 	finalResponse := selectFinalResponse(plan, accumulated)
 	emitFallbackTokenIfSilent(turn, plan, accumulated, finalResponse, eventCh)
 
-	emitTurnCompletion(turn, finalResponse, completionMsg, duration, eventCh)
+	emitTurnCompletion(turn, finalResponse, completionMsg, duration, retryable, eventCh)
 	return finalResponse
 }

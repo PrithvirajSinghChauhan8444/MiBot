@@ -69,7 +69,7 @@ func BuiltinPresets() []RoutinePreset {
 				{
 					Type:        "prompt",
 					Title:       "Assignment Radar",
-					Prompt:      "Check Google Classroom posts and assignments across active courses and summarize anything new or due within the next 48 hours. If nothing is urgent, respond briefly.",
+					Prompt:      "Check Google Classroom posts and assignments across active courses and summarize anything new or due within the next 48 hours. Ignore assignments with submitted=true (TURNED_IN/RETURNED), and do not nag about undated work (has_deadline=false) unless relevant. If nothing is urgent, respond briefly.",
 					TargetAgent: "productivity",
 				},
 				{

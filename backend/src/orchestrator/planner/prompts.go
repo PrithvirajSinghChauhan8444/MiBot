@@ -73,6 +73,14 @@ var DefaultWorkerCapabilities = []WorkerCapability{
 			"Assign when the user asks about GitHub profiles, repositories, branches, commits, recent GitHub activity, reading files/directories in a GitHub repo, or searching code on GitHub.",
 		},
 	},
+	{
+		Name:        "computer_use",
+		Description: "Native Linux desktop control through the agent-desktop MCP server and local Hyprland uinput fallback: inspects accessibility trees and screenshots, clicks/types/scrolls in GUI apps, launches apps with accessibility flags, and falls back to Hyprland window/pointer/keyboard tools.",
+		RoutingRules: []string{
+			"Assign when the user asks to control or inspect the native desktop screen, click/type/scroll in a GUI app, launch an app, or operate an application through its accessibility interface.",
+			"Prefer Browser Agent for browser-only web automation unless native screen control is explicitly required.",
+		},
+	},
 }
 
 // DiscoverAndLoadActiveWorkers loads worker capabilities from the agent identity registry.
