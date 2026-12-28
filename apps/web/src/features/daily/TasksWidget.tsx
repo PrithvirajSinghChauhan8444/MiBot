@@ -157,7 +157,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
     return (
       <div
         key={task.id}
-        className="group flex items-start gap-2.5 rounded-2xl border border-transparent bg-[#121212] px-3 py-2.5 text-left transition-colors hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash-strong)]"
+        className="group flex items-start gap-2.5 rounded-2xl border border-transparent bg-surface-inset px-3 py-2.5 text-left transition-colors hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash-strong)]"
       >
         <button
           type="button"
@@ -173,7 +173,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
           className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
             task.completed
               ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-              : 'border-[#474747] bg-[#181818] hover:border-[var(--route-accent)]'
+              : 'border-line-strong bg-surface hover:border-[var(--route-accent)]'
           } ${task.readOnly ? 'cursor-not-allowed opacity-60' : ''}`}
         >
  {task.completed && (
@@ -184,12 +184,12 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
         <div className="min-w-0 flex-1">
           <div
             className={`truncate text-xs font-medium transition-colors ${
-              task.completed ? 'text-[#A2A2A2] line-through' : 'text-[#F5F5F5]'
+              task.completed ? 'text-ink-muted line-through' : 'text-ink'
             }`}
           >
  {task.title}
           </div>
-          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[14px] text-[#A2A2A2]">
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[14px] text-ink-muted">
             <span className="truncate">{task.listName}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{dueDetail}</span>
@@ -219,14 +219,14 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
   return (
     <Card
       padding="md"
-      className={`flex flex-col overflow-hidden bg-[#181818] ${className}`}
+      className={`flex flex-col overflow-hidden bg-surface ${className}`}
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--route-accent-soft)] text-[var(--route-accent)]">
             <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">Tasks</h2>
+          <h2 className="text-sm font-semibold text-ink">Tasks</h2>
           <Badge tone={openTasks.length > 0 ? 'iris' : 'emerald'}>
  {openTasks.length} open
           </Badge>
@@ -273,7 +273,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
               className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                 active
                   ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                  : 'text-[#A2A2A2] hover:bg-[#121212] hover:text-[#F5F5F5]'
+                  : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
               }`}
             >
  {item.label}
@@ -286,7 +286,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
       </div>
 
       <div className="mt-3 shrink-0">
-        <div className="flex items-center justify-between text-[14px] text-[#A2A2A2]">
+        <div className="flex items-center justify-between text-[14px] text-ink-muted">
           <span className="tabular-nums">
  {completedTasks.length} of {tasks.length} completed
           </span>
@@ -313,7 +313,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
             onChange={(e) => setTitle(e.target.value)}
             placeholder="New task (e.g., Renew library books)"
             aria-label="Task title"
-            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] placeholder-[#A2A2A2] focus:border-[var(--route-accent)] focus:outline-none"
+            className="h-8 w-full rounded-xl border border-[var(--route-accent-border)] bg-surface px-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-[var(--route-accent)] focus:outline-none"
           />
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -321,14 +321,14 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               aria-label="Task due date"
-              className="h-8 flex-1 rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[var(--route-accent)] focus:outline-none"
+              className="h-8 flex-1 rounded-xl border border-[var(--route-accent-border)] bg-surface px-2.5 text-xs text-ink focus:border-[var(--route-accent)] focus:outline-none"
             />
             <input
               type="time"
               value={dueTime}
               onChange={(e) => setDueTime(e.target.value)}
               aria-label="Task due time"
-              className="h-8 w-24 rounded-xl border border-[var(--route-accent-border)] bg-[#181818] px-2.5 text-xs tabular-nums text-[#F5F5F5] focus:border-[var(--route-accent)] focus:outline-none"
+              className="h-8 w-24 rounded-xl border border-[var(--route-accent-border)] bg-surface px-2.5 text-xs tabular-nums text-ink focus:border-[var(--route-accent)] focus:outline-none"
             />
             <Button
               type="button"
@@ -372,7 +372,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
             ))}
           </div>
         ) : !showCompletedSection && grouped.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#333333] bg-[#121212] px-3 py-6 text-center text-xs text-[#A2A2A2]">
+          <div className="rounded-2xl border border-dashed border-line bg-surface-inset px-3 py-6 text-center text-xs text-ink-muted">
  {filter === 'overdue'
               ? 'Nothing overdue. Nice.'
               : filter === 'completed'
@@ -385,7 +385,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
           <>
  {grouped.map((group) => (
               <section key={group.key} aria-label={group.label}>
-                <h3 className="mb-1 px-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-[#A2A2A2]">
+                <h3 className="mb-1 px-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
  {group.label}
                   <span className="ml-1 tabular-nums font-medium">
  {group.tasks.length}
@@ -401,7 +401,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="me2-interactive-row mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#333333] bg-[#181818] px-3 py-2 text-xs font-semibold text-[var(--route-accent)] hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
+                className="me2-interactive-row mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-[var(--route-accent)] hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash)] cursor-pointer"
               >
                 Show {Math.min(PAGE_SIZE, remainingCount)} more (
  {remainingCount} left)
@@ -414,7 +414,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
                   type="button"
                   onClick={() => setCompletedOpen((prev) => !prev)}
                   aria-expanded={completedExpanded}
-                  className="flex w-full items-center gap-1 rounded-lg px-1 py-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-[#A2A2A2] hover:bg-[#121212] cursor-pointer"
+                  className="flex w-full items-center gap-1 rounded-lg px-1 py-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted hover:bg-surface-inset cursor-pointer"
                 >
  {completedExpanded ? (
                     <ChevronDown className="h-3 w-3" aria-hidden="true" />

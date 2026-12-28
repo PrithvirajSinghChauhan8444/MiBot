@@ -18,10 +18,10 @@ export const WorkspaceLoading: React.FC = () => (
             <Sparkles className="h-5 w-5 text-[var(--route-accent)]" />
           </div>
         </div>
-        <p className="text-sm font-semibold text-[#F5F5F5]">
+        <p className="text-sm font-semibold text-ink">
           Opening your workspace
         </p>
-        <span className="mt-1 text-xs text-[#A2A2A2]">
+        <span className="mt-1 text-xs text-ink-muted">
           Getting the next view ready
         </span>
       </div>

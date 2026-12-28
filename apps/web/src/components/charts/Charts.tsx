@@ -26,7 +26,7 @@ export const ChartLegend: React.FC<ChartLegendProps> = ({
  {series.map((item) => (
       <span
         key={item.key}
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#C4C4C4]"
+        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-secondary"
       >
         <span
           className="h-2 w-2 rounded-[3px]"
@@ -35,7 +35,7 @@ export const ChartLegend: React.FC<ChartLegendProps> = ({
         />
  {item.label}
  {values ? (
-          <span className="tabular-nums font-semibold text-[#F5F5F5]">
+          <span className="tabular-nums font-semibold text-ink">
  {values[item.key] ?? 0}
           </span>
         ) : null}
@@ -79,7 +79,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
     <div className={className}>
       <div className="flex gap-2">
         <div
-          className="flex w-4 flex-col justify-between text-right text-[13px] font-medium tabular-nums text-[#A2A2A2]"
+          className="flex w-4 flex-col justify-between text-right text-[13px] font-medium tabular-nums text-ink-muted"
           style={{ height }}
           aria-hidden="true"
         >
@@ -95,9 +95,9 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
             role="img"
             aria-label={ariaLabel}
           >
-            <div className="absolute inset-x-0 top-0 border-t border-dashed border-[#333333]" />
-            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-[#333333]" />
-            <div className="absolute inset-x-0 bottom-0 border-t border-[#414141]" />
+            <div className="absolute inset-x-0 top-0 border-t border-dashed border-line" />
+            <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-line" />
+            <div className="absolute inset-x-0 bottom-0 border-t border-line-strong" />
 
             <div className="absolute inset-0 flex items-end justify-between gap-1.5">
  {data.map((datum) => {
@@ -113,7 +113,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                     className="flex h-full flex-1 flex-col items-center justify-end"
                   >
                     <div
-                      className="flex w-full max-w-7 flex-col-reverse overflow-hidden rounded-t-[5px] bg-[#222222]"
+                      className="flex w-full max-w-7 flex-col-reverse overflow-hidden rounded-t-[5px] bg-surface-muted"
                       style={{ height: `${barHeight}%` }}
                     >
  {series.map((item) => {
@@ -145,7 +145,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
  {data.map((datum) => (
               <span
                 key={datum.label}
-                className="flex-1 text-center text-[13px] font-semibold uppercase tracking-[0.04em] text-[#A2A2A2]"
+                className="flex-1 text-center text-[13px] font-semibold uppercase tracking-[0.04em] text-ink-muted"
               >
  {datum.label}
               </span>
@@ -216,7 +216,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
             cy="21"
             r="15.9155"
             fill="none"
-            stroke="#EEF1EA"
+            stroke="var(--me2-surface-muted)"
             strokeWidth="6"
             pathLength="100"
           />
@@ -249,12 +249,12 @@ export const DonutChart: React.FC<DonutChartProps> = ({
  {(centerValue || centerLabel) && (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
  {centerValue ? (
-              <span className="text-[18px] font-bold leading-none tabular-nums text-[#F5F5F5]">
+              <span className="text-[18px] font-bold leading-none tabular-nums text-ink">
  {centerValue}
               </span>
             ) : null}
  {centerLabel ? (
-              <span className="mt-0.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-[#A2A2A2]">
+              <span className="mt-0.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-muted">
  {centerLabel}
               </span>
             ) : null}
@@ -269,7 +269,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
               key={segment.label}
               className="flex items-center justify-between gap-3 text-[14px]"
             >
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[#C4C4C4]">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-secondary">
                 <span
                   className="h-2 w-2 shrink-0 rounded-[3px]"
                   style={{ backgroundColor: segment.color }}
@@ -277,7 +277,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 />
                 <span className="truncate">{segment.label}</span>
               </span>
-              <span className="tabular-nums font-semibold text-[#F5F5F5]">
+              <span className="tabular-nums font-semibold text-ink">
  {segment.value}
               </span>
             </div>
@@ -324,13 +324,13 @@ export const HorizontalBarChart: React.FC<HorizontalBarChartProps> = ({
           return (
             <div key={item.label}>
               <div className="flex items-center justify-between gap-3 text-[14px]">
-                <span className="font-medium text-[#F5F5F5]">{item.label}</span>
-                <span className="shrink-0 tabular-nums font-semibold text-[#C4C4C4]">
+                <span className="font-medium text-ink">{item.label}</span>
+                <span className="shrink-0 tabular-nums font-semibold text-ink-secondary">
  {valueLabel}
                 </span>
               </div>
               <div
-                className="mt-1 h-2 overflow-hidden rounded-full bg-[#22261D]"
+                className="mt-1 h-2 overflow-hidden rounded-full bg-emerald-soft"
                 role="progressbar"
                 aria-label={`${item.label}: ${valueLabel}`}
                 aria-valuenow={item.value}

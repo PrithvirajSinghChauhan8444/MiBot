@@ -41,14 +41,14 @@ export const RightHistoryRail: React.FC<RightHistoryRailProps> = ({
   });
 
   return (
-    <aside className="flex h-full w-[300px] lg:w-[276px] xl:w-[312px] shrink-0 flex-col border-l border-[#333333] bg-[#181818]">
+    <aside className="flex h-full w-[300px] lg:w-[276px] xl:w-[312px] shrink-0 flex-col border-l border-line bg-surface">
  {isMobileDrawer && (
-        <div className="flex items-center justify-end border-b border-[#222222] px-4 py-2 lg:hidden">
+        <div className="flex items-center justify-end border-b border-line-subtle px-4 py-2 lg:hidden">
           <button
             type="button"
             onClick={onCloseMobile}
             aria-label="Close chat history"
-            className="rounded-lg p-1 text-[#C4C4C4] hover:bg-[#222222] cursor-pointer"
+            className="rounded-lg p-1 text-ink-secondary hover:bg-surface-muted cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -76,7 +76,7 @@ export const RightHistoryRail: React.FC<RightHistoryRailProps> = ({
 
       <div className="me2-scroll flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
  {visibleSessions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#333333] p-6 text-center text-xs text-[#A2A2A2]">
+          <div className="rounded-2xl border border-dashed border-line p-6 text-center text-xs text-ink-muted">
             No conversations match your search.
           </div>
         ) : (

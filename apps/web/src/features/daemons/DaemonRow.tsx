@@ -26,15 +26,15 @@ export const DaemonRow: React.FC<DaemonRowProps> = ({ daemon, onOpen }) => {
       type="button"
       onClick={onOpen}
       aria-label={`Open ${displayName} details`}
-      className="group flex w-full items-start gap-3 rounded-2xl border border-[#303030] bg-[#141414] p-4 text-left transition-colors hover:border-[#454545] hover:bg-[#1C1C1C] focus-visible:border-[var(--route-accent-border-strong)] focus-visible:outline-none cursor-pointer"
+      className="group flex w-full items-start gap-3 rounded-2xl border border-line bg-surface-input p-4 text-left transition-colors hover:border-line-strong hover:bg-surface-elevated focus-visible:border-[var(--route-accent-border-strong)] focus-visible:outline-none cursor-pointer"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#303030] bg-[#1D1D1D] text-[var(--route-accent)]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-elevated text-[var(--route-accent)]">
         <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
 
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-[17px] font-semibold text-[#F5F5F5]">
+          <span className="text-[17px] font-semibold text-ink">
             {displayName}
           </span>
           <Badge tone={daemonBadgeTone(daemon)}>
@@ -45,22 +45,22 @@ export const DaemonRow: React.FC<DaemonRowProps> = ({ daemon, onOpen }) => {
             {stateLabel}
           </Badge>
           {!daemon.controllable && (
-            <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#7A7A7A]">
+            <span className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-faint">
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />
               core
             </span>
           )}
         </span>
-        <span className="mt-1 block break-words text-[15px] leading-relaxed text-[#A6A6A6]">
+        <span className="mt-1 block break-words text-[15px] leading-relaxed text-ink-muted">
           {detail}
         </span>
-        <span className="mt-1 block font-mono text-[13px] text-[#6E6E6E]">
+        <span className="mt-1 block font-mono text-[13px] text-ink-faint">
           {daemon.name}
         </span>
       </span>
 
       <ChevronRight
-        className="mt-2 h-4 w-4 shrink-0 text-[#6E6E6E] transition-transform group-hover:translate-x-0.5 group-hover:text-[#A6A6A6]"
+        className="mt-2 h-4 w-4 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink-muted"
         aria-hidden="true"
       />
     </button>

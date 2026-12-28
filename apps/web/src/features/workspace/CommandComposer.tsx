@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Check,
@@ -10,12 +10,12 @@ import {
 import { USE_MOCKS } from '../../api/client';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { MascotCharacter } from '../../components/mascot/MascotCharacter';
+import { resolveAgentMascotDesign } from '../../components/mascot/mascotPresets';
 import { HELPER_MAP } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { HelperId } from '../../types/agent';
 import type { ComposerAttachment } from '../../types/chat';
 import type { SafetyMode } from '../../types/config';
-import { AgentCarousel } from './AgentCarousel';
 import {
   getBotAccent,
   getBotPlaceholder,
@@ -32,6 +32,68 @@ const SAFETY_LABELS: Record<SafetyMode, string> = {
   read_only: 'Read-Only',
   trusted: 'Auto-Safe',
 };
+
+interface AgentMention {
+  query: string;
+  start: number;
+  end: number;
+}
+
+function getAgentMention(value: string, caret: number): AgentMention | null {
+  const beforeCaret = value.slice(0, caret);
+  const match = beforeCaret.match(/(^|\s)@([\w-]*)$/);
+  if (!match) return null;
+  const query = match[2] ?? '';
+  const start = caret - query.length - 1;
+  return { query, start, end: caret };
+}
+
+function matchesAgentMention(
+  helper: { id: string; handle: string; name: string; shortLabel: string },
+  query: string
+): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const handle = helper.handle.toLowerCase().replace(/^@/, '');
+  return (
+    helper.id.toLowerCase().includes(q) ||
+    handle.includes(q) ||
+    helper.name.toLowerCase().includes(q) ||
+    helper.shortLabel.toLowerCase().includes(q)
+  );
+}
+
+function attachmentKind(file: File): ComposerAttachment['kind'] {
+  const type = (file.type || '').toLowerCase();
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('video/')) return 'video';
+  if (type.startsWith('audio/')) return 'audio';
+  const name = file.name.toLowerCase();
+  if (/\.(png|jpe?g|gif|webp|bmp|svg|heic|heif|avif)$/.test(name)) return 'image';
+  if (/\.(mp4|webm|mov|mkv|avi)$/.test(name)) return 'video';
+  if (/\.(mp3|wav|ogg|m4a|aac|flac)$/.test(name)) return 'audio';
+  return 'file';
+}
+
+function createComposerAttachment(file: File): ComposerAttachment {
+  const kind = attachmentKind(file);
+  const previewUrl =
+    kind === 'image' || kind === 'video' ? URL.createObjectURL(file) : undefined;
+  return {
+    id: `file-${file.name}-${file.size}-${file.lastModified}`,
+    filename: file.name,
+    file,
+    previewUrl,
+    mimeType: file.type || undefined,
+    kind,
+  };
+}
+
+function revokeAttachmentPreviews(items: ComposerAttachment[]) {
+  for (const item of items) {
+    if (item.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
+  }
+}
 
 interface CommandComposerProps {
   compact?: boolean;
@@ -55,24 +117,102 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [composerFocused, setComposerFocused] = useState(false);
   const [openMenu, setOpenMenu] = useState<'attach' | 'helpers' | 'options' | null>(null);
+  const [mention, setMention] = useState<AgentMention | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const enabledHelpers = helpers.filter((h) => h.enabled);
   const activeHelper =
     helpers.find((h) => h.id === selectedHelper) ??
     HELPER_MAP[selectedHelper] ??
     HELPER_MAP.auto;
-  const activeAccent = getBotAccent(selectedHelper);
+  const activeMascot = resolveAgentMascotDesign(
+    config.agentAppearance,
+    selectedHelper,
+    getBotAccent(selectedHelper)
+  );
+  const activeAccent = activeMascot.color;
+
+  const mentionMatches = useMemo(() => {
+    if (!mention) return [];
+    return enabledHelpers.filter((helper) => matchesAgentMention(helper, mention.query));
+  }, [enabledHelpers, mention]);
+
+  const activeMentionIndex =
+    mentionMatches.length === 0 ? 0 : Math.min(mentionIndex, mentionMatches.length - 1);
+
+  const updateMention = (nextValue: string, caret: number) => {
+    const nextMention = getAgentMention(nextValue, caret);
+    if (!nextMention) {
+      setMention(null);
+      setMentionIndex(0);
+      return;
+    }
+    setMention((prev) => {
+      if (!prev || prev.query !== nextMention.query || prev.start !== nextMention.start) {
+        setMentionIndex(0);
+      }
+      return nextMention;
+    });
+  };
+
+  const applyMention = (helperId: HelperId) => {
+    if (!mention) return;
+    const before = value.slice(0, mention.start);
+    const after = value.slice(mention.end);
+    const nextValue = `${before}${after}`.replace(/^\s{2,}/g, ' ');
+    const trimmedStart = mention.start === 0 ? nextValue.replace(/^\s+/, '') : nextValue;
+    setValue(trimmedStart);
+    setSelectedHelper(helperId);
+    setMention(null);
+    setMentionIndex(0);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      const pos = Math.min(before.length, trimmedStart.length);
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  };
 
   const handleSend = () => {
     if (!value.trim() && attachments.length === 0) return;
     submitPrompt(value, selectedHelper, attachments);
     setValue('');
+    revokeAttachmentPreviews(attachments);
     setAttachments([]);
     setOpenMenu(null);
+    setMention(null);
+    setMentionIndex(0);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mention && mentionMatches.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev + 1) % mentionMatches.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev - 1 + mentionMatches.length) % mentionMatches.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const chosen = mentionMatches[activeMentionIndex];
+        if (chosen) applyMention(chosen.id as HelperId);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMention(null);
+        setMentionIndex(0);
+        return;
+      }
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -82,24 +222,34 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const handlePickFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const picked: ComposerAttachment[] = Array.from(files).map((file) => ({
-      id: `file-${file.name}-${file.size}-${file.lastModified}`,
-      filename: file.name,
-      file,
-    }));
+    const picked: ComposerAttachment[] = Array.from(files).map((file) =>
+      createComposerAttachment(file)
+    );
     setAttachments((prev) => {
       const seen = new Set(prev.map((item) => item.id));
       const next = [...prev];
+      const discarded: ComposerAttachment[] = [];
       for (const item of picked) {
         if (!seen.has(item.id)) {
           seen.add(item.id);
           next.push(item);
+        } else {
+          discarded.push(item);
         }
       }
+      if (discarded.length > 0) revokeAttachmentPreviews(discarded);
       return next;
     });
     e.target.value = '';
     setOpenMenu(null);
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) revokeAttachmentPreviews([target]);
+      return prev.filter((item) => item.id !== id);
+    });
   };
 
   const toggleSampleAttachment = (name: string) => {
@@ -107,48 +257,32 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     setAttachments((prev) =>
       prev.some((item) => item.id === sampleId)
         ? prev.filter((item) => item.id !== sampleId)
-        : [...prev, { id: sampleId, filename: name }]
+        : [...prev, { id: sampleId, filename: name, kind: 'file' }]
     );
   };
-
-  const carouselBotIds = enabledHelpers.some((h) => h.id === selectedHelper)
-    ? enabledHelpers.map((h) => h.id as HelperId)
-    : [...enabledHelpers.map((h) => h.id as HelperId), selectedHelper];
 
   return (
     <div
       className={
         compact
           ? 'px-3 pb-3 pt-1.5'
-          : 'px-4 pb-4 pt-[92px] sm:px-8 sm:pb-6 sm:pt-[116px]'
+          : 'px-4 pb-4 pt-3 sm:px-8 sm:pb-6 sm:pt-4'
       }
     >
       <div
-        className={`me2-bot-arena relative mx-auto ${compact ? 'w-full' : 'max-w-[780px]'}`}
+        className={`me2-bot-arena relative mx-auto ${compact ? 'w-full' : 'max-w-[840px]'}`}
         style={{ '--bot-accent': activeAccent } as React.CSSProperties}
       >
-        {!compact && (
-          <div className="me2-bot-dockwrap pointer-events-none absolute bottom-full right-0 z-10 flex flex-col items-end sm:-right-[100px]">
-            <div className="pointer-events-auto translate-y-[74px] pr-1 sm:translate-y-[100px]">
-              <AgentCarousel
-                helperIds={carouselBotIds}
-                selectedHelper={selectedHelper}
-                onSelect={(id) => setSelectedHelper(id)}
-              />
-            </div>
-          </div>
-        )}
-
  {/* Popover Menus (anchored above composer so never clipped) */}
  {openMenu === 'attach' && (
           <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-0 z-30 mb-2 w-72 rounded-2xl border p-3">
-            <div className="flex items-center justify-between pb-2 text-xs font-semibold text-[#F5F5F5]">
+            <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Attach files for Me2</span>
               <button
                 type="button"
                 onClick={() => setOpenMenu(null)}
                 aria-label="Close attach menu"
-                className="rounded-md p-0.5 text-[#A2A2A2] hover:bg-[#222222] cursor-pointer"
+                className="rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -156,14 +290,14 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#414141] bg-[#161616] px-3 py-2 text-xs font-medium text-[#F5F5F5] hover:bg-[#222222] cursor-pointer"
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-card px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted cursor-pointer"
             >
               <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
               Choose from computer
             </button>
  {USE_MOCKS && (
               <>
-                <div className="mt-2 mb-1.5 text-[11px] font-medium text-[#A2A2A2]">
+                <div className="mt-2 mb-1.5 text-[11px] font-medium text-ink-muted">
                   Or try a sample file
                 </div>
                 <div className="space-y-1">
@@ -175,10 +309,10 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                         key={file}
                         type="button"
                         onClick={() => toggleSampleAttachment(file)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-[#F5F5F5] hover:bg-[#161616] cursor-pointer"
+                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-surface-card cursor-pointer"
                       >
                         <span className="truncate">{file}</span>
- {picked && <Check className="h-3.5 w-3.5 text-[#5FD3A4]" />}
+ {picked && <Check className="h-3.5 w-3.5 text-emerald-ink" />}
                       </button>
                     );
                   })}
@@ -190,13 +324,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 
  {openMenu === 'helpers' && (
           <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-12 z-30 mb-2 w-80 rounded-2xl border p-2.5">
-            <div className="flex items-center justify-between px-2 pb-2 text-xs font-semibold text-[#F5F5F5]">
+            <div className="flex items-center justify-between px-2 pb-2 text-xs font-semibold text-ink">
               <span>Choose who handles this</span>
               <button
                 type="button"
                 onClick={() => setOpenMenu(null)}
                 aria-label="Close helper selector"
-                className="rounded-md p-0.5 text-[#A2A2A2] hover:bg-[#222222] cursor-pointer"
+                className="rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -213,13 +347,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                       setOpenMenu(null);
                     }}
                     className={`group flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
-                      active ? 'bg-[#222222]' : 'hover:bg-[#161616]'
+                      active ? 'bg-surface-muted' : 'hover:bg-surface-card'
                     }`}
                     style={
                       active
                         ? {
                             backgroundColor:
-                              'color-mix(in srgb, var(--bot-accent) 14%, #171717)',
+                              'color-mix(in srgb, var(--bot-accent) 14%, var(--me2-surface-solid))',
                           }
                         : undefined
                     }
@@ -227,14 +361,14 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                     <HelperAvatar helperId={helper.id} size="sm" animated={active} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[#F5F5F5]">
+                        <span className="text-xs font-semibold text-ink">
  {helper.name}
                         </span>
  {active && (
-                          <Check className="h-3.5 w-3.5 text-[#F5F5F5]" />
+                          <Check className="h-3.5 w-3.5 text-ink" />
                         )}
                       </div>
-                      <p className="truncate text-[11px] text-[#A2A2A2]">
+                      <p className="truncate text-[11px] text-ink-muted">
  {helper.tagline}
                       </p>
                     </div>
@@ -247,13 +381,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 
  {openMenu === 'options' && (
           <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-28 z-30 mb-2 w-72 rounded-2xl border p-3">
-            <div className="flex items-center justify-between pb-2 text-xs font-semibold text-[#F5F5F5]">
+            <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Safety & execution mode</span>
               <button
                 type="button"
                 onClick={() => setOpenMenu(null)}
                 aria-label="Close options"
-                className="rounded-md p-0.5 text-[#A2A2A2] hover:bg-[#222222] cursor-pointer"
+                className="rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -287,14 +421,14 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                   }}
                   className={`w-full rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
                     config.safetyMode === mode.id
-                      ? 'border-[var(--route-accent)] bg-[#161616]'
-                      : 'border-[#333333] hover:bg-[#161616]'
+                      ? 'border-[var(--route-accent)] bg-surface-card'
+                      : 'border-line hover:bg-surface-card'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-[#F5F5F5]">
+                  <div className="text-xs font-semibold text-ink">
  {mode.title}
                   </div>
-                  <div className="text-[11px] text-[#A2A2A2]">{mode.desc}</div>
+                  <div className="text-[11px] text-ink-muted">{mode.desc}</div>
                 </button>
               ))}
             </div>
@@ -309,6 +443,52 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             >
               Open full safety settings →
             </button>
+          </div>
+        )}
+
+        {mention && mentionMatches.length > 0 && (
+          <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-0 z-30 mb-2 w-full max-w-[420px] rounded-2xl border p-2">
+            <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+              Agents
+            </div>
+            <div className="max-h-64 space-y-1 overflow-y-auto me2-scroll">
+              {mentionMatches.map((helper, index) => {
+                const active = index === activeMentionIndex;
+                return (
+                  <button
+                    key={helper.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyMention(helper.id as HelperId)}
+                    className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                      active ? 'bg-surface-muted' : 'hover:bg-surface-card'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor:
+                              'color-mix(in srgb, var(--bot-accent) 14%, var(--me2-surface-solid))',
+                          }
+                        : undefined
+                    }
+                  >
+                    <HelperAvatar helperId={helper.id} size="sm" animated={active} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-ink">{helper.name}</span>
+                        <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                          {helper.handle}
+                        </span>
+                      </div>
+                      <p className="truncate text-[11px] text-ink-muted">{helper.tagline}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1.5 border-t border-line px-2 pt-1.5 text-[10px] text-ink-faint">
+              ↑↓ to navigate · Enter to select · Esc to dismiss
+            </div>
           </div>
         )}
 
@@ -333,38 +513,97 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
               aria-hidden="true"
             />
             <textarea
+              ref={textareaRef}
               rows={1}
               value={value}
-              onChange={(e) => setValue(e.target.value)}
-              onFocus={() => setComposerFocused(true)}
-              onBlur={() => setComposerFocused(false)}
+              onChange={(e) => {
+                const next = e.target.value;
+                const caret = e.target.selectionStart ?? next.length;
+                setValue(next);
+                updateMention(next, caret);
+              }}
+              onSelect={(e) => {
+                const el = e.currentTarget;
+                updateMention(el.value, el.selectionStart ?? el.value.length);
+              }}
+              onFocus={() => {
+                setComposerFocused(true);
+                const el = textareaRef.current;
+                if (el) updateMention(el.value, el.selectionStart ?? el.value.length);
+              }}
+              onBlur={() => {
+                setComposerFocused(false);
+                window.setTimeout(() => {
+                  setMention(null);
+                  setMentionIndex(0);
+                }, 120);
+              }}
               onKeyDown={handleKeyDown}
-              placeholder={getBotPlaceholder(selectedHelper)}
+              placeholder={getBotPlaceholder(selectedHelper, activeHelper.name)}
               aria-label="Message Me2"
-              className="me2-bot-composer__caret max-h-36 min-h-[28px] w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#F5F5F5] placeholder-[#A2A2A2] focus:outline-none"
+              className="me2-bot-composer__caret max-h-36 min-h-[28px] w-full resize-none bg-transparent text-[15px] leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none"
             />
           </div>
 
- {attachments.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5 pl-6">
- {attachments.map((att) => (
-                <span
-                  key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#333333] bg-[#161616] px-2.5 py-1 text-xs text-[#F5F5F5]"
-                >
-                  <span className="max-w-[160px] truncate">{att.filename}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAttachments((prev) => prev.filter((item) => item.id !== att.id))
-                    }
-                    aria-label={`Remove ${att.filename}`}
-                    className="text-[#A2A2A2] hover:text-[#F5F5F5] cursor-pointer"
+          {attachments.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-2 pl-6">
+              {attachments.map((att) => {
+                const isImage = att.kind === 'image' && !!att.previewUrl;
+                const isVideo = att.kind === 'video' && !!att.previewUrl;
+                if (isImage || isVideo) {
+                  return (
+                    <div
+                      key={att.id}
+                      className="group relative overflow-hidden rounded-xl border border-line bg-surface-card"
+                    >
+                      {isImage ? (
+                        <img
+                          src={att.previewUrl}
+                          alt={att.filename}
+                          className="h-20 w-20 object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <video
+                          src={att.previewUrl}
+                          className="h-20 w-20 object-cover"
+                          preload="metadata"
+                          muted
+                        />
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-black/45 px-1.5 py-1">
+                        <p className="truncate text-[10px] font-medium text-white">{att.filename}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeAttachment(att.id)}
+                        aria-label={`Remove ${att.filename}`}
+                        className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75 cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <span
+                    key={att.id}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 py-1 text-xs text-ink"
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
+                    <Paperclip className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                    <span className="max-w-[160px] truncate">{att.filename}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(att.id)}
+                      aria-label={`Remove ${att.filename}`}
+                      className="text-ink-muted hover:text-ink cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           )}
 
@@ -375,7 +614,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'attach' ? null : 'attach'))
                 }
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#333333] bg-[#161616] px-2.5 sm:px-3 text-xs font-medium text-[#C4C4C4] transition-colors hover:border-[#414141] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 sm:px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
               >
                 <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
                 Attach
@@ -388,10 +627,12 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 }
                 className="me2-bot-composer__chip group inline-flex h-10 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-all hover:brightness-110 active:scale-95 cursor-pointer"
               >
-                <HelperAvatar
-                  helperId={selectedHelper}
-                  size="xs"
-                  motion={composerFocused || openMenu === 'helpers' ? 'active' : 'static'}
+                <MascotCharacter
+                  variant={activeMascot.shape}
+                  color={activeMascot.color}
+                  eyes={activeMascot.eyes}
+                  isActive={composerFocused || openMenu === 'helpers'}
+                  className="h-4 w-4 shrink-0"
                 />
                 <span>{activeHelper.shortLabel}</span>
               </button>
@@ -401,7 +642,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'options' ? null : 'options'))
                 }
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#333333] bg-[#161616] px-2.5 sm:px-3 text-xs font-medium text-[#C4C4C4] transition-colors hover:border-[#414141] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 sm:px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
               >
                 <MascotCharacter variant="hex" color="#D98218" className="h-4 w-4" />
                 <span>{SAFETY_LABELS[config.safetyMode]}</span>
@@ -414,7 +655,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 disabled
                 aria-label="Voice dictation unavailable in browser"
                 title="Voice dictation unavailable in this browser"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#333333] bg-[#161616] text-[#767676] opacity-60 cursor-not-allowed"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface-card text-ink-faint opacity-60 cursor-not-allowed"
               >
                 <Mic className="h-4 w-4" />
               </button>

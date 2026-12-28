@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { isPlaceholderUserName } from '../../lib/userName';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import {
   applyProfileUpdatesToMarkdown,
@@ -18,7 +19,7 @@ export function useProfileVault() {
 
   const profileData = useMemo<UserProfileData>(() => {
     const parsed = parseProfileMarkdown(profileDoc?.content ?? '');
-    const isPlaceholderName = !parsed.name || parsed.name === 'User';
+    const isPlaceholderName = isPlaceholderUserName(parsed.name);
     return {
       ...parsed,
       name: isPlaceholderName ? config.userName : parsed.name,

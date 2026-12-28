@@ -20,10 +20,10 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
   return (
     <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-[19px] font-semibold tracking-tight text-[#F5F5F5]">
+        <h2 className="text-[19px] font-semibold tracking-tight text-ink">
           Chat history
         </h2>
-        <span className="rounded-full bg-[#222222] px-2 py-0.5 text-[14px] font-medium tabular-nums text-[#C4C4C4]">
+        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[14px] font-medium tabular-nums text-ink-secondary">
  {totalCount}
         </span>
       </div>
@@ -34,7 +34,7 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
           onClick={onToggleExpand}
           title={isExpanded ? 'Compact history rail' : 'Expand history view'}
           aria-label={isExpanded ? 'Collapse to compact rail' : 'Expand chat history'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#333333] bg-[#161616] text-[#C4C4C4] transition-colors hover:border-[#414141] hover:bg-[#181818] hover:text-[#F5F5F5] cursor-pointer"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-surface-card text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface hover:text-ink cursor-pointer"
         >
  {isExpanded ? (
             <Minimize2 className="h-3.5 w-3.5" />
@@ -49,7 +49,7 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
             onClick={onCollapse}
             title="Hide history panel"
             aria-label="Hide chat history panel"
-            className="hidden xl:inline-flex h-8 w-8 items-center justify-center rounded-xl text-[#A2A2A2] transition-colors hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+            className="hidden xl:inline-flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
           >
             <PanelRightClose className="h-4 w-4" />
           </button>

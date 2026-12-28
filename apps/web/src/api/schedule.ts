@@ -110,7 +110,9 @@ export async function triggerScheduleItem(id: string): Promise<void> {
 const VALID_CALENDAR_COLORS: CalendarColorName[] = [
   'blue',
   'green',
+  'teal',
   'purple',
+  'pink',
   'orange',
   'red',
 ];

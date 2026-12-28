@@ -37,11 +37,11 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
     : scheduleEvents;
 
   return (
-    <Card className="flex flex-col bg-[#181818]">
+    <Card className="flex flex-col bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-[var(--route-accent)]" aria-hidden="true" />
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">Calendar</h2>
+          <h2 className="text-sm font-semibold text-ink">Calendar</h2>
           <Badge tone="neutral">{scheduleEvents.length}</Badge>
         </div>
 
@@ -95,7 +95,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
 
       <div className="me2-scroll mt-3.5 max-h-[420px] space-y-2 overflow-y-auto pr-0.5">
  {visibleEvents.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#333333] bg-[#121212] px-3 py-5 text-center text-xs text-[#A2A2A2]">
+          <div className="rounded-xl border border-dashed border-line bg-surface-inset px-3 py-5 text-center text-xs text-ink-muted">
             Nothing scheduled yet. Add an event to see it here.
           </div>
         ) : (
@@ -109,7 +109,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
             return (
               <div
                 key={event.id}
-                className="group flex items-start justify-between gap-2.5 rounded-xl border border-[#333333] bg-[#161616] p-3 transition-colors hover:border-[#414141] hover:bg-[#181818]"
+                className="group flex items-start justify-between gap-2.5 rounded-xl border border-line bg-surface-card p-3 transition-colors hover:border-line-strong hover:bg-surface"
               >
                 <div className="flex min-w-0 items-start gap-2.5">
                   <span
@@ -118,7 +118,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
                   />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold text-[#F5F5F5]">
+                      <span className="text-xs font-semibold text-ink">
  {event.title}
                       </span>
                       <Badge tone="iris">
@@ -127,10 +127,10 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
                           : event.dayLabel}
                       </Badge>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-[15px] text-[#C4C4C4]">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-[15px] text-ink-secondary">
                       <span className="inline-flex items-center gap-1 tabular-nums">
                         <Clock
-                          className="h-3 w-3 text-[#A2A2A2]"
+                          className="h-3 w-3 text-ink-muted"
                           aria-hidden="true"
                         />
  {allDay
@@ -142,7 +142,7 @@ export const CalendarWidget: React.FC<CalendarWidgetProps> = ({
  {event.location && (
                         <span className="inline-flex items-center gap-1">
                           <MapPin
-                            className="h-3 w-3 text-[#A2A2A2]"
+                            className="h-3 w-3 text-ink-muted"
                             aria-hidden="true"
                           />
                           <span className="truncate">{event.location}</span>

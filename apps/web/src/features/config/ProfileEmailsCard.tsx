@@ -85,14 +85,14 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
   };
 
   return (
-    <Card className="bg-[#181818]">
+    <Card className="bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-[#F5F5F5]">
+          <h3 className="text-sm font-semibold text-ink">
             Your Emails &amp; Account Labels
           </h3>
-          <p className="mt-1 text-xs text-[#C4C4C4]">
-            Add, edit, or remove the email addresses Me2 knows about in <span className="font-mono text-[#E5E5E5]">Memory/profile.md</span> (e.g. primary, college, work).
+          <p className="mt-1 text-xs text-ink-secondary">
+            Add, edit, or remove the email addresses Me2 knows about in <span className="font-mono text-ink">Memory/profile.md</span> (e.g. primary, college, work).
           </p>
         </div>
         <Button
@@ -108,7 +108,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
       {isAdding && (
         <form
           onSubmit={handleAdd}
-          className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-[#333333] bg-[#161616] p-3 sm:grid-cols-2"
+          className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-surface-card p-3 sm:grid-cols-2"
         >
           <input
             type="text"
@@ -116,7 +116,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
             onChange={(e) => setDraftLabel(e.target.value)}
             placeholder="Label / alias (e.g. personal, college)"
             aria-label="Email label"
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <input
             type="email"
@@ -125,13 +125,13 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
             placeholder="name@example.com"
             aria-label="Email address"
             required
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <select
             value={draftProvider}
             onChange={(e) => setDraftProvider(e.target.value)}
             aria-label="Email provider"
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink focus:border-line-focus focus:outline-none"
           >
             {PROVIDER_OPTIONS.map((prov) => (
               <option key={prov} value={prov}>
@@ -145,7 +145,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
             onChange={(e) => setDraftNote(e.target.value)}
             placeholder="What is this used for? (optional)"
             aria-label="Email purpose note"
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <div className="flex items-center gap-2 sm:col-span-2">
             <Button type="submit" variant="primary" size="sm">
@@ -158,9 +158,9 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
         </form>
       )}
 
-      <div className="mt-4 divide-y divide-[#222222]">
+      <div className="mt-4 divide-y divide-line-subtle">
         {emails.length === 0 && (
-          <p className="py-2 text-xs text-[#A2A2A2]">
+          <p className="py-2 text-xs text-ink-muted">
             No emails saved in your profile yet. Add your primary or work address above.
           </p>
         )}
@@ -176,7 +176,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     onChange={(e) => setEditLabel(e.target.value)}
                     placeholder="Label"
                     aria-label="Edit email label"
-                    className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                   />
                   <input
                     type="email"
@@ -184,13 +184,13 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     onChange={(e) => setEditEmail(e.target.value)}
                     placeholder="Email address"
                     aria-label="Edit email address"
-                    className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                   />
                   <select
                     value={editProvider}
                     onChange={(e) => setEditProvider(e.target.value)}
                     aria-label="Edit email provider"
-                    className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                   >
                     {PROVIDER_OPTIONS.map((prov) => (
                       <option key={prov} value={prov}>
@@ -204,7 +204,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     onChange={(e) => setEditNote(e.target.value)}
                     placeholder="Note (optional)"
                     aria-label="Edit email note"
-                    className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                   />
                   <div className="flex items-center gap-1.5 sm:col-span-2">
                     <Button variant="primary" size="sm" onClick={() => saveEdit(entry.id)}>
@@ -220,18 +220,18 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#222222] text-[#F5F5F5]">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-ink">
                       <Mail className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-[#F5F5F5]">
+                        <span className="text-xs font-semibold text-ink">
                           {entry.label}
                         </span>
                         <Badge tone="neutral">{entry.provider}</Badge>
                         {isOAuthReady && <Badge tone="emerald">OAuth active</Badge>}
                       </div>
-                      <div className="truncate text-xs text-[#C4C4C4]">
+                      <div className="truncate text-xs text-ink-secondary">
                         {entry.email}
                         {entry.note ? ` · ${entry.note}` : ''}
                       </div>
@@ -242,7 +242,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     <button
                       type="button"
                       onClick={() => startEdit(entry)}
-                      className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                      className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
                       aria-label={`Edit ${entry.email}`}
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -250,7 +250,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     <button
                       type="button"
                       onClick={() => removeEmail(entry.id)}
-                      className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#251314] hover:text-[#FF9B93] cursor-pointer"
+                      className="rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
                       aria-label={`Remove ${entry.email}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

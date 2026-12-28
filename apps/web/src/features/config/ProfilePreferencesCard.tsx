@@ -181,14 +181,14 @@ export const ProfilePreferencesCard: React.FC = () => {
   const isSecondarySelected = Boolean(activeEntry && !activeEntry.isPrimaryCategory);
 
   return (
-    <Card className="bg-[#181818]">
+    <Card className="bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-[#F5F5F5]">
+          <h2 className="text-sm font-semibold text-ink">
             Personal Preferences &amp; Rules
           </h2>
-          <p className="mt-1 text-xs text-[#C4C4C4]">
-            Choose a category or search across all Memory files. New <span className="font-mono text-[#E5E5E5]">*_rules.md</span> and <span className="font-mono text-[#E5E5E5]">*_preferences.md</span> files appear automatically.
+          <p className="mt-1 text-xs text-ink-secondary">
+            Choose a category or search across all Memory files. New <span className="font-mono text-ink">*_rules.md</span> and <span className="font-mono text-ink">*_preferences.md</span> files appear automatically.
           </p>
         </div>
 
@@ -217,7 +217,7 @@ export const ProfilePreferencesCard: React.FC = () => {
       {isCreatingCategory && (
         <form
           onSubmit={handleCreateCategory}
-          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-[#333333] bg-[#161616] p-3 sm:grid-cols-[1fr_160px_auto]"
+          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface-card p-3 sm:grid-cols-[1fr_160px_auto]"
         >
           <input
             type="text"
@@ -226,13 +226,13 @@ export const ProfilePreferencesCard: React.FC = () => {
             placeholder="Category name (e.g. Work Email, Study)"
             aria-label="New category name"
             required
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <select
             value={newCategoryKind}
             onChange={(e) => setNewCategoryKind(e.target.value as NewCategoryKind)}
             aria-label="New category type"
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
           >
             <option value="rules">Rules (*_rules.md)</option>
             <option value="preferences">Preferences (*_preferences.md)</option>
@@ -253,7 +253,7 @@ export const ProfilePreferencesCard: React.FC = () => {
         </form>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#262626] pb-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
         <div className="flex flex-wrap gap-1.5">
           {primaryDocs.map((entry) => {
             const selected = activeDoc?.id === entry.doc.id;
@@ -265,7 +265,7 @@ export const ProfilePreferencesCard: React.FC = () => {
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   selected
                     ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-                    : 'border-[#333333] bg-[#161616] text-[#C4C4C4] hover:border-[#4A4A4A] hover:text-[#F5F5F5]'
+                    : 'border-line bg-surface-card text-ink-secondary hover:border-line-strong hover:text-ink'
                 }`}
               >
                 {entry.categoryLabel}
@@ -281,7 +281,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             onChange={(e) => {
               if (e.target.value) handleSelectDoc(e.target.value);
             }}
-            className="h-8 rounded-lg border border-[#333333] bg-[#161616] px-2.5 text-xs text-[#C4C4C4] focus:border-[#555555] focus:outline-none"
+            className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink-secondary focus:border-line-focus focus:outline-none"
           >
             <option value="">More files ({secondaryCount})…</option>
             {secondaryFolderBuckets.map((bucket) => (
@@ -300,8 +300,8 @@ export const ProfilePreferencesCard: React.FC = () => {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         {activeEntry && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#2C2C2C] bg-[#161616] px-2 py-0.5 font-mono text-[11px] text-[#D4D4D4]">
-              <FolderOpen className="h-3 w-3 text-[#8E8E8E]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-line-subtle bg-surface-card px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
+              <FolderOpen className="h-3 w-3 text-ink-muted" aria-hidden="true" />
               {activeEntry.folderLabel} / {activeEntry.fileLabel}
             </span>
             {activeEntry.isReadOnly && (
@@ -313,7 +313,7 @@ export const ProfilePreferencesCard: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E8E8E]"
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
               aria-hidden="true"
             />
             <input
@@ -326,7 +326,7 @@ export const ProfilePreferencesCard: React.FC = () => {
                   : `Filter ${activeEntry?.categoryLabel.toLowerCase() ?? 'file'}…`
               }
               aria-label="Search rules and preferences"
-              className="h-8 w-52 rounded-lg border border-[#333333] bg-[#161616] pl-8 pr-2.5 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+              className="h-8 w-52 rounded-lg border border-line bg-surface-card pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
             />
           </div>
           <button
@@ -337,7 +337,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             className={`h-8 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
               searchScope === 'all'
                 ? 'border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                : 'border-[#333333] bg-[#161616] text-[#A2A2A2] hover:text-[#F5F5F5]'
+                : 'border-line bg-surface-card text-ink-muted hover:text-ink'
             }`}
           >
             {searchScope === 'all' ? 'All files' : 'This file'}
@@ -348,7 +348,7 @@ export const ProfilePreferencesCard: React.FC = () => {
       {isAdding && activeEntry && !activeEntry.isReadOnly && (
         <form
           onSubmit={handleAdd}
-          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-[#333333] bg-[#161616] p-3 sm:grid-cols-2"
+          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface-card p-3 sm:grid-cols-2"
         >
           <input
             type="text"
@@ -357,7 +357,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             onChange={(e) => setAddSection(e.target.value)}
             placeholder="Section (e.g. Core Behavior)"
             aria-label="Section heading"
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <datalist id="me2-vault-sections">
             {parsed.sections.map((sec) => (
@@ -370,7 +370,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             onChange={(e) => setNewKey(e.target.value)}
             placeholder="Short label (optional, e.g. Email Policy)"
             aria-label="Entry label"
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
           />
           <input
             type="text"
@@ -379,7 +379,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             placeholder="Write the rule or preference in plain English…"
             aria-label="Entry detail"
             required
-            className="h-9 rounded-lg border border-[#333333] bg-[#181818] px-3 text-xs text-[#F5F5F5] placeholder-[#8E8E8E] focus:border-[#555555] focus:outline-none sm:col-span-2"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none sm:col-span-2"
           />
           <div className="flex items-center gap-1.5 sm:col-span-2">
             <Button type="submit" variant="primary" size="sm">
@@ -398,7 +398,7 @@ export const ProfilePreferencesCard: React.FC = () => {
         ) : (
           <>
             {groupedBySection.length === 0 && (
-              <p className="py-2 text-xs text-[#A2A2A2]">
+              <p className="py-2 text-xs text-ink-muted">
                 {searchQuery.trim()
                   ? 'No matching entries found in this file.'
                   : `No entries saved in ${activeEntry?.fileLabel ?? 'this file'} yet.`}
@@ -411,7 +411,7 @@ export const ProfilePreferencesCard: React.FC = () => {
               return (
                 <div
                   key={sectionTitle}
-                  className="rounded-xl border border-[#262626] bg-[#161616]"
+                  className="rounded-xl border border-line-subtle bg-surface-card"
                 >
                   <button
                     type="button"
@@ -421,26 +421,26 @@ export const ProfilePreferencesCard: React.FC = () => {
                         [sectionTitle]: !prev[sectionTitle],
                       }))
                     }
-                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-[#1A1A1A]"
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-surface"
                     aria-expanded={!isCollapsed}
                   >
                     <div className="flex items-center gap-1.5">
                       {isCollapsed ? (
-                        <ChevronRight className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
+                        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                       ) : (
-                        <ChevronDown className="h-3.5 w-3.5 text-[#8E8E8E]" aria-hidden="true" />
+                        <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                       )}
-                      <h3 className="text-xs font-semibold text-[#E5E5E5]">
+                      <h3 className="text-xs font-semibold text-ink">
                         {sectionTitle}
                       </h3>
                     </div>
-                    <span className="text-xs tabular-nums text-[#8E8E8E]">
+                    <span className="text-xs tabular-nums text-ink-muted">
                       {sectionItems.length}
                     </span>
                   </button>
 
                   {!isCollapsed && (
-                    <div className="divide-y divide-[#222222] border-t border-[#222222] px-3">
+                    <div className="divide-y divide-line-subtle border-t border-line-subtle px-3">
                       {sectionItems.map((item) => (
                         <div key={item.id} className="py-2.5">
                           {editingLine === item.lineIndex ? (
@@ -451,14 +451,14 @@ export const ProfilePreferencesCard: React.FC = () => {
                                 onChange={(e) => setEditKey(e.target.value)}
                                 placeholder="Label (optional)"
                                 aria-label="Edit entry label"
-                                className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                                className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                               />
                               <input
                                 type="text"
                                 value={editValue}
                                 onChange={(e) => setEditValue(e.target.value)}
                                 aria-label="Edit entry detail"
-                                className="h-8 rounded-lg border border-[#333333] bg-[#181818] px-2.5 text-xs text-[#F5F5F5] focus:border-[#555555] focus:outline-none"
+                                className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
                               />
                               <div className="flex items-center gap-1">
                                 <Button
@@ -481,20 +481,20 @@ export const ProfilePreferencesCard: React.FC = () => {
                             </div>
                           ) : (
                             <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 text-xs leading-relaxed text-[#E5E5E5]">
+                              <div className="min-w-0 text-xs leading-relaxed text-ink">
                                 {item.key && (
-                                  <span className="mr-1.5 font-semibold text-[#F5F5F5]">
+                                  <span className="mr-1.5 font-semibold text-ink">
                                     {item.key}:
                                   </span>
                                 )}
-                                <span className="text-[#C4C4C4]">{item.value}</span>
+                                <span className="text-ink-secondary">{item.value}</span>
                               </div>
                               {!activeEntry?.isReadOnly && (
                                 <div className="flex shrink-0 items-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() => startEdit(item)}
-                                    className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#222222] hover:text-[#F5F5F5] cursor-pointer"
+                                    className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
                                     aria-label={`Edit ${item.key || item.value}`}
                                   >
                                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -502,7 +502,7 @@ export const ProfilePreferencesCard: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => handleRemove(item.lineIndex)}
-                                    className="rounded-lg p-1.5 text-[#A2A2A2] hover:bg-[#251314] hover:text-[#FF9B93] cursor-pointer"
+                                    className="rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
                                     aria-label={`Remove ${item.key || item.value}`}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

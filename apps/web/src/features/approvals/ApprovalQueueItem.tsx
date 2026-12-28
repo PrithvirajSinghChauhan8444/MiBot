@@ -27,15 +27,15 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
   const requiresSecret = Boolean(approval.requiresSecret);
   const approveDisabled = requiresSecret && !secret.trim();
   return (
-    <Card className="me2-surface-warning border-[#5A4620] bg-[#302710]">
+    <Card className="me2-surface-warning border-amber-border bg-amber-soft">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2A2011]">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-soft">
             <MascotCharacter variant="hex" color="#D98218" className="h-6 w-6" motionEnabled />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold text-[#F5F5F5]">
+              <h3 className="text-sm font-semibold text-ink">
  {approval.actionTitle}
               </h3>
               <HelperAvatar helperId={approval.helper} size="xs" showLabel />
@@ -43,8 +43,8 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
  {approval.risk} impact
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-[#C4C4C4]">
-              From <span className="font-medium text-[#F5F5F5]">{sessionTitle}</span> ·{' '}
+            <p className="mt-1 text-xs text-ink-secondary">
+              From <span className="font-medium text-ink">{sessionTitle}</span> ·{' '}
  {approval.createdAt}
             </p>
           </div>
@@ -56,15 +56,15 @@ export const ApprovalQueueItem: React.FC<ApprovalQueueItemProps> = ({
         </Button>
       </div>
 
-      <p className="mt-3 text-[16px] leading-relaxed text-[#C4C4C4]">
+      <p className="mt-3 text-[16px] leading-relaxed text-ink-secondary">
  {approval.summary}
       </p>
 
-      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-[#333333] bg-[#181818] p-3 text-xs sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface p-3 text-xs sm:grid-cols-2">
  {approval.details.map((row) => (
           <div key={row.label} className="min-w-0">
-            <div className="text-[14px] text-[#A2A2A2]">{row.label}</div>
-            <div className="truncate font-medium text-[#F5F5F5]">{row.value}</div>
+            <div className="text-[14px] text-ink-muted">{row.label}</div>
+            <div className="truncate font-medium text-ink">{row.value}</div>
           </div>
         ))}
       </div>

@@ -90,6 +90,13 @@ import {
   mapBackendSpeechToSettings,
   updateSpeechConfig as apiUpdateSpeechConfig,
 } from '../api/speech';
+import { fetchMascotsConfig as apiFetchMascotsConfig } from '../api/mascots';
+import { parseProfileMarkdown } from '../features/config/profileMarkdown';
+import {
+  DEFAULT_USER_NAME,
+  isPlaceholderUserName,
+  resolveUserDisplayName,
+} from '../lib/userName';
 import {
   formatSyncedAtLabel,
   getWorkspaceSync as apiGetWorkspaceSync,
@@ -276,6 +283,7 @@ interface WorkspaceContextValue {
   runEvalSuite: (suiteId: string) => Promise<void>;
 
   artifacts: ArtifactItem[];
+  refreshArtifacts: () => Promise<void>;
   shareArtifactToTelegram: (id: string) => void;
 
   mcpPlugins: McpPlugin[];
@@ -406,6 +414,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [config, setConfig] = useState<AppConfig>(() => ({
     ...INITIAL_APP_CONFIG,
+    userName: USE_MOCKS ? INITIAL_APP_CONFIG.userName : DEFAULT_USER_NAME,
     agentAppearance: loadStoredAgentAppearance(INITIAL_APP_CONFIG.agentAppearance),
   }));
   const [availableModels, setAvailableModels] = useState<string[]>([]);
@@ -590,7 +599,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           }
           setConfig((prev) => ({
             ...prev,
-            userName: sys.user_name || prev.userName,
+            userName: !isPlaceholderUserName(sys.user_name)
+              ? sys.user_name.trim()
+              : !isPlaceholderUserName(prev.userName)
+              ? prev.userName
+              : DEFAULT_USER_NAME,
             userHandle: sys.user_handle || prev.userHandle,
             timezone: sys.timezone || prev.timezone,
             defaultModel: sys.active_model || sys.default_model || prev.defaultModel,
@@ -635,13 +648,40 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       apiListMcpServers()
         .then((servers) => setMcpPlugins(servers))
         .catch((err) => reportBackendError('Failed to load MCP servers', err)),
+      apiFetchMascotsConfig()
+        .then((mascots) => {
+          setConfig((prev) => {
+            const nextAppearance: AgentAppearanceSettings = {
+              ...prev.agentAppearance,
+              mascotDesigns: mascots.designs,
+              agentAssignments: mascots.assignments,
+            };
+            saveStoredAgentAppearance(nextAppearance);
+            return { ...prev, agentAppearance: nextAppearance };
+          });
+        })
+        .catch(() => {
+          // Keep locally cached mascot designs/assignments if backend mascots endpoint is unavailable.
+        }),
     ]);
+  }, [reportBackendError]);
+
+  const refreshArtifacts = useCallback(async () => {
+    if (USE_MOCKS) return;
+    await apiListArtifacts()
+      .then(setArtifacts)
+      .catch((err) => reportBackendError('Failed to load artifacts', err));
   }, [reportBackendError]);
 
   useEffect(() => {
     if (USE_MOCKS) return;
     void refreshSessionsList();
     void refreshOperationalData(true);
+    void refreshConfigAndIntegrations();
+    void refreshArtifacts();
+    void apiListVaultDocs()
+      .then(setVaultDocs)
+      .catch((err) => reportBackendError('Failed to load profile vault document', err));
     void fetchHelpersCatalog()
       .then((catalog) => {
         setHelpers(
@@ -649,7 +689,26 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       })
       .catch((err) => reportBackendError('Failed to load helpers catalog', err));
-  }, [refreshSessionsList, refreshOperationalData, reportBackendError]);
+  }, [
+    refreshSessionsList,
+    refreshOperationalData,
+    refreshConfigAndIntegrations,
+    refreshArtifacts,
+    reportBackendError,
+  ]);
+
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    const profileDoc = vaultDocs.find((doc) => doc.filename === 'profile.md');
+    if (!profileDoc) return;
+    const parsedName = parseProfileMarkdown(profileDoc.content).name;
+    if (isPlaceholderUserName(parsedName)) return;
+    setConfig((prev) =>
+      isPlaceholderUserName(prev.userName)
+        ? { ...prev, userName: resolveUserDisplayName(parsedName) }
+        : prev
+    );
+  }, [vaultDocs]);
 
   useEffect(() => {
     if (USE_MOCKS) return;
@@ -684,9 +743,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           .catch((err) => reportBackendError('Failed to load curiosity questions', err)),
       ]);
     } else if (activeRoute === 'artifacts') {
-      void apiListArtifacts()
-        .then(setArtifacts)
-        .catch((err) => reportBackendError('Failed to load artifacts', err));
+      void refreshArtifacts();
     } else if (activeRoute === 'evals') {
       void apiListEvalDashboard()
         .then((dash) => {
@@ -717,6 +774,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     activeRoute,
     refreshOperationalData,
     refreshConfigAndIntegrations,
+    refreshArtifacts,
     reportBackendError,
     hydrateSessionDetail,
     sessions,
@@ -1772,6 +1830,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         modelEvalScores,
         runEvalSuite,
         artifacts,
+        refreshArtifacts,
         shareArtifactToTelegram,
         mcpPlugins,
         toggleMcpPlugin,
