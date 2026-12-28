@@ -98,3 +98,7 @@ See `docs/ARCHITECTURE.md` and `docs/PRODUCT.md` for full specifications.
   1. **User Request (Verbatim):** The exact prompt/instructions the user gave, preserved as-is without paraphrasing.
   2. **What Was Done:** Summary of all changes made, including affected file paths and behaviors added/updated/removed.
   3. **How It Was Done:** Technical approach, key design decisions, and verification/test commands executed with their outcomes.
+
+## 7. Git Commits & History
+
+- Follow `docs/GIT_COMMIT_GUIDE.md` whenever creating or rewriting commits (pre-commit tests/builds, secret/scratch exclusions, Conventional Commits grouping, and matching `GIT_AUTHOR_DATE` / `GIT_COMMITTER_DATE` to `not_comit/changelog/` timestamps).
