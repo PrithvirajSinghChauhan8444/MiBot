@@ -39,6 +39,21 @@ type TasksUpdateArgs struct {
 	Completed *bool `json:"completed,omitempty"`
 }
 
+// TasksDeleteArgs defines input parameters for deleting an existing task.
+type TasksDeleteArgs struct {
+	Account    string `json:"account,omitempty"`
+	TaskListID string `json:"task_list_id,omitempty"`
+	TaskID     string `json:"task_id"`
+}
+
+func resolveTaskListID(taskListID string) string {
+	trimmed := strings.TrimSpace(taskListID)
+	if trimmed == "" || trimmed == "@default" {
+		return "@default"
+	}
+	return url.PathEscape(trimmed)
+}
+
 // TaskItem represents a single task entry.
 type TaskItem struct {
 	ID      string `json:"id"`
@@ -51,10 +66,7 @@ type TaskItem struct {
 
 // ListGoogleTasks lists pending Google Tasks in a task list.
 func (s *Service) ListGoogleTasks(ctx context.Context, args TasksListArgs) ([]TaskItem, error) {
-	listID := args.TaskListID
-	if listID == "" {
-		listID = "@default"
-	}
+	listID := resolveTaskListID(args.TaskListID)
 
 	limit := args.Limit
 	if limit <= 0 {
@@ -63,8 +75,8 @@ func (s *Service) ListGoogleTasks(ctx context.Context, args TasksListArgs) ([]Ta
 		limit = 50
 	}
 
-	endpoint := fmt.Sprintf("https://tasks.googleapis.com/tasks/v1/lists/%s/tasks?showCompleted=false&maxResults=%d",
-		listID, limit)
+	endpoint := fmt.Sprintf("%s/lists/%s/tasks?showCompleted=false&maxResults=%d",
+		s.client.TasksBaseURL(), listID, limit)
 
 	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -113,10 +125,7 @@ func (s *Service) CreateGoogleTask(ctx context.Context, args TasksCreateArgs) (s
 		return "", fmt.Errorf("'title' cannot be empty")
 	}
 
-	listID := args.TaskListID
-	if listID == "" {
-		listID = "@default"
-	}
+	listID := resolveTaskListID(args.TaskListID)
 
 	payload := map[string]string{
 		"title": args.Title,
@@ -129,7 +138,7 @@ func (s *Service) CreateGoogleTask(ctx context.Context, args TasksCreateArgs) (s
 	}
 
 	bodyBytes, _ := json.Marshal(payload)
-	endpoint := fmt.Sprintf("https://tasks.googleapis.com/tasks/v1/lists/%s/tasks", listID)
+	endpoint := fmt.Sprintf("%s/lists/%s/tasks", s.client.TasksBaseURL(), listID)
 
 	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
@@ -153,10 +162,7 @@ func (s *Service) UpdateGoogleTask(ctx context.Context, args TasksUpdateArgs) (s
 		return "", fmt.Errorf("'task_id' cannot be empty")
 	}
 
-	listID := args.TaskListID
-	if listID == "" {
-		listID = "@default"
-	}
+	listID := resolveTaskListID(args.TaskListID)
 
 	payload := map[string]interface{}{}
 	if args.Completed != nil {
@@ -186,7 +192,8 @@ func (s *Service) UpdateGoogleTask(ctx context.Context, args TasksUpdateArgs) (s
 		return "", fmt.Errorf("failed to encode task update: %v", err)
 	}
 	endpoint := fmt.Sprintf(
-		"https://tasks.googleapis.com/tasks/v1/lists/%s/tasks/%s",
+		"%s/lists/%s/tasks/%s",
+		s.client.TasksBaseURL(),
 		listID,
 		url.PathEscape(taskID),
 	)
@@ -208,4 +215,32 @@ func (s *Service) UpdateGoogleTask(ctx context.Context, args TasksUpdateArgs) (s
 		return "", fmt.Errorf("Tasks API error (%d): %s", resp.StatusCode, string(respBody))
 	}
 	return string(respBody), nil
+}
+
+// DeleteGoogleTask permanently removes a task from a Google Tasks list.
+func (s *Service) DeleteGoogleTask(ctx context.Context, args TasksDeleteArgs) (string, error) {
+	taskID := strings.TrimSpace(args.TaskID)
+	if taskID == "" {
+		return "", fmt.Errorf("'task_id' cannot be empty")
+	}
+
+	listID := resolveTaskListID(args.TaskListID)
+	endpoint := fmt.Sprintf(
+		"%s/lists/%s/tasks/%s",
+		s.client.TasksBaseURL(),
+		listID,
+		url.PathEscape(taskID),
+	)
+
+	resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodDelete, endpoint, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to delete task: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+		respBody, _ := io.ReadAll(resp.Body)
+		return "", fmt.Errorf("Tasks API error (%d): %s", resp.StatusCode, string(respBody))
+	}
+	return fmt.Sprintf("Task %q successfully deleted.", taskID), nil
 }

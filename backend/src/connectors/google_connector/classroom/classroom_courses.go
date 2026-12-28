@@ -61,14 +61,17 @@ type ClassroomMaterialSummary struct {
 
 // ClassroomAssignmentItem represents coursework assignment details.
 type ClassroomAssignmentItem struct {
-	ID            string                     `json:"id"`
-	Title         string                     `json:"title"`
-	Description   string                     `json:"description,omitempty"`
-	AlternateLink string                     `json:"alternate_link,omitempty"`
-	DueDate       string                     `json:"due_date,omitempty"`
-	MaxPoints     *float64                   `json:"max_points,omitempty"`
-	State         string                     `json:"state,omitempty"`
-	Materials     []ClassroomMaterialSummary `json:"materials,omitempty"`
+	ID              string                     `json:"id"`
+	Title           string                     `json:"title"`
+	Description     string                     `json:"description,omitempty"`
+	AlternateLink   string                     `json:"alternate_link,omitempty"`
+	DueDate         string                     `json:"due_date,omitempty"`
+	HasDeadline     bool                       `json:"has_deadline"`
+	MaxPoints       *float64                   `json:"max_points,omitempty"`
+	State           string                     `json:"state,omitempty"`
+	SubmissionState string                     `json:"submission_state,omitempty"`
+	Submitted       bool                       `json:"submitted"`
+	Materials       []ClassroomMaterialSummary `json:"materials,omitempty"`
 }
 
 // ClassroomAnnouncementItem represents a post or announcement in a course.
@@ -168,17 +171,28 @@ func (s *Service) ListClassroomAssignments(ctx context.Context, args ClassroomLi
 		return nil, err
 	}
 
-	assignments := make([]ClassroomAssignmentItem, 0, len(data.CourseWork))
+	courseworkIDs := make([]string, 0, len(data.CourseWork))
 	for _, cw := range data.CourseWork {
+		courseworkIDs = append(courseworkIDs, cw.ID)
+	}
+	submissionStates := fetchSubmissionStates(ctx, s.client, args.Account, courseID, courseworkIDs)
+
+	assignments := make([]ClassroomAssignmentItem, 0, len(data.CourseWork))
+	for idx, cw := range data.CourseWork {
+		dueDate := formatClassroomDue(cw.DueDate, cw.DueTime)
+		state := submissionStates[idx]
 		assignments = append(assignments, ClassroomAssignmentItem{
-			ID:            cw.ID,
-			Title:         cw.Title,
-			Description:   cw.Description,
-			AlternateLink: cw.AlternateLink,
-			DueDate:       formatClassroomDue(cw.DueDate, cw.DueTime),
-			MaxPoints:     cw.MaxPoints,
-			State:         cw.State,
-			Materials:     summarizeClassroomMaterials(cw.Materials),
+			ID:              cw.ID,
+			Title:           cw.Title,
+			Description:     cw.Description,
+			AlternateLink:   cw.AlternateLink,
+			DueDate:         dueDate,
+			HasDeadline:     dueDate != "",
+			MaxPoints:       cw.MaxPoints,
+			State:           cw.State,
+			SubmissionState: state,
+			Submitted:       submissionIsTurnedIn(state),
+			Materials:       summarizeClassroomMaterials(cw.Materials),
 		})
 	}
 	return assignments, nil
@@ -196,6 +210,8 @@ func (s *Service) GetClassroomAssignment(ctx context.Context, args ClassroomGetA
 	if err != nil {
 		return nil, err
 	}
+	item.SubmissionState = fetchUserSubmissionState(ctx, s.client, args.Account, courseID, item.ID)
+	item.Submitted = submissionIsTurnedIn(item.SubmissionState)
 	return item, nil
 }
 
@@ -278,12 +294,14 @@ func fetchClassroomItemDetailsWithFallback(
 				desc = raw.Text
 			}
 		}
+		dueDate := formatClassroomDue(raw.DueDate, raw.DueTime)
 		return &ClassroomAssignmentItem{
 			ID:            raw.ID,
 			Title:         title,
 			Description:   desc,
 			AlternateLink: raw.AlternateLink,
-			DueDate:       formatClassroomDue(raw.DueDate, raw.DueTime),
+			DueDate:       dueDate,
+			HasDeadline:   dueDate != "",
 			MaxPoints:     raw.MaxPoints,
 			State:         raw.State,
 			Materials:     summarizeClassroomMaterials(raw.Materials),

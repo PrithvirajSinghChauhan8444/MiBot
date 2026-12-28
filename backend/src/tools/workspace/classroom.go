@@ -68,7 +68,7 @@ func (t *ClassroomListAssignmentsTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:        "classroom_list_assignments",
 		Category:    "workspace",
-		Description: "Lists coursework assignments, due dates, and point values for a specified Google Classroom course.",
+		Description: "Lists coursework assignments, due dates, point values, submission status (`submitted`, `submission_state`), and whether each item has a deadline (`has_deadline`) for a Google Classroom course.",
 		ParameterSchema: `{
 			"type": "object",
 			"properties": {
@@ -78,7 +78,7 @@ func (t *ClassroomListAssignmentsTool) Metadata() tools.ToolMetadata {
 			},
 			"required": ["course_id"]
 		}`,
-		PromptUsageTip:     "Use classroom_list_assignments to inspect upcoming homework, projects, and due dates for a course.",
+		PromptUsageTip:     "Use classroom_list_assignments to inspect upcoming homework, projects, and due dates for a course. Skip items with `submitted: true` (TURNED_IN/RETURNED), and treat `has_deadline: false`/empty `due_date` as undated work rather than an urgent deadline.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "workspace:read",
 	}
@@ -114,7 +114,7 @@ func (t *ClassroomGetAssignmentTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:        "classroom_get_assignment",
 		Category:    "workspace",
-		Description: "Retrieves complete details, description, due date, and points for a specific Google Classroom assignment.",
+		Description: "Retrieves complete details, description, due date, points, and submission status for a specific Google Classroom assignment.",
 		ParameterSchema: `{
 			"type": "object",
 			"properties": {

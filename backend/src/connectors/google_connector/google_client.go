@@ -44,6 +44,7 @@ type GoogleClient struct {
 	classroomBase   string
 	gmailAPIBase    string
 	calendarAPIBase string
+	tasksAPIBase    string
 	vaultDir        string
 	downloadsBase   string
 }
@@ -87,6 +88,7 @@ type APIBaseURLs struct {
 	Classroom     string
 	Gmail         string
 	Calendar      string
+	Tasks         string
 	VaultDir      string
 	DownloadsBase string
 }
@@ -112,6 +114,9 @@ func (gc *GoogleClient) SetAPIBaseURLs(urls APIBaseURLs) {
 	}
 	if urls.Calendar != "" {
 		gc.calendarAPIBase = urls.Calendar
+	}
+	if urls.Tasks != "" {
+		gc.tasksAPIBase = urls.Tasks
 	}
 	if urls.VaultDir != "" {
 		gc.vaultDir = urls.VaultDir
@@ -172,6 +177,16 @@ func (gc *GoogleClient) calendarBaseURL() string {
 		return strings.TrimRight(gc.calendarAPIBase, "/")
 	}
 	return "https://www.googleapis.com/calendar/v3"
+}
+
+// TasksBaseURL returns the Google Tasks API base URL.
+func (gc *GoogleClient) TasksBaseURL() string { return gc.tasksBaseURL() }
+
+func (gc *GoogleClient) tasksBaseURL() string {
+	if gc.tasksAPIBase != "" {
+		return strings.TrimRight(gc.tasksAPIBase, "/")
+	}
+	return "https://tasks.googleapis.com/tasks/v1"
 }
 
 func (gc *GoogleClient) GetAccessToken(ctx context.Context, account string) (string, error) {
