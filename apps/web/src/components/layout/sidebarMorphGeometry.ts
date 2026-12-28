@@ -19,13 +19,13 @@ export interface FlyoutSpec {
 }
 
 export const FLYOUT_SPECS: Record<FlyoutKind, FlyoutSpec> = {
-  recents: { width: 312, radius: 24, align: 'recents' },
-  schedule: { width: 300, radius: 20, align: 'center' },
-  artifacts: { width: 300, radius: 20, align: 'center' },
-  approvals: { width: 300, radius: 20, align: 'center' },
-  daemons: { width: 300, radius: 20, align: 'center' },
-  more: { width: 220, radius: 20, align: 'center' },
-  account: { width: 224, radius: 20, align: 'account' },
+  recents: { width: 360, radius: 24, align: 'recents' },
+  schedule: { width: 350, radius: 22, align: 'center' },
+  artifacts: { width: 350, radius: 22, align: 'center' },
+  approvals: { width: 350, radius: 22, align: 'center' },
+  daemons: { width: 350, radius: 22, align: 'center' },
+  more: { width: 256, radius: 20, align: 'center' },
+  account: { width: 260, radius: 20, align: 'account' },
 };
 
 export interface RectMetrics {
@@ -41,7 +41,7 @@ export interface FlyoutMorphGeometry {
   borderRadius: number;
 }
 
-const SIDEBAR_EDGE_PADDING = 46;
+const SIDEBAR_EDGE_PADDING = 16;
 
 export function getFlyoutDirection(
   from: FlyoutKind | null,

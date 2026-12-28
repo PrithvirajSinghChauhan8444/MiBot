@@ -2,10 +2,9 @@
 
 .me2-sidebar-slot {
   position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 12px;
-  isolation: isolate;
+  top: 0;
+  bottom: 0;
+  left: 0;
   width: 62px;
   padding: 0;
   flex-direction: column;
@@ -159,12 +158,28 @@
   pointer-events: none;
 }
 
+.me2-sidebar[data-variant="desktop"] .me2-sidebar__notch-backdrop {
+  display: block;
+  background:
+    radial-gradient(125% 30% at 28% 0%, rgba(255, 255, 255, 0.22) 0%, transparent 70%),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.11) 0%,
+      rgba(255, 255, 255, 0.03) 34%,
+      rgba(12, 16, 22, 0.20) 68%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+  -webkit-backdrop-filter: blur(7px) saturate(200%) contrast(1.06) brightness(1.14);
+  backdrop-filter: blur(7px) saturate(200%) contrast(1.06) brightness(1.14);
+}
+
 .me2-sidebar__notch-svg {
   position: relative;
   display: block;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  filter: drop-shadow(10px 0 24px rgba(0, 0, 0, 0.42));
 }
 
 .me2-sidebar[data-variant="desktop"] .me2-sidebar__surface::before,
@@ -179,12 +194,14 @@
   z-index: 1;
   width: 40px;
   height: 40px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.055);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%);
   box-shadow:
-    0 8px 18px -10px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 8px 18px -10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.30);
+  -webkit-backdrop-filter: blur(5px) saturate(160%);
+  backdrop-filter: blur(5px) saturate(160%);
   pointer-events: none;
   transition:
     transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -206,10 +223,15 @@
   z-index: 1;
   width: 40px;
   height: 40px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.36);
   border-radius: 13px;
-  background: #17171b;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 58%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow:
+    0 8px 20px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.46),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(6px) saturate(180%);
+  backdrop-filter: blur(6px) saturate(180%);
   pointer-events: none;
   transition:
     transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -770,7 +792,7 @@
   margin-inline: auto;
   border-radius: 13px;
   padding: 0;
-  color: #7d7d88;
+  color: #d4d4df;
 }
 
 .me2-sidebar[data-expanded="false"] .me2-sidebar__item:hover {
@@ -1021,10 +1043,14 @@
   z-index: 80;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #26262a;
+  border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 24px;
-  background: #000000;
-  box-shadow: 0 26px 60px -14px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(16, 20, 26, 0.36) 55%, rgba(255, 255, 255, 0.06) 100%);
+  box-shadow:
+    0 26px 60px -14px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(10px) saturate(195%) brightness(1.10);
+  backdrop-filter: blur(10px) saturate(195%) brightness(1.10);
   transform-origin: -14px 50%;
   animation: me2-sidebar-popover-right-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1075,25 +1101,34 @@
 /* ---------- Unified continuous morphing flyout shell ---------- */
 
 .me2-sidebar__morph-shell {
-  --me2-morph-fill: #000000;
-  --me2-morph-stroke: #26262a;
+  --me2-morph-fill: linear-gradient(155deg, rgba(255, 255, 255, 0.10) 0%, rgba(16, 20, 26, 0.42) 55%, rgba(255, 255, 255, 0.05) 100%);
+  --me2-morph-stroke: rgba(255, 255, 255, 0.10);
   position: absolute;
   top: 0;
-  left: calc(100% - 1px);
+  left: calc(100% + 10px);
   z-index: 80;
   box-sizing: border-box;
   overflow: visible;
   border: 1px solid var(--me2-morph-stroke);
-  border-left: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  border-radius: 20px;
   background: var(--me2-morph-fill);
   box-shadow:
-    24px 20px 60px -14px rgba(0, 0, 0, 0.9),
-    inset 1px 0 0 rgba(255, 255, 255, 0.05);
+    0 24px 60px -14px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(10px) saturate(195%) brightness(1.10);
+  backdrop-filter: blur(10px) saturate(195%) brightness(1.10);
   pointer-events: auto;
   transform-origin: 0 50%;
   will-change: transform, width, height, opacity;
+}
+
+.me2-sidebar__morph-shell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -14px;
+  width: 14px;
 }
 
 .me2-sidebar__morph-shell[data-state="closing"] {
@@ -1152,7 +1187,7 @@
 
 .me2-sidebar__morph-content .me2-sidebar__recents-flyout {
   display: flex;
-  max-height: clamp(240px, 360px, calc(100dvh - 180px));
+  max-height: clamp(280px, 460px, calc(100dvh - 96px));
   flex-direction: column;
   padding: 10px;
 }
@@ -2231,12 +2266,20 @@
 
 :root[data-theme="light"] .me2-sidebar[data-variant="desktop"] .me2-sidebar__notch-backdrop {
   display: block;
-  background: var(--me2-light-mesh);
-  background-attachment: fixed;
+  background:
+    radial-gradient(125% 30% at 28% 0%, rgba(255, 255, 255, 0.88) 0%, transparent 70%),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.64) 0%,
+      rgba(255, 255, 255, 0.30) 48%,
+      rgba(240, 246, 255, 0.46) 100%
+    );
+  -webkit-backdrop-filter: blur(8px) saturate(195%) contrast(1.04) brightness(1.05);
+  backdrop-filter: blur(8px) saturate(195%) contrast(1.04) brightness(1.05);
 }
 
 :root[data-theme="light"] .me2-sidebar[data-variant="desktop"] .me2-sidebar__notch-svg {
-  filter: none;
+  filter: drop-shadow(8px 0 20px rgba(15, 23, 42, 0.10));
 }
 
 :root[data-theme="light"] .me2-sidebar[data-variant="desktop"] .me2-sidebar__submenu-bridge {
@@ -2323,17 +2366,16 @@
 }
 
 :root[data-theme="light"] .me2-sidebar__morph-shell {
-  --me2-morph-fill: rgba(255, 255, 255, 0.90);
+  --me2-morph-fill: rgba(255, 255, 255, 0.86);
   --me2-morph-stroke: rgba(15, 23, 42, 0.10);
   border-color: var(--me2-morph-stroke);
   background: var(--me2-morph-fill);
   box-shadow:
-    24px 20px 56px -14px rgba(15, 23, 42, 0.22),
+    0 24px 56px -14px rgba(15, 23, 42, 0.22),
     0 8px 20px -8px rgba(15, 23, 42, 0.10),
-    inset 1px 0 0 rgba(15, 23, 42, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
-  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(12px) saturate(185%);
+  backdrop-filter: blur(12px) saturate(185%);
 }
 
 :root[data-theme="light"] .me2-sidebar__widget-head,
