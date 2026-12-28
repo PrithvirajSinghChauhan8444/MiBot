@@ -16,48 +16,42 @@ export interface WaveSeed {
   offsetX: number;
   offsetY: number;
   angle: number;
+  scale: number;
 }
 
-export interface ScrambleRippleSample {
-  /** Expanding wave pulse intensity in [0, 1] along the scramble wavefront. */
-  rippleIntensity: number;
-  /** Transition progress in [0, 1] (0 = new state behind front, 1 = old state ahead). */
-  aheadFactor: number;
+export interface InPlaceScrambleSample {
+  /** Smooth transition blend in [0, 1] (0 = previous wave, 1 = next wave). */
+  morphMix: number;
+  /** Gentle in-place scramble intensity peaking mid-transition and settling to 0. */
+  scrambleIntensity: number;
 }
 
 export const DEFAULT_WAVE_SEED: WaveSeed = {
   offsetX: 0,
   offsetY: 0,
   angle: 0,
+  scale: 1,
 };
 
 export function createRandomWaveSeed(prev?: WaveSeed): WaveSeed {
-  const angle = (prev?.angle ?? 0) + (0.65 + Math.random() * 1.45);
-  const jumpX = (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 3.4);
-  const jumpY = (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 3.4);
-  return {
-    offsetX: ((prev?.offsetX ?? 0) + jumpX) % 24,
-    offsetY: ((prev?.offsetY ?? 0) + jumpY) % 24,
-    angle: angle % (Math.PI * 2),
-  };
+  const baseAngle = prev?.angle ?? Math.random() * Math.PI * 2;
+  const angle = (baseAngle + 1.15 + Math.random() * 1.9) % (Math.PI * 2);
+  const offsetX = (Math.random() * 2 - 1) * 11.5;
+  const offsetY = (Math.random() * 2 - 1) * 11.5;
+  const scale = 0.88 + Math.random() * 0.3;
+  return { offsetX, offsetY, angle, scale };
 }
 
-export function computeScrambleRipple(
-  progress: number,
-  distFromCenter: number
-): ScrambleRippleSample {
+export function computeInPlaceScramble(progress: number): InPlaceScrambleSample {
   const p = clamp01(progress);
   if (p >= 1) {
-    return { rippleIntensity: 0, aheadFactor: 0 };
+    return { morphMix: 1, scrambleIntensity: 0 };
   }
-  const frontRadius = p * 1.65 - 0.1;
-  const aheadFactor = smoothstep(frontRadius - 0.28, frontRadius + 0.08, distFromCenter);
-  const envelope = smoothstep(0, 0.12, p) * (1 - smoothstep(0.55, 1, p));
-  const delta = (distFromCenter - frontRadius) / 0.17;
-  const band = Math.exp(-delta * delta);
+  const morphMix = smoothstep(0, 1, p);
+  const scrambleIntensity = Math.sin(p * Math.PI) * 0.55;
   return {
-    rippleIntensity: clamp01(band * envelope),
-    aheadFactor,
+    morphMix,
+    scrambleIntensity: clamp01(scrambleIntensity),
   };
 }
 
@@ -217,10 +211,16 @@ export function bayerThreshold8x8(cellX: number, cellY: number): number {
   return b0 + b1 * 0.25 + b2 * 0.0625 + 0.5 / 64;
 }
 
+function fract(x: number): number {
+  return x - Math.floor(x);
+}
+
 function hash2(ix: number, iy: number): number {
-  const dot = ix * 127.1 + iy * 311.7;
-  const s = Math.sin(dot) * 43758.5453123;
-  return s - Math.floor(s);
+  const p3x = fract(ix * 0.1031);
+  const p3y = fract(iy * 0.1031);
+  const p3z = fract(ix * 0.1031);
+  const d = p3x * (p3y + 33.33) + p3y * (p3z + 33.33) + p3z * (p3x + 33.33);
+  return fract((p3x + p3y) * (p3z + d));
 }
 
 function valueNoise2(x: number, y: number): number {
@@ -248,15 +248,15 @@ function fbm3(x: number, y: number): number {
     v += amp * valueNoise2(px, py);
     const nx = 0.8 * px + 0.6 * py;
     const ny = -0.6 * px + 0.8 * py;
-    px = nx * 2.03 + 17.1;
-    py = ny * 2.03 + 31.7;
+    px = nx * 2.03 + 7.13;
+    py = ny * 2.03 + 11.71;
     amp *= 0.5;
   }
   return v;
 }
 
 /**
- * Evaluates a swirling double-domain-warped fluid ribbon density field in `[0, 0.84]`
+ * Evaluates a swirling double-domain-warped fluid ribbon density field in `[0, 0.78]`
  * for Bayer ordered dithering.
  */
 export function evaluateDitherRibbonField(
@@ -267,8 +267,8 @@ export function evaluateDitherRibbonField(
   centerOffsetX = 0,
   seed: WaveSeed = DEFAULT_WAVE_SEED
 ): number {
-  const rawX = (nx - 0.5) * 2.85;
-  const rawY = (ny - 0.5) * 2.85;
+  const rawX = (nx - 0.5) * 2.85 * seed.scale;
+  const rawY = (ny - 0.5) * 2.85 * seed.scale;
   const cosA = Math.cos(seed.angle);
   const sinA = Math.sin(seed.angle);
   const px = rawX * cosA - rawY * sinA + seed.offsetX;

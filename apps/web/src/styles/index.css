@@ -418,7 +418,7 @@
 @media (min-width: 1024px) {
   .me2-main-window {
     margin: 0;
-    padding-left: 64px;
+    padding-left: 76px;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -1028,8 +1028,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 0 0 1px rgba(255, 255, 255, 0.055),
     inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-  -webkit-backdrop-filter: blur(0.75px) saturate(165%);
-  backdrop-filter: blur(0.75px) saturate(165%);
 }
 
 :root[data-theme="light"] .me2-welcome-glass-veil {
@@ -1050,8 +1048,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     inset 0 0 0 1px rgba(255, 255, 255, 0.45),
     inset 0 -1px 0 rgba(255, 255, 255, 0.35);
-  -webkit-backdrop-filter: blur(0.75px) saturate(160%);
-  backdrop-filter: blur(0.75px) saturate(160%);
 }
 
 .me2-welcome-horizon {
@@ -1086,8 +1082,8 @@
   box-shadow:
     0 14px 34px -18px rgba(0, 0, 0, 0.94),
     inset 0 1px 0 rgba(255, 255, 255, 0.11);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1110,13 +1106,13 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.45;
+  opacity: 0.55;
   background: radial-gradient(
-    125% 88% at 14% 0%,
-    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 12%, transparent) 0%,
-    transparent 62%
+    220px circle at var(--card-x, 14%) var(--card-y, 0%),
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, transparent) 0%,
+    transparent 72%
   );
-  transition: opacity 240ms ease, background 320ms ease;
+  transition: opacity 240ms ease;
 }
 
 .me2-welcome-card::after {
@@ -1172,8 +1168,8 @@
   box-shadow:
     0 12px 30px -16px rgba(15, 23, 42, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
 }
 
 :root[data-theme="light"] .group:hover .me2-welcome-card,
@@ -1264,29 +1260,22 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-color: rgba(255, 255, 255, 0.10);
-  background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.09) 0%,
-    rgba(16, 20, 26, 0.34) 55%,
-    rgba(255, 255, 255, 0.05) 100%
-  );
+  border-color: rgba(255, 255, 255, 0.085);
+  background: linear-gradient(180deg, rgba(20, 20, 24, 0.94) 0%, rgba(12, 12, 15, 0.96) 100%);
   box-shadow:
-    0 18px 46px -18px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
-  -webkit-backdrop-filter: blur(8px) saturate(195%) brightness(1.10);
-  backdrop-filter: blur(8px) saturate(195%) brightness(1.10);
+    0 20px 48px -14px rgba(0, 0, 0, 0.90),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
   transition:
-    border-color 220ms ease,
-    box-shadow 220ms ease,
-    background-color 220ms ease;
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
 }
 
 .me2-bot-composer:focus-within {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 38%, rgba(255, 255, 255, 0.14));
   box-shadow:
-    0 20px 52px -16px rgba(0, 0, 0, 0.78),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 22px 52px -14px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 .me2-bot-composer::before,
@@ -1315,8 +1304,7 @@
       color-mix(in srgb, var(--bot-accent, #f0a23c) 28%, transparent) 0%,
       transparent 72%
     );
-  filter: blur(24px);
-  opacity: 0.68;
+  opacity: 0.42;
 }
 
 .me2-bot-composer::after {
@@ -1324,12 +1312,11 @@
   background: linear-gradient(
     108deg,
     transparent 18%,
-    color-mix(in srgb, var(--bot-accent, #f0a23c) 24%, transparent) 42%,
-    color-mix(in srgb, var(--bot-accent, #f0a23c) 10%, transparent) 56%,
+    color-mix(in srgb, var(--bot-accent, #f0a23c) 18%, transparent) 42%,
+    color-mix(in srgb, var(--bot-accent, #f0a23c) 8%, transparent) 56%,
     transparent 80%
   );
-  filter: blur(16px);
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 .me2-bot-composer__spark {
@@ -2240,15 +2227,12 @@
 }
 
 :root[data-theme="light"] .me2-bot-composer {
-  border-color: rgba(255, 255, 255, 0.68);
+  border-color: rgba(15, 23, 42, 0.09);
   background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.36) 100%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.92) 100%);
   box-shadow:
-    0 18px 42px -16px rgba(15, 23, 42, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.06);
-  -webkit-backdrop-filter: blur(9px) saturate(195%) brightness(1.04);
-  backdrop-filter: blur(9px) saturate(195%) brightness(1.04);
+    0 14px 36px -12px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 :root[data-theme="light"] .me2-bot-composer:focus-within {

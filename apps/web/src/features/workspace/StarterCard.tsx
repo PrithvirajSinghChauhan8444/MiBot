@@ -16,13 +16,22 @@ const ICON_MAP: Record<StarterActionConfig['iconName'], LucideIcon> = {
 export const StarterCard: React.FC<StarterCardProps> = ({ item, onSelect }) => {
   const Icon = ICON_MAP[item.iconName];
 
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--card-x', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--card-y', `${e.clientY - rect.top}px`);
+  };
+
   return (
     <button
       type="button"
       onClick={() => onSelect(item)}
       className="group block h-full w-full text-left cursor-pointer active:scale-[0.985] transition-transform duration-150 focus:outline-none"
     >
-      <div className="me2-welcome-card relative flex h-full flex-row items-start gap-3 overflow-hidden rounded-2xl border p-3.5 sm:flex-col sm:gap-0 sm:p-4">
+      <div
+        onMouseMove={handleMouseMove}
+        className="me2-welcome-card relative flex h-full flex-row items-start gap-3 overflow-hidden rounded-2xl border p-3.5 sm:flex-col sm:gap-0 sm:p-4"
+      >
         <div className="me2-welcome-card__icon-wrap relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all duration-200 group-hover:scale-105 sm:mb-3.5 sm:h-11 sm:w-11">
           <Icon
             className="me2-welcome-card__icon h-5 w-5 transition-colors duration-200"
