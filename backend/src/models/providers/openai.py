@@ -1,11 +1,12 @@
 """OpenAI LLM provider using official AsyncOpenAI SDK with streaming."""
 
+import asyncio
 import json
 import os
 from typing import Any, AsyncIterator, Dict, List, Optional
 from uuid import uuid4
 
-from ..base import BaseLLMClient
+from ..base import BaseLLMClient, iter_stream_with_timeout
 from ..multimodal import build_openai_content
 from ..types import (
     AuthenticationError,
@@ -34,7 +35,7 @@ class OpenAIClient(BaseLLMClient):
             raise AuthenticationError("OPENAI_API_KEY is not configured in environment or client.")
 
         from openai import AsyncOpenAI
-        self._client = AsyncOpenAI(api_key=self.api_key, base_url=base_url)
+        self._client = AsyncOpenAI(api_key=self.api_key, base_url=base_url, timeout=self.timeout_seconds)
 
     async def stream_chat(
         self,
@@ -47,8 +48,11 @@ class OpenAIClient(BaseLLMClient):
         stream_kwargs = self._build_kwargs(payload_messages, tools)
 
         try:
-            stream = await self._client.chat.completions.create(**stream_kwargs)
-            async for chunk in stream:
+            stream = await asyncio.wait_for(
+                self._client.chat.completions.create(**stream_kwargs),
+                timeout=self.timeout_seconds,
+            )
+            async for chunk in iter_stream_with_timeout(stream, self.timeout_seconds):
                 if chunk.usage:
                     yield StreamChunk(
                         prompt_tokens=chunk.usage.prompt_tokens,
@@ -158,6 +162,8 @@ class OpenAIClient(BaseLLMClient):
         if isinstance(exc, ModelEngineError):
             raise exc
         err_msg = str(exc).lower()
+        if isinstance(exc, (asyncio.TimeoutError, TimeoutError)) or "timeout" in type(exc).__name__.lower() or "timed out" in err_msg:
+            raise ProviderConnectionError(f"OpenAI stream timed out after {self.timeout_seconds}s: {exc}") from exc
         if "rate_limit" in err_msg or "429" in err_msg or "insufficient_quota" in err_msg:
             raise QuotaExceededError(f"OpenAI quota/rate limit error: {exc}") from exc
         if "invalid_api_key" in err_msg or "401" in err_msg or "authentication" in err_msg:

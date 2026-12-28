@@ -1,5 +1,6 @@
 """Anthropic Claude LLM provider using direct async HTTP SSE streaming."""
 
+import asyncio
 import json
 import os
 from typing import Any, AsyncIterator, Dict, List, Optional
@@ -7,7 +8,7 @@ from uuid import uuid4
 
 import httpx
 
-from ..base import BaseLLMClient
+from ..base import BaseLLMClient, iter_stream_with_timeout
 from ..multimodal import build_anthropic_content
 from ..types import (
     AuthenticationError,
@@ -67,11 +68,15 @@ class AnthropicClient(BaseLLMClient):
                         err_text = await response.aread()
                         raise ProviderConnectionError(f"Anthropic API error (status {response.status_code}): {err_text.decode('utf-8', 'ignore')}")
 
-                    async for chunk in self._parse_sse_stream(response):
+                    async for chunk in iter_stream_with_timeout(self._parse_sse_stream(response), self.timeout_seconds):
                         yield chunk
 
         except ModelEngineError:
             raise
+        except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as exc:
+            raise ProviderConnectionError(
+                f"Anthropic stream timed out after {self.timeout_seconds}s: {exc}"
+            ) from exc
         except Exception as exc:
             raise ProviderConnectionError(f"Anthropic connection failure: {exc}") from exc
 

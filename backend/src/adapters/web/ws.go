@@ -204,6 +204,34 @@ func (a *WebAdapter) handleIncomingWSMessage(ctx context.Context, payload []byte
 			}
 		}
 
+	case "cancel":
+		sessID, _ := raw["session_id"].(string)
+		if sessID == "" {
+			sessID = defaultSessionID
+		}
+		if sessID != "" {
+			_ = a.gw.CancelTurn(ctx, sessID)
+		}
+
+	case "retry":
+		sessID, _ := raw["session_id"].(string)
+		if sessID == "" {
+			sessID = defaultSessionID
+		}
+		if sessID != "" {
+			googleconnector.RegisterSessionAuthHandler(sessID, NewWebSessionAuthHandler(a, sessID))
+			eventCh, err := a.gw.RetryTurn(ctx, sessID)
+			if err != nil {
+				googleconnector.UnregisterSessionAuthHandler(sessID)
+				return
+			}
+			go func() {
+				defer googleconnector.UnregisterSessionAuthHandler(sessID)
+				for range eventCh {
+				}
+			}()
+		}
+
 	case "hitl", "approval":
 		reqID, _ := raw["request_id"].(string)
 		approved, _ := raw["approved"].(bool)

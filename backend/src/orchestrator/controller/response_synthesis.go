@@ -114,6 +114,33 @@ func emitTurnFailed(
 	}
 }
 
+func emitTurnCancelled(
+	turn TurnContext,
+	durationMs int64,
+	eventCh chan<- gateway.OutboundEvent,
+) {
+	now := time.Now().UTC()
+	eventCh <- gateway.OutboundEvent{
+		SessionID: turn.SessionID,
+		TurnID:    turn.TurnID,
+		TraceID:   turn.TraceID,
+		Type:      gateway.EventPhaseChange,
+		Phase:     gateway.PhaseCancelled,
+		AgentName: "Orchestrator",
+		Timestamp: now,
+		StatusMsg: fmt.Sprintf("Turn cancelled after %dms.", durationMs),
+	}
+	eventCh <- gateway.OutboundEvent{
+		SessionID: turn.SessionID,
+		TurnID:    turn.TurnID,
+		TraceID:   turn.TraceID,
+		Type:      gateway.EventTurnCancelled,
+		AgentName: "Orchestrator",
+		Timestamp: now,
+		StatusMsg: "Turn cancelled by user.",
+	}
+}
+
 func emitFallbackTokenIfSilent(
 	turn TurnContext,
 	plan *planner.TaskPlan,
@@ -150,6 +177,7 @@ func emitTurnCompletion(
 	finalResponse string,
 	statusMsg string,
 	durationMs int64,
+	retryable bool,
 	eventCh chan<- gateway.OutboundEvent,
 ) {
 	now := time.Now().UTC()
@@ -171,6 +199,7 @@ func emitTurnCompletion(
 		Type:      gateway.EventTurnComplete,
 		AgentName: "Orchestrator",
 		Timestamp: now,
+		Retryable: retryable,
 		Metrics: &gateway.TurnMetrics{
 			ModelName:        "layer2-orchestrator",
 			PromptTokens:     int32(len(turn.Prompt) / 4),

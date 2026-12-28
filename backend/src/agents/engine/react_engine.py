@@ -124,6 +124,26 @@ class ReActEngine:
     def _get_observers(self) -> List[ReActObserver]:
         return list(dict.fromkeys(self._observers + _global_observers))
 
+    @staticmethod
+    def _resolve_skill_worker_filter(ctx: AgentContext, worker_id: str) -> Any:
+        """Resolves all skill-matching names for the active agent instance."""
+        instance_name = (ctx.agent_name or "").strip()
+        if not instance_name:
+            return worker_id
+        try:
+            from src.agents.agent_registry import AgentNameError, AgentRegistry
+            from src.agents.factory import load_agents_config
+
+            registry = AgentRegistry.from_config(load_agents_config())
+            identity = registry.resolve(instance_name)
+            if identity is not None:
+                return identity.matching_names()
+        except AgentNameError:
+            pass
+        except Exception:
+            pass
+        return tuple(dict.fromkeys([instance_name.lower(), worker_id]))
+
     def _prepare_skills(
         self,
         ctx: AgentContext,
@@ -138,10 +158,11 @@ class ReActEngine:
             from src.skills import build_skill_index_prompt, get_skill_loader
 
             loader = get_skill_loader()
+            worker_filter = self._resolve_skill_worker_filter(ctx, worker_id)
             prompt_additions, preloaded_names = self._inject_preloaded_skills(ctx, loader)
-            if loader.list_skills(agent_name=worker_id) and loader.config.get("inject_into_workers", True):
+            if loader.list_skills(agent_name=worker_filter) and loader.config.get("inject_into_workers", True):
                 if "### Available Skills" not in (ctx.system_prompt or ""):
-                    idx_prompt = build_skill_index_prompt(agent_name=worker_id)
+                    idx_prompt = build_skill_index_prompt(agent_name=worker_filter)
                     if idx_prompt:
                         prompt_additions.append(idx_prompt)
                 self._attach_skill_tools(ctx, effective_tools)

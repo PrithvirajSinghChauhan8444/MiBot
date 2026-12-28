@@ -138,7 +138,7 @@ func (a *TUIAdapter) handleAgentsListCommand() {
 		if !ag.Enabled {
 			stateStr = "disabled"
 		}
-		b.WriteString(fmt.Sprintf("- `@%s` `[%s]` · model: `%s`\n", ag.Identifier, stateStr, ag.AssignedModel))
+		b.WriteString(fmt.Sprintf("- **%s** (`@%s`) `[%s]` · model: `%s`\n", ag.DisplayName, ag.Identifier, stateStr, ag.AssignedModel))
 	}
 	a.state.AppendMessage(RoleSystem, strings.TrimSpace(b.String()))
 }

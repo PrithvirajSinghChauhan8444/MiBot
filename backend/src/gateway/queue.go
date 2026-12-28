@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -26,6 +27,9 @@ type QueuedTurn struct {
 	DoneCh     chan struct{}
 	EnqueuedAt time.Time
 	Ctx        context.Context
+	cancel     context.CancelFunc
+	runFn      func(context.Context, InboundTurnRequest, chan OutboundEvent)
+	cancelled  atomic.Bool
 }
 
 // AutonomousConsumerFunc handles streaming events for autonomous turns in client adapters.
@@ -86,12 +90,36 @@ func (pq *PriorityTurnQueue) Stop() {
 
 // Enqueue inserts a turn request into the queue according to priority.
 func (pq *PriorityTurnQueue) Enqueue(ctx context.Context, req InboundTurnRequest, priority TurnPriority) (<-chan OutboundEvent, error) {
+	return pq.enqueue(ctx, req, priority, nil)
+}
+
+// EnqueueWithExecutor inserts a turn whose execution pipeline uses the provided callback.
+func (pq *PriorityTurnQueue) EnqueueWithExecutor(
+	ctx context.Context,
+	req InboundTurnRequest,
+	priority TurnPriority,
+	runFn func(context.Context, InboundTurnRequest, chan OutboundEvent),
+) (<-chan OutboundEvent, error) {
+	return pq.enqueue(ctx, req, priority, runFn)
+}
+
+func (pq *PriorityTurnQueue) enqueue(
+	ctx context.Context,
+	req InboundTurnRequest,
+	priority TurnPriority,
+	runFn func(context.Context, InboundTurnRequest, chan OutboundEvent),
+) (<-chan OutboundEvent, error) {
 	pq.mu.Lock()
 	defer pq.mu.Unlock()
 
 	if pq.closed {
 		return nil, fmt.Errorf("turn queue is closed")
 	}
+
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	turnCtx, cancel := context.WithCancel(ctx)
 
 	eventCh := make(chan OutboundEvent, 64)
 	doneCh := make(chan struct{})
@@ -103,7 +131,9 @@ func (pq *PriorityTurnQueue) Enqueue(ctx context.Context, req InboundTurnRequest
 		EventCh:    eventCh,
 		DoneCh:     doneCh,
 		EnqueuedAt: time.Now().UTC(),
-		Ctx:        ctx,
+		Ctx:        turnCtx,
+		cancel:     cancel,
+		runFn:      runFn,
 	}
 
 	if priority == PriorityInteractive {
@@ -114,6 +144,68 @@ func (pq *PriorityTurnQueue) Enqueue(ctx context.Context, req InboundTurnRequest
 
 	pq.cond.Signal()
 	return eventCh, nil
+}
+
+// CancelSession cancels the active turn and removes queued turns for the session.
+func (pq *PriorityTurnQueue) CancelSession(sessionID string) (active bool, queued int) {
+	if sessionID == "" {
+		return false, 0
+	}
+
+	pq.mu.Lock()
+	var activeToCancel *QueuedTurn
+
+	if pq.activeTurn != nil && pq.activeTurn.Request.SessionID == sessionID {
+		active = true
+		activeToCancel = pq.activeTurn
+		activeToCancel.cancelled.Store(true)
+	}
+
+	keptInteractive := make([]*QueuedTurn, 0, len(pq.interactive))
+	for _, qt := range pq.interactive {
+		if qt.Request.SessionID == sessionID {
+			queued++
+			pq.cancelQueuedLocked(qt)
+			continue
+		}
+		keptInteractive = append(keptInteractive, qt)
+	}
+	pq.interactive = keptInteractive
+
+	keptAutonomous := make([]*QueuedTurn, 0, len(pq.autonomous))
+	for _, qt := range pq.autonomous {
+		if qt.Request.SessionID == sessionID {
+			queued++
+			pq.cancelQueuedLocked(qt)
+			continue
+		}
+		keptAutonomous = append(keptAutonomous, qt)
+	}
+	pq.autonomous = keptAutonomous
+	pq.mu.Unlock()
+
+	if activeToCancel != nil && activeToCancel.cancel != nil {
+		activeToCancel.cancel()
+	}
+	return active, queued
+}
+
+func (pq *PriorityTurnQueue) cancelQueuedLocked(turn *QueuedTurn) {
+	turn.cancelled.Store(true)
+	if turn.cancel != nil {
+		turn.cancel()
+	}
+	turn.EventCh <- OutboundEvent{
+		SessionID: turn.Request.SessionID,
+		TraceID:   turn.Request.TraceID,
+		Type:      EventTurnCancelled,
+		Phase:     PhaseCancelled,
+		AgentName: turn.Request.TargetAgent,
+		Timestamp: time.Now().UTC(),
+		StatusMsg: "Turn cancelled by user.",
+	}
+	close(turn.EventCh)
+	close(turn.DoneCh)
 }
 
 // RegisterAutonomousConsumer registers a callback to receive autonomous turns for a session.
@@ -197,6 +289,9 @@ func (pq *PriorityTurnQueue) workerLoop(ctx context.Context) {
 		}
 
 		pq.executeTurn(next)
+		if next.cancel != nil {
+			next.cancel()
+		}
 
 		pq.mu.Lock()
 		pq.activeTurn = nil
@@ -251,6 +346,64 @@ func (pq *PriorityTurnQueue) executeTurn(turn *QueuedTurn) {
 	}()
 
 	if turn.Ctx != nil && turn.Ctx.Err() != nil {
+		if turn.cancelled.Load() {
+			pq.forwardEvent(turn, consumerChan, OutboundEvent{
+				SessionID: turn.Request.SessionID,
+				TraceID:   turn.Request.TraceID,
+				Type:      EventTurnCancelled,
+				Phase:     PhaseCancelled,
+				AgentName: turn.Request.TargetAgent,
+				Timestamp: time.Now().UTC(),
+				StatusMsg: "Turn cancelled by user.",
+			})
+		} else {
+			pq.forwardEvent(turn, consumerChan, OutboundEvent{
+				SessionID: turn.Request.SessionID,
+				TraceID:   turn.Request.TraceID,
+				Type:      EventTurnError,
+				Phase:     PhaseFailed,
+				AgentName: turn.Request.TargetAgent,
+				Timestamp: time.Now().UTC(),
+				Error:     turn.Ctx.Err().Error(),
+			})
+		}
+		return
+	}
+
+	execFn := pq.turnExecutor
+	if turn.runFn != nil {
+		execFn = turn.runFn
+	}
+
+	execCh := make(chan OutboundEvent, 64)
+	go execFn(turn.Ctx, turn.Request, execCh)
+
+	var ctxDone <-chan struct{}
+	if turn.Ctx != nil {
+		ctxDone = turn.Ctx.Done()
+	}
+
+	sawTerminal := false
+	consume := func(ev OutboundEvent) {
+		if ev.Type == EventTurnComplete || ev.Type == EventTurnError || ev.Type == EventTurnCancelled {
+			sawTerminal = true
+		}
+		pq.forwardEvent(turn, consumerChan, ev)
+	}
+	emitCancellationFallback := func() {
+		if turn.cancelled.Load() {
+			pq.forwardEvent(turn, consumerChan, OutboundEvent{
+				SessionID: turn.Request.SessionID,
+				TraceID:   turn.Request.TraceID,
+				Type:      EventTurnCancelled,
+				Phase:     PhaseCancelled,
+				AgentName: turn.Request.TargetAgent,
+				Timestamp: time.Now().UTC(),
+				StatusMsg: "Turn cancelled by user.",
+			})
+			return
+		}
+		errText := fmt.Sprintf("turn aborted after context cancellation: %v", turn.Ctx.Err())
 		pq.forwardEvent(turn, consumerChan, OutboundEvent{
 			SessionID: turn.Request.SessionID,
 			TraceID:   turn.Request.TraceID,
@@ -258,26 +411,20 @@ func (pq *PriorityTurnQueue) executeTurn(turn *QueuedTurn) {
 			Phase:     PhaseFailed,
 			AgentName: turn.Request.TargetAgent,
 			Timestamp: time.Now().UTC(),
-			Error:     turn.Ctx.Err().Error(),
+			Error:     errText,
 		})
-		return
-	}
-
-	execCh := make(chan OutboundEvent, 64)
-	go pq.turnExecutor(turn.Ctx, turn.Request, execCh)
-
-	var ctxDone <-chan struct{}
-	if turn.Ctx != nil {
-		ctxDone = turn.Ctx.Done()
 	}
 
 	for {
 		select {
 		case ev, ok := <-execCh:
 			if !ok {
+				if !sawTerminal && turn.Ctx != nil && turn.Ctx.Err() != nil {
+					emitCancellationFallback()
+				}
 				return
 			}
-			pq.forwardEvent(turn, consumerChan, ev)
+			consume(ev)
 		case <-ctxDone:
 			// Drain briefly so normal cancellation events from turnExecutor arrive;
 			// if the executor hangs ignoring ctx, unblock the serial queue.
@@ -287,19 +434,16 @@ func (pq *PriorityTurnQueue) executeTurn(turn *QueuedTurn) {
 				case ev, ok := <-execCh:
 					if !ok {
 						grace.Stop()
+						if !sawTerminal {
+							emitCancellationFallback()
+						}
 						return
 					}
-					pq.forwardEvent(turn, consumerChan, ev)
+					consume(ev)
 				case <-grace.C:
-					pq.forwardEvent(turn, consumerChan, OutboundEvent{
-						SessionID: turn.Request.SessionID,
-						TraceID:   turn.Request.TraceID,
-						Type:      EventTurnError,
-						Phase:     PhaseFailed,
-						AgentName: turn.Request.TargetAgent,
-						Timestamp: time.Now().UTC(),
-						Error:     fmt.Sprintf("turn aborted after context cancellation: %v", turn.Ctx.Err()),
-					})
+					if !sawTerminal {
+						emitCancellationFallback()
+					}
 					return
 				}
 			}

@@ -3,17 +3,12 @@ package gateway
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"assistant/src/orchestrator/manifest"
 )
 
 var (
@@ -80,51 +75,6 @@ func (e *GatewayError) Is(target error) bool {
 		return false
 	}
 	return e.Code == t.Code
-}
-
-// Core recognized agents in the system architecture (extended dynamically from config/agents.json).
-var baseValidAgents = []string{
-	"system",
-	"browser",
-	"research",
-	"productivity",
-	"memory",
-	"curiosity",
-	"config",
-	"github",
-	"manager",
-	"summarizer",
-}
-
-func resolveValidAgents() []string {
-	seen := make(map[string]bool, len(baseValidAgents)+4)
-	agents := make([]string, 0, len(baseValidAgents)+4)
-	for _, id := range baseValidAgents {
-		seen[id] = true
-		agents = append(agents, id)
-	}
-
-	cfgPath := manifest.ResolvePath("config/agents.json")
-	data, err := os.ReadFile(cfgPath)
-	if err != nil {
-		return agents
-	}
-	var raw map[string]interface{}
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return agents
-	}
-
-	var extras []string
-	for id := range raw {
-		clean := strings.ToLower(strings.TrimSpace(id))
-		if clean == "" || seen[clean] {
-			continue
-		}
-		seen[clean] = true
-		extras = append(extras, clean)
-	}
-	sort.Strings(extras)
-	return append(agents, extras...)
 }
 
 // Regular expressions for validation.
@@ -382,14 +332,11 @@ func validateDirectTarget(existing string) (string, error) {
 	if trimmed == "" || trimmed == "auto" {
 		return "auto", nil
 	}
-	validAgents := resolveValidAgents()
-	if !slices.Contains(validAgents, trimmed) {
-		return "", &GatewayError{
-			Code:    "ERR_UNKNOWN_AGENT",
-			Message: fmt.Sprintf("Target agent '%s' is not recognized. Valid agents: %s.", trimmed, strings.Join(validAgents, ", ")),
-		}
+	canonical, ok := canonicalAgentTarget(trimmed)
+	if !ok {
+		return "", unknownAgentError(trimmed)
 	}
-	return trimmed, nil
+	return canonical, nil
 }
 
 func isEnclosedInCode(prompt string) bool {
@@ -447,15 +394,11 @@ func validateAgentToken(token string) (string, error) {
 	}
 
 	agentName := strings.ToLower(strings.TrimPrefix(token, "@"))
-	validAgents := resolveValidAgents()
-	if !slices.Contains(validAgents, agentName) {
-		return "", &GatewayError{
-			Code:    "ERR_UNKNOWN_AGENT",
-			Message: fmt.Sprintf("Agent '@%s' is not recognized. Valid agents: %s.", agentName, strings.Join(validAgents, ", ")),
-		}
+	canonical, ok := canonicalAgentTarget(agentName)
+	if !ok {
+		return "", unknownAgentError("@" + agentName)
 	}
-
-	return agentName, nil
+	return canonical, nil
 }
 
 func parseFlagSyntax(prompt string) (string, string, error) {
@@ -472,12 +415,9 @@ func parseFlagSyntax(prompt string) (string, string, error) {
 	}
 
 	agentName := strings.ToLower(tokens[0])
-	validAgents := resolveValidAgents()
-	if !slices.Contains(validAgents, agentName) {
-		return "", "", &GatewayError{
-			Code:    "ERR_UNKNOWN_AGENT",
-			Message: fmt.Sprintf("Agent '%s' is not recognized.", agentName),
-		}
+	canonical, ok := canonicalAgentTarget(agentName)
+	if !ok {
+		return "", "", unknownAgentError(agentName)
 	}
 
 	if len(tokens) == 1 {
@@ -488,7 +428,7 @@ func parseFlagSyntax(prompt string) (string, string, error) {
 	}
 
 	cleanPrompt := strings.Join(tokens[1:], " ")
-	return agentName, cleanPrompt, nil
+	return canonical, cleanPrompt, nil
 }
 
 func normalizeTracing(traceID string, spanID string) (string, string) {

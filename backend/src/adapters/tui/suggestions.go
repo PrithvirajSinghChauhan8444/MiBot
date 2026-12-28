@@ -15,8 +15,30 @@ type SuggestionEngine struct {
 	agents       []SuggestionItem
 }
 
+// AgentSuggestion describes an agent identity shown in TUI @mention autocomplete.
+type AgentSuggestion struct {
+	ID          string
+	DisplayName string
+}
+
 // NewSuggestionEngine initializes default commands and known agent specialists.
 func NewSuggestionEngine(agentIdentifiers []string) *SuggestionEngine {
+	items := make([]AgentSuggestion, 0, len(agentIdentifiers))
+	for _, id := range agentIdentifiers {
+		clean := strings.ToLower(strings.TrimSpace(id))
+		if clean == "" {
+			continue
+		}
+		items = append(items, AgentSuggestion{
+			ID:          clean,
+			DisplayName: strings.ToUpper(clean[:1]) + clean[1:],
+		})
+	}
+	return NewSuggestionEngineWithAgents(items)
+}
+
+// NewSuggestionEngineWithAgents initializes default commands and named agent mentions.
+func NewSuggestionEngineWithAgents(agentEntries []AgentSuggestion) *SuggestionEngine {
 	commands := []SuggestionItem{
 		{Token: "/agent", Title: "Agent Admin", Description: "Manage agents: /agent model <id> <model>, enable, disable", Kind: KindSlashCommand},
 		{Token: "/agents", Title: "Agents", Description: "List registered agents, active models, and tools", Kind: KindSlashCommand},
@@ -47,19 +69,39 @@ func NewSuggestionEngine(agentIdentifiers []string) *SuggestionEngine {
 		{Token: "/voice", Title: "Voice TTS", Description: "Toggle auto-speak for final responses (/voice on|off|kokoro|piper)", Kind: KindSlashCommand},
 	}
 
-	agentItems := []SuggestionItem{
-		{Token: "@manager", Title: "Manager", Description: "Cognitive orchestrator & topological task planner (default)", Kind: KindAgentMention},
-	}
+	var agentItems []SuggestionItem
+	hasManager := false
 
-	for _, id := range agentIdentifiers {
-		clean := strings.ToLower(strings.TrimSpace(id))
-		if clean == "" || clean == "manager" {
+	for _, entry := range agentEntries {
+		cleanID := strings.ToLower(strings.TrimSpace(entry.ID))
+		if cleanID == "" {
 			continue
 		}
+		display := strings.TrimSpace(entry.DisplayName)
+		if display == "" {
+			display = strings.ToUpper(cleanID[:1]) + cleanID[1:]
+		}
+		token := "@" + cleanID
+		if !strings.ContainsAny(display, " \t\n") {
+			token = "@" + display
+		}
+		desc := "Direct prompt execution targeting " + display + " (@" + cleanID + ")"
+		if cleanID == "manager" {
+			hasManager = true
+			desc = "Cognitive orchestrator & topological task planner (default)"
+		}
 		agentItems = append(agentItems, SuggestionItem{
-			Token:       "@" + clean,
-			Title:       strings.ToUpper(clean[:1]) + clean[1:],
-			Description: "Direct prompt execution targeting @" + clean,
+			Token:       token,
+			Title:       display,
+			Description: desc,
+			Kind:        KindAgentMention,
+		})
+	}
+	if !hasManager {
+		agentItems = append(agentItems, SuggestionItem{
+			Token:       "@manager",
+			Title:       "Manager",
+			Description: "Cognitive orchestrator & topological task planner (default)",
 			Kind:        KindAgentMention,
 		})
 	}
@@ -133,6 +175,10 @@ func filterByPrefix(pool []SuggestionItem, prefix string) []SuggestionItem {
 	var result []SuggestionItem
 	for _, item := range pool {
 		if strings.HasPrefix(strings.ToLower(item.Token), lowerPrefix) {
+			result = append(result, item)
+			continue
+		}
+		if item.Kind == KindAgentMention && strings.Contains(strings.ToLower(item.Description), "("+lowerPrefix) {
 			result = append(result, item)
 		}
 	}

@@ -335,6 +335,7 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
                     goal=prompt,
                     context_data=turn_context or None,
                     conversation_history=history,
+                    attachments=attachments,
                 )
             import json
 

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"assistant/src/adapters/web"
@@ -135,18 +136,17 @@ func (s *Service) fetchClassroomAssignments(ctx context.Context, acct googleconn
 	}
 
 	assignments := make([]web.SyncedAssignmentItem, 0)
-	submissionBudget := maxClassroomSubmissionChecks
 	for _, course := range coursesPayload.Courses {
-		items := s.fetchCourseWork(ctx, acct.Email, course.ID, course.Name, &submissionBudget)
+		items := s.fetchCourseWork(ctx, acct.Email, course.ID, course.Name)
 		assignments = append(assignments, items...)
 	}
 	return assignments, nil
 }
 
 const (
-	classroomWorkPageSize        = 50
-	classroomMaxPages            = 2
-	maxClassroomSubmissionChecks = 10
+	classroomWorkPageSize      = 50
+	classroomMaxPages          = 2
+	classroomSubmissionWorkers = 6
 )
 
 type classroomCourseWork struct {
@@ -164,22 +164,37 @@ type classroomCourseWork struct {
 	} `json:"dueTime"`
 }
 
-func (s *Service) fetchCourseWork(ctx context.Context, accountEmail, courseID, courseName string, submissionBudget *int) []web.SyncedAssignmentItem {
-	out := make([]web.SyncedAssignmentItem, 0)
+func (s *Service) fetchCourseWork(ctx context.Context, accountEmail, courseID, courseName string) []web.SyncedAssignmentItem {
+	courseWork := make([]classroomCourseWork, 0)
 	pageToken := ""
 	for page := 0; page < classroomMaxPages; page++ {
 		items, nextToken, ok := s.fetchCourseWorkPage(ctx, accountEmail, courseID, pageToken)
 		if !ok {
 			break
 		}
-		for _, cw := range items {
-			out = append(out, s.buildAssignment(ctx, accountEmail, courseID, courseName, cw, submissionBudget))
-		}
+		courseWork = append(courseWork, items...)
 		if nextToken == "" {
 			break
 		}
 		pageToken = nextToken
 	}
+
+	out := make([]web.SyncedAssignmentItem, len(courseWork))
+	if len(courseWork) == 0 {
+		return out
+	}
+	workerCount := min(classroomSubmissionWorkers, len(courseWork))
+	var wg sync.WaitGroup
+	wg.Add(workerCount)
+	for worker := 0; worker < workerCount; worker++ {
+		go func(start int) {
+			defer wg.Done()
+			for idx := start; idx < len(courseWork); idx += workerCount {
+				out[idx] = s.buildAssignment(ctx, accountEmail, courseID, courseName, courseWork[idx])
+			}
+		}(worker)
+	}
+	wg.Wait()
 	return out
 }
 
@@ -212,7 +227,7 @@ func (s *Service) fetchCourseWorkPage(ctx context.Context, accountEmail, courseI
 	return payload.CourseWork, payload.NextPageToken, true
 }
 
-func (s *Service) buildAssignment(ctx context.Context, accountEmail, courseID, courseName string, cw classroomCourseWork, submissionBudget *int) web.SyncedAssignmentItem {
+func (s *Service) buildAssignment(ctx context.Context, accountEmail, courseID, courseName string, cw classroomCourseWork) web.SyncedAssignmentItem {
 	dueLabel := "No due date"
 	if cw.DueDate.Year > 0 && cw.DueDate.Month > 0 && cw.DueDate.Day > 0 {
 		hour, minute := 23, 59
@@ -233,11 +248,8 @@ func (s *Service) buildAssignment(ctx context.Context, accountEmail, courseID, c
 	}
 
 	status := "pending"
-	if submissionBudget != nil && *submissionBudget > 0 {
-		*submissionBudget = *submissionBudget - 1
-		if s.courseWorkSubmitted(ctx, accountEmail, courseID, cw.ID) {
-			status = "submitted"
-		}
+	if s.courseWorkSubmitted(ctx, accountEmail, courseID, cw.ID) {
+		status = "submitted"
 	}
 
 	return web.SyncedAssignmentItem{
@@ -251,8 +263,7 @@ func (s *Service) buildAssignment(ctx context.Context, accountEmail, courseID, c
 	}
 }
 
-// courseWorkSubmitted is a best-effort check; the caller bounds how many of
-// these per-item requests a single sync may make.
+// courseWorkSubmitted checks the student's own submission state for one item.
 func (s *Service) courseWorkSubmitted(ctx context.Context, accountEmail, courseID, courseWorkID string) bool {
 	endpoint := fmt.Sprintf(
 		"%s/courses/%s/courseWork/%s/studentSubmissions?userId=me",

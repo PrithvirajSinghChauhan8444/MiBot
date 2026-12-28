@@ -220,7 +220,7 @@ func (h *ObserverHub) resolveOrCreateSnapshot(ev OutboundEvent) *TurnSnapshot {
 
 func (h *ObserverHub) evictOldestSnapshot() {
 	for i, sessID := range h.sessionOrder {
-		if s, ok := h.snapshots[sessID]; ok && (s.Phase == PhaseCompleted || s.Phase == PhaseFailed) {
+		if s, ok := h.snapshots[sessID]; ok && (s.Phase == PhaseCompleted || s.Phase == PhaseFailed || s.Phase == PhaseCancelled) {
 			delete(h.snapshots, sessID)
 			h.sessionOrder = append(h.sessionOrder[:i], h.sessionOrder[i+1:]...)
 			return
@@ -250,6 +250,10 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 		if ev.Phase != PhaseWaitingApproval {
 			snap.PendingHITL = nil
 		}
+		if ev.Phase == PhasePlanning || ev.Phase == PhaseExecuting {
+			snap.FailedCalls = nil
+			snap.Retryable = false
+		}
 
 	case EventPlanCreated:
 		if ev.Plan != nil {
@@ -264,6 +268,9 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 				if ev.Subtask.Worker != "" {
 					item.AssignedWorker = ev.Subtask.Worker
 				}
+			})
+			snap.FailedCalls = removeFailedCalls(snap.FailedCalls, func(item FailedCallInfo) bool {
+				return item.Kind == "subtask" && item.SubtaskID == ev.Subtask.SubtaskID
 			})
 			snap.ActiveAction = &ActiveActionInfo{
 				Type:      "SUBTASK",
@@ -290,6 +297,9 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 				item.ArtifactPath = ev.Subtask.ArtifactPath
 				item.DurationMs = ev.Subtask.DurationMs
 			})
+			snap.FailedCalls = removeFailedCalls(snap.FailedCalls, func(item FailedCallInfo) bool {
+				return item.Kind == "subtask" && item.SubtaskID == ev.Subtask.SubtaskID
+			})
 			if snap.ActiveAction != nil && snap.ActiveAction.SubtaskID == ev.Subtask.SubtaskID {
 				snap.ActiveAction = nil
 			}
@@ -300,6 +310,13 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 			h.updateSubtaskInSnapshot(snap, ev.Subtask.SubtaskID, func(item *SubtaskItemInfo) {
 				item.Status = "FAILED"
 				item.Error = ev.Subtask.Error
+			})
+			recordFailedCall(snap, FailedCallInfo{
+				Kind:      "subtask",
+				Name:      ev.Subtask.Worker,
+				SubtaskID: ev.Subtask.SubtaskID,
+				Error:     ev.Subtask.Error,
+				Timestamp: ev.Timestamp,
 			})
 			if snap.ActiveAction != nil && snap.ActiveAction.SubtaskID == ev.Subtask.SubtaskID {
 				snap.ActiveAction = nil
@@ -318,6 +335,20 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 		}
 
 	case EventToolResult:
+		if ev.ToolResult != nil && ev.ToolResult.IsError {
+			toolName := ev.ToolResult.ToolName
+			if toolName == "" && ev.ToolCall != nil {
+				toolName = ev.ToolCall.ToolName
+			}
+			recordFailedCall(snap, FailedCallInfo{
+				CallID:    ev.ToolResult.CallID,
+				Kind:      "tool",
+				Name:      toolName,
+				ToolName:  toolName,
+				Error:     ev.ToolResult.Output,
+				Timestamp: ev.Timestamp,
+			})
+		}
 		if snap.ActiveAction != nil && snap.ActiveAction.Type == "TOOL" {
 			snap.ActiveAction.ElapsedMs = ev.Timestamp.Sub(snap.ActiveAction.StartedAt).Milliseconds()
 			snap.ActiveAction = nil
@@ -347,13 +378,84 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 		snap.ActiveAction = nil
 		snap.PendingHITL = nil
 		snap.PendingAuth = nil
+		for _, call := range ev.FailedCalls {
+			recordFailedCall(snap, call)
+		}
+		if ev.Retryable {
+			snap.Retryable = true
+		}
 
 	case EventTurnError:
 		snap.Phase = PhaseFailed
 		snap.ActiveAction = nil
 		snap.PendingHITL = nil
 		snap.PendingAuth = nil
+		for _, call := range ev.FailedCalls {
+			recordFailedCall(snap, call)
+		}
+		recordFailedCall(snap, FailedCallInfo{
+			Kind:      "api",
+			Name:      ev.AgentName,
+			Error:     ev.Error,
+			Timestamp: ev.Timestamp,
+		})
+		snap.Retryable = ev.Retryable || len(snap.FailedCalls) > 0
+
+	case EventTurnCancelled:
+		snap.Phase = PhaseCancelled
+		snap.ActiveAction = nil
+		snap.PendingHITL = nil
+		snap.PendingAuth = nil
+		for _, call := range ev.FailedCalls {
+			recordFailedCall(snap, call)
+		}
+		snap.Retryable = true
 	}
+}
+
+func recordFailedCall(snap *TurnSnapshot, call FailedCallInfo) {
+	if snap == nil {
+		return
+	}
+	if call.Kind == "api" && call.Error == "" {
+		return
+	}
+	for i := range snap.FailedCalls {
+		existing := &snap.FailedCalls[i]
+		if call.CallID != "" && existing.CallID == call.CallID && existing.Kind == call.Kind {
+			*existing = call
+			snap.Retryable = true
+			return
+		}
+		if call.SubtaskID != "" && existing.SubtaskID == call.SubtaskID && existing.Kind == call.Kind {
+			*existing = call
+			snap.Retryable = true
+			return
+		}
+		if call.Kind == "api" && existing.Kind == "api" && existing.Name == call.Name {
+			*existing = call
+			snap.Retryable = true
+			return
+		}
+	}
+	snap.FailedCalls = append(snap.FailedCalls, call)
+	snap.Retryable = true
+}
+
+func removeFailedCalls(items []FailedCallInfo, match func(FailedCallInfo) bool) []FailedCallInfo {
+	if len(items) == 0 {
+		return items
+	}
+	out := items[:0]
+	for _, item := range items {
+		if !match(item) {
+			out = append(out, item)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func (h *ObserverHub) updateSubtaskInSnapshot(snap *TurnSnapshot, subtaskID string, updateFn func(*SubtaskItemInfo)) {
@@ -405,6 +507,15 @@ func (h *ObserverHub) recordLogEntry(snap *TurnSnapshot, ev OutboundEvent) {
 			Severity:  LogSeverityError,
 			Component: ev.AgentName,
 			Message:   ev.Error,
+			TurnID:    snap.TurnID,
+		}
+
+	case EventTurnCancelled:
+		entry = LogEntry{
+			Timestamp: ev.Timestamp,
+			Severity:  LogSeverityWarn,
+			Component: ev.AgentName,
+			Message:   "Turn cancelled.",
 			TurnID:    snap.TurnID,
 		}
 
@@ -502,6 +613,10 @@ func (h *ObserverHub) cloneSnapshot(src *TurnSnapshot) *TurnSnapshot {
 	if src.PendingAuth != nil {
 		auth := *src.PendingAuth
 		clone.PendingAuth = &auth
+	}
+	if src.FailedCalls != nil {
+		clone.FailedCalls = make([]FailedCallInfo, len(src.FailedCalls))
+		copy(clone.FailedCalls, src.FailedCalls)
 	}
 	if src.RecentLogs != nil {
 		clone.RecentLogs = make([]LogEntry, len(src.RecentLogs))

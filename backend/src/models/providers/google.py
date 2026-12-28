@@ -7,7 +7,7 @@ import sys
 from typing import Any, AsyncIterator, Dict, List, Optional
 from uuid import uuid4
 
-from ..base import BaseLLMClient
+from ..base import BaseLLMClient, iter_stream_with_timeout
 from ..multimodal import build_google_media_parts
 from ..runtime_config import (
     load_fallback_model_names,
@@ -75,7 +75,7 @@ class GoogleClient(BaseLLMClient):
                     timeout=self.timeout_seconds,
                 )
 
-                async for chunk in _iter_stream_with_timeout(response_stream, self.timeout_seconds):
+                async for chunk in iter_stream_with_timeout(response_stream, self.timeout_seconds):
                     pf = getattr(chunk, "prompt_feedback", None)
                     if pf and getattr(pf, "block_reason", None):
                         block_reason = getattr(pf, "block_reason", None)
@@ -174,7 +174,7 @@ class GoogleClient(BaseLLMClient):
                     ),
                     timeout=self.timeout_seconds,
                 )
-                async for chunk in _iter_stream_with_timeout(response_stream, self.timeout_seconds):
+                async for chunk in iter_stream_with_timeout(response_stream, self.timeout_seconds):
                     for candidate in getattr(chunk, "candidates", []) or []:
                         content = getattr(candidate, "content", None)
                         if not content or not getattr(content, "parts", None):
@@ -469,20 +469,6 @@ class GoogleClient(BaseLLMClient):
         if "401" in err_msg or "403" in err_msg or "api_key" in err_msg or "permission" in err_msg:
             raise AuthenticationError(f"Gemini authentication failed: {detail}") from exc
         raise ProviderConnectionError(f"Gemini streaming error: {detail}") from exc
-
-
-async def _iter_stream_with_timeout(
-    response_stream: Any,
-    chunk_timeout: float,
-) -> AsyncIterator[Any]:
-    """Yields chunks from an async response stream, failing if any chunk stalls beyond chunk_timeout."""
-    iterator = response_stream.__aiter__()
-    while True:
-        try:
-            chunk = await asyncio.wait_for(iterator.__anext__(), timeout=chunk_timeout)
-        except StopAsyncIteration:
-            return
-        yield chunk
 
 
 def _format_empty_response_error(model_name: str, finish_reason: Any, block_reason: Any) -> str:

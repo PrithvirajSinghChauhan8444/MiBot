@@ -31,6 +31,8 @@ func (a *configControlAdapter) ListAgents() ([]configtools.AgentInfo, error) {
 		list = append(list, configtools.AgentInfo{
 			Identifier:    ag.Identifier,
 			DisplayName:   ag.DisplayName,
+			AgentType:     ag.AgentType,
+			Aliases:       ag.Aliases,
 			Enabled:       ag.Enabled,
 			IsCore:        ag.IsCore,
 			AssignedModel: ag.AssignedModel,
@@ -46,8 +48,16 @@ func (a *configControlAdapter) ListAgents() ([]configtools.AgentInfo, error) {
 	return list, nil
 }
 
+func (a *configControlAdapter) ResolveAgentID(raw string) (string, error) {
+	return a.gw.ResolveAgentID(raw)
+}
+
 func (a *configControlAdapter) SetAgentStatus(agentID string, enabled bool) error {
 	return a.gw.SetAgentStatus(agentID, enabled)
+}
+
+func (a *configControlAdapter) RenameAgent(agentID string, newName string) error {
+	return a.gw.RenameAgent(agentID, newName)
 }
 
 func (a *configControlAdapter) UpdateAgentModel(agentID string, modelName string) error {

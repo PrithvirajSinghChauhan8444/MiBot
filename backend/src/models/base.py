@@ -1,9 +1,20 @@
 """Base abstract interface for all LLM providers in Layer 7 Model Engine."""
 
+import asyncio
 from abc import ABC, abstractmethod
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 from .types import StreamChunk
+
+
+async def iter_stream_with_timeout(stream: AsyncIterator[Any], timeout_seconds: float) -> AsyncIterator[Any]:
+    """Yields items from an async stream, raising TimeoutError when any item stalls past timeout_seconds."""
+    iterator = stream.__aiter__()
+    while True:
+        try:
+            yield await asyncio.wait_for(iterator.__anext__(), timeout=timeout_seconds)
+        except StopAsyncIteration:
+            return
 
 
 class BaseLLMClient(ABC):

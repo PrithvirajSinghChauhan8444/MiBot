@@ -1,5 +1,6 @@
 """Local Ollama LLM provider using direct async HTTP NDJSON streaming."""
 
+import asyncio
 import json
 import os
 from typing import Any, AsyncIterator, Dict, List, Optional
@@ -7,7 +8,7 @@ from uuid import uuid4
 
 import httpx
 
-from ..base import BaseLLMClient
+from ..base import BaseLLMClient, iter_stream_with_timeout
 from ..multimodal import build_ollama_message_fields
 from ..types import (
     ModelEngineError,
@@ -62,10 +63,16 @@ class OllamaClient(BaseLLMClient):
 
         try:
             async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                async for chunk in self._stream_request(client, url, payload):
+                async for chunk in iter_stream_with_timeout(
+                    self._stream_request(client, url, payload), self.timeout_seconds
+                ):
                     yield chunk
         except ModelEngineError:
             raise
+        except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as exc:
+            raise ProviderConnectionError(
+                f"Ollama stream timed out after {self.timeout_seconds}s: {exc}"
+            ) from exc
         except Exception as exc:
             raise ProviderConnectionError(f"Failed to connect to Ollama at {self.host}: {exc}") from exc
 
