@@ -10,6 +10,7 @@ func GetAllTools(configDir string) []tools.Tool {
 		NewGithubGetProfileTool(client),
 		NewGithubListReposTool(client),
 		NewGithubGetRecentActivityTool(client),
+		NewGithubGetContributionCalendarTool(client),
 		NewGithubListCommitsTool(client),
 		NewGithubListBranchesTool(client),
 		NewGithubGetFileContentTool(client),

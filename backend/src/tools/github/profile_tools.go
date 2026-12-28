@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 
 	"assistant/src/tools"
 )
@@ -99,13 +100,21 @@ func NewGithubListReposTool(client *Client) *GithubListReposTool {
 	return &GithubListReposTool{client: client}
 }
 
+const (
+	defaultRepoCount      = 10
+	maxPaginatedRepos     = 500
+	defaultActivityCount  = 10
+	defaultFilteredEvents = 300
+	maxGitHubEventsLimit  = 300
+)
+
 func (t *GithubListReposTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:               "github_list_repos",
 		Category:           "github",
-		Description:        "Lists GitHub repositories sorted by recent update, creation, or name. Defaults to the authenticated user's public and private repositories.",
-		ParameterSchema:    `{"type":"object","properties":{"username":{"type":"string","description":"Target GitHub username (optional; defaults to authenticated account)"},"sort":{"type":"string","description":"Sort order: updated, created, pushed, or full_name (default: updated)","default":"updated"},"count":{"type":"integer","description":"Maximum repositories to return (default: 5)","default":5}}}`,
-		PromptUsageTip:     "Omit username to list the user's own public and private repositories.",
+		Description:        "Lists GitHub repositories sorted by recent update, creation, or name with multi-page pagination. Defaults to the authenticated user's public and private repositories.",
+		ParameterSchema:    `{"type":"object","properties":{"username":{"type":"string","description":"Target GitHub username (optional; defaults to authenticated account)"},"sort":{"type":"string","description":"Sort order: updated, created, pushed, or full_name (default: updated)","default":"updated"},"page":{"type":"integer","description":"Starting page number (default: 1)","default":1},"count":{"type":"integer","description":"Maximum repositories to return (default: 10, max: 500)","default":10}}}`,
+		PromptUsageTip:     "Omit username to list the user's own public and private repositories; pass count > 100 to paginate automatically.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "github:read",
 	}
@@ -115,6 +124,7 @@ func (t *GithubListReposTool) Execute(ctx context.Context, argsJSON string) (*to
 	var args struct {
 		Username string `json:"username"`
 		Sort     string `json:"sort"`
+		Page     int    `json:"page"`
 		Count    int    `json:"count"`
 	}
 	if argsJSON != "" {
@@ -124,46 +134,67 @@ func (t *GithubListReposTool) Execute(ctx context.Context, argsJSON string) (*to
 		args.Sort = "updated"
 	}
 	if args.Count <= 0 {
-		args.Count = 5
+		args.Count = defaultRepoCount
+	}
+	if args.Count > maxPaginatedRepos {
+		args.Count = maxPaginatedRepos
+	}
+	if args.Page <= 0 {
+		args.Page = 1
 	}
 
-	var endpoint string
+	var basePath string
 	if t.client.Token != "" && args.Username == "" {
-		endpoint = fmt.Sprintf("/user/repos?sort=%s&per_page=%d", url.QueryEscape(args.Sort), args.Count)
+		basePath = "/user/repos"
 	} else {
 		target := t.client.resolveUsername(ctx, args.Username)
 		if target == "" {
 			return toolError("no GitHub username or GITHUB_TOKEN configured"), nil
 		}
-		endpoint = fmt.Sprintf("/users/%s/repos?sort=%s&per_page=%d", url.PathEscape(target), url.QueryEscape(args.Sort), args.Count)
+		basePath = fmt.Sprintf("/users/%s/repos", url.PathEscape(target))
 	}
 
-	status, body, err := t.client.doGet(ctx, endpoint)
-	if err != nil {
-		return toolError(fmt.Sprintf("error listing repositories: %v", err)), nil
-	}
-	if status != http.StatusOK {
-		return toolError(fmt.Sprintf("failed to fetch repositories: status %d", status)), nil
-	}
+	repos := make([]map[string]interface{}, 0)
+	page := args.Page
+	for len(repos) < args.Count {
+		perPage := args.Count - len(repos)
+		if perPage > githubMaxPerPage {
+			perPage = githubMaxPerPage
+		}
+		endpoint := fmt.Sprintf("%s?sort=%s&per_page=%d&page=%d", basePath, url.QueryEscape(args.Sort), perPage, page)
+		status, body, err := t.client.doGet(ctx, endpoint)
+		if err != nil {
+			return toolError(fmt.Sprintf("error listing repositories: %v", err)), nil
+		}
+		if status != http.StatusOK {
+			return toolError(fmt.Sprintf("failed to fetch repositories: status %d", status)), nil
+		}
 
-	var rawRepos []map[string]interface{}
-	if err := json.Unmarshal(body, &rawRepos); err != nil {
-		return toolError(fmt.Sprintf("invalid repositories response: %v", err)), nil
-	}
-
-	repos := make([]map[string]interface{}, 0, len(rawRepos))
-	for _, r := range rawRepos {
-		repos = append(repos, map[string]interface{}{
-			"name":        r["name"],
-			"full_name":   r["full_name"],
-			"private":     r["private"],
-			"description": r["description"],
-			"html_url":    r["html_url"],
-			"stars":       r["stargazers_count"],
-			"language":    r["language"],
-			"forks":       r["forks_count"],
-			"updated_at":  r["updated_at"],
-		})
+		var rawRepos []map[string]interface{}
+		if err := json.Unmarshal(body, &rawRepos); err != nil {
+			return toolError(fmt.Sprintf("invalid repositories response: %v", err)), nil
+		}
+		if len(rawRepos) == 0 {
+			break
+		}
+		for _, r := range rawRepos {
+			repos = append(repos, map[string]interface{}{
+				"name":        r["name"],
+				"full_name":   r["full_name"],
+				"private":     r["private"],
+				"description": r["description"],
+				"html_url":    r["html_url"],
+				"stars":       r["stargazers_count"],
+				"language":    r["language"],
+				"forks":       r["forks_count"],
+				"updated_at":  r["updated_at"],
+				"pushed_at":   r["pushed_at"],
+			})
+		}
+		if len(rawRepos) < perPage {
+			break
+		}
+		page++
 	}
 	return marshalToolSuccess(repos)
 }
@@ -181,26 +212,53 @@ func (t *GithubGetRecentActivityTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:               "github_get_recent_activity",
 		Category:           "github",
-		Description:        "Retrieves recent GitHub activity events (pushes, issues, PRs, stars, repo creations), including private activity when authenticated.",
-		ParameterSchema:    `{"type":"object","properties":{"username":{"type":"string","description":"Target GitHub username (optional; defaults to authenticated account)"},"count":{"type":"integer","description":"Maximum events to return (default: 5)","default":5},"include_private":{"type":"boolean","description":"Include private events if authenticated (default: true)","default":true}}}`,
-		PromptUsageTip:     "Use include_private=true (default) for the authenticated user's full activity.",
+		Description:        "Retrieves GitHub activity events (pushes, issues, PRs, stars, repo creations) with optional since/until date filtering and pagination (up to GitHub's 300-event window), including private activity when authenticated.",
+		ParameterSchema:    `{"type":"object","properties":{"username":{"type":"string","description":"Target GitHub username (optional; defaults to authenticated account)"},"since":{"type":"string","description":"Only events on or after this date/time in YYYY-MM-DD or RFC3339 format (optional)"},"until":{"type":"string","description":"Only events on or before this date/time in YYYY-MM-DD or RFC3339 format (optional)"},"page":{"type":"integer","description":"Starting page number (default: 1)","default":1},"count":{"type":"integer","description":"Maximum events to return (default: 10, or 300 when since/until is specified; max: 300)","default":10},"include_private":{"type":"boolean","description":"Include private events if authenticated (default: true)","default":true}}}`,
+		PromptUsageTip:     "Use include_private=true (default) for the authenticated user's full activity; pass since/until to filter by date.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "github:read",
 	}
 }
 
 func (t *GithubGetRecentActivityTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	args := struct {
+	var args struct {
 		Username       string `json:"username"`
+		Since          string `json:"since"`
+		Until          string `json:"until"`
+		Page           int    `json:"page"`
 		Count          int    `json:"count"`
 		IncludePrivate *bool  `json:"include_private"`
-	}{Count: 5}
+	}
 	if argsJSON != "" {
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}
-	if args.Count <= 0 {
-		args.Count = 5
+
+	sinceTime, err := parseDateBound(args.Since, false)
+	if err != nil {
+		return toolError(err.Error()), nil
 	}
+	untilTime, err := parseDateBound(args.Until, true)
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
+	if !sinceTime.IsZero() && !untilTime.IsZero() && sinceTime.After(untilTime) {
+		return toolError("'since' must not be after 'until'"), nil
+	}
+
+	if args.Count <= 0 {
+		if !sinceTime.IsZero() || !untilTime.IsZero() {
+			args.Count = defaultFilteredEvents
+		} else {
+			args.Count = defaultActivityCount
+		}
+	}
+	if args.Count > maxGitHubEventsLimit {
+		args.Count = maxGitHubEventsLimit
+	}
+	if args.Page <= 0 {
+		args.Page = 1
+	}
+
 	includePrivate := true
 	if args.IncludePrivate != nil {
 		includePrivate = *args.IncludePrivate
@@ -215,33 +273,66 @@ func (t *GithubGetRecentActivityTool) Execute(ctx context.Context, argsJSON stri
 	if includePrivate && t.client.Token != "" {
 		suffix = "events"
 	}
-	endpoint := fmt.Sprintf("/users/%s/%s?per_page=%d", url.PathEscape(target), suffix, args.Count)
 
-	status, body, err := t.client.doGet(ctx, endpoint)
-	if err != nil {
-		return toolError(fmt.Sprintf("error fetching GitHub activity: %v", err)), nil
-	}
-	if status != http.StatusOK {
-		return toolError(fmt.Sprintf("failed to fetch activity: status %d", status)), nil
-	}
+	result := make([]map[string]interface{}, 0)
+	page := args.Page
+	maxPages := 10
+	for pagesFetched := 0; len(result) < args.Count && pagesFetched < maxPages; pagesFetched++ {
+		perPage := githubMaxPerPage
+		if sinceTime.IsZero() && untilTime.IsZero() && args.Count-len(result) < perPage {
+			perPage = args.Count - len(result)
+		}
+		endpoint := fmt.Sprintf("/users/%s/%s?per_page=%d&page=%d", url.PathEscape(target), suffix, perPage, page)
 
-	var events []map[string]interface{}
-	if err := json.Unmarshal(body, &events); err != nil {
-		return toolError(fmt.Sprintf("invalid activity response: %v", err)), nil
-	}
+		status, body, err := t.client.doGet(ctx, endpoint)
+		if err != nil {
+			return toolError(fmt.Sprintf("error fetching GitHub activity: %v", err)), nil
+		}
+		if status != http.StatusOK {
+			return toolError(fmt.Sprintf("failed to fetch activity: status %d", status)), nil
+		}
 
-	result := make([]map[string]interface{}, 0, len(events))
-	for _, ev := range events {
-		evType, _ := ev["type"].(string)
-		repoMap, _ := ev["repo"].(map[string]interface{})
-		repoName, _ := repoMap["name"].(string)
-		payload, _ := ev["payload"].(map[string]interface{})
-		result = append(result, map[string]interface{}{
-			"event_type": evType,
-			"repo":       repoName,
-			"summary":    summarizeEvent(evType, repoName, payload),
-			"created_at": ev["created_at"],
-		})
+		var events []map[string]interface{}
+		if err := json.Unmarshal(body, &events); err != nil {
+			return toolError(fmt.Sprintf("invalid activity response: %v", err)), nil
+		}
+		if len(events) == 0 {
+			break
+		}
+
+		reachedBeforeSince := false
+		for _, ev := range events {
+			createdStr, _ := ev["created_at"].(string)
+			if !sinceTime.IsZero() || !untilTime.IsZero() {
+				createdAt, parseErr := time.Parse(time.RFC3339, createdStr)
+				if parseErr == nil {
+					if !untilTime.IsZero() && createdAt.After(untilTime) {
+						continue
+					}
+					if !sinceTime.IsZero() && createdAt.Before(sinceTime) {
+						reachedBeforeSince = true
+						break
+					}
+				}
+			}
+			evType, _ := ev["type"].(string)
+			repoMap, _ := ev["repo"].(map[string]interface{})
+			repoName, _ := repoMap["name"].(string)
+			payload, _ := ev["payload"].(map[string]interface{})
+			result = append(result, map[string]interface{}{
+				"event_type": evType,
+				"repo":       repoName,
+				"summary":    summarizeEvent(evType, repoName, payload),
+				"created_at": createdStr,
+			})
+			if len(result) >= args.Count {
+				break
+			}
+		}
+		if reachedBeforeSince || len(events) < perPage {
+			break
+		}
+		page++
 	}
 	return marshalToolSuccess(result)
 }

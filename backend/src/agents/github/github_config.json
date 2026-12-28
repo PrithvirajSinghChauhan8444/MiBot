@@ -12,9 +12,9 @@
     "default": "google:gemini-3.5-flash-lite",
     "temperature": 0.1
   },
-  "description": "GitHub account management, repository exploration, branch & commit inspection, file/directory content retrieval, recent activity tracking, and remote code search.",
+  "description": "GitHub account management, contribution calendar & date-range commit analysis, repository exploration, branch & commit inspection, file/directory content retrieval, recent activity tracking, and remote code search.",
   "routing_rules": [
-    "Assign when the user asks about GitHub profiles, repositories, branches, commits, recent GitHub activity, reading files/directories in a GitHub repo, or searching code on GitHub."
+    "Assign when the user asks about GitHub profiles, contribution calendars, commit streaks or date-range activity, repositories, branches, commits, recent GitHub activity, reading files/directories in a GitHub repo, or searching code on GitHub."
   ],
   "tools": [
     {
@@ -40,14 +40,21 @@
     },
     {
       "name": "github_get_recent_activity",
-      "description": "Retrieves recent GitHub activity events (pushes, issues, PRs, stars, repo creations), including private events when authenticated.",
+      "description": "Retrieves GitHub activity events (pushes, issues, PRs, stars, repo creations) with optional since/until date filtering and pagination, including private events when authenticated.",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "github:read"
+    },
+    {
+      "name": "github_get_contribution_calendar",
+      "description": "Fetches exact daily GitHub contribution counts over a date range up to 1 year using GitHub's GraphQL contribution calendar.",
       "risk": "LOW",
       "execution_domain": "go_native",
       "required_capability": "github:read"
     },
     {
       "name": "github_list_commits",
-      "description": "Lists recent commits for a GitHub repository, with optional branch filtering and local git fallback.",
+      "description": "Lists commits for a GitHub repository with optional branch, author, date-range (since/until), and multi-page pagination.",
       "risk": "LOW",
       "execution_domain": "go_native",
       "required_capability": "github:read"

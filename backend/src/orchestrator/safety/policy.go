@@ -417,6 +417,7 @@ func (g *Gatekeeper) registerDefaults() {
 		{"github_get_profile", "github:read"},
 		{"github_list_repos", "github:read"},
 		{"github_get_recent_activity", "github:read"},
+		{"github_get_contribution_calendar", "github:read"},
 		{"github_list_commits", "github:read"},
 		{"github_list_branches", "github:read"},
 		{"github_get_file_content", "github:read"},

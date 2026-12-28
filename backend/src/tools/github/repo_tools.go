@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os/exec"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"assistant/src/tools"
@@ -23,88 +24,166 @@ func NewGithubListCommitsTool(client *Client) *GithubListCommitsTool {
 	return &GithubListCommitsTool{client: client}
 }
 
+const (
+	defaultCommitCount     = 5
+	defaultFilteredCommits = 500
+	maxPaginatedCommits    = 1000
+	githubMaxPerPage       = 100
+)
+
 func (t *GithubListCommitsTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:               "github_list_commits",
 		Category:           "github",
-		Description:        "Lists recent commits for a GitHub repository (supports optional branch and local git fallback).",
-		ParameterSchema:    `{"type":"object","properties":{"repo_name":{"type":"string","description":"Repository name (e.g. 'my-app' or 'owner/my-app')"},"username":{"type":"string","description":"Repository owner/username (optional)"},"branch":{"type":"string","description":"Branch name or SHA (optional)"},"count":{"type":"integer","description":"Maximum commits to return (default: 5)","default":5}},"required":["repo_name"]}`,
-		PromptUsageTip:     "Specify repo_name; omit username to target your own repository.",
+		Description:        "Lists commits for a GitHub repository with optional branch, author, date-range (since/until), and multi-page pagination (supports local git fallback).",
+		ParameterSchema:    `{"type":"object","properties":{"repo_name":{"type":"string","description":"Repository name (e.g. 'my-app' or 'owner/my-app')"},"username":{"type":"string","description":"Repository owner/username (optional)"},"branch":{"type":"string","description":"Branch name or SHA (optional)"},"author":{"type":"string","description":"Filter by commit author GitHub login or email (optional)"},"since":{"type":"string","description":"Only commits on or after this date/time in YYYY-MM-DD or RFC3339 format (optional)"},"until":{"type":"string","description":"Only commits on or before this date/time in YYYY-MM-DD or RFC3339 format (optional)"},"page":{"type":"integer","description":"Starting page number (default: 1)","default":1},"count":{"type":"integer","description":"Maximum commits to return (default: 5, or 500 when since/until is specified; max: 1000)","default":5}},"required":["repo_name"]}`,
+		PromptUsageTip:     "Specify repo_name; pass since/until (YYYY-MM-DD) to fetch all commits in a date range across pages.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "github:read",
 	}
 }
 
+type listCommitsArgs struct {
+	RepoName string `json:"repo_name"`
+	Username string `json:"username"`
+	Branch   string `json:"branch"`
+	Author   string `json:"author"`
+	Since    string `json:"since"`
+	Until    string `json:"until"`
+	Page     int    `json:"page"`
+	Count    int    `json:"count"`
+}
+
 func (t *GithubListCommitsTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
-	var args struct {
-		RepoName string `json:"repo_name"`
-		Username string `json:"username"`
-		Branch   string `json:"branch"`
-		Count    int    `json:"count"`
-	}
+	var args listCommitsArgs
 	if argsJSON != "" {
 		_ = json.Unmarshal([]byte(argsJSON), &args)
 	}
 	if strings.TrimSpace(args.RepoName) == "" {
 		return toolError("repo_name is required"), nil
 	}
+
+	sinceTime, err := parseDateBound(args.Since, false)
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
+	untilTime, err := parseDateBound(args.Until, true)
+	if err != nil {
+		return toolError(err.Error()), nil
+	}
+	if !sinceTime.IsZero() && !untilTime.IsZero() && sinceTime.After(untilTime) {
+		return toolError("'since' must not be after 'until'"), nil
+	}
+
 	if args.Count <= 0 {
-		args.Count = 5
+		if !sinceTime.IsZero() || !untilTime.IsZero() {
+			args.Count = defaultFilteredCommits
+		} else {
+			args.Count = defaultCommitCount
+		}
+	}
+	if args.Count > maxPaginatedCommits {
+		args.Count = maxPaginatedCommits
+	}
+	if args.Page <= 0 {
+		args.Page = 1
 	}
 
 	owner, repo := t.client.resolveOwnerAndRepo(ctx, args.Username, args.RepoName)
 	isLocal := t.client.isLocalRepo(ctx, repo)
 	if owner == "" {
 		if isLocal {
-			return t.localCommits(ctx, args.Branch, args.Count)
+			return t.localCommits(ctx, args, sinceTime, untilTime)
 		}
 		return toolError("no GitHub username/owner or GITHUB_TOKEN configured"), nil
 	}
 
-	endpoint := fmt.Sprintf("/repos/%s/%s/commits?per_page=%d", url.PathEscape(owner), url.PathEscape(repo), args.Count)
-	if args.Branch != "" {
-		endpoint += "&sha=" + url.QueryEscape(args.Branch)
-	}
-
-	status, body, err := t.client.doGet(ctx, endpoint)
-	if err != nil || status != http.StatusOK {
+	result, err := t.fetchPaginatedCommits(ctx, owner, repo, args, sinceTime, untilTime)
+	if err != nil {
 		if isLocal {
-			if res, localErr := t.localCommits(ctx, args.Branch, args.Count); localErr == nil && !res.IsError {
+			if res, localErr := t.localCommits(ctx, args, sinceTime, untilTime); localErr == nil && !res.IsError {
 				return res, nil
 			}
 		}
-		if err != nil {
-			return toolError(fmt.Sprintf("error fetching commits: %v", err)), nil
-		}
-		return toolError(fmt.Sprintf("failed to fetch commits: status %d - %s", status, string(body))), nil
-	}
-
-	var commits []map[string]interface{}
-	if err := json.Unmarshal(body, &commits); err != nil {
-		return toolError(fmt.Sprintf("invalid commits response: %v", err)), nil
-	}
-
-	result := make([]map[string]interface{}, 0, len(commits))
-	for _, c := range commits {
-		sha, _ := c["sha"].(string)
-		if len(sha) > 7 {
-			sha = sha[:7]
-		}
-		commitObj, _ := c["commit"].(map[string]interface{})
-		authorObj, _ := commitObj["author"].(map[string]interface{})
-		result = append(result, map[string]interface{}{
-			"sha":      sha,
-			"author":   authorObj["name"],
-			"date":     authorObj["date"],
-			"message":  commitObj["message"],
-			"html_url": c["html_url"],
-		})
+		return toolError(err.Error()), nil
 	}
 	return marshalToolSuccess(result)
 }
 
-func (t *GithubListCommitsTool) localCommits(ctx context.Context, branch string, count int) (*tools.ToolResult, error) {
-	target := branch
+func (t *GithubListCommitsTool) fetchPaginatedCommits(ctx context.Context, owner, repo string, args listCommitsArgs, sinceTime, untilTime time.Time) ([]map[string]interface{}, error) {
+	result := make([]map[string]interface{}, 0)
+	page := args.Page
+	for len(result) < args.Count {
+		remaining := args.Count - len(result)
+		perPage := remaining
+		if perPage > githubMaxPerPage {
+			perPage = githubMaxPerPage
+		}
+
+		endpoint := buildCommitsEndpoint(owner, repo, args, sinceTime, untilTime, page, perPage)
+		status, body, err := t.client.doGet(ctx, endpoint)
+		if err != nil {
+			return nil, fmt.Errorf("error fetching commits: %w", err)
+		}
+		if status != http.StatusOK {
+			return nil, fmt.Errorf("failed to fetch commits: status %d - %s", status, string(body))
+		}
+
+		var commits []map[string]interface{}
+		if err := json.Unmarshal(body, &commits); err != nil {
+			return nil, fmt.Errorf("invalid commits response: %w", err)
+		}
+		if len(commits) == 0 {
+			break
+		}
+		for _, c := range commits {
+			result = append(result, formatCommitEntry(c))
+		}
+		if len(commits) < perPage {
+			break
+		}
+		page++
+	}
+	return result, nil
+}
+
+func buildCommitsEndpoint(owner, repo string, args listCommitsArgs, sinceTime, untilTime time.Time, page, perPage int) string {
+	q := url.Values{}
+	q.Set("per_page", fmt.Sprintf("%d", perPage))
+	q.Set("page", fmt.Sprintf("%d", page))
+	if args.Branch != "" {
+		q.Set("sha", args.Branch)
+	}
+	if args.Author != "" {
+		q.Set("author", args.Author)
+	}
+	if !sinceTime.IsZero() {
+		q.Set("since", sinceTime.UTC().Format(time.RFC3339))
+	}
+	if !untilTime.IsZero() {
+		q.Set("until", untilTime.UTC().Format(time.RFC3339))
+	}
+	return fmt.Sprintf("/repos/%s/%s/commits?%s", url.PathEscape(owner), url.PathEscape(repo), q.Encode())
+}
+
+func formatCommitEntry(c map[string]interface{}) map[string]interface{} {
+	sha, _ := c["sha"].(string)
+	if len(sha) > 7 {
+		sha = sha[:7]
+	}
+	commitObj, _ := c["commit"].(map[string]interface{})
+	authorObj, _ := commitObj["author"].(map[string]interface{})
+	return map[string]interface{}{
+		"sha":      sha,
+		"author":   authorObj["name"],
+		"date":     authorObj["date"],
+		"message":  commitObj["message"],
+		"html_url": c["html_url"],
+	}
+}
+
+func (t *GithubListCommitsTool) localCommits(ctx context.Context, args listCommitsArgs, sinceTime, untilTime time.Time) (*tools.ToolResult, error) {
+	target := args.Branch
 	if target == "" {
 		target = "HEAD"
 	}
@@ -112,14 +191,24 @@ func (t *GithubListCommitsTool) localCommits(ctx context.Context, branch string,
 	if dir == "" {
 		dir = "."
 	}
-	cmd := exec.CommandContext(ctx, "git", "log", target, "-n", fmt.Sprintf("%d", count), "--format=%H|%an|%ad|%s")
+	cmdArgs := []string{"log", target, "-n", fmt.Sprintf("%d", args.Count), "--format=%H|%an|%aI|%s"}
+	if !sinceTime.IsZero() {
+		cmdArgs = append(cmdArgs, "--since="+sinceTime.UTC().Format(time.RFC3339))
+	}
+	if !untilTime.IsZero() {
+		cmdArgs = append(cmdArgs, "--until="+untilTime.UTC().Format(time.RFC3339))
+	}
+	if args.Author != "" {
+		cmdArgs = append(cmdArgs, "--author="+args.Author)
+	}
+	cmd := exec.CommandContext(ctx, "git", cmdArgs...)
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
 		return toolError(fmt.Sprintf("failed to read local git commits: %v", err)), nil
 	}
 
-	var result []map[string]interface{}
+	result := make([]map[string]interface{}, 0)
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		if line == "" {
 			continue

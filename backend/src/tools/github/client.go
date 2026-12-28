@@ -2,6 +2,7 @@ package github
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -249,4 +250,104 @@ func (c *Client) isLocalRepo(ctx context.Context, repoName string) bool {
 	cleanArg := strings.TrimSuffix(strings.ToLower(repoName), ".git")
 	cleanLocal := strings.TrimSuffix(strings.ToLower(localRepo), ".git")
 	return cleanArg == cleanLocal
+}
+
+func (c *Client) ensureToken(ctx context.Context) {
+	if c.Token == "" && c.FallbackTokenFn != nil {
+		if tok := strings.TrimSpace(c.FallbackTokenFn(ctx)); tok != "" {
+			c.Token = tok
+			c.TokenSource = "gh_cli"
+		}
+	}
+}
+
+func (c *Client) doGraphQL(ctx context.Context, query string, variables map[string]interface{}, out interface{}) error {
+	c.ensureToken(ctx)
+	if c.Token == "" {
+		return fmt.Errorf("GitHub token required for GraphQL API; run `gh auth login`")
+	}
+	payload, err := json.Marshal(map[string]interface{}{
+		"query":     query,
+		"variables": variables,
+	})
+	if err != nil {
+		return fmt.Errorf("marshal graphql request: %w", err)
+	}
+	status, body, err := c.executePost(ctx, "/graphql", payload, c.Token)
+	if err == nil && status == http.StatusUnauthorized && c.FallbackTokenFn != nil {
+		if refreshed := strings.TrimSpace(c.FallbackTokenFn(ctx)); refreshed != "" && refreshed != c.Token {
+			c.Token = refreshed
+			c.TokenSource = "gh_cli"
+			status, body, err = c.executePost(ctx, "/graphql", payload, refreshed)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if status != http.StatusOK {
+		return fmt.Errorf("graphql status %d: %s", status, strings.TrimSpace(string(body)))
+	}
+	var envelope struct {
+		Data   json.RawMessage `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		return fmt.Errorf("invalid graphql response: %w", err)
+	}
+	if len(envelope.Errors) > 0 {
+		msgs := make([]string, 0, len(envelope.Errors))
+		for _, e := range envelope.Errors {
+			msgs = append(msgs, e.Message)
+		}
+		return fmt.Errorf("graphql error: %s", strings.Join(msgs, "; "))
+	}
+	if err := json.Unmarshal(envelope.Data, out); err != nil {
+		return fmt.Errorf("decode graphql data: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) executePost(ctx context.Context, path string, bodyBytes []byte, token string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL()+path, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return 0, nil, fmt.Errorf("create request: %w", err)
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "AI-Personal-Assistant")
+	if token != "" {
+		req.Header.Set("Authorization", "token "+token)
+	}
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("execute request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+	if err != nil {
+		return resp.StatusCode, nil, fmt.Errorf("read response: %w", err)
+	}
+	return resp.StatusCode, respBody, nil
+}
+
+// parseDateBound parses YYYY-MM-DD or RFC3339 timestamps. For date-only inputs,
+// endOfDay=false normalizes to 00:00:00Z and endOfDay=true normalizes to 23:59:59Z.
+func parseDateBound(raw string, endOfDay bool) (time.Time, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return time.Time{}, nil
+	}
+	if t, err := time.Parse("2006-01-02", trimmed); err == nil {
+		if endOfDay {
+			return time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, time.UTC), nil
+		}
+		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC), nil
+	}
+	if t, err := time.Parse(time.RFC3339, trimmed); err == nil {
+		return t.UTC(), nil
+	}
+	return time.Time{}, fmt.Errorf("invalid date %q: expected YYYY-MM-DD or RFC3339", raw)
 }

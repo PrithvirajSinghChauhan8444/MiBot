@@ -356,6 +356,12 @@
       "required_capability": "github:read"
     },
     {
+      "name": "github_get_contribution_calendar",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "github:read"
+    },
+    {
       "name": "github_list_commits",
       "risk": "LOW",
       "requires_interactive": false,
