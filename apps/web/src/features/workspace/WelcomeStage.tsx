@@ -1,144 +1,125 @@
-import React, { useMemo } from 'react';
+import React from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { resolveAgentMascotDesign } from '../../components/mascot/mascotPresets';
+import { HELPER_MAP } from '../../data/helpers';
 import { WELCOME_STARTERS, type StarterActionConfig } from '../../data/mockRoutines';
 import { resolveUserFirstName } from '../../lib/userName';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import {
-  partitionPerimeterHelpers,
-  PerimeterMascotNode,
-  type PlacedPerimeterHelper,
-} from './AmbientHelperConstellation';
+import { getBotAccent } from './composerBots';
 import { StarterCard } from './StarterCard';
-import { WelcomeStarfield } from './WelcomeStarfield';
 
 export const WelcomeStage: React.FC = () => {
-  const { config, helpers, selectedHelper, setSelectedHelper, submitPrompt } = useWorkspace();
+  const { config, helpers, selectedHelper, submitPrompt } = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
 
   const firstName = resolveUserFirstName(config.userName);
-  const plannerMascot = resolveAgentMascotDesign(config.agentAppearance, 'manager');
+  const activeHelper =
+    helpers.find((h) => h.id === selectedHelper) ??
+    HELPER_MAP[selectedHelper] ??
+    HELPER_MAP.auto;
   const activeStageDesign = resolveAgentMascotDesign(
     config.agentAppearance,
-    selectedHelper === 'auto' ? 'manager' : selectedHelper
+    selectedHelper === 'auto' ? 'manager' : selectedHelper,
+    getBotAccent(selectedHelper)
   );
-
-  const perimeter = useMemo(() => partitionPerimeterHelpers(helpers), [helpers]);
+  const mascotKey = `${selectedHelper}:${activeStageDesign.shape}:${activeStageDesign.color}:${activeStageDesign.eyes}`;
 
   const handleSelectStarter = (item: StarterActionConfig) => {
     submitPrompt(item.prompt, item.helper);
   };
-
-  const renderPlacedNode = (placed: PlacedPerimeterHelper) => (
-    <PerimeterMascotNode
-      key={placed.helper.id}
-      placed={placed}
-      agentAppearance={config.agentAppearance}
-      isSelected={selectedHelper === placed.helper.id}
-      onSelectHelper={setSelectedHelper}
-    />
-  );
 
   return (
     <div
       style={{ '--stage-accent': activeStageDesign.color } as React.CSSProperties}
       className="me2-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-8 sm:py-6"
     >
-      {/* Atmospheric backdrop: helper-tinted stage spotlight & subtle starry glitter */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div className="me2-welcome-spotlight absolute inset-0" />
-        <WelcomeStarfield />
-      </div>
-
-      {/* Responsive CSS Grid keeping Boss + hero dead-center while specialists frame all four edges */}
-      <div className="relative z-10 mx-auto grid min-h-full w-full max-w-[1680px] grid-cols-1 items-center gap-4 md:grid-cols-[minmax(4.75rem,1fr)_minmax(0,680px)_minmax(4.75rem,1fr)] md:grid-rows-[minmax(5.5rem,1fr)_auto_minmax(5.5rem,1fr)] md:gap-x-5 md:gap-y-3 lg:grid-cols-[minmax(5.5rem,1fr)_minmax(0,840px)_minmax(5.5rem,1fr)] lg:gap-x-6">
-        {/* Top perimeter strip */}
-        {perimeter.top.length > 0 && (
-          <div
-            aria-label="Top specialist helpers"
-            className="order-1 grid w-full grid-cols-3 items-center gap-3 self-end sm:grid-cols-4 md:col-span-3 md:row-start-1"
+      {/* Centered Home hero & 3-column starter grid */}
+      <div className="mx-auto my-auto w-full max-w-[840px] py-2 text-center">
+        <div className="relative mb-2 flex justify-center sm:mb-3">
+          <a
+            href="/mascot-lab"
+            title={`${activeHelper.name} · Customize mascots in Mascot Lab`}
+            className="relative block rounded-3xl transition-transform duration-200 hover:scale-[1.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
           >
-            {perimeter.top.map(renderPlacedNode)}
-          </div>
-        )}
-
-        {/* Left perimeter wing */}
-        {perimeter.left.length > 0 && (
-          <div
-            aria-label="Left specialist helpers"
-            className="order-3 flex flex-wrap items-center justify-around gap-4 md:order-none md:col-start-1 md:row-start-2 md:h-full md:flex-col md:justify-evenly md:py-4"
-          >
-            {perimeter.left.map(renderPlacedNode)}
-          </div>
-        )}
-
-        {/* Centered classic Home hero & 3-column starter grid (Boss anchored dead-center) */}
-        <div className="order-2 mx-auto w-full max-w-[840px] text-center md:order-none md:col-start-2 md:row-start-2">
-          <div className="relative mb-2 flex justify-center sm:mb-3">
-            <a
-              href="/mascot-lab"
-              title="Customize mascots in Mascot Lab"
-              className="relative block rounded-3xl transition-transform duration-200 hover:scale-[1.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-4 rounded-full blur-2xl"
-                style={{
-                  background: `radial-gradient(circle, color-mix(in srgb, ${plannerMascot.color} 26%, transparent) 0%, transparent 72%)`,
-                }}
-              />
-              <div className="relative h-[clamp(6.25rem,10vw,8.25rem)] w-[clamp(6.25rem,10vw,8.25rem)]">
-                <MascotCharacter
-                  variant={plannerMascot.shape}
-                  color={plannerMascot.color}
-                  eyes={plannerMascot.eyes}
-                  alt="Me2 planning companion"
-                  motionEnabled
-                  isActive
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-4 rounded-full blur-2xl transition-[background] duration-300 ease-out"
+              style={{
+                background: `radial-gradient(circle, color-mix(in srgb, ${activeStageDesign.color} 26%, transparent) 0%, transparent 72%)`,
+              }}
+            />
+            <div className="relative h-[clamp(6.25rem,10vw,8.25rem)] w-[clamp(6.25rem,10vw,8.25rem)]">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={mascotKey}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.72, y: 12, rotate: 6 }
+                  }
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 1, scale: 1, y: 0, rotate: 0 }
+                  }
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.74, y: -8, rotate: -6 }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.12 }
+                      : {
+                          opacity: { duration: 0.15, ease: 'easeOut' },
+                          scale: { type: 'spring', stiffness: 420, damping: 22, mass: 0.75 },
+                          y: { type: 'spring', stiffness: 420, damping: 22, mass: 0.75 },
+                          rotate: { type: 'spring', stiffness: 400, damping: 22, mass: 0.75 },
+                        }
+                  }
                   className="h-full w-full"
-                />
-              </div>
-            </a>
-          </div>
-
-          <h1 className="relative z-20 text-2xl font-bold tracking-tight text-ink sm:text-[36px]">
-            Welcome, {firstName}!
-          </h1>
-          <p className="relative z-20 mt-1 text-sm text-ink-secondary sm:mt-1.5 sm:text-[18px]">
-            How can Me2 help with your day?
-          </p>
-
-          <div className="relative z-20 mt-5 grid grid-cols-1 items-stretch gap-2.5 sm:mt-7 sm:grid-cols-3 sm:gap-3.5">
-            {WELCOME_STARTERS.map((item, idx) => (
-              <div
-                key={item.id}
-                className="me2-animate-stagger"
-                style={{ animationDelay: `${idx * 45}ms` }}
-              >
-                <StarterCard item={item} onSelect={handleSelectStarter} />
-              </div>
-            ))}
-          </div>
+                >
+                  <MascotCharacter
+                    variant={activeStageDesign.shape}
+                    color={activeStageDesign.color}
+                    eyes={activeStageDesign.eyes}
+                    alt={`${activeHelper.name} companion`}
+                    motionEnabled
+                    isActive
+                    className="h-full w-full"
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </a>
         </div>
 
-        {/* Right perimeter wing */}
-        {perimeter.right.length > 0 && (
-          <div
-            aria-label="Right specialist helpers"
-            className="order-4 flex flex-wrap items-center justify-around gap-4 md:order-none md:col-start-3 md:row-start-2 md:h-full md:flex-col md:justify-evenly md:py-4"
+        <h1 className="font-display relative z-20 text-[clamp(2.25rem,4.6vw,3.35rem)] leading-[1.03] tracking-[-0.04em] text-ink">
+          <span className="font-medium text-ink-secondary">Welcome, </span>
+          <span className="font-extrabold text-ink">{firstName}</span>
+          <span
+            className="font-bold transition-colors duration-300"
+            style={{ color: 'var(--stage-accent)' }}
           >
-            {perimeter.right.map(renderPlacedNode)}
-          </div>
-        )}
+            !
+          </span>
+        </h1>
+        <p className="relative z-20 mt-2 text-[clamp(0.95rem,1.35vw,1.125rem)] font-normal leading-relaxed tracking-[-0.01em] text-ink-secondary">
+          How can Me2 help with your day?
+        </p>
 
-        {/* Bottom perimeter strip */}
-        {perimeter.bottom.length > 0 && (
-          <div
-            aria-label="Bottom specialist helpers"
-            className="order-5 grid w-full grid-cols-2 items-center gap-3 self-start sm:grid-cols-4 md:col-span-3 md:row-start-3"
-          >
-            {perimeter.bottom.map(renderPlacedNode)}
-          </div>
-        )}
+        <div className="relative z-20 mt-6 grid grid-cols-1 items-stretch gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-3.5">
+          {WELCOME_STARTERS.map((item, idx) => (
+            <div
+              key={item.id}
+              className="me2-animate-stagger"
+              style={{ animationDelay: `${idx * 45}ms` }}
+            >
+              <StarterCard item={item} onSelect={handleSelectStarter} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

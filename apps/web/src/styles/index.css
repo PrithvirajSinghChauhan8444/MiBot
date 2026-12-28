@@ -192,11 +192,15 @@
   --me2-cyan-ink: #7fc5d6;
   --me2-cyan-dot: #6ab7cc;
 
-  --me2-notch-fill: #000000;
-  --me2-notch-svg-fill: #000000;
-  --me2-notch-stroke: #2c2c2c;
-  --me2-sidebar-rail-fill: #0a0a0c;
-  --me2-sidebar-rail-stroke: #26262a;
+  --me2-notch-fill: rgba(18, 22, 28, 0.34);
+  --me2-notch-svg-fill: transparent;
+  --me2-notch-stroke: rgba(255, 255, 255, 0.10);
+  --me2-notch-rim-top: rgba(255, 255, 255, 0.28);
+  --me2-notch-rim-mid: rgba(255, 255, 255, 0.14);
+  --me2-notch-rim-bottom: rgba(255, 255, 255, 0.22);
+  --me2-notch-highlight: rgba(255, 255, 255, 0.28);
+  --me2-sidebar-rail-fill: rgba(18, 22, 28, 0.44);
+  --me2-sidebar-rail-stroke: rgba(255, 255, 255, 0.24);
 
   --route-accent: #6e8bff;
   --route-accent-base: #2b54e8;
@@ -285,11 +289,15 @@
   --me2-cyan-ink: #0e7490;
   --me2-cyan-dot: #06b6d4;
 
-  --me2-notch-fill: color-mix(in srgb, var(--route-shell-from) 32%, #eef2f8);
+  --me2-notch-fill: rgba(255, 255, 255, 0.48);
   --me2-notch-svg-fill: transparent;
-  --me2-notch-stroke: rgba(15, 23, 42, 0.09);
-  --me2-sidebar-rail-fill: rgba(255, 255, 255, 0.94);
-  --me2-sidebar-rail-stroke: rgba(15, 23, 42, 0.09);
+  --me2-notch-stroke: rgba(15, 23, 42, 0.14);
+  --me2-notch-rim-top: rgba(255, 255, 255, 0.92);
+  --me2-notch-rim-mid: rgba(15, 23, 42, 0.14);
+  --me2-notch-rim-bottom: rgba(255, 255, 255, 0.85);
+  --me2-notch-highlight: rgba(255, 255, 255, 0.82);
+  --me2-sidebar-rail-fill: rgba(255, 255, 255, 0.66);
+  --me2-sidebar-rail-stroke: rgba(15, 23, 42, 0.12);
   --me2-light-mesh:
     radial-gradient(62% 58% at 10% 8%, color-mix(in srgb, var(--route-shell-from) 56%, transparent) 0%, transparent 72%),
     radial-gradient(54% 52% at 88% 12%, color-mix(in srgb, var(--route-glow-a) 38%, transparent) 0%, transparent 70%),
@@ -395,40 +403,30 @@
   color: var(--route-accent-ink);
 }
 
-/* Main workspace panel: solid black (Dark), frosted daylight glass (Light). */
+/* Main workspace panel: deep obsidian glass (Dark), frosted daylight glass (Light). */
 .me2-main-window {
-  background-color: #0A0A0A;
-  border-left: 1px solid #2C2C2C;
-  box-shadow: -18px 18px 48px -18px rgba(0, 0, 0, 0.85);
+  background: linear-gradient(180deg, #070709 0%, #040406 100%);
 }
 
 :root[data-theme="light"] .me2-main-window {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(250, 252, 255, 0.76) 100%);
-  border-left: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow:
-    -12px 16px 40px -20px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
   -webkit-backdrop-filter: blur(26px) saturate(165%);
   backdrop-filter: blur(26px) saturate(165%);
 }
 
 @media (min-width: 1024px) {
   .me2-main-window {
-    margin: 12px;
+    margin: 0;
     padding-left: 64px;
-    border: 1px solid #2C2C2C;
-    border-radius: 28px;
-    box-shadow:
-      0 26px 64px -30px rgba(0, 0, 0, 0.95),
-      inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   :root[data-theme="light"] .me2-main-window {
-    border: 1px solid rgba(15, 23, 42, 0.09);
-    box-shadow:
-      16px 20px 38px -22px rgba(15, 23, 42, 0.14),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    border: 0;
+    box-shadow: none;
   }
 }
 
@@ -994,227 +992,66 @@
   transform-origin: center bottom;
 }
 
-@keyframes me2-constellation-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(var(--constellation-rot, -2deg));
-  }
-  50% {
-    transform: translate3d(0, -6px, 0) rotate(calc(var(--constellation-rot, -2deg) + 2deg));
-  }
-}
-
-.me2-constellation-float {
-  animation: me2-constellation-float var(--constellation-dur, 6.5s) ease-in-out var(--constellation-delay, 0s) infinite;
-  will-change: transform;
-}
-
-/* Muted huddled crew behind Boss; sharpens cleanly when hovered/focused or selected. */
-.me2-constellation-node {
-  opacity: 0.30;
-  filter: blur(1.2px) saturate(0.58);
-  transition:
-    opacity 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-:root[data-theme="light"] .me2-constellation-node {
-  opacity: 0.38;
-  filter: blur(1px) saturate(0.68);
-}
-
-.me2-constellation-node[data-selected="true"] {
-  opacity: 0.82;
-  filter: blur(0px) saturate(1) drop-shadow(0 8px 18px color-mix(in srgb, var(--node-glow, #6E8BFF) 38%, transparent));
-}
-
-.me2-constellation-node:hover,
-.me2-constellation-node:focus-visible {
-  opacity: 1;
-  filter: blur(0px) saturate(1) drop-shadow(0 10px 22px color-mix(in srgb, var(--node-glow, #6E8BFF) 45%, transparent));
-  transform: scale(1.09) translateY(-4px);
-}
-
-/* Full-page reactive cursor glow + Home Stage spotlight/horizon */
-.me2-route-root {
-  --page-mx: 50vw;
-  --page-my: 38vh;
-  --page-glow-accent: var(--route-accent);
-  --page-glow-core: color-mix(in srgb, var(--page-glow-accent) 58%, #fff);
-}
-
-.me2-page-cursor-glow {
-  left: 0;
-  top: 0;
-  width: 660px;
-  height: 660px;
-  margin: -330px 0 0 -330px;
-  opacity: 0;
-  mix-blend-mode: screen;
-  transform: translate3d(var(--page-mx), var(--page-my), 0);
-  background:
-    /* White-hot pinpoint fading into the route accent. */
-    radial-gradient(
-      circle 110px at center,
-      color-mix(in srgb, var(--page-glow-core) 26%, transparent) 0%,
-      color-mix(in srgb, var(--page-glow-accent) 13%, transparent) 18%,
-      color-mix(in srgb, var(--page-glow-accent) 5%, transparent) 42%,
-      color-mix(in srgb, var(--page-glow-accent) 1.5%, transparent) 72%,
-      transparent 100%
-    ),
-    /* Mid bloom with a gaussian-like falloff. */
-    radial-gradient(
-      circle 250px at center,
-      color-mix(in srgb, var(--page-glow-accent) 11%, transparent) 0%,
-      color-mix(in srgb, var(--page-glow-accent) 8%, transparent) 25%,
-      color-mix(in srgb, var(--page-glow-accent) 4%, transparent) 50%,
-      color-mix(in srgb, var(--page-glow-accent) 1.5%, transparent) 75%,
-      transparent 100%
-    ),
-    /* Feathered ambient halo that dissolves before any hard edge. */
-    radial-gradient(
-      circle 330px at center,
-      color-mix(in srgb, var(--page-glow-accent) 4%, transparent) 0%,
-      color-mix(in srgb, var(--page-glow-accent) 2.6%, transparent) 30%,
-      color-mix(in srgb, var(--page-glow-accent) 1.1%, transparent) 60%,
-      transparent 100%
-    );
-  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, opacity;
-}
-
-.me2-page-cursor-glow[data-visible="true"] {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .me2-page-cursor-glow {
-    display: none;
-  }
-}
-
-:root[data-theme="light"] .me2-page-cursor-glow {
-  mix-blend-mode: normal;
-  background:
-    radial-gradient(
-      circle 110px at center,
-      color-mix(in srgb, var(--page-glow-accent) 10%, transparent) 0%,
-      color-mix(in srgb, var(--page-glow-accent) 5%, transparent) 28%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 250px at center,
-      color-mix(in srgb, var(--page-glow-accent) 5%, transparent) 0%,
-      color-mix(in srgb, var(--page-glow-accent) 2.5%, transparent) 44%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle 330px at center,
-      color-mix(in srgb, var(--page-glow-accent) 2%, transparent) 0%,
-      transparent 80%
-    );
-}
-
+/* Home Stage spotlight/horizon */
 .me2-welcome-spotlight {
-  background:
-    radial-gradient(
-      52% 38% at 50% 28%,
-      color-mix(in srgb, var(--stage-accent, #F0A23C) 13%, transparent) 0%,
-      transparent 100%
-    ),
-    radial-gradient(
-      68% 46% at 50% 36%,
-      rgba(var(--route-accent-rgb), 0.065) 0%,
-      transparent 100%
-    );
+  background: radial-gradient(
+    38% 30% at 50% 26%,
+    color-mix(in srgb, var(--stage-accent, #F0A23C) 8%, transparent) 0%,
+    transparent 100%
+  );
   transition: background 450ms ease;
 }
 
-.me2-welcome-starfield {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(82% 76% at 50% 44%, #000 35%, transparent 100%);
-  mask-image: radial-gradient(82% 76% at 50% 44%, #000 35%, transparent 100%);
+:root[data-theme="light"] .me2-welcome-spotlight {
+  background: radial-gradient(
+    46% 36% at 50% 30%,
+    color-mix(in srgb, var(--stage-accent, #F0A23C) 6%, transparent) 0%,
+    transparent 100%
+  );
 }
 
-.me2-welcome-star {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  will-change: opacity, transform;
+.me2-welcome-halftone {
+  display: block;
 }
 
-.me2-welcome-star--dot {
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.28);
-  animation: me2-star-twinkle 6s ease-in-out infinite;
+.me2-welcome-glass-veil {
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.055) 0%,
+      rgba(255, 255, 255, 0.015) 16%,
+      rgba(4, 4, 7, 0.28) 38%,
+      rgba(4, 4, 7, 0.34) 72%,
+      rgba(255, 255, 255, 0.025) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.055),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: blur(0.75px) saturate(165%);
+  backdrop-filter: blur(0.75px) saturate(165%);
 }
 
-.me2-welcome-star--dot[data-accent="true"] {
-  background: color-mix(in srgb, var(--stage-accent, #F0A23C) 48%, #ffffff);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--stage-accent, #F0A23C) 38%, transparent);
-}
-
-.me2-welcome-star--glint {
-  color: rgba(255, 255, 255, 0.68);
-  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.22));
-  animation: me2-star-glint 6.6s ease-in-out infinite;
-}
-
-.me2-welcome-star--glint[data-accent="true"] {
-  color: color-mix(in srgb, var(--stage-accent, #F0A23C) 52%, #ffffff);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--stage-accent, #F0A23C) 34%, transparent));
-}
-
-:root[data-theme="light"] .me2-welcome-star--dot {
-  background: rgba(15, 23, 42, 0.24);
-  box-shadow: 0 0 5px rgba(15, 23, 42, 0.10);
-}
-
-:root[data-theme="light"] .me2-welcome-star--dot[data-accent="true"] {
-  background: color-mix(in srgb, var(--stage-accent, #F0A23C) 56%, #475569);
-  box-shadow: 0 0 7px color-mix(in srgb, var(--stage-accent, #F0A23C) 28%, transparent);
-}
-
-:root[data-theme="light"] .me2-welcome-star--glint {
-  color: rgba(15, 23, 42, 0.26);
-  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.65));
-}
-
-:root[data-theme="light"] .me2-welcome-star--glint[data-accent="true"] {
-  color: color-mix(in srgb, var(--stage-accent, #F0A23C) 60%, #334155);
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--stage-accent, #F0A23C) 26%, transparent));
-}
-
-@keyframes me2-star-twinkle {
-  0%, 100% {
-    opacity: 0.14;
-    transform: translate(-50%, -50%) scale(0.85);
-  }
-  50% {
-    opacity: 0.68;
-    transform: translate(-50%, -50%) scale(1.15);
-  }
-}
-
-@keyframes me2-star-glint {
-  0%, 100% {
-    opacity: 0.10;
-    transform: translate(-50%, -50%) scale(0.75) rotate(0deg);
-  }
-  50% {
-    opacity: 0.56;
-    transform: translate(-50%, -50%) scale(1.08) rotate(12deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .me2-welcome-star {
-    animation: none !important;
-    opacity: 0.28;
-  }
+:root[data-theme="light"] .me2-welcome-glass-veil {
+  background:
+    radial-gradient(
+      68% 52% at 16% 0%,
+      rgba(255, 255, 255, 0.3) 0%,
+      transparent 58%
+    ),
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.1) 34%,
+      rgba(255, 255, 255, 0.06) 66%,
+      rgba(255, 255, 255, 0.2) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(0.75px) saturate(160%);
+  backdrop-filter: blur(0.75px) saturate(160%);
 }
 
 .me2-welcome-horizon {
@@ -1240,9 +1077,32 @@
 }
 
 .me2-welcome-card {
+  border-color: rgba(255, 255, 255, 0.085);
+  background: linear-gradient(
+    165deg,
+    rgba(18, 18, 22, 0.72) 0%,
+    rgba(10, 10, 13, 0.82) 100%
+  );
   box-shadow:
-    0 12px 30px -18px rgba(0, 0, 0, 0.92),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 14px 34px -18px rgba(0, 0, 0, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    background-color 220ms ease;
+}
+
+.group:hover .me2-welcome-card,
+.group:focus-visible .me2-welcome-card {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 44%, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    0 18px 40px -16px rgba(0, 0, 0, 0.96),
+    0 0 0 1px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 16%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .me2-welcome-card::before {
@@ -1250,12 +1110,29 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0;
+  opacity: 0.45;
   background: radial-gradient(
-    130% 90% at 18% 0%,
-    rgba(var(--route-accent-rgb), 0.11) 0%,
+    125% 88% at 14% 0%,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 12%, transparent) 0%,
     transparent 62%
   );
+  transition: opacity 240ms ease, background 320ms ease;
+}
+
+.me2-welcome-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, transparent) 0.95px,
+    transparent 0.95px
+  );
+  background-size: 5px 5px;
+  -webkit-mask-image: radial-gradient(88% 72% at 92% 10%, #000 0%, transparent 66%);
+  mask-image: radial-gradient(88% 72% at 92% 10%, #000 0%, transparent 66%);
   transition: opacity 240ms ease;
 }
 
@@ -1264,10 +1141,82 @@
   opacity: 1;
 }
 
+.group:hover .me2-welcome-card::after,
+.group:focus-visible .me2-welcome-card::after {
+  opacity: 0.78;
+}
+
+.me2-welcome-card__icon-wrap {
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 11%, rgba(22, 22, 27, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.group:hover .me2-welcome-card__icon-wrap,
+.group:focus-visible .me2-welcome-card__icon-wrap {
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 54%, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, rgba(26, 26, 32, 0.86));
+}
+
+.me2-welcome-card__icon {
+  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 84%, #ffffff);
+}
+
 :root[data-theme="light"] .me2-welcome-card {
+  border-color: rgba(15, 23, 42, 0.09);
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(248, 250, 254, 0.64) 100%
+  );
   box-shadow:
-    0 12px 28px -16px rgba(15, 23, 42, 0.11),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 12px 30px -16px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+}
+
+:root[data-theme="light"] .group:hover .me2-welcome-card,
+:root[data-theme="light"] .group:focus-visible .me2-welcome-card {
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 42%, rgba(15, 23, 42, 0.12));
+  box-shadow:
+    0 16px 36px -16px rgba(15, 23, 42, 0.16),
+    0 0 0 1px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+:root[data-theme="light"] .me2-welcome-card::before {
+  opacity: 0.5;
+  background: radial-gradient(
+    125% 88% at 14% 0%,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 11%, transparent) 0%,
+    transparent 62%
+  );
+}
+
+:root[data-theme="light"] .me2-welcome-card::after {
+  opacity: 0.42;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 36%, transparent) 0.95px,
+    transparent 0.95px
+  );
+}
+
+:root[data-theme="light"] .me2-welcome-card__icon-wrap {
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, rgba(15, 23, 42, 0.08));
+  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 12%, rgba(255, 255, 255, 0.85));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="light"] .group:hover .me2-welcome-card__icon-wrap,
+:root[data-theme="light"] .group:focus-visible .me2-welcome-card__icon-wrap {
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 48%, rgba(15, 23, 42, 0.12));
+  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, rgba(255, 255, 255, 0.94));
+}
+
+:root[data-theme="light"] .me2-welcome-card__icon {
+  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 74%, #0f172a);
 }
 
 .me2-pip-motion-idle {
@@ -1310,21 +1259,34 @@
 
 /* Composer bot selector: the selected bot peeks from the top-left corner,
    available bots sit as a card deck at top-right, and the selected accent
-   flows as an animated gradient inside the input box. */
+   tints the input box statically. */
 .me2-bot-composer {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-color: #383838;
-  background-color: #141414;
-  box-shadow: 0 18px 46px -18px rgba(0, 0, 0, 0.9);
+  border-color: rgba(255, 255, 255, 0.10);
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(16, 20, 26, 0.34) 55%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  box-shadow:
+    0 18px 46px -18px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  -webkit-backdrop-filter: blur(8px) saturate(195%) brightness(1.10);
+  backdrop-filter: blur(8px) saturate(195%) brightness(1.10);
   transition:
     border-color 220ms ease,
+    box-shadow 220ms ease,
     background-color 220ms ease;
 }
 
 .me2-bot-composer:focus-within {
-  border-color: #505050;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 20px 52px -16px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .me2-bot-composer::before,
@@ -1354,8 +1316,7 @@
       transparent 72%
     );
   filter: blur(24px);
-  opacity: 0.9;
-  animation: me2-bot-flow 9s ease-in-out infinite alternate;
+  opacity: 0.68;
 }
 
 .me2-bot-composer::after {
@@ -1367,31 +1328,8 @@
     color-mix(in srgb, var(--bot-accent, #f0a23c) 10%, transparent) 56%,
     transparent 80%
   );
-  background-size: 240% 100%;
   filter: blur(16px);
-  opacity: 0.8;
-  animation: me2-bot-wave 5.4s linear infinite;
-}
-
-@keyframes me2-bot-flow {
-  0% {
-    transform: translate3d(-4%, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(3%, -3%, 0) scale(1.08);
-  }
-  100% {
-    transform: translate3d(5%, 2%, 0) scale(1.02);
-  }
-}
-
-@keyframes me2-bot-wave {
-  0% {
-    background-position: 130% 0;
-  }
-  100% {
-    background-position: -130% 0;
-  }
+  opacity: 0.55;
 }
 
 .me2-bot-composer__spark {
@@ -2302,14 +2240,15 @@
 }
 
 :root[data-theme="light"] .me2-bot-composer {
-  border-color: rgba(15, 23, 42, 0.11);
+  border-color: rgba(255, 255, 255, 0.68);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.76) 100%);
+    linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.36) 100%);
   box-shadow:
     0 18px 42px -16px rgba(15, 23, 42, 0.14),
-    0 0 0 1px rgba(255, 255, 255, 0.85) inset;
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+  -webkit-backdrop-filter: blur(9px) saturate(195%) brightness(1.04);
+  backdrop-filter: blur(9px) saturate(195%) brightness(1.04);
 }
 
 :root[data-theme="light"] .me2-bot-composer:focus-within {
@@ -2784,8 +2723,6 @@
   .me2-bot-float,
   .me2-bot-pop,
   .me2-bot-halo,
-  .me2-bot-composer::before,
-  .me2-bot-composer::after,
   .me2-bot-peek,
   .me2-agent-card,
   .me2-agent-card__holo,
@@ -2813,19 +2750,10 @@
   .me2-pip-motion-active,
   .me2-pip-motion-alert,
   .me2-pip-svg-breathe,
-  .me2-pip-svg-hop,
-  .me2-constellation-float {
+  .me2-pip-svg-hop {
     animation: none;
   }
 
-  .me2-constellation-node,
-  .me2-constellation-node:hover,
-  .me2-constellation-node:focus-visible {
-    transition: none;
-    transform: none;
-  }
-
-  .me2-page-cursor-glow,
   .me2-welcome-card::before {
     display: none;
   }
