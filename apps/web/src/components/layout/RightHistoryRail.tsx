@@ -48,7 +48,7 @@ export const RightHistoryRail: React.FC<RightHistoryRailProps> = ({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close chat history"
-            className="rounded-lg p-1 text-ink-secondary hover:bg-surface-muted cursor-pointer"
+            className="me2-pressable rounded-lg p-1 text-ink-secondary hover:bg-surface-muted cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>

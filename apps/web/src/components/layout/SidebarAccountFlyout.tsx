@@ -1,5 +1,7 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT, SPRING_SNAPPY } from '../../lib/motion';
 import { useThemeMode } from '../../state/appearance/ThemeContext';
 import type { ThemePreference } from '../../state/appearance/themeStorage';
 import type { ConfigTab, NavRoute } from '../../types/navigation';
@@ -27,7 +29,6 @@ interface SidebarAccountFlyoutProps {
   configTab: ConfigTab;
   showActiveRoute: boolean;
   onSelectTab: (tab: ConfigTab) => void;
-  onClose: () => void;
 }
 
 export const SidebarAccountFlyout: React.FC<SidebarAccountFlyoutProps> = ({
@@ -41,10 +42,10 @@ export const SidebarAccountFlyout: React.FC<SidebarAccountFlyoutProps> = ({
   configTab,
   showActiveRoute,
   onSelectTab,
-  onClose,
 }) => {
   const isConfigActive = showActiveRoute && activeRoute === 'config';
   const { themePreference, setThemePreference } = useThemeMode();
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <div
@@ -76,11 +77,34 @@ export const SidebarAccountFlyout: React.FC<SidebarAccountFlyoutProps> = ({
                 key={option.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setThemePreference(option.id)}
-                className="me2-sidebar__theme-btn"
+                onClick={(event) =>
+                  setThemePreference(option.id, event.currentTarget)
+                }
+                className="me2-sidebar__theme-btn me2-pressable"
               >
-                <Icon className="h-3 w-3" aria-hidden={true} />
-                <span>{option.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="me2-sidebar-theme-pill"
+                    aria-hidden="true"
+                    className="me2-sidebar__theme-pill"
+                    transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                  />
+                )}
+                <span className="me2-sidebar__theme-btn__content">
+                  <motion.span
+                    aria-hidden="true"
+                    className="inline-flex"
+                    initial={false}
+                    animate={{
+                      scale: active ? 1.12 : 1,
+                      rotate: active ? 0 : -8,
+                    }}
+                    transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+                  >
+                    <Icon className="h-3 w-3" aria-hidden={true} />
+                  </motion.span>
+                  <span>{option.label}</span>
+                </span>
               </button>
             );
           })}
@@ -115,7 +139,6 @@ export const SidebarAccountFlyout: React.FC<SidebarAccountFlyoutProps> = ({
 
         <a
           href="/mascot-lab"
-          onClick={onClose}
           className="me2-sidebar__more-item"
         >
           <Palette

@@ -1,5 +1,6 @@
 import { synthesizeSpeechWav } from '../../api/speech';
 import type { SpeechSettings } from '../../types/memory';
+import { SpeechPlaybackController } from './speechPlayer';
 
 export function buildSpeechUpdatePayload(next: SpeechSettings): {
   enabled: boolean;
@@ -24,7 +25,9 @@ export function buildSpeechUpdatePayload(next: SpeechSettings): {
 
 export async function playSynthesizedSpeech(
   text: string,
-  settings: SpeechSettings
+  settings: SpeechSettings,
+  controller?: SpeechPlaybackController,
+  context?: { userPrompt?: string; channel?: string }
 ): Promise<void> {
   if (!settings.enabled || !text.trim()) return;
   const cleanVoice = settings.voice.replace(/\s*\(.*\)$/, '').trim();
@@ -35,15 +38,10 @@ export async function playSynthesizedSpeech(
     engine,
     voice: cleanVoice,
     speed: settings.speed,
+    summarize: true,
+    userPrompt: context?.userPrompt,
+    channel: context?.channel ?? 'web',
   });
-  const url = URL.createObjectURL(wavBlob);
-  const audio = new Audio(url);
-  audio.onended = () => URL.revokeObjectURL(url);
-  audio.onerror = () => URL.revokeObjectURL(url);
-  try {
-    await audio.play();
-  } catch (err) {
-    URL.revokeObjectURL(url);
-    throw err;
-  }
+  const player = controller ?? new SpeechPlaybackController();
+  await player.play(wavBlob);
 }

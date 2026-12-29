@@ -43,6 +43,12 @@ import {
   updateVaultDoc as apiUpdateVaultDoc,
 } from '../api/memory';
 import { submitHitlDecision } from '../api/hitl';
+import {
+  buildHistoryState,
+  historyStateForLocation,
+  resolveAppLocation,
+  workspacePath,
+} from '../lib/appRoutes';
 import { isDaemonOwnedSession } from '../lib/daemonSessions';
 import {
   mapSessionInfoToChatSession,
@@ -117,6 +123,11 @@ import {
   buildSpeechUpdatePayload,
   playSynthesizedSpeech,
 } from './speech/speechActions';
+import { SpeechPlaybackController } from './speech/speechPlayer';
+import {
+  useVoiceController,
+  type VoiceController,
+} from './voice/useVoiceController';
 import {
   clearStoredAgentAppearance,
   loadStoredAgentAppearance,
@@ -163,7 +174,12 @@ import {
   type SessionFilterTab,
 } from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
-import type { EvalSuite, EvalTrendPoint, ModelEvalScore } from '../types/evals';
+import type {
+  EvalSuite,
+  EvalTelemetry,
+  EvalTrendPoint,
+  ModelEvalScore,
+} from '../types/evals';
 import type {
   ArtifactItem,
   CalendarColorName,
@@ -287,6 +303,8 @@ interface WorkspaceContextValue {
   evalSuites: EvalSuite[];
   evalTrend: EvalTrendPoint[];
   modelEvalScores: ModelEvalScore[];
+  evalTelemetry: EvalTelemetry | null;
+  refreshEvals: () => Promise<void>;
   runEvalSuite: (suiteId: string) => Promise<void>;
 
   artifacts: ArtifactItem[];
@@ -298,6 +316,11 @@ interface WorkspaceContextValue {
   speechSettings: SpeechSettings;
   updateSpeechSettings: (patch: Partial<SpeechSettings>) => void;
   synthesizeAndPlaySpeech: (text: string) => Promise<void>;
+  isSpeaking: boolean;
+  stopSpeaking: () => void;
+  turnCompletionSeq: number;
+  turnSettledSeq: number;
+  voice: VoiceController;
 
   personas: PersonaInfoDto[];
   activePersona: string;
@@ -325,13 +348,77 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [activeRoute, setActiveRoute] = useState<NavRoute>('home');
+  const initialResolvedLocationRef = useRef<ReturnType<
+    typeof resolveAppLocation
+  > | null>(null);
+  if (initialResolvedLocationRef.current === null) {
+    initialResolvedLocationRef.current = resolveAppLocation(
+      window.location.pathname,
+      window.location.hash
+    );
+  }
+  const initialLocation = initialResolvedLocationRef.current.location;
+  const [activeRoute, setActiveRoute] = useState<NavRoute>(
+    initialLocation.kind === 'workspace' ? initialLocation.route : 'home'
+  );
   const [configTab, setConfigTab] = useState<ConfigTab>('general');
   const [memoryTab, setMemoryTab] = useState<MemoryTab>('entries');
-  const [historyMode, setHistoryMode] = useState<HistoryPanelMode>('compact');
+  const [historyMode, setHistoryMode] = useState<HistoryPanelMode>(
+    initialLocation.kind === 'workspace' && initialLocation.historyExpanded
+      ? 'expanded'
+      : 'compact'
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
+
+  useEffect(() => {
+    const resolved = resolveAppLocation(
+      window.location.pathname,
+      window.location.hash
+    );
+    if (!resolved.redirectTo) return;
+    const historyState = historyStateForLocation(resolved.location);
+    window.history.replaceState(historyState, '', resolved.redirectTo);
+  }, []);
+
+  useEffect(() => {
+    const applyLocation = () => {
+      const resolved = resolveAppLocation(
+        window.location.pathname,
+        window.location.hash
+      );
+      if (resolved.redirectTo) {
+        const historyState = historyStateForLocation(resolved.location);
+        window.history.replaceState(historyState, '', resolved.redirectTo);
+      }
+      if (resolved.location.kind !== 'workspace') return;
+      setActiveRoute(resolved.location.route);
+      setHistoryMode(resolved.location.historyExpanded ? 'expanded' : 'compact');
+    };
+    const handlePopState = () => applyLocation();
+    const handleHashChange = () => {
+      if (window.location.hash.startsWith('#/')) {
+        applyLocation();
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    const nextPath = workspacePath(activeRoute, historyMode === 'expanded');
+    if (window.location.pathname === nextPath) return;
+    window.history.pushState(
+      buildHistoryState(activeRoute, historyMode),
+      '',
+      nextPath
+    );
+  }, [activeRoute, historyMode]);
 
   const [sessions, setSessions] = useState<ChatSession[]>(
     USE_MOCKS ? INITIAL_SESSIONS : []
@@ -405,6 +492,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [modelEvalScores, setModelEvalScores] = useState<ModelEvalScore[]>(
     USE_MOCKS ? MODEL_EVAL_COMPARISON : []
   );
+  const [evalTelemetry, setEvalTelemetry] = useState<EvalTelemetry | null>(
+    null
+  );
+
+  const refreshEvals = useCallback(async (): Promise<void> => {
+    if (USE_MOCKS) return;
+    const dash = await apiListEvalDashboard();
+    setEvalSuites(dash.suites);
+    setEvalTrend(dash.trend);
+    setModelEvalScores(dash.modelScores);
+    setEvalTelemetry(dash.telemetry);
+    setBackendError(null);
+  }, []);
 
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(
     USE_MOCKS ? INITIAL_ARTIFACTS : []
@@ -414,6 +514,53 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [speechSettings, setSpeechSettings] = useState<SpeechSettings>(
     INITIAL_SPEECH_SETTINGS
+  );
+  const speechSettingsRef = useRef(speechSettings);
+  speechSettingsRef.current = speechSettings;
+  const speechPlayerRef = useRef<SpeechPlaybackController | null>(null);
+  if (!speechPlayerRef.current) {
+    speechPlayerRef.current = new SpeechPlaybackController();
+  }
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [turnCompletionSeq, setTurnCompletionSeq] = useState(0);
+  const [turnSettledSeq, setTurnSettledSeq] = useState(0);
+  const activeSessionIdRef = useRef(activeSessionId);
+  activeSessionIdRef.current = activeSessionId;
+  const suppressLocalTTSRef = useRef(false);
+  const setSuppressLocalTTS = useCallback((suppressed: boolean) => {
+    suppressLocalTTSRef.current = suppressed;
+  }, []);
+  const answerCollectorsRef = useRef<Map<string, { text: string; agent: string }>>(
+    new Map()
+  );
+  const lastUserPromptRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    const player = speechPlayerRef.current;
+    if (!player) return;
+    return player.subscribe(setIsSpeaking);
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    speechPlayerRef.current?.stop();
+  }, []);
+
+  const speakAssistantText = useCallback(
+    async (text: string, userPrompt?: string) => {
+      const settings = speechSettingsRef.current;
+      if (!settings.enabled || !text.trim()) return;
+      try {
+        await playSynthesizedSpeech(
+          text,
+          settings,
+          speechPlayerRef.current ?? undefined,
+          { userPrompt, channel: 'web' }
+        );
+      } catch (err) {
+        reportBackendError('Speech playback failed', err);
+      }
+    },
+    [reportBackendError]
   );
   const [personas, setPersonas] = useState<PersonaInfoDto[]>([]);
   const [activePersona, setActivePersonaState] = useState<string>('buddy');
@@ -765,13 +912,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     } else if (activeRoute === 'artifacts') {
       void refreshArtifacts();
     } else if (activeRoute === 'evals') {
-      void apiListEvalDashboard()
-        .then((dash) => {
-          setEvalSuites(dash.suites);
-          setEvalTrend(dash.trend);
-          setModelEvalScores(dash.modelScores);
-        })
-        .catch((err) => reportBackendError('Failed to load eval suites', err));
+      void refreshEvals().catch((err) =>
+        reportBackendError('Failed to load eval suites', err)
+      );
     } else if (activeRoute === 'approvals') {
       const pendingUnhydrated = sessions.filter(
         (s) =>
@@ -795,6 +938,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     refreshOperationalData,
     refreshConfigAndIntegrations,
     refreshArtifacts,
+    refreshEvals,
     reportBackendError,
     hydrateSessionDetail,
     sessions,
@@ -828,6 +972,59 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       },
       onEvent: (eventName, payload) => {
+        const ev =
+          payload && typeof payload === 'object'
+            ? (payload as OutboundEventDto)
+            : null;
+        if (ev?.session_id) {
+          if (eventName === 'PHASE_CHANGE' && ev.phase === 'PLANNING') {
+            answerCollectorsRef.current.delete(ev.session_id);
+          }
+          if (eventName === 'TOKEN_CHUNK' && ev.text_delta) {
+            const existing = answerCollectorsRef.current.get(ev.session_id) ?? {
+              text: '',
+              agent: '',
+            };
+            const incomingAgent = (ev.agent_name ?? '').trim().toLowerCase();
+            let nextText = existing.text;
+            if (
+              incomingAgent === 'summarizer' &&
+              existing.agent &&
+              existing.agent !== 'summarizer'
+            ) {
+              nextText = '';
+            }
+            nextText += ev.text_delta;
+            answerCollectorsRef.current.set(ev.session_id, {
+              text: nextText,
+              agent: incomingAgent || existing.agent,
+            });
+          }
+          if (eventName === 'TURN_COMPLETE') {
+            const collected = answerCollectorsRef.current.get(ev.session_id);
+            answerCollectorsRef.current.delete(ev.session_id);
+            const finalText = (collected?.text || ev.text_delta || '').trim();
+            const shouldSpeak =
+              !suppressLocalTTSRef.current &&
+              ev.session_id === activeSessionIdRef.current &&
+              Boolean(finalText) &&
+              speechSettingsRef.current.enabled;
+            if (shouldSpeak) {
+              const userPrompt = lastUserPromptRef.current[ev.session_id];
+              void speakAssistantText(finalText, userPrompt).finally(() =>
+                setTurnSettledSeq((seq) => seq + 1)
+              );
+            } else {
+              setTurnSettledSeq((seq) => seq + 1);
+            }
+            setTurnCompletionSeq((seq) => seq + 1);
+          }
+          if (eventName === 'TURN_ERROR' || eventName === 'TURN_CANCELLED') {
+            answerCollectorsRef.current.delete(ev.session_id);
+            setTurnCompletionSeq((seq) => seq + 1);
+            setTurnSettledSeq((seq) => seq + 1);
+          }
+        }
         setSessions((prev) =>
           applyStreamEventToSessions(prev, eventName, payload)
         );
@@ -867,7 +1064,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       streamConnectedRef.current = false;
       stop();
     };
-  }, [refreshSessionsList, reportBackendError]);
+  }, [refreshSessionsList, reportBackendError, speakAssistantText]);
 
   const selectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
@@ -921,6 +1118,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     const hasAttachments = (attachments?.length ?? 0) > 0;
     if (!trimmed && !hasAttachments) return;
 
+    stopSpeaking();
     const now = Date.now();
     if (now - lastPromptSubmitAtRef.current < 800) return;
     lastPromptSubmitAtRef.current = now;
@@ -1007,6 +1205,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveSessionId(targetSessionId);
       }
 
+      lastUserPromptRef.current[targetSessionId] = displayPrompt;
+      answerCollectorsRef.current.delete(targetSessionId);
+
       const userMessage = buildUserMessage(displayPrompt, attachments);
       const streamingPlaceholder = {
         id: `stream-${Date.now()}`,
@@ -1026,6 +1227,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
                 updatedAtIso: new Date().toISOString(),
                 status: 'active',
                 inFlight: true,
+                inFlightSince: Date.now(),
                 retryable: false,
                 failedCalls: undefined,
                 helpers: Array.from(new Set([...s.helpers, chosenHelper])),
@@ -1067,6 +1269,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               ...s,
               messages: msgs,
               inFlight: false,
+              inFlightSince: undefined,
               retryable: false,
               failedCalls: undefined,
               status: 'active',
@@ -1083,7 +1286,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       setSessions((prev) =>
         prev.map((s) =>
           s.id === sessionId
-            ? { ...s, inFlight: false, retryable: true }
+            ? { ...s, inFlight: false, inFlightSince: undefined, retryable: true }
             : s
         )
       );
@@ -1109,7 +1312,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         if (err instanceof ApiError && err.code === 'no_active_turn') {
           setSessions((prev) =>
             prev.map((s) =>
-              s.id === sessionId ? { ...s, inFlight: false } : s
+              s.id === sessionId ? { ...s, inFlight: false, inFlightSince: undefined } : s
             )
           );
         }
@@ -1143,6 +1346,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           ...s,
           status: 'active',
           inFlight: true,
+          inFlightSince: Date.now(),
           retryable: false,
           failedCalls: undefined,
           messages,
@@ -1167,6 +1371,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             return {
               ...s,
               inFlight: false,
+              inFlightSince: undefined,
               retryable: true,
               messages,
             };
@@ -1669,7 +1874,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const run = await apiStartEvalSuiteRun(suiteId);
-      for (let attempt = 0; attempt < 35; attempt += 1) {
+      for (let attempt = 0; attempt < 240; attempt += 1) {
         await new Promise((r) => window.setTimeout(r, 1500));
         const status = await apiGetEvalRunStatus(run.run_id);
         if (status.status !== 'running') {
@@ -1679,11 +1884,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               prev.map((s) => (s.id === suiteId ? mapped : s))
             );
           }
-          const dash = await apiListEvalDashboard();
-          setEvalSuites(dash.suites);
-          setEvalTrend(dash.trend);
-          setModelEvalScores(dash.modelScores);
-          setBackendError(null);
+          await refreshEvals();
           return;
         }
       }
@@ -1747,6 +1948,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateSpeechSettings = (patch: Partial<SpeechSettings>) => {
+    speechSettingsRef.current = { ...speechSettingsRef.current, ...patch };
     setSpeechSettings((prev) => {
       const next = { ...prev, ...patch };
       if (!USE_MOCKS) {
@@ -1761,7 +1963,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const synthesizeAndPlaySpeech = async (text: string) => {
     if (USE_MOCKS || !text.trim()) return;
     try {
-      await playSynthesizedSpeech(text, speechSettings);
+      await playSynthesizedSpeech(
+        text,
+        speechSettingsRef.current,
+        speechPlayerRef.current ?? undefined,
+        { channel: 'web' }
+      );
     } catch (err) {
       reportBackendError('Speech synthesis failed', err);
     }
@@ -1903,6 +2110,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     }));
   };
 
+  const voice = useVoiceController({
+    enabled: !USE_MOCKS,
+    activeSession,
+    speechSettings,
+    updateSpeechSettings,
+    submitPrompt,
+    cancelTurn,
+    isSpeaking,
+    stopSpeaking,
+    turnCompletionSeq,
+    turnSettledSeq,
+    setSuppressLocalTTS,
+  });
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -1972,6 +2193,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         evalSuites,
         evalTrend,
         modelEvalScores,
+        evalTelemetry,
+        refreshEvals,
         runEvalSuite,
         artifacts,
         refreshArtifacts,
@@ -1981,6 +2204,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         speechSettings,
         updateSpeechSettings,
         synthesizeAndPlaySpeech,
+        isSpeaking,
+        stopSpeaking,
+        turnCompletionSeq,
+        turnSettledSeq,
+        voice,
         personas,
         activePersona,
         setActivePersona,

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
@@ -7,6 +8,7 @@ import {
   Repeat,
   X,
 } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
@@ -47,6 +49,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
 }) => {
   const { scheduleEvents, addScheduleEvent, deleteScheduleEvent } =
     useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
   const now = useNow();
   const today = startOfDay(now);
 
@@ -159,7 +162,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
 
   const renderViewSwitch = () => (
     <div className="inline-flex shrink-0 rounded-[10px] border border-line bg-surface-inset p-0.5">
- {(['day', 'week', 'month'] as const).map((mode) => {
+      {(['day', 'week', 'month'] as const).map((mode) => {
         const active = viewMode === mode;
         return (
           <button
@@ -167,13 +170,19 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
             type="button"
             onClick={() => setViewMode(mode)}
             aria-pressed={active}
-            className={`h-8 rounded-lg px-2.5 text-[14px] font-semibold capitalize transition-all duration-150 cursor-pointer max-sm:h-10 ${
-              active
-                ? 'bg-[var(--route-accent)] text-white shadow-[0_1px_3px_rgba(20,23,31,0.08)]'
-                : 'text-ink-muted hover:text-ink'
+            className={`me2-pressable-soft relative isolate h-8 rounded-lg px-2.5 text-[14px] font-semibold capitalize cursor-pointer max-sm:h-10 ${
+              active ? 'text-white' : 'text-ink-muted hover:text-ink'
             }`}
           >
- {mode}
+            {active && (
+              <motion.span
+                layoutId="me2-calendar-view-pill"
+                aria-hidden="true"
+                className="absolute inset-0 -z-10 rounded-lg bg-[var(--route-accent)] shadow-[0_1px_3px_rgba(20,23,31,0.08)]"
+                transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+              />
+            )}
+            <span className="relative z-10">{mode}</span>
           </button>
         );
       })}
@@ -226,14 +235,14 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                     ? 'Previous day'
                     : 'Previous week'
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10 max-sm:w-10"
+              className="me2-pressable inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10 max-sm:w-10"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={goToday}
-              className="h-8 rounded-lg px-2.5 text-[14px] font-semibold text-ink-secondary transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10"
+              className="me2-pressable h-8 rounded-lg px-2.5 text-[14px] font-semibold text-ink-secondary hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10"
             >
               Today
             </button>
@@ -247,7 +256,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                     ? 'Next day'
                     : 'Next week'
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10 max-sm:w-10"
+              className="me2-pressable inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-inset hover:text-ink cursor-pointer max-sm:h-10 max-sm:w-10"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -361,7 +370,7 @@ export const DailyCalendarPanel: React.FC<DailyCalendarPanelProps> = ({
                 type="button"
                 onClick={() => setSelectedEvent(null)}
                 aria-label="Close event details"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-[var(--route-accent-soft)] hover:text-ink cursor-pointer"
+                className="me2-pressable inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-[var(--route-accent-soft)] hover:text-ink cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

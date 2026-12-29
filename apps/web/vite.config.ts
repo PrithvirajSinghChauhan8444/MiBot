@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: backendTarget,
           changeOrigin: true,
+          ws: true,
           configure: (proxy) => {
             proxy.on('proxyRes', (proxyRes) => {
               if (proxyRes.headers['content-type']?.includes('text/event-stream')) {

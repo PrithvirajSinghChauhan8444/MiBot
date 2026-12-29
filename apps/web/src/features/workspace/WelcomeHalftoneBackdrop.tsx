@@ -95,7 +95,7 @@ const FIELD_FRAG_SHADER = `
 
     float bandA = 1.0 - abs(sin((n * 3.1 + r.x * 0.9) * 3.14159));
     float bandB = smoothstep(0.36, 0.68, n);
-    return smoothstep(0.48, 0.92, 0.58 * bandA + 0.46 * bandB) * 0.78;
+    return smoothstep(0.54, 0.94, 0.58 * bandA + 0.46 * bandB) * 0.60;
   }
 
   void main() {
@@ -127,7 +127,7 @@ const FIELD_FRAG_SHADER = `
       (normPos.y - 0.52) * 1.35
     );
     float calmDist = length(calmDelta);
-    float centerCalm = 0.24 + 0.76 * smoothstep(0.16, 0.58, calmDist);
+    float centerCalm = 0.08 + 0.92 * smoothstep(0.20, 0.64, calmDist);
     density *= centerCalm;
 
     gl_FragColor = vec4(density, 0.0, 0.0, 1.0);
@@ -205,9 +205,9 @@ const COMPOSITE_FRAG_SHADER = `
     vec3 dotColor = mix(
       activeColor,
       vec3(1.0),
-      (u_isLight > 0.5 ? 0.16 : 0.26) * highlight
+      (u_isLight > 0.5 ? 0.12 : 0.22) * highlight
     );
-    float alpha = (u_isLight > 0.5 ? 0.72 : 0.84) * mask;
+    float alpha = (u_isLight > 0.5 ? 0.58 : 0.76) * mask;
 
     gl_FragColor = vec4(dotColor * alpha, alpha);
   }
@@ -301,7 +301,7 @@ function drawCpuFallback(
   const aspectY = rows / refScale;
   const centerOffsetX =
     width >= 1024 ? (DESKTOP_SIDEBAR_PAD_PX * 0.5 / width) : 0;
-  const alphaByte = theme === 'light' ? 184 : 208;
+  const alphaByte = theme === 'light' ? 148 : 194;
   const tick = Math.floor(timeSec * 8);
   const { morphMix, scrambleIntensity } = computeInPlaceScramble(scrambleProgress);
   const blended = lerpRgb(prevRgb, rgb, morphMix);

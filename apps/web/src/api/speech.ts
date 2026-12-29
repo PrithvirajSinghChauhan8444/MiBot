@@ -10,6 +10,18 @@ export interface BackendSpeechConfig {
   voice_piper_hi?: string;
   voice_piper_en?: string;
   sample_rate_hz?: number;
+  stt_enabled?: boolean;
+  stt_model?: string;
+  live_enabled?: boolean;
+  live_provider?: 'google' | 'local';
+  live_model?: string;
+  live_voice?: string;
+}
+
+export interface TranscriptionResult {
+  text: string;
+  language?: string;
+  duration_seconds?: number;
 }
 
 export async function getSpeechConfig(): Promise<BackendSpeechConfig> {
@@ -41,6 +53,9 @@ export async function synthesizeSpeechWav(
     engine?: 'kokoro' | 'piper';
     voice?: string;
     speed?: number;
+    summarize?: boolean;
+    userPrompt?: string;
+    channel?: string;
   }
 ): Promise<Blob> {
   const headers = new Headers({ 'Content-Type': 'application/json' });
@@ -59,6 +74,9 @@ export async function synthesizeSpeechWav(
       ...(opts?.engine ? { engine: opts.engine } : {}),
       ...(opts?.voice ? { voice: opts.voice } : {}),
       ...(opts?.speed !== undefined ? { speed: opts.speed } : {}),
+      ...(opts?.summarize ? { summarize: true } : {}),
+      ...(opts?.userPrompt ? { user_prompt: opts.userPrompt } : {}),
+      ...(opts?.channel ? { channel: opts.channel } : {}),
     }),
   });
   if (!response.ok) {
@@ -66,6 +84,21 @@ export async function synthesizeSpeechWav(
     throw new Error(rawErr || `Speech synthesis failed (${response.status})`);
   }
   return response.blob();
+}
+
+export async function transcribeAudio(
+  audio: Blob,
+  model?: string
+): Promise<TranscriptionResult> {
+  const form = new FormData();
+  form.append('file', audio, 'utterance.wav');
+  if (model) {
+    form.append('model', model);
+  }
+  return apiRequest<TranscriptionResult>('/api/speech/transcribe', {
+    method: 'POST',
+    body: form,
+  });
 }
 
 export function mapBackendSpeechToSettings(
@@ -79,5 +112,9 @@ export function mapBackendSpeechToSettings(
     engine: cfg.engine,
     voice,
     speed: cfg.speed || 1.0,
+    liveEnabled: cfg.live_enabled ?? true,
+    liveProvider: cfg.live_provider ?? 'google',
+    liveModel: cfg.live_model,
+    liveVoice: cfg.live_voice,
   };
 }

@@ -7,6 +7,7 @@ import { MainStage } from '../../features/workspace/MainStage';
 import { RightChatPanel } from '../../features/workspace/RightChatPanel';
 import { WelcomeHalftoneBackdrop } from '../../features/workspace/WelcomeHalftoneBackdrop';
 import { resolveRouteTheme, routeThemeStyle } from '../../lib/routeThemes';
+import { shouldShowFloatingChat } from '../../lib/routeAgents';
 import { useThemeMode } from '../../state/appearance/ThemeContext';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { MobileHeader } from './MobileHeader';
@@ -55,8 +56,7 @@ export const AppShell: React.FC = () => {
   const viewKey =
     historyMode === 'expanded' ? 'expanded-history' : activeRoute;
 
-  const showFloatingChat =
-    activeRoute !== 'home' || historyMode === 'expanded';
+  const showFloatingChat = shouldShowFloatingChat(activeRoute, historyMode);
 
   const renderCenterSurface = () => {
     if (historyMode === 'expanded') {
@@ -153,7 +153,7 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={clearBackendError}
                   aria-label="Dismiss error"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-secondary hover:bg-surface-hover hover:text-ink cursor-pointer"
+                  className="me2-pressable inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-ink-secondary hover:bg-surface-hover hover:text-ink cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Dismiss</span>

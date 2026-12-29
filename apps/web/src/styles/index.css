@@ -126,204 +126,266 @@
   --color-cyan-dot: var(--me2-cyan-dot);
 }
 
-/* Route-scoped palette defaults + Dark Theme tokens (default) */
+/* Vibrant motion tokens — CSS mirrors of the Framer Motion springs in
+   `src/lib/motion.ts`. Use these for any transition that should settle like
+   Apple's springs instead of easing out linearly. */
 :root {
-  --me2-canvas: #000000;
-  --me2-window: #0a0a0a;
-  --me2-surface: #181818;
-  --me2-surface-solid: #161616;
-  --me2-surface-card: #161616;
-  --me2-surface-subtle: #0a0a0a;
-  --me2-surface-elevated: #1d1d1d;
-  --me2-surface-muted: #222222;
-  --me2-surface-hover: #202020;
-  --me2-surface-input: #141414;
-  --me2-surface-inset: #121212;
-  --me2-surface-deep: #0d0d0d;
-  --me2-surface-card-slate: #242424;
-  --me2-surface-switch: #333333;
-  --me2-surface-skeleton: #222222;
-
-  --me2-ink: #f5f5f5;
-  --me2-ink-secondary: #c4c4c4;
-  --me2-ink-muted: #a2a2a2;
-  --me2-ink-faint: #7a7a7a;
-  --me2-ink-code: #dce3ee;
-
-  --me2-border: #333333;
-  --me2-border-subtle: #222222;
-  --me2-border-strong: #4a4a4a;
-  --me2-border-focus: #555555;
-
-  --me2-obsidian: #101010;
-  --me2-obsidian-hover: #242424;
-
-  --me2-emerald-bg: #10231c;
-  --me2-emerald-bg-strong: #14231c;
-  --me2-emerald-ink: #5fd3a4;
-  --me2-emerald-border: #24503c;
-  --me2-emerald-dot: #54c79a;
-
-  --me2-amber-bg: #2a2011;
-  --me2-amber-bg-strong: #302810;
-  --me2-amber-ink: #f0b860;
-  --me2-amber-border: #5a4620;
-  --me2-amber-dot: #e8a23c;
-
-  --me2-rose-bg: #2a1416;
-  --me2-rose-bg-hover: #30181a;
-  --me2-rose-ink: #ff9b93;
-  --me2-rose-ink-strong: #ffd0ca;
-  --me2-rose-border: #5a2e2b;
-
-  --me2-sky-bg: #122234;
-  --me2-sky-ink: #7db8f0;
-  --me2-sky-border: #26415e;
-
-  --me2-violet-bg: #1a1730;
-  --me2-violet-ink: #b9a8ff;
-  --me2-violet-dot: #9b86ff;
-
-  --me2-pink-bg: #2a1520;
-  --me2-pink-ink: #f48fb9;
-  --me2-pink-dot: #e87ba9;
-
-  --me2-cyan-bg: #132328;
-  --me2-cyan-ink: #7fc5d6;
-  --me2-cyan-dot: #6ab7cc;
-
-  --me2-notch-fill: rgba(18, 22, 28, 0.34);
-  --me2-notch-svg-fill: transparent;
-  --me2-notch-stroke: rgba(255, 255, 255, 0.10);
-  --me2-notch-rim-top: rgba(255, 255, 255, 0.28);
-  --me2-notch-rim-mid: rgba(255, 255, 255, 0.14);
-  --me2-notch-rim-bottom: rgba(255, 255, 255, 0.22);
-  --me2-notch-highlight: rgba(255, 255, 255, 0.28);
-  --me2-sidebar-rail-fill: rgba(18, 22, 28, 0.44);
-  --me2-sidebar-rail-stroke: rgba(255, 255, 255, 0.24);
-
-  --route-accent: #6e8bff;
-  --route-accent-base: #2b54e8;
-  --route-accent-ink: #c3d0ff;
-  --route-accent-rgb: 110, 139, 255;
-  --route-accent-soft: #151515;
-  --route-accent-soft-strong: #1B1B1B;
-  --route-accent-border: #232733;
-  --route-accent-border-soft: #2A2A2A;
-  --route-accent-border-strong: #414141;
-  --route-accent-wash: #090909;
-  --route-accent-wash-strong: #0C0C0C;
-  --route-accent-mid: #8ea3f5;
-  --route-accent-ring: #3B3B3B;
-  --route-shell-from: #000000;
-  --route-shell-via: #0A0A0A;
-  --route-shell-to: #000000;
-  --route-glow-a: #0C0C0C;
-  --route-glow-b: #040405;
-  --route-glow-c: #0A0A0A;
+  --me2-spring-soft: linear(
+    0,
+    0.03 2%,
+    0.11 4%,
+    0.25 6.5%,
+    0.43 9%,
+    0.61 12%,
+    0.77 15.5%,
+    0.89 19.5%,
+    0.96 24%,
+    1.005 30%,
+    1.012 37%,
+    1.008 46%,
+    1.002 57%,
+    1
+  );
+  --me2-spring: linear(
+    0,
+    0.04 2.5%,
+    0.16 5.5%,
+    0.4 9.5%,
+    0.68 14%,
+    0.92 19%,
+    1.07 25%,
+    1.1 32%,
+    1.06 42%,
+    0.985 53%,
+    1.01 65%,
+    1
+  );
+  --me2-spring-bouncy: linear(
+    0,
+    0.06 3%,
+    0.26 6.5%,
+    0.6 11%,
+    0.9 16%,
+    1.12 22%,
+    1.19 29%,
+    1.1 40%,
+    0.94 52%,
+    0.97 64%,
+    1.04 76%,
+    1
+  );
+  --me2-spring-snappy: linear(
+    0,
+    0.07 4%,
+    0.3 9%,
+    0.62 15%,
+    0.9 22%,
+    1.05 30%,
+    1.04 42%,
+    0.99 56%,
+    1.005 72%,
+    1
+  );
 }
 
-/* Modern Glassy Light Mode tokens */
-:root[data-theme="light"] {
-  --me2-canvas: #eef2f8;
-  --me2-window: rgba(255, 255, 255, 0.78);
-  --me2-surface: rgba(255, 255, 255, 0.78);
-  --me2-surface-solid: #ffffff;
-  --me2-surface-card: rgba(255, 255, 255, 0.80);
-  --me2-surface-subtle: rgba(247, 249, 253, 0.76);
-  --me2-surface-elevated: rgba(255, 255, 255, 0.90);
-  --me2-surface-muted: rgba(236, 241, 248, 0.86);
-  --me2-surface-hover: rgba(15, 23, 42, 0.055);
-  --me2-surface-input: rgba(255, 255, 255, 0.76);
-  --me2-surface-inset: rgba(241, 245, 251, 0.74);
-  --me2-surface-deep: #edf2f8;
-  --me2-surface-card-slate: rgba(226, 232, 240, 0.65);
-  --me2-surface-switch: rgba(15, 23, 42, 0.16);
-  --me2-surface-skeleton: rgba(15, 23, 42, 0.08);
+/* Ember & Ink — dark theme tokens (default) */
+:root {
+  --me2-canvas: #0e0c0a;
+  --me2-window: #100e0b;
+  --me2-surface: #1c1814;
+  --me2-surface-solid: #191612;
+  --me2-surface-card: #1b1713;
+  --me2-surface-subtle: #13110e;
+  --me2-surface-elevated: #221e18;
+  --me2-surface-muted: #28231c;
+  --me2-surface-hover: #26211b;
+  --me2-surface-input: #15120f;
+  --me2-surface-inset: #110f0c;
+  --me2-surface-deep: #0b0908;
+  --me2-surface-card-slate: #2b251e;
+  --me2-surface-switch: #42392e;
+  --me2-surface-skeleton: #26211b;
 
-  --me2-ink: #0f172a;
-  --me2-ink-secondary: #475569;
-  --me2-ink-muted: #64748b;
-  --me2-ink-faint: #94a3b8;
-  --me2-ink-code: #1e293b;
+  --me2-ink: #f7f0e4;
+  --me2-ink-secondary: #c8bdac;
+  --me2-ink-muted: #a39785;
+  --me2-ink-faint: #7f7566;
+  --me2-ink-code: #e7dccd;
 
-  --me2-border: rgba(15, 23, 42, 0.10);
-  --me2-border-subtle: rgba(15, 23, 42, 0.06);
-  --me2-border-strong: rgba(15, 23, 42, 0.18);
-  --me2-border-focus: rgba(15, 23, 42, 0.28);
+  --me2-border: #342d25;
+  --me2-border-subtle: #25201a;
+  --me2-border-strong: #4e4336;
+  --me2-border-focus: #695b49;
 
-  --me2-obsidian: #14171f;
-  --me2-obsidian-hover: #222836;
+  --me2-obsidian: #1d1813;
+  --me2-obsidian-hover: #2b231b;
 
-  --me2-emerald-bg: rgba(16, 185, 129, 0.11);
-  --me2-emerald-bg-strong: rgba(16, 185, 129, 0.17);
-  --me2-emerald-ink: #0b6e47;
-  --me2-emerald-border: rgba(16, 185, 129, 0.28);
-  --me2-emerald-dot: #10b981;
+  --me2-emerald-bg: #10231b;
+  --me2-emerald-bg-strong: #142b20;
+  --me2-emerald-ink: #70d6aa;
+  --me2-emerald-border: #25503c;
+  --me2-emerald-dot: #58c894;
 
-  --me2-amber-bg: rgba(245, 158, 11, 0.12);
-  --me2-amber-bg-strong: rgba(245, 158, 11, 0.18);
-  --me2-amber-ink: #9a5804;
-  --me2-amber-border: rgba(217, 119, 6, 0.28);
-  --me2-amber-dot: #d97706;
+  --me2-amber-bg: #2c2110;
+  --me2-amber-bg-strong: #332710;
+  --me2-amber-ink: #f2b85f;
+  --me2-amber-border: #5e4820;
+  --me2-amber-dot: #e8a23c;
 
-  --me2-rose-bg: rgba(239, 68, 68, 0.10);
-  --me2-rose-bg-hover: rgba(239, 68, 68, 0.16);
-  --me2-rose-ink: #b42318;
-  --me2-rose-ink-strong: #8a1c13;
-  --me2-rose-border: rgba(220, 38, 38, 0.25);
+  --me2-rose-bg: #2b1514;
+  --me2-rose-bg-hover: #341918;
+  --me2-rose-ink: #ff9b8f;
+  --me2-rose-ink-strong: #ffd0c8;
+  --me2-rose-border: #5e2f2a;
 
-  --me2-sky-bg: rgba(59, 130, 246, 0.10);
-  --me2-sky-ink: #1d4ed8;
-  --me2-sky-border: rgba(59, 130, 246, 0.25);
+  --me2-sky-bg: #112230;
+  --me2-sky-ink: #84bcf0;
+  --me2-sky-border: #28425e;
 
-  --me2-violet-bg: rgba(124, 58, 237, 0.10);
-  --me2-violet-ink: #5b21b6;
-  --me2-violet-dot: #7c3aed;
+  --me2-violet-bg: #1c1832;
+  --me2-violet-ink: #c0aeff;
+  --me2-violet-dot: #a28dff;
 
-  --me2-pink-bg: rgba(219, 39, 119, 0.10);
-  --me2-pink-ink: #9d174d;
-  --me2-pink-dot: #db2777;
+  --me2-pink-bg: #2c1520;
+  --me2-pink-ink: #f593bb;
+  --me2-pink-dot: #e97eab;
 
-  --me2-cyan-bg: rgba(8, 145, 178, 0.10);
-  --me2-cyan-ink: #0e7490;
-  --me2-cyan-dot: #06b6d4;
+  --me2-cyan-bg: #132228;
+  --me2-cyan-ink: #83c7d7;
+  --me2-cyan-dot: #6fbdd0;
 
-  --me2-notch-fill: rgba(255, 255, 255, 0.48);
+  --me2-notch-fill: rgba(26, 22, 18, 0.42);
   --me2-notch-svg-fill: transparent;
-  --me2-notch-stroke: rgba(15, 23, 42, 0.14);
+  --me2-notch-stroke: rgba(255, 244, 230, 0.11);
+  --me2-notch-rim-top: rgba(255, 244, 230, 0.25);
+  --me2-notch-rim-mid: rgba(255, 244, 230, 0.12);
+  --me2-notch-rim-bottom: rgba(255, 244, 230, 0.2);
+  --me2-notch-highlight: rgba(255, 244, 230, 0.25);
+  --me2-sidebar-rail-fill: rgba(26, 22, 18, 0.5);
+  --me2-sidebar-rail-stroke: rgba(255, 244, 230, 0.2);
+
+  --route-accent: #e8a06b;
+  --route-accent-base: #b94e18;
+  --route-accent-ink: #f8d7bd;
+  --route-accent-rgb: 185, 78, 24;
+  --route-accent-soft: #21170f;
+  --route-accent-soft-strong: #2b1d13;
+  --route-accent-border: #4a2f1e;
+  --route-accent-border-soft: #34251c;
+  --route-accent-border-strong: #6a452b;
+  --route-accent-wash: #110d09;
+  --route-accent-wash-strong: #15100b;
+  --route-accent-mid: #df9360;
+  --route-accent-ring: #5a4433;
+  --route-shell-from: #0e0c0a;
+  --route-shell-via: #12100c;
+  --route-shell-to: #0e0c0a;
+  --route-glow-a: #1a130c;
+  --route-glow-b: #0a0806;
+  --route-glow-c: #17100b;
+}
+
+/* Ember & Paper — light theme tokens */
+:root[data-theme="light"] {
+  --me2-canvas: #f1ece3;
+  --me2-window: rgba(255, 253, 248, 0.82);
+  --me2-surface: rgba(255, 253, 248, 0.84);
+  --me2-surface-solid: #fffdf9;
+  --me2-surface-card: rgba(255, 253, 248, 0.86);
+  --me2-surface-subtle: rgba(249, 245, 238, 0.80);
+  --me2-surface-elevated: rgba(255, 254, 251, 0.94);
+  --me2-surface-muted: rgba(242, 236, 226, 0.88);
+  --me2-surface-hover: rgba(51, 40, 27, 0.055);
+  --me2-surface-input: rgba(255, 253, 249, 0.84);
+  --me2-surface-inset: rgba(244, 239, 230, 0.80);
+  --me2-surface-deep: #ede6da;
+  --me2-surface-card-slate: rgba(235, 227, 214, 0.70);
+  --me2-surface-switch: rgba(45, 35, 22, 0.17);
+  --me2-surface-skeleton: rgba(45, 35, 22, 0.08);
+
+  --me2-ink: #211c16;
+  --me2-ink-secondary: #574f45;
+  --me2-ink-muted: #756c60;
+  --me2-ink-faint: #9b9081;
+  --me2-ink-code: #2c251d;
+
+  --me2-border: rgba(46, 35, 22, 0.12);
+  --me2-border-subtle: rgba(46, 35, 22, 0.07);
+  --me2-border-strong: rgba(46, 35, 22, 0.22);
+  --me2-border-focus: rgba(46, 35, 22, 0.32);
+
+  --me2-obsidian: #241e17;
+  --me2-obsidian-hover: #382f25;
+
+  --me2-emerald-bg: rgba(14, 150, 110, 0.11);
+  --me2-emerald-bg-strong: rgba(14, 150, 110, 0.17);
+  --me2-emerald-ink: #0b6a4a;
+  --me2-emerald-border: rgba(14, 150, 110, 0.28);
+  --me2-emerald-dot: #0f9d73;
+
+  --me2-amber-bg: rgba(217, 135, 26, 0.13);
+  --me2-amber-bg-strong: rgba(217, 135, 26, 0.20);
+  --me2-amber-ink: #965506;
+  --me2-amber-border: rgba(196, 113, 20, 0.30);
+  --me2-amber-dot: #c47714;
+
+  --me2-rose-bg: rgba(220, 68, 56, 0.10);
+  --me2-rose-bg-hover: rgba(220, 68, 56, 0.16);
+  --me2-rose-ink: #ac2a1e;
+  --me2-rose-ink-strong: #822017;
+  --me2-rose-border: rgba(200, 55, 42, 0.26);
+
+  --me2-sky-bg: rgba(45, 110, 200, 0.10);
+  --me2-sky-ink: #1d4f9c;
+  --me2-sky-border: rgba(45, 110, 200, 0.25);
+
+  --me2-violet-bg: rgba(108, 74, 205, 0.10);
+  --me2-violet-ink: #5532a3;
+  --me2-violet-dot: #7050d2;
+
+  --me2-pink-bg: rgba(196, 55, 112, 0.10);
+  --me2-pink-ink: #962850;
+  --me2-pink-dot: #c44a7c;
+
+  --me2-cyan-bg: rgba(16, 128, 152, 0.10);
+  --me2-cyan-ink: #11657a;
+  --me2-cyan-dot: #158ba4;
+
+  --me2-notch-fill: rgba(255, 253, 248, 0.55);
+  --me2-notch-svg-fill: transparent;
+  --me2-notch-stroke: rgba(46, 35, 22, 0.14);
   --me2-notch-rim-top: rgba(255, 255, 255, 0.92);
-  --me2-notch-rim-mid: rgba(15, 23, 42, 0.14);
+  --me2-notch-rim-mid: rgba(46, 35, 22, 0.14);
   --me2-notch-rim-bottom: rgba(255, 255, 255, 0.85);
   --me2-notch-highlight: rgba(255, 255, 255, 0.82);
-  --me2-sidebar-rail-fill: rgba(255, 255, 255, 0.66);
-  --me2-sidebar-rail-stroke: rgba(15, 23, 42, 0.12);
+  --me2-sidebar-rail-fill: rgba(255, 253, 248, 0.72);
+  --me2-sidebar-rail-stroke: rgba(46, 35, 22, 0.13);
   --me2-light-mesh:
-    radial-gradient(62% 58% at 10% 8%, color-mix(in srgb, var(--route-shell-from) 56%, transparent) 0%, transparent 72%),
-    radial-gradient(54% 52% at 88% 12%, color-mix(in srgb, var(--route-glow-a) 38%, transparent) 0%, transparent 70%),
-    radial-gradient(58% 60% at 78% 92%, color-mix(in srgb, var(--route-shell-to) 52%, transparent) 0%, transparent 72%),
-    radial-gradient(50% 48% at 22% 88%, color-mix(in srgb, var(--route-glow-c) 34%, transparent) 0%, transparent 70%),
-    linear-gradient(135deg, #edf2f8 0%, #f5f7fb 52%, #edf1f8 100%);
+    radial-gradient(62% 58% at 10% 8%, color-mix(in srgb, var(--route-shell-from) 42%, transparent) 0%, transparent 72%),
+    radial-gradient(54% 52% at 88% 12%, color-mix(in srgb, var(--route-glow-a) 28%, transparent) 0%, transparent 70%),
+    radial-gradient(58% 60% at 78% 92%, color-mix(in srgb, var(--route-shell-to) 38%, transparent) 0%, transparent 72%),
+    radial-gradient(50% 48% at 22% 88%, color-mix(in srgb, var(--route-glow-c) 24%, transparent) 0%, transparent 70%),
+    linear-gradient(135deg, #f3eee5 0%, #f8f4ec 52%, #f1ebe1 100%);
 
-  --route-accent: #2b54e8;
-  --route-accent-base: #2b54e8;
-  --route-accent-ink: #1d3bb5;
-  --route-accent-rgb: 43, 84, 232;
-  --route-accent-soft: rgba(43, 84, 232, 0.11);
-  --route-accent-soft-strong: rgba(43, 84, 232, 0.18);
-  --route-accent-border: rgba(43, 84, 232, 0.28);
-  --route-accent-border-soft: rgba(43, 84, 232, 0.16);
-  --route-accent-border-strong: rgba(43, 84, 232, 0.42);
-  --route-accent-wash: rgba(43, 84, 232, 0.05);
-  --route-accent-wash-strong: rgba(43, 84, 232, 0.09);
-  --route-accent-mid: #6f8cff;
-  --route-accent-ring: rgba(43, 84, 232, 0.26);
-  --route-shell-from: #bfd4ff;
-  --route-shell-via: #cedbff;
-  --route-shell-to: #e0d0ff;
-  --route-glow-a: #ffe38a;
-  --route-glow-b: #ffffff;
-  --route-glow-c: #f2b8d8;
+  --route-accent: #b94a16;
+  --route-accent-base: #b94a16;
+  --route-accent-ink: #8a350b;
+  --route-accent-rgb: 185, 74, 22;
+  --route-accent-soft: rgba(185, 74, 22, 0.11);
+  --route-accent-soft-strong: rgba(185, 74, 22, 0.18);
+  --route-accent-border: rgba(185, 74, 22, 0.28);
+  --route-accent-border-soft: rgba(185, 74, 22, 0.16);
+  --route-accent-border-strong: rgba(185, 74, 22, 0.42);
+  --route-accent-wash: rgba(185, 74, 22, 0.05);
+  --route-accent-wash-strong: rgba(185, 74, 22, 0.09);
+  --route-accent-mid: #df8450;
+  --route-accent-ring: rgba(185, 74, 22, 0.26);
+  --route-shell-from: #f0c29c;
+  --route-shell-via: #eed3b9;
+  --route-shell-to: #f2dfbc;
+  --route-glow-a: #ffd37f;
+  --route-glow-b: #fff6e8;
+  --route-glow-c: #efb9a6;
 }
 
 @layer base {
@@ -331,6 +393,10 @@
   body,
   #root {
     height: 100%;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
@@ -355,6 +421,36 @@
   :focus-visible {
     outline: 2px solid var(--route-accent);
     outline-offset: 2px;
+  }
+}
+
+/* Theme switch: the incoming palette blooms from the control that changed it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: me2-theme-reveal 1200ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes me2-theme-reveal {
+  from {
+    clip-path: circle(
+      0px at var(--me2-theme-reveal-x, 50%) var(--me2-theme-reveal-y, 50%)
+    );
+  }
+  to {
+    clip-path: circle(
+      var(--me2-theme-reveal-radius, 150vmax) at var(--me2-theme-reveal-x, 50%)
+        var(--me2-theme-reveal-y, 50%)
+    );
   }
 }
 
@@ -405,14 +501,19 @@
 
 /* Main workspace panel: deep obsidian glass (Dark), frosted daylight glass (Light). */
 .me2-main-window {
-  background: linear-gradient(180deg, #070709 0%, #040406 100%);
+  background:
+    radial-gradient(95% 65% at 50% -10%, rgba(var(--route-accent-rgb, 43, 84, 232), 0.16) 0%, transparent 58%),
+    radial-gradient(60% 55% at 78% 110%, rgba(240, 162, 60, 0.08) 0%, transparent 64%),
+    linear-gradient(180deg, #08090d 0%, #040507 100%);
 }
 
 :root[data-theme="light"] .me2-main-window {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(250, 252, 255, 0.76) 100%);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
-  backdrop-filter: blur(26px) saturate(165%);
+    radial-gradient(85% 65% at 10% -8%, rgba(var(--route-accent-rgb, 43, 84, 232), 0.14) 0%, transparent 60%),
+    radial-gradient(70% 60% at 92% 104%, rgba(240, 162, 60, 0.09) 0%, transparent 62%),
+    linear-gradient(180deg, #f8fafe 0%, #fcfdff 48%, #f2f6fd 100%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(26px) saturate(150%);
 }
 
 @media (min-width: 1024px) {
@@ -428,6 +529,31 @@
     border: 0;
     box-shadow: none;
   }
+}
+
+/* Dark mode: every route except Home shares the pure black schedule/artifacts
+   canvas up to the nav-bar gutter (including the space above and below it). */
+:root:not([data-theme="light"]) .me2-route-root:not([data-route-theme="home"]) {
+  --me2-canvas: #000000;
+  --me2-window: #000000;
+  background-color: #000000;
+}
+
+:root:not([data-theme="light"])
+  .me2-route-root:not([data-route-theme="home"])
+  .me2-route-shell {
+  background-color: #000000;
+}
+
+:root:not([data-theme="light"])
+  .me2-route-root:not([data-route-theme="home"])
+  .me2-main-window {
+  background: #000000;
+}
+
+:root:not([data-theme="light"]) .me2-config-page,
+:root:not([data-theme="light"]) .me2-history-page {
+  background-color: #000000;
 }
 
 .me2-surface-card {
@@ -501,6 +627,9 @@
 .me2-scroll {
   scrollbar-width: thin;
   scrollbar-color: #444444 transparent;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 :root[data-theme="light"] .me2-scroll {
@@ -519,10 +648,58 @@
 .me2-scroll::-webkit-scrollbar-thumb {
   background-color: #444444;
   border-radius: 9999px;
+  transition: background-color 220ms ease;
 }
 
 .me2-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #4A4A4A;
+  background-color: #5A5A5A;
+}
+
+/* Shared spring feedback for native checkboxes, sliders and text controls. */
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea
+  ) {
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 160ms ease,
+    box-shadow 280ms var(--me2-spring-soft);
+}
+
+:where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(
+        .me2-bot-composer__caret
+      ),
+    select,
+    textarea:not(.me2-bot-composer__caret)
+  ):focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--route-accent) 16%, transparent);
+}
+
+/* Spring press feedback for custom checkbox buttons. */
+.me2-checkbox {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 160ms ease,
+    transform 300ms var(--me2-spring-snappy),
+    box-shadow 220ms var(--me2-spring-soft);
+}
+
+.me2-checkbox:active:not(:disabled) {
+  transform: scale(0.86);
+}
+
+/* Native details disclosures get a spring reveal for their content. */
+:where(summary) {
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+details[open] > :not(summary) {
+  animation: me2-popover-enter 280ms var(--me2-spring-soft) both;
 }
 
 .tabular-nums {
@@ -644,17 +821,17 @@
 }
 
 .me2-animate-view {
-  animation: me2-view-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-view-enter 360ms var(--me2-spring-soft) both;
 }
 
 .me2-animate-stagger {
-  animation: me2-view-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-view-enter 420ms var(--me2-spring-soft) both;
 }
 
 .me2-card-lift {
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 340ms var(--me2-spring-snappy),
+    box-shadow 260ms var(--me2-spring-soft),
     border-color 200ms ease,
     background-color 180ms ease;
 }
@@ -665,26 +842,58 @@
   box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.9);
 }
 
+.me2-card-lift:active {
+  transform: translateY(-1px) scale(0.985);
+}
+
+.me2-pressable {
+  transition:
+    transform 320ms var(--me2-spring-snappy),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 160ms ease,
+    box-shadow 220ms ease,
+    filter 180ms ease;
+}
+
+.me2-pressable:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 90ms;
+}
+
+.me2-pressable-soft {
+  transition:
+    transform 280ms var(--me2-spring-snappy),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 160ms ease;
+}
+
+.me2-pressable-soft:active:not(:disabled) {
+  transform: scale(0.985);
+  transition-duration: 100ms;
+}
+
 .me2-sparkle-pulse {
   animation: me2-sparkle-pulse 2.6s ease-in-out infinite;
 }
 
 .me2-progress-fill {
-  transition: width 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 540ms var(--me2-spring-soft);
 }
 
 .me2-check-pop {
-  animation: me2-check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-check-pop 320ms var(--me2-spring) both;
 }
 
 .me2-panel-switch {
-  animation: me2-panel-switch 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-panel-switch 340ms var(--me2-spring-soft) both;
 }
 
 .me2-interactive-row {
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms var(--me2-spring-snappy),
+    box-shadow 220ms var(--me2-spring-soft),
     border-color 160ms ease,
     background-color 160ms ease;
 }
@@ -696,6 +905,91 @@
 
 .me2-interactive-row:active {
   transform: scale(0.985);
+}
+
+/* Typing indicators, streaming caret, and status text reveal. */
+.me2-typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 1em;
+}
+
+.me2-typing-dots__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.45;
+  animation: me2-typing-bounce 1.15s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.me2-typing-dots__dot:nth-child(2) {
+  animation-delay: 130ms;
+}
+
+.me2-typing-dots__dot:nth-child(3) {
+  animation-delay: 260ms;
+}
+
+@keyframes me2-typing-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(0.86);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px) scale(1.14);
+    opacity: 1;
+  }
+}
+
+.me2-type-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  vertical-align: -0.12em;
+  animation: me2-type-caret-pulse 880ms var(--me2-spring-soft) infinite;
+}
+
+@keyframes me2-type-caret-pulse {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scaleY(0.82);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scaleY(1);
+  }
+}
+
+.me2-streaming .me2-markdown > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 999px;
+  background: var(--route-accent);
+  vertical-align: -0.16em;
+  animation: me2-stream-caret 900ms var(--me2-spring-soft) infinite;
+}
+
+@keyframes me2-stream-caret {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scaleY(0.78);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
 }
 
 .me2-skeleton {
@@ -795,28 +1089,29 @@
 }
 
 .me2-animate-message {
-  animation: me2-message-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-message-enter 340ms var(--me2-spring-soft) both;
 }
 
 .me2-animate-popover {
-  animation: me2-popover-enter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-popover-enter 300ms var(--me2-spring) both;
+  transform-origin: var(--me2-popover-origin, bottom center);
 }
 
 .me2-animate-drawer-left {
-  animation: me2-drawer-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-drawer-left 360ms var(--me2-spring-soft) both;
 }
 
 .me2-animate-drawer-right {
-  animation: me2-drawer-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-drawer-right 360ms var(--me2-spring-soft) both;
 }
 
 .me2-animate-backdrop {
-  animation: me2-backdrop-fade 180ms ease-out both;
+  animation: me2-backdrop-fade 220ms ease-out both;
 }
 
 .me2-animate-emblem {
-  animation: me2-emblem-enter 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: me2-emblem-enter 420ms var(--me2-spring) both;
+  transition: transform 300ms var(--me2-spring-snappy);
 }
 
 .me2-animate-emblem:hover {
@@ -868,11 +1163,11 @@
 }
 
 .me2-avatar-pop {
-  animation: me2-avatar-pop 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-avatar-pop 320ms var(--me2-spring) both;
 }
 
 .me2-companion-settle {
-  animation: me2-companion-settle 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: me2-companion-settle 360ms var(--me2-spring) both;
 }
 
 .me2-approval-nudge {
@@ -880,7 +1175,7 @@
 }
 
 .me2-avatar-hover {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 260ms var(--me2-spring-snappy);
 }
 
 @keyframes me2-pip-float {
@@ -995,8 +1290,8 @@
 /* Home Stage spotlight/horizon */
 .me2-welcome-spotlight {
   background: radial-gradient(
-    38% 30% at 50% 26%,
-    color-mix(in srgb, var(--stage-accent, #F0A23C) 8%, transparent) 0%,
+    42% 36% at 50% 27%,
+    color-mix(in srgb, var(--stage-accent, #F0A23C) 10%, transparent) 0%,
     transparent 100%
   );
   transition: background 450ms ease;
@@ -1004,50 +1299,104 @@
 
 :root[data-theme="light"] .me2-welcome-spotlight {
   background: radial-gradient(
-    46% 36% at 50% 30%,
-    color-mix(in srgb, var(--stage-accent, #F0A23C) 6%, transparent) 0%,
+    46% 38% at 50% 29%,
+    color-mix(in srgb, var(--stage-accent, #F0A23C) 8%, transparent) 0%,
     transparent 100%
   );
 }
 
+.me2-welcome-mascot::before {
+  content: "";
+  position: absolute;
+  inset: -11px;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 50% 34%,
+    color-mix(in srgb, var(--stage-accent, #F0A23C) 10%, transparent) 0%,
+    rgba(255, 255, 255, 0.02) 56%,
+    transparent 78%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 22px 42px -30px rgba(0, 0, 0, 0.9);
+}
+
+:root[data-theme="light"] .me2-welcome-mascot::before {
+  border-color: rgba(15, 23, 42, 0.07);
+  background: radial-gradient(
+    circle at 50% 34%,
+    rgba(255, 255, 255, 0.92) 0%,
+    color-mix(in srgb, var(--stage-accent, #F0A23C) 7%, rgba(255, 255, 255, 0.7)) 58%,
+    rgba(255, 255, 255, 0.2) 78%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 20px 40px -28px rgba(15, 23, 42, 0.26);
+}
+
 .me2-welcome-halftone {
   display: block;
+  opacity: 0.9;
+  -webkit-mask-image: radial-gradient(
+    64% 66% at 50% 46%,
+    rgba(0, 0, 0, 0.1) 0%,
+    rgba(0, 0, 0, 0.28) 38%,
+    #000 74%
+  );
+  mask-image: radial-gradient(
+    64% 66% at 50% 46%,
+    rgba(0, 0, 0, 0.1) 0%,
+    rgba(0, 0, 0, 0.28) 38%,
+    #000 74%
+  );
+}
+
+:root[data-theme="light"] .me2-welcome-halftone {
+  opacity: 0.82;
 }
 
 .me2-welcome-glass-veil {
   background:
+    radial-gradient(
+      52% 52% at 50% 44%,
+      rgba(5, 6, 9, 0.86) 0%,
+      rgba(5, 6, 9, 0.52) 46%,
+      rgba(5, 6, 9, 0.10) 78%,
+      transparent 100%
+    ),
     linear-gradient(
-      125deg,
-      rgba(255, 255, 255, 0.055) 0%,
-      rgba(255, 255, 255, 0.015) 16%,
-      rgba(4, 4, 7, 0.28) 38%,
-      rgba(4, 4, 7, 0.34) 72%,
-      rgba(255, 255, 255, 0.025) 100%
+      180deg,
+      rgba(5, 6, 9, 0.55) 0%,
+      rgba(5, 6, 9, 0.08) 26%,
+      rgba(5, 6, 9, 0.12) 62%,
+      rgba(5, 6, 9, 0.66) 100%
     );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.055),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
 :root[data-theme="light"] .me2-welcome-glass-veil {
   background:
     radial-gradient(
-      68% 52% at 16% 0%,
-      rgba(255, 255, 255, 0.3) 0%,
-      transparent 58%
+      54% 54% at 50% 44%,
+      rgba(252, 253, 255, 0.92) 0%,
+      rgba(252, 253, 255, 0.62) 46%,
+      rgba(252, 253, 255, 0.14) 78%,
+      transparent 100%
     ),
     linear-gradient(
-      125deg,
-      rgba(255, 255, 255, 0.28) 0%,
-      rgba(255, 255, 255, 0.1) 34%,
-      rgba(255, 255, 255, 0.06) 66%,
-      rgba(255, 255, 255, 0.2) 100%
+      180deg,
+      rgba(250, 252, 255, 0.46) 0%,
+      rgba(255, 255, 255, 0.04) 26%,
+      rgba(255, 255, 255, 0.02) 62%,
+      rgba(244, 247, 253, 0.72) 100%
     );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .me2-welcome-horizon {
@@ -1073,17 +1422,18 @@
 }
 
 .me2-welcome-card {
-  border-color: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.10);
   background: linear-gradient(
-    165deg,
-    rgba(18, 18, 22, 0.72) 0%,
-    rgba(10, 10, 13, 0.82) 100%
+    180deg,
+    rgba(29, 30, 36, 0.92) 0%,
+    rgba(15, 16, 21, 0.95) 100%
   );
   box-shadow:
-    0 14px 34px -18px rgba(0, 0, 0, 0.94),
-    inset 0 1px 0 rgba(255, 255, 255, 0.11);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  backdrop-filter: blur(10px) saturate(140%);
+    0 24px 48px -28px rgba(0, 0, 0, 0.95),
+    0 3px 10px -5px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1093,12 +1443,12 @@
 
 .group:hover .me2-welcome-card,
 .group:focus-visible .me2-welcome-card {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 44%, rgba(255, 255, 255, 0.14));
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 46%, rgba(255, 255, 255, 0.14));
   box-shadow:
-    0 18px 40px -16px rgba(0, 0, 0, 0.96),
-    0 0 0 1px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 16%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    0 28px 52px -26px rgba(0, 0, 0, 0.98),
+    0 0 0 1px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 14%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .me2-welcome-card::before {
@@ -1106,11 +1456,11 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.55;
+  opacity: 0.5;
   background: radial-gradient(
-    220px circle at var(--card-x, 14%) var(--card-y, 0%),
-    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, transparent) 0%,
-    transparent 72%
+    240px circle at var(--card-x, 14%) var(--card-y, 0%),
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 14%, transparent) 0%,
+    transparent 70%
   );
   transition: opacity 240ms ease;
 }
@@ -1120,15 +1470,13 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.45;
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, transparent) 0.95px,
-    transparent 0.95px
+  opacity: 0.78;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.055) 0%,
+    transparent 34%,
+    transparent 100%
   );
-  background-size: 5px 5px;
-  -webkit-mask-image: radial-gradient(88% 72% at 92% 10%, #000 0%, transparent 66%);
-  mask-image: radial-gradient(88% 72% at 92% 10%, #000 0%, transparent 66%);
   transition: opacity 240ms ease;
 }
 
@@ -1139,80 +1487,147 @@
 
 .group:hover .me2-welcome-card::after,
 .group:focus-visible .me2-welcome-card::after {
-  opacity: 0.78;
+  opacity: 1;
 }
 
 .me2-welcome-card__icon-wrap {
-  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, rgba(255, 255, 255, 0.08));
-  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 11%, rgba(22, 22, 27, 0.78));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, rgba(255, 255, 255, 0.09));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 20%, rgba(30, 29, 30, 0.9)) 0%,
+    rgba(24, 23, 25, 0.92) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 10px 20px -14px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 55%, transparent);
 }
 
 .group:hover .me2-welcome-card__icon-wrap,
 .group:focus-visible .me2-welcome-card__icon-wrap {
-  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 54%, rgba(255, 255, 255, 0.14));
-  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, rgba(26, 26, 32, 0.86));
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 58%, rgba(255, 255, 255, 0.16));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, rgba(34, 32, 32, 0.92)) 0%,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 10%, rgba(24, 23, 25, 0.94)) 100%
+  );
 }
 
 .me2-welcome-card__icon {
-  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 84%, #ffffff);
+  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 82%, #ffffff);
+}
+
+.me2-welcome-card__arrow {
+  border-color: rgba(255, 255, 255, 0.11);
+  background-color: rgba(255, 255, 255, 0.045);
+  color: rgba(245, 245, 245, 0.56);
+}
+
+.group:hover .me2-welcome-card__arrow,
+.group:focus-visible .me2-welcome-card__arrow {
+  border-color: transparent;
+  background-color: var(--stage-accent, var(--route-accent));
+  color: #14171f;
+  transform: translate(1px, -1px);
 }
 
 :root[data-theme="light"] .me2-welcome-card {
-  border-color: rgba(15, 23, 42, 0.09);
+  border-color: rgba(15, 23, 42, 0.08);
   background: linear-gradient(
-    165deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(248, 250, 254, 0.64) 100%
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(251, 253, 255, 0.95) 100%
   );
   box-shadow:
-    0 12px 30px -16px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
-  backdrop-filter: blur(10px) saturate(150%);
+    0 24px 48px -28px rgba(15, 23, 42, 0.22),
+    0 3px 10px -5px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 #ffffff;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
 }
 
 :root[data-theme="light"] .group:hover .me2-welcome-card,
 :root[data-theme="light"] .group:focus-visible .me2-welcome-card {
-  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 42%, rgba(15, 23, 42, 0.12));
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 44%, rgba(15, 23, 42, 0.12));
   box-shadow:
-    0 16px 36px -16px rgba(15, 23, 42, 0.16),
-    0 0 0 1px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 14%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    0 30px 54px -28px rgba(15, 23, 42, 0.26),
+    0 0 0 1px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 12%, transparent),
+    inset 0 1px 0 #ffffff;
 }
 
 :root[data-theme="light"] .me2-welcome-card::before {
-  opacity: 0.5;
+  opacity: 0.7;
   background: radial-gradient(
     125% 88% at 14% 0%,
-    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 11%, transparent) 0%,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 10%, transparent) 0%,
     transparent 62%
   );
 }
 
 :root[data-theme="light"] .me2-welcome-card::after {
-  opacity: 0.42;
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 36%, transparent) 0.95px,
-    transparent 0.95px
+  opacity: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.7) 0%,
+    transparent 30%
   );
 }
 
 :root[data-theme="light"] .me2-welcome-card__icon-wrap {
-  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 28%, rgba(15, 23, 42, 0.08));
-  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 12%, rgba(255, 255, 255, 0.85));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 32%, rgba(15, 23, 42, 0.08));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, #ffffff) 0%,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 7%, #ffffff) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 18px -14px color-mix(in srgb, var(--stage-accent, var(--route-accent)) 55%, transparent);
 }
 
 :root[data-theme="light"] .group:hover .me2-welcome-card__icon-wrap,
 :root[data-theme="light"] .group:focus-visible .me2-welcome-card__icon-wrap {
-  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 48%, rgba(15, 23, 42, 0.12));
-  background: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 18%, rgba(255, 255, 255, 0.94));
+  border-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 52%, rgba(15, 23, 42, 0.12));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 22%, #ffffff) 0%,
+    color-mix(in srgb, var(--stage-accent, var(--route-accent)) 10%, #ffffff) 100%
+  );
 }
 
 :root[data-theme="light"] .me2-welcome-card__icon {
-  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 74%, #0f172a);
+  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 58%, #14171f);
+}
+
+:root[data-theme="light"] .me2-welcome-card__arrow {
+  border-color: rgba(15, 23, 42, 0.10);
+  background-color: rgba(15, 23, 42, 0.035);
+  color: #64748b;
+}
+
+:root[data-theme="light"] .group:hover .me2-welcome-card__arrow,
+:root[data-theme="light"] .group:focus-visible .me2-welcome-card__arrow {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 78%, #14171f);
+  color: #ffffff;
+}
+
+/* Welcome hero typography */
+.me2-welcome-greeting {
+  text-wrap: balance;
+}
+
+:root[data-theme="dark"] .me2-welcome-greeting,
+:root:not([data-theme="light"]) .me2-welcome-greeting {
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
+}
+
+.me2-welcome-greeting__accent {
+  color: var(--stage-accent, var(--route-accent));
+  transition: color 300ms ease;
+}
+
+:root[data-theme="light"] .me2-welcome-greeting__accent {
+  color: color-mix(in srgb, var(--stage-accent, var(--route-accent)) 62%, #14171f);
 }
 
 .me2-pip-motion-idle {
@@ -1260,11 +1675,12 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-color: rgba(255, 255, 255, 0.085);
-  background: linear-gradient(180deg, rgba(20, 20, 24, 0.94) 0%, rgba(12, 12, 15, 0.96) 100%);
+  border-color: rgba(255, 255, 255, 0.10);
+  background: linear-gradient(180deg, rgba(24, 25, 31, 0.97) 0%, rgba(13, 14, 18, 0.98) 100%);
   box-shadow:
-    0 20px 48px -14px rgba(0, 0, 0, 0.90),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    0 28px 56px -22px rgba(0, 0, 0, 0.95),
+    0 4px 14px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -1272,10 +1688,11 @@
 }
 
 .me2-bot-composer:focus-within {
-  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 38%, rgba(255, 255, 255, 0.14));
+  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 46%, rgba(255, 255, 255, 0.14));
   box-shadow:
-    0 22px 52px -14px rgba(0, 0, 0, 0.92),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    0 0 0 3px color-mix(in srgb, var(--bot-accent, #f0a23c) 12%, transparent),
+    0 28px 56px -22px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .me2-bot-composer::before,
@@ -1287,36 +1704,30 @@
 }
 
 .me2-bot-composer::before {
-  inset: -70px;
+  inset: 0;
   background:
     radial-gradient(
-      38% 78% at 16% 42%,
-      color-mix(in srgb, var(--bot-accent, #f0a23c) 50%, transparent) 0%,
-      transparent 72%
+      42% 130% at 2% 0%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 12%, transparent) 0%,
+      transparent 70%
     ),
     radial-gradient(
-      34% 72% at 78% 58%,
-      color-mix(in srgb, var(--bot-accent, #f0a23c) 36%, transparent) 0%,
-      transparent 74%
-    ),
-    radial-gradient(
-      52% 90% at 48% 120%,
-      color-mix(in srgb, var(--bot-accent, #f0a23c) 28%, transparent) 0%,
+      32% 120% at 98% 100%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 6%, transparent) 0%,
       transparent 72%
     );
-  opacity: 0.42;
+  opacity: 1;
 }
 
 .me2-bot-composer::after {
   inset: 0;
   background: linear-gradient(
-    108deg,
-    transparent 18%,
-    color-mix(in srgb, var(--bot-accent, #f0a23c) 18%, transparent) 42%,
-    color-mix(in srgb, var(--bot-accent, #f0a23c) 8%, transparent) 56%,
-    transparent 80%
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    transparent 36%,
+    transparent 100%
   );
-  opacity: 0.45;
+  opacity: 1;
 }
 
 .me2-bot-composer__spark {
@@ -1330,7 +1741,7 @@
 
 .me2-bot-composer__chip {
   border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 34%, #383838);
-  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 15%, #181818);
+  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 14%, #17181c);
   color: var(--bot-accent, #f0a23c);
   transition:
     background-color 300ms ease,
@@ -1338,6 +1749,32 @@
     color 300ms ease,
     transform 150ms ease,
     filter 150ms ease;
+}
+
+.me2-composer-tool {
+  border-color: rgba(255, 255, 255, 0.10);
+  background-color: rgba(255, 255, 255, 0.045);
+  color: var(--me2-ink-secondary);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 150ms ease;
+}
+
+.me2-composer-tool:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--me2-ink);
+}
+
+.me2-composer-tool:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.me2-composer-tool:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .me2-bot-composer__send {
@@ -2171,23 +2608,23 @@
 }
 
 .me2-step-forward {
-  animation: me2-step-enter-forward 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-step-enter-forward 340ms var(--me2-spring-soft) both;
 }
 
 .me2-step-back {
-  animation: me2-step-enter-back 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-step-enter-back 340ms var(--me2-spring-soft) both;
 }
 
 .me2-spell-pop {
-  animation: me2-spell-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-spell-pop 360ms var(--me2-spring) both;
 }
 
 .me2-spell-dice {
-  animation: me2-spell-dice 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: me2-spell-dice 420ms var(--me2-spring) both;
 }
 
 .me2-trait-tile {
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, background-color 150ms ease;
+  transition: transform 280ms var(--me2-spring-snappy), border-color 150ms ease, background-color 150ms ease;
 }
 
 .me2-trait-tile:hover {
@@ -2228,50 +2665,56 @@
 
 :root[data-theme="light"] .me2-bot-composer {
   border-color: rgba(15, 23, 42, 0.09);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(251, 252, 254, 0.97) 100%);
   box-shadow:
-    0 14px 36px -12px rgba(15, 23, 42, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 26px 54px -26px rgba(15, 23, 42, 0.24),
+    0 3px 10px -6px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 #ffffff;
 }
 
 :root[data-theme="light"] .me2-bot-composer:focus-within {
-  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 55%, rgba(15, 23, 42, 0.18));
+  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 48%, rgba(15, 23, 42, 0.16));
   box-shadow:
-    0 20px 48px -16px rgba(15, 23, 42, 0.18),
     0 0 0 3px color-mix(in srgb, var(--bot-accent, #f0a23c) 14%, transparent),
-    0 1px 0 rgba(255, 255, 255, 0.95) inset;
+    0 28px 56px -26px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 #ffffff;
 }
 
 :root[data-theme="light"] .me2-bot-composer::before {
   background:
     radial-gradient(
-      38% 78% at 16% 42%,
-      color-mix(in srgb, var(--bot-accent, #f0a23c) 24%, transparent) 0%,
-      transparent 72%
+      42% 130% at 2% 0%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 8%, transparent) 0%,
+      transparent 70%
     ),
     radial-gradient(
-      34% 72% at 78% 58%,
-      color-mix(in srgb, var(--bot-accent, #f0a23c) 18%, transparent) 0%,
-      transparent 74%
-    ),
-    radial-gradient(
-      52% 90% at 48% 120%,
-      color-mix(in srgb, var(--bot-accent, #f0a23c) 14%, transparent) 0%,
+      32% 120% at 98% 100%,
+      color-mix(in srgb, var(--bot-accent, #f0a23c) 4%, transparent) 0%,
       transparent 72%
     );
-  opacity: 0.75;
+  opacity: 1;
+}
+
+:root[data-theme="light"] .me2-composer-tool {
+  border-color: rgba(15, 23, 42, 0.10);
+  background-color: rgba(255, 255, 255, 0.72);
+  color: #475569;
+}
+
+:root[data-theme="light"] .me2-composer-tool:hover:not(:disabled) {
+  border-color: rgba(15, 23, 42, 0.18);
+  background-color: #ffffff;
+  color: #14171f;
 }
 
 :root[data-theme="light"] .me2-bot-composer::after {
   background: linear-gradient(
-    108deg,
-    transparent 18%,
-    color-mix(in srgb, var(--bot-accent, #f0a23c) 12%, transparent) 42%,
-    rgba(255, 255, 255, 0.5) 54%,
-    transparent 80%
+    180deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    transparent 34%,
+    transparent 100%
   );
-  opacity: 0.65;
+  opacity: 1;
 }
 
 :root[data-theme="light"] .me2-bot-composer__spark {
@@ -2283,17 +2726,28 @@
 }
 
 :root[data-theme="light"] .me2-bot-composer__chip {
-  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 38%, rgba(15, 23, 42, 0.10));
-  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 14%, rgba(255, 255, 255, 0.85));
-  color: color-mix(in srgb, var(--bot-accent, #f0a23c) 58%, #0f172a);
+  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 36%, rgba(15, 23, 42, 0.10));
+  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 12%, #ffffff);
+  color: color-mix(in srgb, var(--bot-accent, #f0a23c) 52%, #14171f);
+}
+
+:root[data-theme="light"] .me2-bot-composer__chip:hover {
+  border-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 46%, rgba(15, 23, 42, 0.12));
+  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 16%, #ffffff);
+  filter: none;
 }
 
 :root[data-theme="light"] .me2-bot-composer__send {
-  background-color: color-mix(in srgb, var(--bot-accent, #f0a23c) 82%, #14171f);
+  background-color: #14171f;
   color: #ffffff;
   box-shadow:
-    0 8px 18px -8px color-mix(in srgb, var(--bot-accent, #f0a23c) 55%, rgba(15, 23, 42, 0.2)),
-    0 1px 0 rgba(255, 255, 255, 0.35) inset;
+    0 10px 20px -10px color-mix(in srgb, var(--bot-accent, #f0a23c) 55%, rgba(15, 23, 42, 0.3)),
+    0 1px 0 rgba(255, 255, 255, 0.22) inset;
+}
+
+:root[data-theme="light"] .me2-bot-composer__send:hover:not(:disabled) {
+  background-color: #222836;
+  filter: none;
 }
 
 :root[data-theme="light"] .me2-bot-card {
@@ -2547,7 +3001,7 @@
 }
 
 .me2-tab-pill {
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 340ms var(--me2-spring-snappy);
 }
 
 @keyframes me2-schedule-ghost-in {
@@ -2704,6 +3158,29 @@
 
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  html,
+  .me2-scroll {
+    scroll-behavior: auto;
+  }
+
+  .me2-checkbox,
+  .me2-checkbox:active:not(:disabled) {
+    transition-duration: 1ms;
+  }
+
+  details[open] > :not(summary) {
+    animation: none;
+  }
+
+  .me2-checkbox:active:not(:disabled) {
+    transform: none;
+  }
+
   .me2-tab-pill {
     transition: none;
   }
@@ -2734,6 +3211,32 @@
   .me2-step-forward,
   .me2-step-back {
     animation: me2-reduced-fade 120ms ease-out both;
+  }
+
+  .me2-typing-dots__dot,
+  .me2-type-caret,
+  .me2-streaming .me2-markdown > :last-child::after {
+    animation: none;
+  }
+
+  .me2-streaming .me2-markdown > :last-child::after {
+    opacity: 0.7;
+  }
+
+  .me2-pressable,
+  .me2-pressable:active:not(:disabled),
+  .me2-pressable-soft,
+  .me2-pressable-soft:active:not(:disabled),
+  .me2-card-lift:hover,
+  .me2-card-lift:active {
+    transition-duration: 1ms;
+  }
+
+  .me2-pressable:active:not(:disabled),
+  .me2-pressable-soft:active:not(:disabled),
+  .me2-card-lift:hover,
+  .me2-card-lift:active {
+    transform: none;
   }
 
   .me2-spell-pop,
@@ -2822,3 +3325,4 @@
     transform: rotate(240deg) translateX(28px);
   }
 }
+

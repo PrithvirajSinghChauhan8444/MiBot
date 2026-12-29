@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Check,
   CheckSquare,
   ChevronDown,
-  ChevronRight,
   Plus,
   X,
 } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
 import { DueBadge } from '../../components/ui/DueBadge';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { useNow } from '../../hooks/useNow';
+import { springOrInstant, SPRING_LAYOUT, SPRING_SMOOTH } from '../../lib/motion';
 import {
   combineDateAndTime,
   dueUrgency,
@@ -78,6 +79,7 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
     setActiveRoute,
     isGoogleSyncing,
   } = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
   const now = useNow();
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState('');
@@ -159,27 +161,21 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
         key={task.id}
         className="group flex items-start gap-2.5 rounded-2xl border border-transparent bg-surface-inset px-3 py-2.5 text-left transition-colors hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash-strong)]"
       >
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={task.completed}
-          aria-disabled={task.readOnly}
-          aria-label={
+        <Checkbox
+          checked={task.completed}
+          onChange={() => toggleTask(task.id)}
+          disabled={task.readOnly}
+          label={
             task.readOnly
               ? `${task.title} (read-only)`
               : `Mark ${task.title} ${task.completed ? 'not done' : 'done'}`
           }
-          onClick={() => toggleTask(task.id)}
-          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
             task.completed
               ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
               : 'border-line-strong bg-surface hover:border-[var(--route-accent)]'
           } ${task.readOnly ? 'cursor-not-allowed opacity-60' : ''}`}
-        >
- {task.completed && (
-            <Check className="me2-check-pop h-2.5 w-2.5" strokeWidth={2.5} />
-          )}
-        </button>
+        />
 
         <div className="min-w-0 flex-1">
           <div
@@ -270,15 +266,23 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
                 if (item.id === 'completed') setCompletedOpen(true);
               }}
               aria-pressed={active}
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+              className={`me2-pressable-soft relative isolate inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                 active
-                  ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
+                  ? 'text-[var(--route-accent-ink)]'
                   : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
               }`}
             >
- {item.label}
-              <span className="tabular-nums font-medium opacity-70">
- {counts[item.id]}
+              {active && (
+                <motion.span
+                  layoutId="me2-task-filter-pill"
+                  aria-hidden="true"
+                  className="absolute inset-0 -z-10 rounded-full bg-[var(--route-accent-soft)]"
+                  transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                />
+              )}
+              <span className="relative z-10">{item.label}</span>
+              <span className="relative z-10 tabular-nums font-medium opacity-70">
+                {counts[item.id]}
               </span>
             </button>
           );
@@ -414,13 +418,16 @@ export const TasksWidget: React.FC<TasksWidgetProps> = ({
                   type="button"
                   onClick={() => setCompletedOpen((prev) => !prev)}
                   aria-expanded={completedExpanded}
-                  className="flex w-full items-center gap-1 rounded-lg px-1 py-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted hover:bg-surface-inset cursor-pointer"
+                  className="me2-pressable-soft flex w-full items-center gap-1 rounded-lg px-1 py-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-muted hover:bg-surface-inset cursor-pointer"
                 >
- {completedExpanded ? (
-                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
-                  ) : (
-                    <ChevronRight className="h-3 w-3" aria-hidden="true" />
-                  )}
+                  <motion.span
+                    aria-hidden="true"
+                    className="inline-flex"
+                    animate={{ rotate: completedExpanded ? 0 : -90 }}
+                    transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+                  >
+                    <ChevronDown className="h-3 w-3" />
+                  </motion.span>
                   Completed
                   <span className="tabular-nums font-medium">
  {filteredCompleted.length}

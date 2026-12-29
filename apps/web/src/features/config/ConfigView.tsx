@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { ConfigTab } from '../../types/navigation';
 import { AccountsPanel } from './AccountsPanel';
@@ -15,9 +17,10 @@ const TABS: { id: ConfigTab; label: string }[] = [
 
 export const ConfigView: React.FC = () => {
   const { configTab, setConfigTab } = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
+    <section className="me2-config-page me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
       <div className="mx-auto max-w-4xl">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -30,7 +33,7 @@ export const ConfigView: React.FC = () => {
           </div>
           <a
             href="/mascot-lab"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover"
+            className="me2-pressable inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:border-line-strong hover:bg-surface-hover"
           >
             Open Mascot Lab →
           </a>
@@ -40,20 +43,32 @@ export const ConfigView: React.FC = () => {
           aria-label="Configuration sections"
           className="mt-5 flex flex-wrap gap-1.5 border-b border-line pb-3"
         >
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setConfigTab(tab.id)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                configTab === tab.id
-                  ? 'bg-[var(--route-accent)] text-white'
-                  : 'bg-surface border border-line text-ink-secondary hover:text-ink'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {TABS.map((tab) => {
+            const active = configTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setConfigTab(tab.id)}
+                className={`me2-pressable-soft relative isolate rounded-lg px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
+                  active
+                    ? 'border border-transparent text-white'
+                    : 'border border-line bg-surface text-ink-secondary hover:text-ink'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="me2-config-tab-pill"
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 rounded-lg bg-[var(--route-accent)]"
+                    transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="mt-6">

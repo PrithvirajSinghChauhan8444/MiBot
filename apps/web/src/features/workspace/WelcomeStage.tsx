@@ -32,15 +32,15 @@ export const WelcomeStage: React.FC = () => {
   return (
     <div
       style={{ '--stage-accent': activeStageDesign.color } as React.CSSProperties}
-      className="me2-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-8 sm:py-6"
+      className="me2-welcome-stage me2-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-8 sm:py-6"
     >
       {/* Centered Home hero & 3-column starter grid */}
-      <div className="mx-auto my-auto w-full max-w-[840px] py-2 text-center">
+      <div className="mx-auto my-auto w-full max-w-[880px] py-2 text-center">
         <div className="relative mb-2 flex justify-center sm:mb-3">
           <a
             href="/mascot-lab"
             title={`${activeHelper.name} · Customize mascots in Mascot Lab`}
-            className="relative block rounded-3xl transition-transform duration-200 hover:scale-[1.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+            className="me2-welcome-mascot me2-pressable relative block rounded-3xl hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
           >
             <div
               aria-hidden="true"
@@ -87,6 +87,8 @@ export const WelcomeStage: React.FC = () => {
                     alt={`${activeHelper.name} companion`}
                     motionEnabled
                     isActive
+                    followCursor
+                    reactToKeys
                     className="h-full w-full"
                   />
                 </motion.div>
@@ -95,21 +97,21 @@ export const WelcomeStage: React.FC = () => {
           </a>
         </div>
 
-        <h1 className="font-display relative z-20 text-[clamp(2.25rem,4.6vw,3.35rem)] leading-[1.03] tracking-[-0.04em] text-ink">
+        <h1 className="me2-animate-stagger me2-welcome-greeting font-display relative z-20 text-[clamp(2.25rem,4.6vw,3.35rem)] leading-[1.03] tracking-[-0.035em] text-ink" style={{ animationDelay: '40ms' }}>
           <span className="font-medium text-ink-secondary">Welcome, </span>
           <span className="font-extrabold text-ink">{firstName}</span>
           <span
             className="font-bold transition-colors duration-300"
-            style={{ color: 'var(--stage-accent)' }}
+            style={{ color: 'color-mix(in srgb, var(--stage-accent) 72%, var(--me2-ink))' }}
           >
             !
           </span>
         </h1>
-        <p className="relative z-20 mt-2 text-[clamp(0.95rem,1.35vw,1.125rem)] font-normal leading-relaxed tracking-[-0.01em] text-ink-secondary">
+        <p className="me2-animate-stagger relative z-20 mt-3 text-[clamp(0.98rem,1.35vw,1.14rem)] font-normal leading-relaxed tracking-[-0.012em] text-ink-secondary" style={{ animationDelay: '90ms' }}>
           How can Me2 help with your day?
         </p>
 
-        <div className="relative z-20 mt-6 grid grid-cols-1 items-stretch gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-3.5">
+        <div className="relative z-20 mt-7 grid grid-cols-1 items-stretch gap-3 sm:mt-9 sm:grid-cols-3 sm:gap-4">
           {WELCOME_STARTERS.map((item, idx) => (
             <div
               key={item.id}

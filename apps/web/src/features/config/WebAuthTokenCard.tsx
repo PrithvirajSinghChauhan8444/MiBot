@@ -26,7 +26,7 @@ export const WebAuthTokenCard: React.FC = () => {
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+        className="me2-pressable-soft flex w-full items-center justify-between gap-3 text-left cursor-pointer"
         aria-expanded={expanded}
       >
         <div className="flex items-center gap-2.5">

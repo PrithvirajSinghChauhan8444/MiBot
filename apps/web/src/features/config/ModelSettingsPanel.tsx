@@ -1,5 +1,7 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Cpu, Lock, Sparkles } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { USE_MOCKS } from '../../api/client';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
@@ -23,6 +25,7 @@ const THINKING_BUDGET_PRESETS = [
 export const ModelSettingsPanel: React.FC = () => {
   const { config, availableModels, helpers, updateConfig, setHelperModel } =
     useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
 
   const modelChoices = USE_MOCKS
     ? MODEL_OPTIONS
@@ -101,7 +104,7 @@ export const ModelSettingsPanel: React.FC = () => {
                     useLocalOllama: opt.isLocal,
                   })
                 }
-                className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                className={`me2-pressable-soft rounded-xl border p-3 text-left cursor-pointer ${
                   selected
                     ? 'border-[var(--route-accent)] bg-surface-card'
                     : 'border-line bg-surface hover:border-line-strong'
@@ -148,13 +151,21 @@ export const ModelSettingsPanel: React.FC = () => {
                 key={preset.value}
                 type="button"
                 onClick={() => updateConfig({ thinkingBudget: preset.value })}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                className={`me2-pressable-soft relative isolate rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums cursor-pointer ${
                   active
-                    ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
+                    ? 'border-transparent text-white'
                     : 'border-line bg-surface-card text-ink-secondary hover:border-line-strong hover:text-ink'
                 }`}
               >
-                {preset.label}
+                {active && (
+                  <motion.span
+                    layoutId="me2-budget-preset-pill"
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 rounded-lg bg-[var(--route-accent)]"
+                    transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                  />
+                )}
+                <span className="relative z-10">{preset.label}</span>
               </button>
             );
           })}

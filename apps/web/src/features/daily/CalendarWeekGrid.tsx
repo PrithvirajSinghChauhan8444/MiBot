@@ -89,7 +89,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                   month: 'long',
                   day: 'numeric',
                 })}`}
-                className={`group flex min-w-0 flex-col items-center justify-center gap-1 border-r border-line-subtle py-2 transition-colors last:border-r-0 cursor-pointer hover:bg-surface ${
+                className={`me2-pressable-soft group flex min-w-0 flex-col items-center justify-center gap-1 border-r border-line-subtle py-2 last:border-r-0 cursor-pointer hover:bg-surface ${
                   day.inMonth ? '' : 'opacity-45'
                 }`}
               >
@@ -134,7 +134,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                         type="button"
                         onClick={() => onSelectEvent(event)}
                         title={`${event.title} · All day`}
-                        className={`block w-full truncate rounded px-1 py-0.5 text-left text-[13px] font-semibold cursor-pointer ${token.surface} ${token.ink}`}
+                        className={`me2-pressable-soft block w-full truncate rounded px-1 py-0.5 text-left text-[13px] font-semibold cursor-pointer ${token.surface} ${token.ink}`}
                       >
  {event.title}
                       </button>
@@ -144,7 +144,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectDay(day.date)}
-                      className="w-full text-left text-[11px] font-semibold text-ink-muted hover:text-[var(--route-accent)] cursor-pointer"
+                      className="me2-pressable w-full text-left text-[11px] font-semibold text-ink-muted hover:text-[var(--route-accent)] cursor-pointer"
                     >
                       +{allDay.length - 2} more
                     </button>
@@ -270,7 +270,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
                         });
                       }}
                       onBlur={() => setHoveredEvent(null)}
-                      className={`group absolute z-10 flex flex-col overflow-hidden rounded-lg border px-1.5 py-1 text-left transition-shadow hover:z-20 focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] cursor-pointer ${token.surface} ${token.ink} ${
+                      className={`me2-pressable-soft group absolute z-10 flex flex-col overflow-hidden rounded-lg border px-1.5 py-1 text-left hover:z-20 focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] cursor-pointer ${token.surface} ${token.ink} ${
                         isSelected
                           ? 'border-[var(--route-accent)] ring-1 ring-[var(--route-accent)]'
                           : 'border-black/[0.04]'
@@ -319,7 +319,7 @@ export const CalendarWeekGrid: React.FC<CalendarWeekGridProps> = ({
             day: 'numeric',
             year: 'numeric',
           })}`}
-          className="me2-animate-popover fixed z-[100] w-[280px] cursor-pointer rounded-xl border border-line-strong bg-surface p-3 text-left shadow-[0_12px_36px_rgba(0,0,0,0.35)] transition-[left,top] duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+          className="me2-animate-popover me2-pressable-soft fixed z-[100] w-[280px] cursor-pointer rounded-xl border border-line-strong bg-surface p-3 text-left shadow-[0_12px_36px_rgba(0,0,0,0.35)] transition-[left,top,transform] duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
           style={{ left: Math.max(8, hoveredEvent.x), top: Math.max(8, hoveredEvent.y) }}
         >
           <p className="truncate text-sm font-semibold text-ink">{hoveredEvent.event.title}</p>

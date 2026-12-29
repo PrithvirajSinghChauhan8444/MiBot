@@ -60,6 +60,25 @@ export function buildApiUrl(path: string): string {
   return `${API_BASE_URL}${normalized}`;
 }
 
+export function buildApiWebSocketUrl(
+  path: string,
+  params?: Record<string, string | undefined>
+): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  const httpBase =
+    API_BASE_URL && API_BASE_URL.trim()
+      ? new URL(API_BASE_URL, window.location.href)
+      : new URL(window.location.href);
+  const protocol = httpBase.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = new URL(`${protocol}//${httpBase.host}${normalized}`);
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value) url.searchParams.set(key, value);
+    }
+  }
+  return url.toString();
+}
+
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   token?: string;

@@ -1,26 +1,95 @@
-import React from 'react';
-import { Maximize2, MessageSquare, Plus, X } from 'lucide-react';
-import { Me2Emblem } from '../../components/ui/Me2Emblem';
+import React, { useEffect, useRef, useState } from 'react';
+import { Maximize2, X } from 'lucide-react';
 import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { resolveAgentMascotDesign } from '../../components/mascot/mascotPresets';
-import { WELCOME_STARTERS } from '../../data/mockRoutines';
+import { HELPER_MAP } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { CommandComposer } from './CommandComposer';
+import { getBotAccent } from './composerBots';
 import { ConversationThread } from './ConversationThread';
+import './floatingChatTheme.css';
+
+const CHAT_SIZE_STORAGE_KEY = 'me2_floating_chat_size';
+const MIN_CHAT_WIDTH = 320;
+const MIN_CHAT_HEIGHT = 380;
+const MAX_CHAT_WIDTH = 760;
+const MAX_CHAT_HEIGHT = 860;
+const VIEWPORT_MARGIN = 16;
+
+interface FloatingChatSize {
+  width: number;
+  height: number;
+}
+
+function clampChatSize(size: FloatingChatSize): FloatingChatSize {
+  return {
+    width: Math.min(Math.max(size.width, MIN_CHAT_WIDTH), MAX_CHAT_WIDTH),
+    height: Math.min(Math.max(size.height, MIN_CHAT_HEIGHT), MAX_CHAT_HEIGHT),
+  };
+}
+
+function readStoredChatSize(): FloatingChatSize | null {
+  try {
+    const raw = window.localStorage.getItem(CHAT_SIZE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<FloatingChatSize>;
+    if (
+      typeof parsed.width !== 'number' ||
+      typeof parsed.height !== 'number' ||
+      !Number.isFinite(parsed.width) ||
+      !Number.isFinite(parsed.height)
+    ) {
+      return null;
+    }
+    return clampChatSize({ width: parsed.width, height: parsed.height });
+  } catch (err) {
+    console.warn('Unable to read floating chat size:', err);
+    return null;
+  }
+}
 
 export const RightChatPanel: React.FC = () => {
   const {
     config,
+    helpers,
+    selectedHelper,
     activeSession,
     setActiveRoute,
     setHistoryMode,
     historyMode,
-    submitPrompt,
-    clearActiveSession,
     floatingChatOpen: open,
     setFloatingChatOpen: setOpen,
   } = useWorkspace();
-  const plannerMascot = resolveAgentMascotDesign(config.agentAppearance, 'manager');
+  const panelRef = useRef<HTMLElement | null>(null);
+  const resizeOriginRef = useRef<{
+    pointerX: number;
+    pointerY: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [chatSize, setChatSize] = useState<FloatingChatSize | null>(readStoredChatSize);
+
+  const activeHelper =
+    helpers.find((helper) => helper.id === selectedHelper) ??
+    HELPER_MAP[selectedHelper] ??
+    HELPER_MAP.auto;
+  const activeName =
+    config.agentAppearance.perHelper[selectedHelper]?.customName?.trim() ||
+    activeHelper.name;
+  const activeMascot = resolveAgentMascotDesign(
+    config.agentAppearance,
+    selectedHelper === 'auto' ? 'manager' : selectedHelper,
+    getBotAccent(selectedHelper)
+  );
+
+  useEffect(() => {
+    if (!chatSize) return;
+    try {
+      window.localStorage.setItem(CHAT_SIZE_STORAGE_KEY, JSON.stringify(chatSize));
+    } catch (err) {
+      console.warn('Unable to save floating chat size:', err);
+    }
+  }, [chatSize]);
 
   const handleOpenFullChat = () => {
     if (historyMode === 'expanded') {
@@ -30,121 +99,165 @@ export const RightChatPanel: React.FC = () => {
     setActiveRoute('home');
   };
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title="Open Me2 Chat"
-        aria-label="Open Me2 Chat"
-        className="me2-surface me2-animate-popover group absolute right-4 bottom-4 z-40 inline-flex items-center gap-2 rounded-full border py-2 pr-3.5 pl-2.5 text-xs font-semibold text-ink transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--route-accent-border)] active:scale-[0.97] sm:right-6 sm:bottom-5 cursor-pointer"
-      >
-        <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-[var(--route-accent)] text-white shadow-[0_2px_6px_rgba(var(--route-accent-rgb),0.35)]">
-          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-          <span
-            className="me2-sparkle-pulse absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full border border-surface bg-amber-dot"
-            aria-hidden="true"
-          />
-        </span>
-        <span>Ask Me2</span>
-      </button>
+  const applyResize = (width: number, height: number) => {
+    setChatSize(clampChatSize({ width, height }));
+  };
+
+  const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const rect = panel.getBoundingClientRect();
+    resizeOriginRef.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+
+  const handleResizePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const origin = resizeOriginRef.current;
+    const panel = panelRef.current;
+    if (!origin || !panel) return;
+    const rect = panel.getBoundingClientRect();
+    const maxWidth = Math.min(
+      MAX_CHAT_WIDTH,
+      Math.max(MIN_CHAT_WIDTH, window.innerWidth - rect.left - VIEWPORT_MARGIN)
     );
+    const maxHeight = Math.min(
+      MAX_CHAT_HEIGHT,
+      Math.max(MIN_CHAT_HEIGHT, window.innerHeight - rect.top - VIEWPORT_MARGIN)
+    );
+    const width = Math.min(origin.width + event.clientX - origin.pointerX, maxWidth);
+    const height = Math.min(origin.height + event.clientY - origin.pointerY, maxHeight);
+    applyResize(width, height);
+  };
+
+  const handleResizePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizeOriginRef.current) return;
+    resizeOriginRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    const step = event.shiftKey ? 24 : 12;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      applyResize(rect.width, rect.height + step);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      applyResize(rect.width, rect.height - step);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      applyResize(rect.width + step, rect.height);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      applyResize(rect.width - step, rect.height);
+    }
+  };
+
+  if (!open) {
+    return null;
   }
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Me2 Assistant floating chat"
-      className="me2-surface-popover me2-animate-popover absolute right-4 bottom-4 z-40 flex h-[min(520px,calc(100%-2rem))] w-[min(360px,calc(100%-2rem))] flex-col overflow-hidden rounded-[22px] border sm:right-6 sm:bottom-5"
+      className="me2-floating-chat me2-animate-popover absolute left-4 z-40 flex flex-col overflow-hidden sm:left-6 lg:left-[86px]"
+      style={
+        chatSize
+          ? {
+              width: `min(${chatSize.width}px, calc(100% - 2rem))`,
+              height: `min(${chatSize.height}px, calc(100% - var(--fc-top-offset) - 1rem))`,
+            }
+          : undefined
+      }
     >
- {/* Floating Chat Header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface-elevated/70 backdrop-blur-md px-4 py-3 ">
-        <div className="flex min-w-0 items-center gap-2">
-          <Me2Emblem variant="mark" className="h-5 w-5 shrink-0" />
-          <span className="truncate text-xs font-bold text-ink">
- {activeSession ? activeSession.title : 'Me2 Assistant'}
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
- {activeSession && (
-            <button
-              type="button"
-              onClick={clearActiveSession}
-              title="New chat in panel"
-              aria-label="New chat in panel"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-[var(--route-accent-soft)] hover:text-[var(--route-accent)] cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleOpenFullChat}
-            title="Expand to full Home chat"
-            aria-label="Expand to full Home chat"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-[var(--route-accent-soft)] hover:text-[var(--route-accent)] cursor-pointer"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            title="Minimize chat"
-            aria-label="Minimize chat"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-inset hover:text-ink cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+      <div className="me2-floating-chat__controls">
+        <button
+          type="button"
+          onClick={handleOpenFullChat}
+          title="Expand to full Home chat"
+          aria-label="Expand to full Home chat"
+          className="me2-floating-chat__icon-btn"
+        >
+          <Maximize2 className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          title="Minimize chat"
+          aria-label="Minimize chat"
+          className="me2-floating-chat__icon-btn"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
 
- {/* Chat Body */}
-      <div className="flex min-h-0 flex-1 flex-col">
- {activeSession ? (
+      <div
+        className={`me2-floating-chat__body flex min-h-0 flex-1 flex-col ${
+          activeSession ? 'me2-floating-chat__body--session' : ''
+        }`}
+      >
+        {activeSession ? (
           <ConversationThread session={activeSession} compact />
         ) : (
-          <div className="me2-scroll flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-4 py-5">
-            <div className="text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--route-accent-soft)]">
+          <div className="me2-floating-chat__empty me2-scroll">
+            <div className="me2-floating-chat__hero">
+              <div className="me2-floating-chat__avatar">
                 <MascotCharacter
-                  variant={plannerMascot.shape}
-                  color={plannerMascot.color}
-                  eyes={plannerMascot.eyes}
-                  className="h-11 w-11"
+                  variant={activeMascot.shape}
+                  color={activeMascot.color}
+                  eyes={activeMascot.eyes}
+                  className="h-14 w-14"
                 />
               </div>
-              <h3 className="mt-2.5 text-sm font-bold text-ink">
-                Ask Me2 from here
+              <h3 className="me2-floating-chat__heading">
+                Ask {activeName} from here
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                Keep working on this tab while chatting with your assistant.
+              <p className="me2-floating-chat__subtitle">
+                Keep working on this tab while chatting with {activeName}.
               </p>
-            </div>
-
-            <div className="mt-4 space-y-2">
- {WELCOME_STARTERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => submitPrompt(item.prompt, item.helper)}
-                  className="me2-interactive-row w-full rounded-2xl border border-line bg-surface-card/85 p-2.5 text-left transition-all hover:border-[var(--route-accent-border)] hover:bg-surface-elevated cursor-pointer"
-                >
-                  <div className="text-xs font-semibold text-ink">
- {item.title}
-                  </div>
-                  <div className="mt-0.5 line-clamp-1 text-[14px] text-ink-muted">
- {item.description}
-                  </div>
-                </button>
-              ))}
             </div>
           </div>
         )}
       </div>
 
- {/* Compact Composer */}
-      <div className="shrink-0 border-t border-line bg-surface-elevated/70 backdrop-blur-md ">
+      <div className="me2-floating-chat__footer shrink-0">
         <CommandComposer compact />
+      </div>
+
+      <div
+        role="separator"
+        aria-label="Resize chat panel"
+        aria-orientation="horizontal"
+        title="Drag to resize"
+        tabIndex={0}
+        className="me2-floating-chat__resize-handle"
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={handleResizePointerUp}
+        onPointerCancel={handleResizePointerUp}
+        onKeyDown={handleResizeKeyDown}
+      >
+        <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+          <path
+            d="M11 1 1 11M11 5 5 11"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
     </aside>
   );

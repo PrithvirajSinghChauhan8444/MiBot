@@ -51,7 +51,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                   month: 'long',
                   day: 'numeric',
                 })}`}
-                className={`flex h-5 w-5 shrink-0 items-center justify-center self-start rounded-full text-[13px] font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                className={`me2-pressable flex h-5 w-5 shrink-0 items-center justify-center self-start rounded-full text-[13px] font-semibold tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                   cell.isToday
                     ? 'bg-[var(--route-accent)] text-white'
                     : cell.isSelected
@@ -75,7 +75,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                       title={`${event.title} · ${
                         event.allDay ? 'All day' : event.timeRange
                       }`}
-                      className={`block w-full truncate rounded-[4px] px-1 py-[1px] text-left text-[13px] font-semibold leading-[1.35] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${token.surface} ${token.ink} ${
+                      className={`me2-pressable-soft block w-full truncate rounded-[4px] px-1 py-[1px] text-left text-[13px] font-semibold leading-[1.35] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${token.surface} ${token.ink} ${
                         selectedEventId === event.id
                           ? 'ring-1 ring-[var(--route-accent)]'
                           : ''
@@ -89,7 +89,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectDay(cell.date)}
-                    className="block w-full pl-1 text-left text-[13px] font-semibold text-ink-muted hover:text-[var(--route-accent)] cursor-pointer"
+                    className="me2-pressable block w-full pl-1 text-left text-[13px] font-semibold text-ink-muted hover:text-[var(--route-accent)] cursor-pointer"
                   >
                     +{overflow} more
                   </button>

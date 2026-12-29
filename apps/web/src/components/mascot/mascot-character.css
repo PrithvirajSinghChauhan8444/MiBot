@@ -7,13 +7,16 @@
 .me2-mascot__body,
 .me2-mascot__limbs,
 .me2-mascot__hand,
-.me2-mascot__foot,
-.me2-mascot__eyes {
+.me2-mascot__foot {
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 650ms cubic-bezier(.22, 1, .36, 1);
 }
 .me2-mascot__body { transform-origin: center bottom; }
+.me2-mascot__reaction {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
 .me2-mascot__shell,
 .me2-mascot__hand,
 .me2-mascot__foot { fill: currentColor; }
@@ -23,19 +26,9 @@
   transform-origin: center;
   animation: me2-mascot-blink 5.4s ease-in-out infinite;
 }
-.me2-mascot__eye--stroke {
-  fill: none;
-  stroke: #111315;
-  stroke-width: 3.4;
-  stroke-linecap: round;
-}
 .me2-eye-glyph .me2-mascot__eye {
   fill: currentColor;
   animation: none;
-}
-.me2-eye-glyph .me2-mascot__eye--stroke {
-  fill: none;
-  stroke: currentColor;
 }
 .me2-mascot__eye:nth-child(2) { animation-delay: 90ms; }
 .me2-mascot__smile {
@@ -54,7 +47,6 @@
   .me2-mascot__body,
   .me2-mascot__limbs,
   .me2-mascot__hand,
-  .me2-mascot__foot,
-  .me2-mascot__eyes { transition: none; }
+  .me2-mascot__foot { transition: none; }
   .me2-mascot__eye { animation: none; }
 }

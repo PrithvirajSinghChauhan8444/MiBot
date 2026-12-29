@@ -1,5 +1,6 @@
 import React from 'react';
-import { Check, Pin, ShieldAlert } from 'lucide-react';
+import { Pin, ShieldAlert } from 'lucide-react';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import type { ChatSession } from '../../types/chat';
 
@@ -27,28 +28,23 @@ export const CompactSessionItem: React.FC<CompactSessionItemProps> = ({
       }`}
     >
       <div className="flex items-start gap-2.5">
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={isChecked}
-          aria-label={`Select ${session.title}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleCheck();
-          }}
-          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors cursor-pointer ${
+        <Checkbox
+          checked={isChecked}
+          onChange={onToggleCheck}
+          label={`Select ${session.title}`}
+          checkClassName="h-3 w-3"
+          strokeWidth={2.5}
+          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border cursor-pointer ${
             isChecked
               ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
               : 'border-line-strong bg-surface hover:border-line-focus'
           }`}
-        >
- {isChecked && <Check className="h-3 w-3" strokeWidth={2.5} />}
-        </button>
+        />
 
         <button
           type="button"
           onClick={onSelect}
-          className="min-w-0 flex-1 text-left cursor-pointer"
+          className="me2-pressable-soft min-w-0 flex-1 text-left cursor-pointer"
         >
           <div className="flex items-center justify-between gap-1.5">
             <span className="truncate text-[17px] font-semibold text-ink">

@@ -242,7 +242,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     <button
                       type="button"
                       onClick={() => startEdit(entry)}
-                      className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                      className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
                       aria-label={`Edit ${entry.email}`}
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -250,7 +250,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     <button
                       type="button"
                       onClick={() => removeEmail(entry.id)}
-                      className="rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
+                      className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
                       aria-label={`Remove ${entry.email}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

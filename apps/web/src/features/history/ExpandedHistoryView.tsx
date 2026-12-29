@@ -1,8 +1,8 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Archive,
   ArrowUpRight,
-  Check,
   Pin,
   Plus,
   ShieldAlert,
@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { SessionFilterTab } from '../../types/chat';
 import { HistoryHeader } from './HistoryHeader';
@@ -24,6 +26,7 @@ const FILTER_TABS: { id: SessionFilterTab; label: string }[] = [
 ];
 
 export const ExpandedHistoryView: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
   const {
     helpers,
     sessions,
@@ -66,7 +69,7 @@ export const ExpandedHistoryView: React.FC = () => {
   });
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col bg-surface-subtle">
+    <section className="me2-history-page flex min-h-0 flex-1 flex-col bg-surface-subtle">
       <div className="border-b border-line bg-surface">
         <div className="mx-auto max-w-5xl">
           <HistoryHeader
@@ -78,20 +81,32 @@ export const ExpandedHistoryView: React.FC = () => {
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3">
             <div className="flex flex-wrap items-center gap-1.5">
- {FILTER_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setHistoryFilterTab(tab.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    historyFilterTab === tab.id
-                      ? 'bg-[var(--route-accent)] text-white'
-                      : 'bg-surface-muted text-ink-secondary hover:bg-surface-switch hover:text-ink'
-                  }`}
-                >
- {tab.label}
-                </button>
-              ))}
+              {FILTER_TABS.map((tab) => {
+                const active = historyFilterTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setHistoryFilterTab(tab.id)}
+                    className={`relative isolate rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      active
+                        ? 'text-white'
+                        : 'bg-surface-muted text-ink-secondary hover:bg-surface-switch hover:text-ink'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="me2-history-filter-pill"
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 rounded-full bg-[var(--route-accent)]"
+                        transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-2">
@@ -160,20 +175,18 @@ export const ExpandedHistoryView: React.FC = () => {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-2.5 min-w-0">
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={isChecked}
-                            aria-label={`Select ${session.title}`}
-                            onClick={() => toggleSessionChecked(session.id)}
-                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors cursor-pointer ${
+                          <Checkbox
+                            checked={isChecked}
+                            onChange={() => toggleSessionChecked(session.id)}
+                            label={`Select ${session.title}`}
+                            checkClassName="h-3 w-3"
+                            strokeWidth={2.5}
+                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border cursor-pointer ${
                               isChecked
                                 ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
                                 : 'border-line-strong bg-surface hover:border-line-focus'
                             }`}
-                          >
- {isChecked && <Check className="h-3 w-3" strokeWidth={2.5} />}
-                          </button>
+                          />
 
                           <div className="min-w-0">
                             <h3 className="truncate text-sm font-semibold text-ink">
@@ -227,7 +240,7 @@ export const ExpandedHistoryView: React.FC = () => {
                           onClick={() => togglePinSession(session.id)}
                           title={session.pinned ? 'Unpin' : 'Pin session'}
                           aria-label={session.pinned ? 'Unpin session' : 'Pin session'}
-                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                          className={`me2-pressable inline-flex h-7 w-7 items-center justify-center rounded-lg cursor-pointer ${
                             session.pinned
                               ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
                               : 'text-ink-muted hover:bg-surface-muted hover:text-ink'
@@ -240,7 +253,7 @@ export const ExpandedHistoryView: React.FC = () => {
                           onClick={() => archiveSessions([session.id])}
                           title="Archive session"
                           aria-label="Archive session"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                          className="me2-pressable inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
                         >
                           <Archive className="h-3.5 w-3.5" />
                         </button>
@@ -249,7 +262,7 @@ export const ExpandedHistoryView: React.FC = () => {
                           onClick={() => deleteSessions([session.id])}
                           title="Delete session"
                           aria-label="Delete session"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
+                          className="me2-pressable inline-flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

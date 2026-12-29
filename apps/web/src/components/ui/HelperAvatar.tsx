@@ -20,6 +20,8 @@ interface HelperAvatarProps {
   motion?: AvatarMotionState;
   /** Render only the transparent character art, without a framed tile. */
   bare?: boolean;
+  /** Suppress the native title tooltip when a richer custom tooltip is used. */
+  showTitle?: boolean;
 }
 
 const PIP_SRC: Record<HelperId, string> = {
@@ -75,6 +77,7 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
   animated = false,
   motion,
   bare = false,
+  showTitle = true,
 }) => {
   const { config, helpers } = useWorkspace();
   const helper =
@@ -144,7 +147,7 @@ export const HelperAvatar: React.FC<HelperAvatarProps> = ({
 
   return (
     <span
-      title={`${displayName} (${helper.handle})`}
+      title={showTitle ? `${displayName} (${helper.handle})` : undefined}
       className={`me2-avatar-hover inline-flex shrink-0 items-center justify-center ${
         bare ? 'overflow-visible' : 'overflow-hidden'
       } ${dims.box} ${

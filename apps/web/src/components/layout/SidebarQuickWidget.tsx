@@ -80,7 +80,9 @@ const ScheduleQuickBody: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
             aria-label={`Mark "${task.title}" done`}
             className="me2-sidebar__widget-check"
           >
-            {task.completed && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
+            {task.completed && (
+              <Check className="me2-check-pop h-2.5 w-2.5" aria-hidden="true" />
+            )}
           </button>
           <button
             type="button"

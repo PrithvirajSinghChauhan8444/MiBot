@@ -9,7 +9,7 @@
   padding: 0;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
   pointer-events: none;
 }
 
@@ -94,7 +94,7 @@
 .me2-sidebar[data-variant="desktop"] {
   width: 56px;
   height: auto;
-  margin-block: auto;
+  margin-block: 0;
   align-items: center;
   pointer-events: auto;
 }
@@ -785,8 +785,8 @@
   height: 19px;
   flex-shrink: 0;
   transition:
-    transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    color 240ms ease;
+    transform 300ms var(--me2-spring-snappy),
+    color 220ms ease;
 }
 
 .me2-sidebar__item:hover .me2-sidebar__icon {
@@ -1206,13 +1206,21 @@
   font-size: 11px;
   font-weight: 560;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 160ms ease,
+    transform 280ms var(--me2-spring-snappy);
 }
 
 .me2-sidebar__widget-open:hover {
   border-color: rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
+}
+
+.me2-sidebar__widget-open:active {
+  transform: scale(0.94);
 }
 
 .me2-sidebar__widget-body {
@@ -1233,13 +1241,17 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 220ms ease,
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 200ms ease,
+    transform 300ms var(--me2-spring-snappy);
 }
 
 .me2-sidebar__widget-row:hover {
   background: rgba(255, 255, 255, 0.055);
   transform: translateX(3px);
+}
+
+.me2-sidebar__widget-row:active {
+  transform: translateX(1px) scale(0.985);
 }
 
 .me2-sidebar__widget-row-icon {
@@ -1345,6 +1357,15 @@
   background: transparent;
   color: #ffffff;
   cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 160ms ease,
+    transform 280ms var(--me2-spring-snappy);
+}
+
+.me2-sidebar__widget-check:active:not(:disabled) {
+  transform: scale(0.82);
 }
 
 .me2-sidebar__widget-check:disabled {
@@ -1362,6 +1383,11 @@
   padding: 0;
   text-align: left;
   cursor: pointer;
+  transition: transform 280ms var(--me2-spring-snappy);
+}
+
+.me2-sidebar__widget-task-link:active {
+  transform: scale(0.98);
 }
 
 .me2-sidebar__widget-empty {
@@ -1467,9 +1493,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 220ms ease,
-    color 220ms ease,
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 200ms ease,
+    color 160ms ease,
+    transform 300ms var(--me2-spring-snappy);
 }
 
 .me2-sidebar__more-item:hover {
@@ -1667,7 +1693,7 @@
   transition:
     border-color 200ms ease,
     background-color 200ms ease,
-    box-shadow 220ms ease;
+    box-shadow 280ms var(--me2-spring-soft);
 }
 
 .me2-sidebar__search-input::placeholder {
@@ -1708,14 +1734,18 @@
   transform: translateY(-50%);
   transition:
     background-color 180ms ease,
-    color 180ms ease,
-    transform 180ms ease;
+    color 160ms ease,
+    transform 280ms var(--me2-spring-snappy);
 }
 
 .me2-sidebar__search-clear:hover {
   background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
-  transform: translateY(-50%) scale(1.05);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.me2-sidebar__search-clear:active {
+  transform: translateY(-50%) scale(0.88);
 }
 
 .me2-sidebar__recents-list {
@@ -1727,6 +1757,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-behavior: smooth;
   padding: 1px 4px 10px 2px;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
   scrollbar-width: thin;
@@ -1768,10 +1799,10 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 190ms ease,
-    border-color 190ms ease,
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease;
+    background-color 200ms ease,
+    border-color 200ms ease,
+    transform 300ms var(--me2-spring-snappy),
+    box-shadow 220ms var(--me2-spring-soft);
 }
 
 .me2-sidebar__session:hover {
@@ -1996,7 +2027,7 @@
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.16),
     0 6px 16px -6px rgba(var(--route-accent-rgb), 0.78);
-  transition: box-shadow 220ms ease, border-color 220ms ease, color 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: box-shadow 240ms var(--me2-spring-soft), border-color 200ms ease, color 180ms ease, transform 300ms var(--me2-spring-snappy);
 }
 
 .me2-sidebar[data-expanded="false"] .me2-sidebar__avatar {
@@ -2183,6 +2214,8 @@
 }
 
 .me2-sidebar__theme-btn {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   height: 28px;
   align-items: center;
@@ -2195,10 +2228,7 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
+  transition: color 160ms ease;
 }
 
 .me2-sidebar__theme-btn:hover {
@@ -2206,8 +2236,24 @@
 }
 
 .me2-sidebar__theme-btn[aria-pressed="true"] {
-  background: #1f1f25;
   color: #ffffff;
+}
+
+.me2-sidebar__theme-btn__content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.me2-sidebar__theme-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 8px;
+  background: #1f1f25;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -2435,8 +2481,11 @@
 }
 
 :root[data-theme="light"] .me2-sidebar__theme-btn[aria-pressed="true"] {
-  background: #ffffff;
   color: #0f172a;
+}
+
+:root[data-theme="light"] .me2-sidebar__theme-pill {
+  background: #ffffff;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.05);
 }
 
@@ -2864,5 +2913,135 @@
 
   .me2-sidebar__tooltip {
     display: none !important;
+  }
+}
+
+/* ---------- Docked Ask agent trigger ---------- */
+
+.me2-sidebar__ask-wrap {
+  display: flex;
+  width: 40px;
+  justify-content: center;
+  margin-bottom: 10px;
+  transform: translateX(-2px);
+}
+
+.me2-sidebar__ask {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--route-accent) 34%, rgba(255, 255, 255, 0.14));
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 48% at 50% 0%, color-mix(in srgb, var(--route-accent) 18%, transparent) 0%, transparent 68%),
+    linear-gradient(180deg, rgba(22, 22, 27, 0.97) 0%, rgba(12, 12, 15, 0.98) 100%);
+  box-shadow:
+    0 16px 38px -14px rgba(0, 0, 0, 0.92),
+    0 0 26px -8px color-mix(in srgb, var(--route-accent) 42%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 0;
+  color: #f4f4f6;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.me2-sidebar__ask:hover {
+  border-color: color-mix(in srgb, var(--route-accent) 52%, rgba(255, 255, 255, 0.18));
+  background:
+    radial-gradient(120% 52% at 50% 0%, color-mix(in srgb, var(--route-accent) 28%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(30, 30, 37, 0.99) 0%, rgba(16, 16, 20, 0.99) 100%);
+  box-shadow:
+    0 18px 42px -14px rgba(0, 0, 0, 0.94),
+    0 0 32px -6px color-mix(in srgb, var(--route-accent) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.me2-sidebar__ask:active {
+  transform: scale(0.96);
+}
+
+.me2-sidebar__ask-avatar {
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 16px;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.me2-sidebar__ask .me2-avatar-hover {
+  width: 46px;
+  height: 46px;
+}
+
+.me2-sidebar__ask:hover .me2-sidebar__ask-avatar {
+  transform: scale(1.06);
+}
+
+.me2-sidebar__ask[aria-expanded="true"] > .me2-sidebar__tooltip {
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+.me2-sidebar__ask:active .me2-sidebar__ask-avatar {
+  transform: scale(0.94);
+}
+
+.me2-mobile-ask {
+  box-shadow:
+    0 8px 20px -10px rgba(var(--route-accent-rgb), 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.me2-mobile-ask-avatar {
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+:root[data-theme="light"] .me2-sidebar__ask {
+  border-color: color-mix(in srgb, var(--route-accent) 34%, rgba(15, 23, 42, 0.12));
+  background:
+    radial-gradient(120% 48% at 50% 0%, color-mix(in srgb, var(--route-accent) 16%, transparent) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.96) 100%);
+  box-shadow:
+    0 16px 38px -14px rgba(15, 23, 42, 0.22),
+    0 0 26px -8px color-mix(in srgb, var(--route-accent) 38%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+:root[data-theme="light"] .me2-sidebar__ask:hover {
+  border-color: color-mix(in srgb, var(--route-accent) 50%, rgba(15, 23, 42, 0.14));
+  background:
+    radial-gradient(120% 52% at 50% 0%, color-mix(in srgb, var(--route-accent) 22%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, rgba(248, 250, 252, 0.99) 100%);
+  box-shadow:
+    0 18px 42px -14px rgba(15, 23, 42, 0.24),
+    0 0 32px -6px color-mix(in srgb, var(--route-accent) 50%, transparent),
+    inset 0 1px 0 #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me2-sidebar__ask,
+  .me2-sidebar__ask *,
+  .me2-mobile-ask,
+  .me2-mobile-ask * {
+    animation: none !important;
+    transition: none !important;
   }
 }

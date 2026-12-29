@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
-  ChevronRight,
   FolderOpen,
   FolderPlus,
   Pencil,
@@ -14,6 +14,7 @@ import {
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
+import { springOrInstant, SPRING_LAYOUT, SPRING_SMOOTH } from '../../lib/motion';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { VaultDocument } from '../../types/memory';
 import { VaultGlobalSearchResults } from './VaultGlobalSearchResults';
@@ -42,6 +43,7 @@ const FALLBACK_RULES_DOC: VaultDocument = {
 
 export const ProfilePreferencesCard: React.FC = () => {
   const { vaultDocs, updateVaultDoc } = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
   const docs = vaultDocs.length > 0 ? vaultDocs : [FALLBACK_RULES_DOC];
   const categorized = useMemo(() => categorizeVaultDocs(docs), [docs]);
   const primaryDocs = useMemo(
@@ -261,14 +263,23 @@ export const ProfilePreferencesCard: React.FC = () => {
               <button
                 key={entry.doc.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => handleSelectDoc(entry.doc.id)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`me2-pressable-soft relative isolate rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                   selected
-                    ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
+                    ? 'border-transparent text-white'
                     : 'border-line bg-surface-card text-ink-secondary hover:border-line-strong hover:text-ink'
                 }`}
               >
-                {entry.categoryLabel}
+                {selected && (
+                  <motion.span
+                    layoutId="me2-profile-doc-pill"
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 rounded-lg bg-[var(--route-accent)]"
+                    transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                  />
+                )}
+                <span className="relative z-10">{entry.categoryLabel}</span>
               </button>
             );
           })}
@@ -334,7 +345,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             onClick={() =>
               setSearchScope((prev) => (prev === 'all' ? 'current' : 'all'))
             }
-            className={`h-8 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${
+            className={`me2-pressable h-8 rounded-lg border px-2.5 text-xs font-medium cursor-pointer ${
               searchScope === 'all'
                 ? 'border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
                 : 'border-line bg-surface-card text-ink-muted hover:text-ink'
@@ -421,15 +432,18 @@ export const ProfilePreferencesCard: React.FC = () => {
                         [sectionTitle]: !prev[sectionTitle],
                       }))
                     }
-                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-surface"
+                    className="me2-pressable-soft flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-surface"
                     aria-expanded={!isCollapsed}
                   >
                     <div className="flex items-center gap-1.5">
-                      {isCollapsed ? (
-                        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                      )}
+                      <motion.span
+                        aria-hidden="true"
+                        className="inline-flex text-ink-muted"
+                        animate={{ rotate: isCollapsed ? -90 : 0 }}
+                        transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+                      >
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </motion.span>
                       <h3 className="text-xs font-semibold text-ink">
                         {sectionTitle}
                       </h3>
@@ -494,7 +508,7 @@ export const ProfilePreferencesCard: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => startEdit(item)}
-                                    className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                                    className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
                                     aria-label={`Edit ${item.key || item.value}`}
                                   >
                                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -502,7 +516,7 @@ export const ProfilePreferencesCard: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => handleRemove(item.lineIndex)}
-                                    className="rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
+                                    className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
                                     aria-label={`Remove ${item.key || item.value}`}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Calendar, FileText, Folder, Globe, Mail, RotateCcw } from 'lucide-react';
 import { MarkdownContent } from '../../components/markdown/MarkdownContent';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
+import { TypingDots } from '../../components/ui/TypingDots';
+import { TypewriterText } from '../../components/ui/TypewriterText';
+import { springOrInstant, SPRING_SMOOTH } from '../../lib/motion';
 import {
   getMessageApprovals,
   type ChatMessage,
@@ -20,6 +24,15 @@ interface MessageBubbleProps {
   showRetry?: boolean;
   retryLabel?: string;
   onRetry?: () => void;
+  isActive?: boolean;
+  activeSince?: number;
+}
+
+function formatElapsed(totalSeconds: number): string {
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
 }
 
 const ATTACHMENT_ICONS: Record<
@@ -49,7 +62,18 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   showRetry = false,
   retryLabel = 'Retry',
   onRetry,
+  isActive = false,
+  activeSince,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
+  const [activityNow, setActivityNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isActive) return;
+    setActivityNow(Date.now());
+    const timer = window.setInterval(() => setActivityNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isActive]);
+
   if (message.role === 'user') {
     return (
       <div className="me2-animate-message flex justify-end">
@@ -77,6 +101,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   }
 
   const approvals = getMessageApprovals(message);
+  const hasPendingApproval = approvals.some((approval) => approval.status === 'pending');
+  const showActivity = isActive && !hasPendingApproval;
+  const elapsedSeconds =
+    showActivity && activeSince
+      ? Math.max(0, Math.floor((activityNow - activeSince) / 1000))
+      : 0;
 
   return (
     <div className="me2-animate-message flex items-start gap-3">
@@ -93,11 +123,54 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           <span className="text-xs text-ink-muted">{message.timestamp}</span>
         </div>
 
- {message.statusNote && (
-          <div className="mt-1.5 text-xs font-medium text-ink-secondary">
- {message.statusNote}
-          </div>
-        )}
+        <AnimatePresence initial={false} mode="wait">
+          {message.statusNote && (
+            <motion.div
+              key={message.statusNote}
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+              className="mt-1.5 text-xs font-medium text-ink-secondary"
+            >
+              <TypewriterText text={message.statusNote} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence initial={false}>
+          {showActivity && (
+            <motion.div
+              key="activity"
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -3 }}
+              transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+              className="mt-1.5 flex items-center gap-2 text-xs font-medium text-ink-secondary"
+            >
+              <TypingDots
+                className="text-[var(--route-accent)]"
+                label="Me2 is working"
+              />
+              <span className="relative inline-flex h-[1.2em] items-center overflow-hidden">
+                <AnimatePresence initial={false} mode="popLayout">
+                  <motion.span
+                    key={elapsedSeconds > 0 ? 'elapsed' : 'working'}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+                    className="inline-block"
+                  >
+                    {elapsedSeconds > 0
+                      ? `Still working… ${formatElapsed(elapsedSeconds)}`
+                      : 'Working…'}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
  {message.thoughts && (
           <details className="mt-2 max-w-[68ch] rounded-xl border border-line bg-surface-card px-3 py-2 text-xs text-ink-secondary">
@@ -110,7 +183,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           </details>
         )}
 
-        <div className="mt-1.5 max-w-[68ch] text-[16px] leading-relaxed text-ink">
+        <div
+          className={`mt-1.5 max-w-[68ch] text-[16px] leading-relaxed text-ink ${
+            isActive && message.content.trim() ? 'me2-streaming' : ''
+          }`}
+        >
           <MarkdownContent content={message.content} />
         </div>
 
@@ -159,7 +236,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 key={suggestion}
                 type="button"
                 onClick={() => onFollowUp(suggestion)}
-                className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-card hover:text-ink cursor-pointer"
+                className="me2-pressable rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-secondary hover:border-line-strong hover:bg-surface-card hover:text-ink cursor-pointer"
               >
  {suggestion}
               </button>
@@ -172,7 +249,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-soft)] hover:text-[var(--route-accent-ink)] cursor-pointer"
+              className="me2-pressable inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-soft)] hover:text-[var(--route-accent-ink)] cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               {retryLabel}

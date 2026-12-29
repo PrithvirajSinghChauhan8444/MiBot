@@ -106,6 +106,7 @@ export interface ChatSession {
   messageCount?: number;
   pinned?: boolean;
   inFlight?: boolean;
+  inFlightSince?: number;
   retryable?: boolean;
   failedCalls?: FailedCallSummary[];
   helpers: HelperId[];

@@ -108,6 +108,11 @@ function applySnapshot(
           ? 'active'
           : updated.status,
       inFlight: isInFlight,
+      inFlightSince: isInFlight
+        ? session.inFlight && session.inFlightSince
+          ? session.inFlightSince
+          : Date.now()
+        : undefined,
       retryable: isInFlight ? false : retryable,
       failedCalls: isInFlight
         ? undefined
@@ -297,6 +302,7 @@ function applyStatusEvent(
         ...updated,
         status: 'needs_approval',
         inFlight: true,
+        inFlightSince: undefined,
         retryable: false,
         updatedAtLabel: 'Just now',
       };
@@ -306,6 +312,7 @@ function applyStatusEvent(
         ...updated,
         status: 'active',
         inFlight: true,
+        inFlightSince: session.inFlightSince ?? Date.now(),
         retryable: false,
         failedCalls: undefined,
         updatedAtLabel: 'Just now',
@@ -316,6 +323,7 @@ function applyStatusEvent(
         ...updated,
         status: 'active',
         inFlight: false,
+        inFlightSince: undefined,
         retryable: true,
         failedCalls: mapFailedCalls(ev.failed_calls) ?? updated.failedCalls,
         updatedAtLabel: 'Just now',
@@ -325,6 +333,7 @@ function applyStatusEvent(
       return {
         ...updated,
         inFlight: false,
+        inFlightSince: undefined,
         updatedAtLabel: 'Just now',
       };
     }
@@ -394,6 +403,7 @@ function applyHITLRequest(
   return {
     ...next,
     status: 'needs_approval',
+    inFlightSince: undefined,
     updatedAtLabel: 'Just now',
   };
 }
@@ -456,6 +466,7 @@ function applyTurnComplete(
     ...next,
     status: next.messages.some(hasPendingApproval) ? 'needs_approval' : 'completed',
     inFlight: false,
+    inFlightSince: undefined,
     retryable,
     failedCalls,
     preview: last?.content || next.preview,
@@ -486,6 +497,7 @@ function applyTurnError(
     ...next,
     status: 'active',
     inFlight: false,
+    inFlightSince: undefined,
     retryable: true,
     failedCalls: mapFailedCalls(ev.failed_calls),
     updatedAtLabel: 'Just now',
@@ -511,6 +523,7 @@ function applyTurnCancelled(
     ...next,
     status: 'active',
     inFlight: false,
+    inFlightSince: undefined,
     retryable: true,
     failedCalls: mapFailedCalls(ev.failed_calls),
     updatedAtLabel: 'Just now',

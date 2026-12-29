@@ -34,7 +34,7 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
           onClick={onToggleExpand}
           title={isExpanded ? 'Compact history rail' : 'Expand history view'}
           aria-label={isExpanded ? 'Collapse to compact rail' : 'Expand chat history'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-surface-card text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface hover:text-ink cursor-pointer"
+          className="me2-pressable inline-flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-surface-card text-ink-secondary hover:border-line-strong hover:bg-surface hover:text-ink cursor-pointer"
         >
  {isExpanded ? (
             <Minimize2 className="h-3.5 w-3.5" />
@@ -49,7 +49,7 @@ export const HistoryHeader: React.FC<HistoryHeaderProps> = ({
             onClick={onCollapse}
             title="Hide history panel"
             aria-label="Hide chat history panel"
-            className="hidden xl:inline-flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
+            className="me2-pressable hidden xl:inline-flex h-8 w-8 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
           >
             <PanelRightClose className="h-4 w-4" />
           </button>

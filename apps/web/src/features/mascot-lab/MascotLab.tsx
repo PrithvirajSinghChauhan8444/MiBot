@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, Moon, Save, Sun, Users } from 'lucide-react';
 import { fetchHelpersCatalog } from '../../api/helpers';
 import { fetchMascotsConfig, saveMascotsConfig } from '../../api/mascots';
@@ -14,6 +15,7 @@ import { Button } from '../../components/ui/Button';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
 import { HELPER_MAP, SPECIALIST_HELPERS } from '../../data/helpers';
 import { INITIAL_APP_CONFIG } from '../../data/mockConfig';
+import { springOrInstant, SPRING_SMOOTH, SPRING_SNAPPY } from '../../lib/motion';
 import { ROUTE_THEMES, routeThemeStyle } from '../../lib/routeThemes';
 import {
   loadStoredAgentAppearance,
@@ -354,6 +356,7 @@ export function MascotLab() {
   };
 
   const { resolvedTheme, setThemePreference } = useThemeMode();
+  const prefersReducedMotion = useReducedMotion();
   const labThemeStyle = routeThemeStyle(ROUTE_THEMES.home, resolvedTheme);
 
   const handleRandomize = () => {
@@ -405,7 +408,7 @@ export function MascotLab() {
                       type="button"
                       onClick={() => goToStep(item.id)}
                       aria-current={isActive ? 'step' : undefined}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium transition-all duration-150 cursor-pointer active:scale-[0.97] ${
+                      className={`me2-pressable inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium cursor-pointer ${
                         isActive
                           ? 'me2-inset-highlight bg-[var(--route-accent)] text-white'
                           : isDone
@@ -429,25 +432,49 @@ export function MascotLab() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <button
+            <motion.button
               type="button"
-              onClick={() =>
-                setThemePreference(resolvedTheme === 'light' ? 'dark' : 'light')
+              onClick={(event) =>
+                setThemePreference(
+                  resolvedTheme === 'light' ? 'dark' : 'light',
+                  event.currentTarget
+                )
               }
               aria-label={`Switch to ${resolvedTheme === 'light' ? 'dark' : 'light'} mode`}
               title={`Switch to ${resolvedTheme === 'light' ? 'dark' : 'light'} mode`}
-              className="me2-inset-highlight inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+              transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+              className="me2-inset-highlight relative inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface text-ink-secondary hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
             >
-              {resolvedTheme === 'light' ? (
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </button>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={resolvedTheme}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.4, rotate: -90 }
+                  }
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.4, rotate: 90 }
+                  }
+                  transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+                  className="inline-flex"
+                >
+                  {resolvedTheme === 'light' ? (
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
+            </motion.button>
 
             <a
               href="/"
-              className="me2-inset-highlight inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted"
+              className="me2-pressable me2-inset-highlight inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:border-line-strong hover:bg-surface-muted"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Workspace

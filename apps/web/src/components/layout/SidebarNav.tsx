@@ -12,6 +12,7 @@ import { useWorkspace } from '../../state/WorkspaceContext';
 import type { DaemonInfo } from '../../types/daemons';
 import type { ConfigTab, NavRoute } from '../../types/navigation';
 import { SidebarAccountFlyout } from './SidebarAccountFlyout';
+import { AskAgentTrigger } from './AskAgentTrigger';
 import {
   buildWorkspaceNavItems,
   formatSafetyLabel,
@@ -208,15 +209,19 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     hoverEl.style.opacity = '0';
   };
 
+  const clearFlyoutCloseTimer = () => {
+    if (flyoutCloseTimerRef.current !== null) {
+      window.clearTimeout(flyoutCloseTimerRef.current);
+      flyoutCloseTimerRef.current = null;
+    }
+  };
+
   const clearFlyoutTimers = () => {
     if (flyoutOpenTimerRef.current !== null) {
       window.clearTimeout(flyoutOpenTimerRef.current);
       flyoutOpenTimerRef.current = null;
     }
-    if (flyoutCloseTimerRef.current !== null) {
-      window.clearTimeout(flyoutCloseTimerRef.current);
-      flyoutCloseTimerRef.current = null;
-    }
+    clearFlyoutCloseTimer();
     if (flyoutExitTimerRef.current !== null) {
       window.clearTimeout(flyoutExitTimerRef.current);
       flyoutExitTimerRef.current = null;
@@ -244,6 +249,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   };
 
   const openFlyout = (kind: FlyoutKind, source: 'hover' | 'click') => {
+    clearFlyoutCloseTimer();
     if (flyoutExitTimerRef.current !== null) {
       window.clearTimeout(flyoutExitTimerRef.current);
       flyoutExitTimerRef.current = null;
@@ -256,25 +262,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   };
 
   useEffect(() => {
-    beginFlyoutRetract();
-  }, [activeRoute, historyMode]);
-
-  useEffect(() => {
     if (!flyout) return;
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
-      const insideQuick = Object.values(quickAnchorsRef.current).some((el) =>
-        el?.contains(target)
-      );
-      const insideAny =
-        insideQuick ||
-        recentsAnchorRef.current?.contains(target) ||
-        moreWrapRef.current?.contains(target) ||
-        accountAnchorRef.current?.contains(target) ||
-        morphShellRef.current?.contains(target);
-      if (!insideAny) {
-        beginFlyoutRetract();
+      if (!asideRef.current?.contains(target)) {
+        closeFlyout();
       }
     };
 
@@ -315,13 +308,47 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
   useEffect(() => () => clearFlyoutTimers(), []);
 
+  const scheduleHoverFlyoutClose = () => {
+    if (isDrawer) return;
+    if (flyoutOpenTimerRef.current !== null) {
+      window.clearTimeout(flyoutOpenTimerRef.current);
+      flyoutOpenTimerRef.current = null;
+    }
+    clearFlyoutCloseTimer();
+
+    const attemptClose = () => {
+      flyoutCloseTimerRef.current = null;
+      // View transitions retarget pointer events, so wait until the theme
+      // reveal finishes before trusting hover state.
+      if (document.documentElement.dataset.themeTransition) {
+        flyoutCloseTimerRef.current = window.setTimeout(attemptClose, 150);
+        return;
+      }
+      if (
+        asideRef.current?.matches(':hover') ||
+        morphShellRef.current?.matches(':hover')
+      ) {
+        return;
+      }
+      const activeElement = document.activeElement;
+      const typingInPanel =
+        activeElement instanceof HTMLInputElement &&
+        (recentsAnchorRef.current?.contains(activeElement) ||
+          morphShellRef.current?.contains(activeElement));
+      if (typingInPanel) return;
+      beginFlyoutRetract();
+      if (!asideHoveredRef.current) {
+        hideHoverIndicator();
+      }
+    };
+
+    flyoutCloseTimerRef.current = window.setTimeout(attemptClose, 280);
+  };
+
   const handleFlyoutPointerEnter =
     (kind: FlyoutKind) => (event: React.PointerEvent<HTMLDivElement>) => {
       if (isDrawer || event.pointerType === 'touch') return;
-      if (flyoutCloseTimerRef.current !== null) {
-        window.clearTimeout(flyoutCloseTimerRef.current);
-        flyoutCloseTimerRef.current = null;
-      }
+      clearFlyoutCloseTimer();
       if (flyout === kind) return;
       if (flyout !== null || renderedFlyout !== null) {
         openFlyout(kind, 'hover');
@@ -338,26 +365,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
   const handleFlyoutPointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
     if (isDrawer || event.pointerType === 'touch') return;
-    if (flyoutOpenTimerRef.current !== null) {
-      window.clearTimeout(flyoutOpenTimerRef.current);
-      flyoutOpenTimerRef.current = null;
-    }
-    if (flyoutCloseTimerRef.current !== null) {
-      window.clearTimeout(flyoutCloseTimerRef.current);
-    }
-    flyoutCloseTimerRef.current = window.setTimeout(() => {
-      flyoutCloseTimerRef.current = null;
-      const activeElement = document.activeElement;
-      const typingInPanel =
-        activeElement instanceof HTMLInputElement &&
-        (recentsAnchorRef.current?.contains(activeElement) ||
-          morphShellRef.current?.contains(activeElement));
-      if (typingInPanel) return;
-      beginFlyoutRetract();
-      if (!asideHoveredRef.current) {
-        hideHoverIndicator();
-      }
-    }, 220);
+    scheduleHoverFlyoutClose();
   };
 
   const toggleFlyout = (kind: FlyoutKind) => {
@@ -374,13 +382,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   };
 
   const handleNewChat = () => {
-    closeFlyout();
     createNewChat();
     onCloseMobile?.();
   };
 
   const handleNavClick = (route: NavRoute) => {
-    closeFlyout();
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
     }
@@ -389,13 +395,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   };
 
   const handleSelectHistorySession = (sessionId: string) => {
-    closeFlyout();
     selectSession(sessionId);
     onCloseMobile?.();
   };
 
   const handleOpenSettings = (tab?: ConfigTab) => {
-    closeFlyout();
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
     }
@@ -407,7 +411,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   };
 
   const handleToggleHistoryView = () => {
-    closeFlyout();
     setHistoryMode(historyMode === 'expanded' ? 'compact' : 'expanded');
     onCloseMobile?.();
   };
@@ -589,12 +592,18 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         data-more-open={moreOpen ? 'true' : 'false'}
         onPointerEnter={() => {
           asideHoveredRef.current = true;
+          clearFlyoutCloseTimer();
         }}
         onPointerLeave={() => {
           asideHoveredRef.current = false;
-          if (!flyout) hideHoverIndicator();
+          if (!flyout) {
+            hideHoverIndicator();
+            return;
+          }
+          scheduleHoverFlyoutClose();
         }}
         aria-label="Primary sidebar"
+        onPointerMove={clearFlyoutCloseTimer}
       >
         {isDrawer ? (
           <div className="me2-sidebar__surface" aria-hidden="true" />
@@ -746,6 +755,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           )}
 
         <footer className="me2-sidebar__footer">
+          {!isDrawer && <AskAgentTrigger variant="dock" />}
           <div
             ref={accountAnchorRef}
             className="me2-sidebar__flyout-anchor me2-sidebar__account-anchor"
@@ -855,7 +865,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               configTab={configTab}
               showActiveRoute={showActiveRoute}
               onSelectTab={(tab) => handleOpenSettings(tab)}
-              onClose={closeFlyout}
             />
           )}
           {isQuickWidgetRoute(renderedFlyout.kind) && (

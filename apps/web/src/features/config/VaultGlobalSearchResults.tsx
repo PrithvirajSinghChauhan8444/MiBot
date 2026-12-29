@@ -47,7 +47,7 @@ export const VaultGlobalSearchResults: React.FC<VaultGlobalSearchResultsProps> =
           <button
             type="button"
             onClick={() => onOpenDoc(entry.doc.id)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-secondary hover:border-line-strong hover:text-ink cursor-pointer"
+            className="me2-pressable inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-secondary hover:border-line-strong hover:text-ink cursor-pointer"
           >
             Open
             <ArrowUpRight className="h-3 w-3" aria-hidden="true" />

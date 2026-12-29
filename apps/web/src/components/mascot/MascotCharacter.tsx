@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { MascotBodyShape, MascotEyeStyle } from '../../types/agent';
 import { MASCOT_COLORS, MASCOT_VARIANTS } from './mascotPresets';
+import { projectMascotEyes } from './mascotSphereEyes';
+import { useMascotGaze } from './useMascotGaze';
 import './mascot-character.css';
 
 export type MascotVariant = MascotBodyShape;
@@ -123,77 +125,6 @@ const BODY_PATHS: Record<MascotBodyShape, React.ReactNode> = {
   ),
 };
 
-function renderMascotEyes(style: MascotEyeStyle): React.ReactNode {
-  switch (style) {
-    case 'dot':
-      return (
-        <>
-          <circle className="me2-mascot__eye" cx="63" cy="73" r="6.5" />
-          <circle className="me2-mascot__eye" cx="97" cy="73" r="6.5" />
-        </>
-      );
-    case 'wide':
-      return (
-        <>
-          <ellipse className="me2-mascot__eye" cx="63" cy="73" rx="8" ry="11.5" />
-          <ellipse className="me2-mascot__eye" cx="97" cy="73" rx="8" ry="11.5" />
-        </>
-      );
-    case 'squint':
-      return (
-        <>
-          <path
-            className="me2-mascot__eye me2-mascot__eye--stroke"
-            d="M55 75c3.5-6.5 11.5-6.5 15 0"
-          />
-          <path
-            className="me2-mascot__eye me2-mascot__eye--stroke"
-            d="M90 75c3.5-6.5 11.5-6.5 15 0"
-          />
-        </>
-      );
-    case 'star':
-      return (
-        <>
-          <path
-            className="me2-mascot__eye"
-            d="M63 63l2.6 6.8 6.9 2.7-6.9 2.7L63 82l-2.6-6.8-6.9-2.7 6.9-2.7Z"
-          />
-          <path
-            className="me2-mascot__eye"
-            d="M97 63l2.6 6.8 6.9 2.7-6.9 2.7L97 82l-2.6-6.8-6.9-2.7 6.9-2.7Z"
-          />
-        </>
-      );
-    case 'visor':
-      return (
-        <rect
-          className="me2-mascot__eye"
-          x="52"
-          y="67"
-          width="56"
-          height="13"
-          rx="6.5"
-        />
-      );
-    case 'calm':
-      return (
-        <>
-          <path className="me2-mascot__eye" d="M55 72a8 8 0 0 0 16 0Z" />
-          <path className="me2-mascot__eye" d="M89 72a8 8 0 0 0 16 0Z" />
-        </>
-      );
-    case 'pill':
-    default:
-      return (
-        <>
-          <rect className="me2-mascot__eye" x="58" y="63" width="10" height="21" rx="5" />
-          <rect className="me2-mascot__eye" x="92" y="63" width="10" height="21" rx="5" />
-        </>
-      );
-  }
-}
-
 interface MascotCharacterProps {
   variant?: MascotVariant;
   color?: string;
@@ -201,6 +132,8 @@ interface MascotCharacterProps {
   className?: string;
   motionEnabled?: boolean;
   isActive?: boolean;
+  followCursor?: boolean;
+  reactToKeys?: boolean;
   alt?: string;
 }
 
@@ -229,13 +162,16 @@ export function MascotEyeGlyph({
   eyes?: MascotEyeStyle;
   className?: string;
 }) {
+  const eyePaths = projectMascotEyes(eyes, 0, 0);
   return (
     <svg
       className={`me2-eye-glyph block overflow-visible ${className}`}
       viewBox="46 56 68 34"
       aria-hidden="true"
     >
-      {renderMascotEyes(eyes)}
+      {eyePaths.map((eyePath) => (
+        <path key={eyePath.key} className="me2-mascot__eye" d={eyePath.d} />
+      ))}
     </svg>
   );
 }
@@ -247,9 +183,30 @@ export function MascotCharacter({
   className = '',
   motionEnabled = false,
   isActive = false,
+  followCursor = false,
+  reactToKeys = false,
   alt,
 }: MascotCharacterProps) {
   const [pose, setPose] = useState(REST_POSE);
+  const avatarRef = useRef<SVGSVGElement | null>(null);
+  const eyePathRefs = useRef<Array<SVGPathElement | null>>([]);
+  const reactionRef = useRef<SVGGElement | null>(null);
+  const restEyePaths = useMemo(
+    () => projectMascotEyes(eyes, 0, 0),
+    [eyes],
+  );
+
+  useMascotGaze({
+    eyes,
+    motionEnabled,
+    followCursor,
+    reactToKeys,
+    avatarRef,
+    eyePathRefs,
+    reactionRef,
+    fallbackGazeX: pose.eyesX,
+    fallbackGazeY: pose.eyesY,
+  });
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -299,6 +256,7 @@ export function MascotCharacter({
 
   return (
     <svg
+      ref={avatarRef}
       className={`me2-mascot ${className}`}
       viewBox="14 18 132 133"
       role={alt ? 'img' : undefined}
@@ -306,6 +264,7 @@ export function MascotCharacter({
       aria-hidden={alt ? undefined : true}
     >
       <ellipse className="me2-mascot__shadow" cx="80" cy="145" rx="35" ry="5" />
+      <g ref={reactionRef} className="me2-mascot__reaction">
       <g
         className="me2-mascot__limbs"
         style={{
@@ -360,13 +319,20 @@ export function MascotCharacter({
         }}
       >
         {shellNode}
-        <g
-          className="me2-mascot__eyes"
-          style={{ transform: `translate(${pose.eyesX}px, ${pose.eyesY}px)` }}
-        >
-          {renderMascotEyes(eyes)}
+        <g className="me2-mascot__eyes">
+          {restEyePaths.map((eyePath, index) => (
+            <path
+              key={eyePath.key}
+              ref={(node) => {
+                eyePathRefs.current[index] = node;
+              }}
+              className="me2-mascot__eye"
+              d={eyePath.d}
+            />
+          ))}
         </g>
         <path className="me2-mascot__smile" d="M73 96c4 5 10 5 14 0" />
+      </g>
       </g>
     </svg>
   );

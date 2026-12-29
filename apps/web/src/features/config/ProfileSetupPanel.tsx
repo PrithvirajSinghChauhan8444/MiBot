@@ -130,8 +130,10 @@ export const ProfileSetupPanel: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => item.actionTab && setConfigTab(item.actionTab)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-                  item.actionTab ? 'cursor-pointer hover:border-line-strong' : 'cursor-default'
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
+                  item.actionTab
+                    ? 'me2-pressable cursor-pointer hover:border-line-strong'
+                    : 'cursor-default'
                 } ${
                   item.done
                     ? 'border-emerald-border bg-emerald-soft text-emerald-ink'
@@ -277,7 +279,7 @@ export const ProfileSetupPanel: React.FC = () => {
                   key={persona.id}
                   type="button"
                   onClick={() => setActivePersona(persona.id)}
-                  className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                  className={`me2-pressable-soft rounded-xl border px-3 py-2 text-left text-xs cursor-pointer ${
                     selected
                       ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
                       : 'border-line bg-surface-card text-ink hover:border-line-strong'

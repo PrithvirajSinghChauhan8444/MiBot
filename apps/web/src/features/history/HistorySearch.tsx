@@ -38,7 +38,7 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
               type="button"
               onClick={onArchiveChecked}
               title="Archive selected"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-ink-secondary hover:bg-surface hover:text-ink cursor-pointer"
+              className="me2-pressable inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-ink-secondary hover:bg-surface hover:text-ink cursor-pointer"
             >
               <Archive className="h-3 w-3" aria-hidden="true" />
               Archive
@@ -47,7 +47,7 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
               type="button"
               onClick={onDeleteChecked}
               title="Delete selected"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-rose-ink hover:bg-rose-soft cursor-pointer"
+              className="me2-pressable inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[14px] font-medium text-rose-ink hover:bg-rose-soft cursor-pointer"
             >
               <Trash2 className="h-3 w-3" aria-hidden="true" />
               Delete
@@ -55,7 +55,7 @@ export const HistorySearch: React.FC<HistorySearchProps> = ({
             <button
               type="button"
               onClick={onClearChecked}
-              className="rounded-lg px-1.5 py-1 text-[14px] text-ink-muted hover:text-ink cursor-pointer"
+              className="me2-pressable rounded-lg px-1.5 py-1 text-[14px] text-ink-muted hover:text-ink cursor-pointer"
             >
               Clear
             </button>

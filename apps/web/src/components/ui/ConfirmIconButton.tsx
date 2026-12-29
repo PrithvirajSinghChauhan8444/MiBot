@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
+import { springOrInstant, SPRING_SNAPPY } from '../../lib/motion';
 
 interface ConfirmIconButtonProps {
   /** Human name of the thing being removed, used in the accessible label. */
@@ -21,6 +23,7 @@ export const ConfirmIconButton: React.FC<ConfirmIconButtonProps> = ({
   revealOnHover = false,
 }) => {
   const [armed, setArmed] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (!armed) return;
@@ -42,7 +45,7 @@ export const ConfirmIconButton: React.FC<ConfirmIconButtonProps> = ({
       onBlur={() => setArmed(false)}
       aria-label={armed ? `Confirm removing ${label}` : `Remove ${label}`}
       title={armed ? 'Click again to confirm' : `Remove ${label}`}
-      className={`inline-flex h-7 shrink-0 items-center justify-center rounded-lg px-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+      className={`me2-pressable inline-flex h-7 shrink-0 items-center justify-center rounded-lg px-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
         armed
           ? 'bg-rose-soft text-rose-ink'
           : 'text-ink-muted hover:bg-rose-soft hover:text-rose-ink'
@@ -52,11 +55,31 @@ export const ConfirmIconButton: React.FC<ConfirmIconButtonProps> = ({
           : ''
       } ${className}`}
     >
- {armed ? (
-        <span className="text-[13px] font-semibold">Delete?</span>
-      ) : (
-        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {armed ? (
+          <motion.span
+            key="armed"
+            initial={{ opacity: 0, scale: 0.7, y: 3 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.8, y: -2 }}
+            transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+            className="text-[13px] font-semibold"
+          >
+            Delete?
+          </motion.span>
+        ) : (
+          <motion.span
+            key="idle"
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+            className="inline-flex"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </button>
   );
 };

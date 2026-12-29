@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUp,
   Check,
@@ -8,6 +9,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
+import { springOrInstant, SPRING_SMOOTH, SPRING_SNAPPY } from '../../lib/motion';
 import { USE_MOCKS } from '../../api/client';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { MascotCharacter } from '../../components/mascot/MascotCharacter';
@@ -114,8 +116,11 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     setSafetyMode,
     setActiveRoute,
     setConfigTab,
+    voice,
   } = useWorkspace();
 
+  const prefersReducedMotion = useReducedMotion();
+  const popoverTransition = springOrInstant(prefersReducedMotion, SPRING_SMOOTH);
   const [value, setValue] = useState('');
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [composerFocused, setComposerFocused] = useState(false);
@@ -136,6 +141,19 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     getBotAccent(selectedHelper)
   );
   const activeAccent = activeMascot.color;
+  const voiceStatusLabel =
+    voice.status === 'listening'
+      ? 'Listening…'
+      : voice.status === 'transcribing'
+        ? 'Transcribing…'
+        : voice.status === 'thinking'
+          ? 'Thinking…'
+          : voice.status === 'speaking'
+            ? 'Speaking…'
+            : voice.liveMode
+              ? 'Live voice'
+              : '';
+  const voiceNotice = voice.error ?? voice.hint;
 
   const mentionMatches = useMemo(() => {
     if (!mention) return [];
@@ -277,15 +295,24 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
         style={{ '--bot-accent': activeAccent } as React.CSSProperties}
       >
  {/* Popover Menus (anchored above composer so never clipped) */}
- {openMenu === 'attach' && (
-          <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-0 z-30 mb-2 w-72 rounded-2xl border p-3">
+        <AnimatePresence initial={false}>
+        {openMenu === 'attach' && (
+          <motion.div
+            key="attach-menu"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+            transition={popoverTransition}
+            style={{ transformOrigin: 'bottom left' }}
+            className="me2-surface-popover absolute bottom-full left-0 z-30 mb-2 w-72 rounded-2xl border p-3"
+          >
             <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Attach files for Me2</span>
               <button
                 type="button"
                 onClick={() => setOpenMenu(null)}
                 aria-label="Close attach menu"
-                className="rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
+                className="me2-pressable rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -293,7 +320,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-card px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted cursor-pointer"
+              className="me2-pressable-soft flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-card px-3 py-2 text-xs font-medium text-ink hover:bg-surface-muted cursor-pointer"
             >
               <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
               Choose from computer
@@ -312,7 +339,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                         key={file}
                         type="button"
                         onClick={() => toggleSampleAttachment(file)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-surface-card cursor-pointer"
+                        className="me2-pressable-soft flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-surface-card cursor-pointer"
                       >
                         <span className="truncate">{file}</span>
  {picked && <Check className="h-3.5 w-3.5 text-emerald-ink" />}
@@ -322,18 +349,28 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 </div>
               </>
             )}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
 
- {openMenu === 'helpers' && (
-          <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-12 z-30 mb-2 w-80 rounded-2xl border p-2.5">
+        <AnimatePresence initial={false}>
+        {openMenu === 'helpers' && (
+          <motion.div
+            key="helpers-menu"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+            transition={popoverTransition}
+            style={{ transformOrigin: 'bottom left' }}
+            className="me2-surface-popover absolute bottom-full left-12 z-30 mb-2 w-80 rounded-2xl border p-2.5"
+          >
             <div className="flex items-center justify-between px-2 pb-2 text-xs font-semibold text-ink">
               <span>Choose who handles this</span>
               <button
                 type="button"
                 onClick={() => setOpenMenu(null)}
                 aria-label="Close helper selector"
-                className="rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
+                className="me2-pressable rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -349,7 +386,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                       setSelectedHelper(helper.id as HelperId);
                       setOpenMenu(null);
                     }}
-                    className={`group flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                    className={`me2-pressable-soft group flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left cursor-pointer ${
                       active ? 'bg-surface-muted' : 'hover:bg-surface-card'
                     }`}
                     style={
@@ -379,18 +416,28 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 );
               })}
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
 
- {openMenu === 'options' && (
-          <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-28 z-30 mb-2 w-72 rounded-2xl border p-3">
+        <AnimatePresence initial={false}>
+        {openMenu === 'options' && (
+          <motion.div
+            key="options-menu"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+            transition={popoverTransition}
+            style={{ transformOrigin: 'bottom left' }}
+            className="me2-surface-popover absolute bottom-full left-28 z-30 mb-2 w-72 rounded-2xl border p-3"
+          >
             <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Safety & execution mode</span>
               <button
                 type="button"
                 onClick={() => setOpenMenu(null)}
                 aria-label="Close options"
-                className="rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
+                className="me2-pressable rounded-md p-0.5 text-ink-muted hover:bg-surface-muted cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -422,7 +469,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                     setSafetyMode(mode.id);
                     setOpenMenu(null);
                   }}
-                  className={`w-full rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                  className={`me2-pressable-soft w-full rounded-xl border px-3 py-2 text-left cursor-pointer ${
                     config.safetyMode === mode.id
                       ? 'border-[var(--route-accent)] bg-surface-card'
                       : 'border-line hover:bg-surface-card'
@@ -442,12 +489,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 setConfigTab('safety');
                 setActiveRoute('config');
               }}
-              className="mt-2.5 w-full rounded-lg py-1.5 text-center text-xs font-medium text-[var(--route-accent-ink)] hover:bg-[var(--route-accent-soft)] cursor-pointer"
+              className="me2-pressable-soft mt-2.5 w-full rounded-lg py-1.5 text-center text-xs font-medium text-[var(--route-accent-ink)] hover:bg-[var(--route-accent-soft)] cursor-pointer"
             >
               Open full safety settings →
             </button>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         {mention && mentionMatches.length > 0 && (
           <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-0 z-30 mb-2 w-full max-w-[420px] rounded-2xl border p-2">
@@ -463,7 +511,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => applyMention(helper.id as HelperId)}
-                    className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                    className={`me2-pressable-soft flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left cursor-pointer ${
                       active ? 'bg-surface-muted' : 'hover:bg-surface-card'
                     }`}
                     style={
@@ -548,67 +596,90 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             />
           </div>
 
-          {attachments.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-2 pl-6">
-              {attachments.map((att) => {
-                const isImage = att.kind === 'image' && !!att.previewUrl;
-                const isVideo = att.kind === 'video' && !!att.previewUrl;
-                if (isImage || isVideo) {
-                  return (
-                    <div
-                      key={att.id}
-                      className="group relative overflow-hidden rounded-xl border border-line bg-surface-card"
-                    >
-                      {isImage ? (
-                        <img
-                          src={att.previewUrl}
-                          alt={att.filename}
-                          className="h-20 w-20 object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <video
-                          src={att.previewUrl}
-                          className="h-20 w-20 object-cover"
-                          preload="metadata"
-                          muted
-                        />
-                      )}
-                      <div className="absolute inset-x-0 bottom-0 bg-black/45 px-1.5 py-1">
-                        <p className="truncate text-[10px] font-medium text-white">{att.filename}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeAttachment(att.id)}
-                        aria-label={`Remove ${att.filename}`}
-                        className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75 cursor-pointer"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  );
-                }
+          <AnimatePresence initial={false}>
+            {attachments.length > 0 && (
+              <motion.div
+                key="attachments"
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                transition={popoverTransition}
+                className="overflow-hidden"
+              >
+                <div className="mt-2.5 flex flex-wrap gap-2 pl-6">
+                  <AnimatePresence initial={false}>
+                    {attachments.map((att) => {
+                      const isImage = att.kind === 'image' && !!att.previewUrl;
+                      const isVideo = att.kind === 'video' && !!att.previewUrl;
+                      if (isImage || isVideo) {
+                        return (
+                          <motion.div
+                            key={att.id}
+                            layout
+                            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+                            transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+                            className="group relative overflow-hidden rounded-xl border border-line bg-surface-card"
+                          >
+                            {isImage ? (
+                              <img
+                                src={att.previewUrl}
+                                alt={att.filename}
+                                className="h-20 w-20 object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <video
+                                src={att.previewUrl}
+                                className="h-20 w-20 object-cover"
+                                preload="metadata"
+                                muted
+                              />
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 bg-black/45 px-1.5 py-1">
+                              <p className="truncate text-[10px] font-medium text-white">{att.filename}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeAttachment(att.id)}
+                              aria-label={`Remove ${att.filename}`}
+                              className="me2-pressable absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </motion.div>
+                        );
+                      }
 
-                return (
-                  <span
-                    key={att.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 py-1 text-xs text-ink"
-                  >
-                    <Paperclip className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
-                    <span className="max-w-[160px] truncate">{att.filename}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeAttachment(att.id)}
-                      aria-label={`Remove ${att.filename}`}
-                      className="text-ink-muted hover:text-ink cursor-pointer"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-          )}
+                      return (
+                        <motion.span
+                          key={att.id}
+                          layout
+                          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                          transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 py-1 text-xs text-ink"
+                        >
+                          <Paperclip className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                          <span className="max-w-[160px] truncate">{att.filename}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeAttachment(att.id)}
+                            aria-label={`Remove ${att.filename}`}
+                            className="me2-pressable rounded p-0.5 text-ink-muted hover:text-ink cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </motion.span>
+                      );
+                    })}
+                  </AnimatePresence>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div className="mt-3 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
@@ -619,7 +690,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 }
                 aria-label="Attach files"
                 title="Attach files"
-                className="me2-composer-tool inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 sm:w-auto sm:px-3 text-xs font-medium cursor-pointer"
+                className="me2-composer-tool me2-pressable inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 sm:w-auto sm:px-3 text-xs font-medium cursor-pointer"
               >
                 <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Attach</span>
@@ -630,7 +701,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'helpers' ? null : 'helpers'))
                 }
-                className="me2-bot-composer__chip group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-all hover:brightness-110 active:scale-95 cursor-pointer"
+                className="me2-bot-composer__chip me2-pressable group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold hover:brightness-110 cursor-pointer"
               >
                 <MascotCharacter
                   variant={activeMascot.shape}
@@ -647,48 +718,138 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'options' ? null : 'options'))
                 }
-                className="me2-composer-tool inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-medium cursor-pointer"
+                className="me2-composer-tool me2-pressable inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-medium cursor-pointer"
               >
                 <MascotCharacter variant="hex" color="#D98218" className="h-4 w-4" />
                 <span>{SAFETY_LABELS[config.safetyMode]}</span>
               </button>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {(voiceStatusLabel || voiceNotice) && (
+                <div
+                  className="hidden max-w-[180px] flex-col items-end text-right sm:flex"
+                  aria-live="polite"
+                >
+                  {voiceStatusLabel && (
+                    <span className="text-[11px] font-medium text-ink-muted">
+                      {voiceStatusLabel}
+                    </span>
+                  )}
+                  {voiceNotice && (
+                    <span
+                      className={`truncate text-[10px] ${
+                        voice.error ? 'text-red-600' : 'text-ink-muted'
+                      }`}
+                      title={voiceNotice}
+                    >
+                      {voiceNotice}
+                    </span>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
-                disabled
-                aria-label="Voice dictation unavailable in browser"
-                title="Voice dictation unavailable in this browser"
-                className="me2-composer-tool hidden h-10 w-10 items-center justify-center rounded-full border sm:inline-flex"
+                onClick={() => voice.toggleLiveMode()}
+                disabled={!voice.supported}
+                aria-pressed={voice.liveMode}
+                aria-label={
+                  voice.liveMode
+                    ? 'Stop live voice conversation'
+                    : 'Start live voice conversation'
+                }
+                title={
+                  !voice.supported
+                    ? 'Voice capture is not supported in this browser'
+                    : voice.liveMode
+                      ? 'Stop live voice conversation'
+                      : 'Start live voice conversation (VAD + local STT + TTS)'
+                }
+                className={`me2-composer-tool me2-pressable hidden h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 sm:inline-flex cursor-pointer ${
+                  voice.liveMode
+                    ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
+                    : ''
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    voice.liveMode ? 'animate-pulse bg-red-500' : 'bg-ink-muted'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{voice.liveMode ? 'Stop live' : 'Live'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => voice.togglePushToTalk()}
+                disabled={!voice.supported || voice.liveMode}
+                aria-label={
+                  voice.status === 'listening'
+                    ? 'Stop voice recording'
+                    : 'Push to talk'
+                }
+                title={
+                  !voice.supported
+                    ? 'Voice capture is not supported in this browser'
+                    : voice.liveMode
+                      ? 'Live voice is active'
+                      : voice.status === 'listening'
+                        ? 'Stop recording and transcribe'
+                        : 'Push to talk (local STT)'
+                }
+                className={`me2-composer-tool me2-pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
+                  voice.status === 'listening'
+                    ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
+                    : ''
+                }`}
               >
                 <Mic className="h-4 w-4" />
               </button>
 
-              {activeSession?.inFlight ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu(null);
-                    cancelTurn(activeSession.id);
-                  }}
-                  aria-label="Cancel turn"
-                  title="Cancel the running turn"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition-colors hover:border-red-300 hover:bg-red-100 cursor-pointer"
-                >
-                  <Square className="h-4 w-4 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={!value.trim() && attachments.length === 0}
-                  aria-label="Send message"
-                  className="me2-bot-composer__send inline-flex h-10 w-10 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </button>
-              )}
+              <AnimatePresence initial={false} mode="popLayout">
+                {activeSession?.inFlight ? (
+                  <motion.button
+                    key="cancel"
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      cancelTurn(activeSession.id);
+                    }}
+                    aria-label="Cancel turn"
+                    title="Cancel the running turn"
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, rotate: -20 }}
+                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
+                    transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100 cursor-pointer"
+                  >
+                    <Square className="h-4 w-4 fill-current" />
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    key="send"
+                    type="button"
+                    onClick={handleSend}
+                    disabled={!value.trim() && attachments.length === 0}
+                    aria-label="Send message"
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, rotate: 20 }}
+                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
+                    transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
+                    whileTap={
+                      !value.trim() && attachments.length === 0
+                        ? undefined
+                        : prefersReducedMotion
+                          ? undefined
+                          : { scale: 0.88 }
+                    }
+                    className="me2-bot-composer__send inline-flex h-10 w-10 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </div>

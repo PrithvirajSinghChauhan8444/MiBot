@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Search } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { Switch } from '../../components/ui/Switch';
@@ -28,6 +30,7 @@ const MODE_OPTIONS: { id: SafetyMode; title: string; desc: string }[] = [
 
 export const SafetyPoliciesPanel: React.FC = () => {
   const { config, setSafetyMode, toggleSafetyRule } = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState<'ALL' | RiskLevel>('ALL');
 
@@ -65,7 +68,7 @@ export const SafetyPoliciesPanel: React.FC = () => {
                 key={mode.id}
                 type="button"
                 onClick={() => setSafetyMode(mode.id)}
-                className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                className={`me2-pressable-soft rounded-xl border p-3.5 text-left cursor-pointer ${
                   active
                     ? 'border-[var(--route-accent)] bg-surface-card'
                     : 'border-line bg-surface hover:border-line-strong'
@@ -106,20 +109,34 @@ export const SafetyPoliciesPanel: React.FC = () => {
               />
             </div>
             <div className="flex items-center gap-1">
- {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() => setRiskFilter(tier)}
-                  className={`rounded-md px-2 py-1 text-[14px] font-medium cursor-pointer transition-colors ${
-                    riskFilter === tier
-                      ? 'bg-[var(--route-accent)] text-white'
-                      : 'border border-line bg-surface text-ink-secondary hover:text-ink'
-                  }`}
-                >
- {tier === 'ALL' ? 'All' : tier}
-                </button>
-              ))}
+              {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((tier) => {
+                const active = riskFilter === tier;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setRiskFilter(tier)}
+                    aria-pressed={active}
+                    className={`me2-pressable-soft relative isolate rounded-md px-2 py-1 text-[14px] font-medium cursor-pointer ${
+                      active
+                        ? 'text-white'
+                        : 'border border-line bg-surface text-ink-secondary hover:text-ink'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="me2-safety-risk-pill"
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 rounded-md bg-[var(--route-accent)]"
+                        transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {tier === 'ALL' ? 'All' : tier}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -185,8 +185,10 @@ export const ThemeSettingsCard: React.FC = () => {
                 type="button"
                 role="radio"
                 aria-checked={selected}
-                onClick={() => setThemePreference(mode.id)}
-                className={`flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors duration-150 cursor-pointer active:scale-[0.99] ${
+                onClick={(event) =>
+                  setThemePreference(mode.id, event.currentTarget)
+                }
+                className={`me2-pressable flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left cursor-pointer ${
                   selected
                     ? 'bg-[var(--route-accent-wash-strong)]'
                     : 'hover:bg-surface-hover'
@@ -219,7 +221,10 @@ export const ThemeSettingsCard: React.FC = () => {
                       : 'border-line-strong bg-transparent text-transparent'
                   }`}
                 >
-                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <Check
+                    className={`h-3 w-3 ${selected ? 'me2-check-pop' : ''}`}
+                    aria-hidden="true"
+                  />
                 </span>
               </button>
             );

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
@@ -24,10 +25,13 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
   } = useWorkspace();
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session.messages.length]);
+    bottomRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, [session.messages.length, prefersReducedMotion]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -42,7 +46,7 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
             onClick={createNewChat}
             title="Back to Home"
             aria-label="Back to welcome stage"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-surface-card hover:text-ink cursor-pointer"
+            className="me2-pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-surface-card hover:text-ink cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -89,6 +93,11 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
               message.role === 'assistant' &&
               index === session.messages.length - 1;
             const canRetry = Boolean(isLastAssistant && !session.inFlight && session.retryable);
+            const isActiveTurn = Boolean(
+              isLastAssistant &&
+                session.inFlight &&
+                session.status !== 'needs_approval'
+            );
             return (
               <MessageBubble
                 key={message.id}
@@ -109,6 +118,8 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
                     : 'Retry'
                 }
                 onRetry={() => retryTurn(session.id)}
+                isActive={isActiveTurn}
+                activeSince={session.inFlightSince}
               />
             );
           })}

@@ -190,7 +190,7 @@ export function computeCenterCalmFactor(
   const dx = (nx - (0.5 + centerOffsetX)) * 1.1;
   const dy = (ny - 0.48) * 1.32;
   const dist = Math.hypot(dx, dy);
-  return 0.22 + 0.78 * smoothstep(0.18, 0.62, dist);
+  return 0.08 + 0.92 * smoothstep(0.20, 0.64, dist);
 }
 
 function bayer2(x: number, y: number): number {
@@ -284,7 +284,7 @@ export function evaluateDitherRibbonField(
   const n = fbm3(px + 2.8 * rx, py + 2.8 * ry);
   const bandA = 1 - Math.abs(Math.sin((n * 3.1 + rx * 0.9) * Math.PI));
   const bandB = smoothstep(0.36, 0.68, n);
-  let density = smoothstep(0.48, 0.92, 0.58 * bandA + 0.46 * bandB) * 0.78;
+  let density = smoothstep(0.54, 0.94, 0.58 * bandA + 0.46 * bandB) * 0.60;
 
   if (centerFocus) {
     density *= computeCenterCalmFactor(nx, ny, centerOffsetX);

@@ -78,7 +78,7 @@ export const CalendarDayList: React.FC<CalendarDayListProps> = ({
                     key={event.id}
                     type="button"
                     onClick={() => onSelectEvent(event)}
-                    className={`inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-1 text-[14px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${token.surface} ${token.ink} ${
+                    className={`me2-pressable-soft inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-1 text-[14px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${token.surface} ${token.ink} ${
                       selectedEventId === event.id
                         ? 'ring-1 ring-[var(--route-accent)]'
                         : ''
@@ -119,7 +119,7 @@ export const CalendarDayList: React.FC<CalendarDayListProps> = ({
                   type="button"
                   onClick={() => onSelectEvent(event)}
                   aria-label={`${event.title}, ${event.timeRange}`}
-                  className={`group relative rounded-[12px] px-2.5 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${token.surface} ${token.ink} ${
+                  className={`me2-pressable-soft group relative rounded-[12px] px-2.5 py-2 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${token.surface} ${token.ink} ${
                     selectedEventId === event.id ? 'ring-1 ring-[var(--route-accent)]' : ''
                   }`}
                 >

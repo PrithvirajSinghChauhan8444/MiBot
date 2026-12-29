@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
@@ -19,6 +20,7 @@ import { DAILY_ROUTINES } from '../../data/mockRoutines';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { useNow } from '../../hooks/useNow';
 import { parseDue } from '../../lib/datetime';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { resolveUserFirstName } from '../../lib/userName';
 import { DailyAgendaCard } from './DailyAgendaCard';
 import { TasksWidget } from './TasksWidget';
@@ -41,6 +43,7 @@ export const DailyHubView: React.FC = () => {
     isGoogleSyncing,
     syncGoogleWorkspace,
   } = useWorkspace();
+  const prefersReducedMotion = useReducedMotion();
   const now = useNow();
 
   const [secondaryTab, setSecondaryTab] = useState<SecondaryTab>('deadlines');
@@ -172,58 +175,68 @@ export const DailyHubView: React.FC = () => {
             >
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setSecondaryTab('deadlines')}
-                    className={`inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold transition-all cursor-pointer ${
-                      secondaryTab === 'deadlines'
-                        ? 'bg-[var(--route-accent-soft)] text-ink'
-                        : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
-                    }`}
-                  >
-                    <BookOpen className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
-                    <span>Deadlines</span>
-                    <span className="tabular-nums text-[13px] text-ink-muted">
- {openAssignments.length}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSecondaryTab('inbox')}
-                    className={`inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold transition-all cursor-pointer ${
-                      secondaryTab === 'inbox'
-                        ? 'bg-[var(--route-accent-soft)] text-ink'
-                        : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
-                    }`}
-                  >
-                    <Mail className="h-3 w-3 text-amber-ink" aria-hidden="true" />
-                    <span>Inbox</span>
-                    <span className="tabular-nums text-[13px] text-ink-muted">
- {inboxCount}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSecondaryTab('routines')}
-                    className={`inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold transition-all cursor-pointer ${
-                      secondaryTab === 'routines'
-                        ? 'bg-[var(--route-accent-soft)] text-ink'
-                        : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
-                    }`}
-                  >
-                    <Play className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
-                    <span>Routines</span>
-                    <span className="tabular-nums text-[13px] text-ink-muted">
- {routines.length}
-                    </span>
-                  </button>
+                  {(
+                    [
+                      {
+                        id: 'deadlines' as const,
+                        label: 'Deadlines',
+                        count: openAssignments.length,
+                        icon: (
+                          <BookOpen className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
+                        ),
+                      },
+                      {
+                        id: 'inbox' as const,
+                        label: 'Inbox',
+                        count: inboxCount,
+                        icon: <Mail className="h-3 w-3 text-amber-ink" aria-hidden="true" />,
+                      },
+                      {
+                        id: 'routines' as const,
+                        label: 'Routines',
+                        count: routines.length,
+                        icon: (
+                          <Play className="h-3 w-3 text-[var(--route-accent)]" aria-hidden="true" />
+                        ),
+                      },
+                    ]
+                  ).map((tab) => {
+                    const active = secondaryTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSecondaryTab(tab.id)}
+                        className={`me2-pressable-soft relative isolate inline-flex items-center gap-1.5 rounded-full h-7 px-2.5 text-[14px] font-semibold cursor-pointer ${
+                          active
+                            ? 'text-ink'
+                            : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="me2-daily-secondary-pill"
+                            aria-hidden="true"
+                            className="absolute inset-0 -z-10 rounded-full bg-[var(--route-accent-soft)]"
+                            transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                          />
+                        )}
+                        {tab.icon}
+                        <span>{tab.label}</span>
+                        <span className="tabular-nums text-[13px] text-ink-muted">
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
  {secondaryTab === 'deadlines' ? (
                   <button
                     type="button"
                     onClick={() => setActiveRoute('schedule')}
-                    className="inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--route-accent)] hover:text-[var(--route-accent-ink)] cursor-pointer"
+                    className="me2-pressable inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--route-accent)] hover:text-[var(--route-accent-ink)] cursor-pointer"
                   >
                     <span>All</span>
                     <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -237,7 +250,7 @@ export const DailyHubView: React.FC = () => {
  'productivity'
                       )
                     }
-                    className="inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--route-accent)] hover:text-[var(--route-accent-ink)] cursor-pointer"
+                    className="me2-pressable inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--route-accent)] hover:text-[var(--route-accent-ink)] cursor-pointer"
                   >
                     <span>Triage</span>
                     <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -271,15 +284,23 @@ export const DailyHubView: React.FC = () => {
                               setDeadlinesLimit(PAGE_SIZE);
                             }}
                             aria-pressed={active}
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                            className={`me2-pressable-soft relative isolate inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                               active
-                                ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
+                                ? 'text-[var(--route-accent-ink)]'
                                 : 'text-ink-muted hover:bg-surface-inset hover:text-ink'
                             }`}
                           >
- {option.label}
-                            <span className="tabular-nums font-medium opacity-70">
- {option.count}
+                            {active && (
+                              <motion.span
+                                layoutId="me2-deadline-filter-pill"
+                                aria-hidden="true"
+                                className="absolute inset-0 -z-10 rounded-full bg-[var(--route-accent-soft)]"
+                                transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                              />
+                            )}
+                            <span className="relative z-10">{option.label}</span>
+                            <span className="relative z-10 tabular-nums font-medium opacity-70">
+                              {option.count}
                             </span>
                           </button>
                         );
