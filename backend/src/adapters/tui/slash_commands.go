@@ -27,10 +27,24 @@ func (a *TUIAdapter) executeSlashCommand(ctx context.Context, cmd string) bool {
 		agent := a.state.ActiveAgent
 		model := a.state.AssignedModel
 		a.state.mu.Unlock()
-		a.state.AppendMessage(RoleSystem, fmt.Sprintf("**Active Session:** `%s` · Agent: `@%s` · Model: `%s`", a.sessionID, agent, model))
+		a.state.AppendMessage(RoleSystem, fmt.Sprintf("**Active Session:** `%s` · Agent: `@%s` · Model: `%s`", a.currentSessionID(), agent, model))
+
+	case lower == "/sessions" || strings.HasPrefix(lower, "/sessions "):
+		query := ""
+		if strings.HasPrefix(lower, "/sessions ") {
+			query = strings.TrimSpace(trimmed[len("/sessions "):])
+		}
+		a.handleSessionsCommand(ctx, query)
+
+	case lower == "/resume" || strings.HasPrefix(lower, "/resume "):
+		arg := ""
+		if strings.HasPrefix(lower, "/resume ") {
+			arg = strings.TrimSpace(trimmed[len("/resume "):])
+		}
+		a.handleResumeCommand(ctx, arg)
 
 	case lower == "/checkpoint":
-		a.state.AppendMessage(RoleSystem, "Session snapshot saved for `"+a.sessionID+"`.")
+		a.state.AppendMessage(RoleSystem, "Session snapshot saved for `"+a.currentSessionID()+"`.")
 		a.state.AppendLog("SYS", "Checkpoint saved", false)
 
 	case lower == "/status":
@@ -122,7 +136,7 @@ func (a *TUIAdapter) executeSlashCommand(ctx context.Context, cmd string) bool {
 		if strings.HasPrefix(lower, "/voice ") {
 			arg = strings.TrimSpace(trimmed[len("/voice "):])
 		}
-		a.handleVoiceCommand(arg)
+		a.handleVoiceCommand(ctx, arg)
 
 	case lower == "/curiosity" || strings.HasPrefix(lower, "/curiosity ") || lower == "/audit" || strings.HasPrefix(lower, "/audit "):
 		scope := ""
@@ -133,7 +147,7 @@ func (a *TUIAdapter) executeSlashCommand(ctx context.Context, cmd string) bool {
 		}
 		if a.gw != nil {
 			_ = a.gw.SetAgentStatus("curiosity", true)
-			if err := a.gw.SetActiveAgent(a.sessionID, "curiosity"); err != nil {
+			if err := a.gw.SetActiveAgent(a.currentSessionID(), "curiosity"); err != nil {
 				a.state.AppendMessage(RoleError, fmt.Sprintf("Failed to enter curiosity mode: %v", err))
 				a.state.AppendLog("ERROR", err.Error(), true)
 				return false

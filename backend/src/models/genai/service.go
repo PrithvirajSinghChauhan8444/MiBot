@@ -88,6 +88,24 @@ func resolveAPIKey() string {
 	return ""
 }
 
+// ResolveAPIKey returns the configured API key or discovers it from env/config files.
+func ResolveAPIKey() string {
+	return resolveAPIKey()
+}
+
+// ResolveAPIKey returns the active API key for this model service.
+func (s *ModelService) ResolveAPIKey() string {
+	if s != nil {
+		s.mu.RLock()
+		key := s.apiKey
+		s.mu.RUnlock()
+		if key != "" {
+			return key
+		}
+	}
+	return resolveAPIKey()
+}
+
 // SetAPIKey updates the active API key and clears any cached client.
 func (s *ModelService) SetAPIKey(key string) {
 	s.mu.Lock()

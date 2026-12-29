@@ -138,6 +138,10 @@ func (a *TUIAdapter) processInputBuffer(ctx context.Context, buf []byte) ([]byte
 
 		// Control characters
 		switch b {
+		case 18: // Ctrl+R - Push-to-talk / toggle live voice
+			a.handleVoiceHotkey(ctx)
+			i++
+			continue
 		case 3: // Ctrl+C
 			if a.handleCtrlC() {
 				return nil, true
@@ -239,11 +243,23 @@ func (a *TUIAdapter) processInputBuffer(ctx context.Context, buf []byte) ([]byte
 func (a *TUIAdapter) handleCtrlC() bool {
 	a.turnMu.Lock()
 	cancel := a.cancelActive
+	queued := a.queuedCancels
 	a.cancelActive = nil
+	a.activeToken = nil
+	a.queuedCancels = nil
+	a.activePrompt = ""
 	a.turnMu.Unlock()
 
-	if cancel != nil {
-		cancel()
+	a.stopVoiceSpeech()
+	if cancel != nil || len(queued) > 0 {
+		if cancel != nil {
+			cancel()
+		}
+		for _, qc := range queued {
+			if qc != nil && qc.cancel != nil {
+				qc.cancel()
+			}
+		}
 		a.state.mu.Lock()
 		a.state.IsGenerating = false
 		if a.state.PendingHITL != nil && a.state.PendingHITL.RequiresSecret {
@@ -257,6 +273,13 @@ func (a *TUIAdapter) handleCtrlC() bool {
 	}
 
 	a.state.mu.Lock()
+	if a.state.ShowResumePane {
+		a.state.ShowResumePane = false
+		a.state.ResumeSessions = nil
+		a.state.SelectedSession = 0
+		a.state.mu.Unlock()
+		return false
+	}
 	hasInput := len(a.state.InputBuffer) > 0
 	if hasInput {
 		clear(a.state.InputBuffer)
@@ -288,6 +311,13 @@ func (a *TUIAdapter) handleEscapeKey(ctx context.Context) {
 		a.state.mu.Unlock()
 		return
 	}
+	if a.state.ShowResumePane {
+		a.state.ShowResumePane = false
+		a.state.ResumeSessions = nil
+		a.state.SelectedSession = 0
+		a.state.mu.Unlock()
+		return
+	}
 	if a.state.ShowMailsPane {
 		a.state.ShowMailsPane = false
 	}
@@ -308,6 +338,9 @@ func (a *TUIAdapter) handleCSISequence(seq string) {
 			}
 			a.state.SuggestNavigated = true
 			a.state.mu.Unlock()
+		} else if a.state.ShowResumePane {
+			a.state.mu.Unlock()
+			a.moveResumeSelection(-1)
 		} else if a.state.ShowMailsPane {
 			a.state.mu.Unlock()
 			a.moveMailSelection(-1)
@@ -323,6 +356,9 @@ func (a *TUIAdapter) handleCSISequence(seq string) {
 			}
 			a.state.SuggestNavigated = true
 			a.state.mu.Unlock()
+		} else if a.state.ShowResumePane {
+			a.state.mu.Unlock()
+			a.moveResumeSelection(1)
 		} else if a.state.ShowMailsPane {
 			a.state.mu.Unlock()
 			a.moveMailSelection(1)
@@ -404,6 +440,9 @@ func (a *TUIAdapter) handleSS3Sequence(seq string) {
 func (a *TUIAdapter) scrollFocusedPane(delta int) {
 	a.state.mu.Lock()
 	defer a.state.mu.Unlock()
+	if a.state.ShowResumePane {
+		return
+	}
 	if a.state.ShowMailsPane {
 		a.state.MailDetailScroll += delta
 		if a.state.MailDetailScroll < 0 {
@@ -447,6 +486,11 @@ func (a *TUIAdapter) scrollLogsPane(delta int) {
 
 func (a *TUIAdapter) handleEnter(ctx context.Context) (shouldExit bool) {
 	a.state.mu.Lock()
+	if a.state.ShowResumePane {
+		a.state.mu.Unlock()
+		a.resumeSelectedSession(ctx)
+		return false
+	}
 	pending := a.state.PendingHITL
 	if pending != nil && pending.RequiresSecret {
 		secret := string(a.state.InputBuffer)
@@ -527,6 +571,9 @@ func (a *TUIAdapter) handleEnter(ctx context.Context) (shouldExit bool) {
 func (a *TUIAdapter) insertRune(r rune) {
 	a.state.mu.Lock()
 	defer a.state.mu.Unlock()
+	if a.state.ShowResumePane {
+		return
+	}
 	idx := a.state.CursorPos
 	if idx < 0 {
 		idx = 0

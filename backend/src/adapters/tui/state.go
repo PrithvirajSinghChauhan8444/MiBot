@@ -48,6 +48,11 @@ type UIState struct {
 	MailDetailScroll    int
 	MaxMailDetailScroll int
 
+	// Resume Session Picker
+	ShowResumePane  bool
+	ResumeSessions  []gateway.SessionInfo
+	SelectedSession int
+
 	// Conversation Viewport
 	Messages          []ConversationMessage
 	ConversationLines []string
@@ -86,6 +91,7 @@ type UIState struct {
 	AssignedModel string
 	StatusMessage string
 	ErrorMessage  string
+	VoiceStatus   string
 	LastActivity  time.Time
 }
 
@@ -118,14 +124,21 @@ func (s *UIState) AppendMessage(role ConversationRole, content string) {
 }
 
 func (s *UIState) appendMessageLocked(role ConversationRole, agent, content string) {
+	s.appendMessageAtLocked(role, agent, content, time.Now())
+}
+
+func (s *UIState) appendMessageAtLocked(role ConversationRole, agent, content string, ts time.Time) {
 	if strings.TrimSpace(content) == "" {
 		return
+	}
+	if ts.IsZero() {
+		ts = time.Now()
 	}
 	s.Messages = append(s.Messages, ConversationMessage{
 		Role:      role,
 		Agent:     agent,
 		Content:   content,
-		Timestamp: time.Now(),
+		Timestamp: ts,
 	})
 
 	switch role {
@@ -156,6 +169,109 @@ func (s *UIState) ClearMessages() {
 	s.ConversationLines = nil
 	s.ResponseScroll = 0
 	s.MaxResponseScroll = 0
+}
+
+// OpenResumePane switches the UI into session-selection mode (thread-safe).
+func (s *UIState) OpenResumePane(sessions []gateway.SessionInfo) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ResumeSessions = append([]gateway.SessionInfo(nil), sessions...)
+	s.ShowResumePane = len(s.ResumeSessions) > 0
+	s.ShowMailsPane = false
+	s.IsSuggestVisible = false
+	s.Suggestions = nil
+	s.SuggestNavigated = false
+	s.SelectedSession = 0
+	for i := range s.ResumeSessions {
+		if s.ResumeSessions[i].SessionID == s.SessionID {
+			s.SelectedSession = i
+			break
+		}
+	}
+}
+
+// CloseResumePane exits session-selection mode (thread-safe).
+func (s *UIState) CloseResumePane() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ShowResumePane = false
+	s.ResumeSessions = nil
+	s.SelectedSession = 0
+}
+
+// MoveSessionSelection moves the resume-pane highlight by delta rows (thread-safe).
+func (s *UIState) MoveSessionSelection(delta int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.ResumeSessions) == 0 {
+		s.SelectedSession = 0
+		return
+	}
+	next := s.SelectedSession + delta
+	if next < 0 {
+		next = 0
+	}
+	if next >= len(s.ResumeSessions) {
+		next = len(s.ResumeSessions) - 1
+	}
+	s.SelectedSession = next
+}
+
+// ApplySessionResume hydrates the viewport from a resumed session's persisted history (thread-safe).
+func (s *UIState) ApplySessionResume(sessionID, activeAgent, notice string, history []gateway.SessionMessage, pending *gateway.HITLApprovalPrompt) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.applySessionResumeLocked(sessionID, activeAgent, notice, history, pending)
+}
+
+// applySessionResumeLocked replaces conversation state with hydrated session history.
+func (s *UIState) applySessionResumeLocked(sessionID, activeAgent, notice string, history []gateway.SessionMessage, pending *gateway.HITLApprovalPrompt) {
+	s.SessionID = sessionID
+	agent := strings.TrimSpace(activeAgent)
+	if agent == "" || agent == "auto" {
+		agent = "manager"
+	}
+	s.ActiveAgent = agent
+	s.Messages = nil
+	s.ConversationLines = nil
+	s.ActiveResponse.Reset()
+	s.ResponseScroll = 0
+	s.MaxResponseScroll = 0
+	s.IsGenerating = false
+	s.StatusMessage = ""
+	s.ErrorMessage = ""
+	s.PendingHITL = pending
+	s.ShowResumePane = false
+	s.ResumeSessions = nil
+	s.SelectedSession = 0
+	s.ShowMailsPane = false
+	s.clearInputBufferLocked()
+
+	if notice != "" {
+		s.appendMessageAtLocked(RoleSystem, agent, notice, time.Now())
+	}
+	for _, msg := range history {
+		role := conversationRoleFromHistory(msg.Role)
+		msgAgent := strings.TrimSpace(msg.AgentName)
+		if role == RoleAssistant && (msgAgent == "" || msgAgent == "user") {
+			msgAgent = agent
+		}
+		s.appendMessageAtLocked(role, msgAgent, msg.Content, msg.CreatedAt)
+	}
+	s.LastActivity = time.Now()
+}
+
+func conversationRoleFromHistory(role string) ConversationRole {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "user":
+		return RoleUser
+	case "assistant":
+		return RoleAssistant
+	case "error":
+		return RoleError
+	default:
+		return RoleSystem
+	}
 }
 
 // SetMailItems updates the intercepted mail snapshot and clamps the active selection (thread-safe).

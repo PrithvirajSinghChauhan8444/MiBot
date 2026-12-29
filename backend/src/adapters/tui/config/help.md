@@ -2,13 +2,19 @@
 - `/help` — Show commands and shortcuts
 - `/status` — System vitals and memory usage
 - `/session` — Active session ID, agent, and model
+- `/sessions [query]` — List saved sessions and switch between them
+- `/resume [latest|id|number|title]` — Open the session picker or resume/switch to a saved session
 - `/agents` — List registered agents and models
 - `/switch <agent>` — Focus on agent (`browser`, `system`, `research`, `curiosity`, `config`, `auto`)
 - `/agent model <id> <model>` — Assign model for an agent
 - `/models` — Fetch available Google GenAI models
 - `/persona [name]` · `/personas` — View or switch active persona (`current`, `buddy`, `companion`)
 - `/skills` · `/skill:<name> [prompt]` — List skills or select/run a skill (`/skill clear` to unpin)
-- `/voice [on|off|toggle|kokoro|piper]` — Toggle auto-speak for final responses
+- `/voice [status|on|off|toggle|kokoro|piper]` — Voice status or toggle auto-speak for final responses
+- `/voice listen` (or `Ctrl+R`) — Push-to-talk: record, transcribe locally, submit prompt
+- `/voice live [on|off|toggle]` — Continuous live voice conversation (VAD → local STT → turn → TTS)
+- `/voice stt [tiny|base|small|medium|large-v3]` — Set local faster-whisper STT model
+- `/voice stop` — Stop listening, live mode, and playback immediately
 - `/daemons` · `/daemon start|stop|restart <name>` — Manage daemons
 - `/mails` (or `Ctrl+E`) — View emails intercepted by the Gmail watcher daemon
 - `/curiosity [scope]` (or `/audit [scope]`) — Run system audit & calibration
@@ -19,6 +25,8 @@
 
 ### Keybindings
 - `Tab` — Autocomplete command or `@agent`
+- `↑/↓`, `Enter`, `Esc` — Navigate, resume, or close the session picker (after `/resume`)
+- `Ctrl+R` — Push-to-talk / toggle live voice
 - `Ctrl+E` — Toggle Intercepted Mails viewer
 - `Ctrl+L` — Toggle Telemetry & Logs pane
 - `Ctrl+T` or `Shift+Tab` — Switch scroll focus (Conversation / Logs)

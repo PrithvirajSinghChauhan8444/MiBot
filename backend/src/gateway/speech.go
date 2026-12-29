@@ -15,7 +15,21 @@ import (
 	"assistant/src/tools/fs"
 )
 
-// SpeechConfig mirrors config/speech.json for local neural TTS (Kokoro ONNX / Piper).
+var validWhisperModels = map[string]bool{
+	"tiny":     true,
+	"base":     true,
+	"small":    true,
+	"medium":   true,
+	"large-v3": true,
+}
+
+// DefaultGeminiLiveModel is the free-tier-friendly Google Live audio-to-audio model.
+const DefaultGeminiLiveModel = "gemini-2.5-flash-native-audio-preview-12-2025"
+
+// DefaultGeminiLiveVoice is the prebuilt Gemini Live voice used when none is configured.
+const DefaultGeminiLiveVoice = "Puck"
+
+// SpeechConfig mirrors config/speech.json for local neural TTS/STT and Gemini Live voice.
 type SpeechConfig struct {
 	Enabled      bool    `json:"enabled"`
 	Engine       string  `json:"engine"`
@@ -26,6 +40,12 @@ type SpeechConfig struct {
 	VoicePiperEn string  `json:"voice_piper_en"`
 	SampleRateHz int     `json:"sample_rate_hz"`
 	SpeakerID    *int    `json:"speaker_id"`
+	STTEnabled   bool    `json:"stt_enabled"`
+	STTModel     string  `json:"stt_model"`
+	LiveEnabled  bool    `json:"live_enabled"`
+	LiveProvider string  `json:"live_provider"`
+	LiveModel    string  `json:"live_model"`
+	LiveVoice    string  `json:"live_voice"`
 }
 
 // SpeechConfigUpdate defines partial updates allowed on config/speech.json.
@@ -40,6 +60,12 @@ type SpeechConfigUpdate struct {
 	SampleRateHz   *int     `json:"sample_rate_hz,omitempty"`
 	SpeakerID      *int     `json:"speaker_id,omitempty"`
 	ClearSpeakerID bool     `json:"clear_speaker_id,omitempty"`
+	STTEnabled     *bool    `json:"stt_enabled,omitempty"`
+	STTModel       *string  `json:"stt_model,omitempty"`
+	LiveEnabled    *bool    `json:"live_enabled,omitempty"`
+	LiveProvider   *string  `json:"live_provider,omitempty"`
+	LiveModel      *string  `json:"live_model,omitempty"`
+	LiveVoice      *string  `json:"live_voice,omitempty"`
 }
 
 func defaultSpeechConfig() SpeechConfig {
@@ -53,6 +79,12 @@ func defaultSpeechConfig() SpeechConfig {
 		VoicePiperEn: "en_US-lessac-medium.onnx",
 		SampleRateHz: 24000,
 		SpeakerID:    nil,
+		STTEnabled:   true,
+		STTModel:     "tiny",
+		LiveEnabled:  true,
+		LiveProvider: "google",
+		LiveModel:    DefaultGeminiLiveModel,
+		LiveVoice:    DefaultGeminiLiveVoice,
 	}
 }
 
@@ -160,6 +192,51 @@ func (g *Gateway) UpdateSpeechConfig(patch SpeechConfigUpdate) (SpeechConfig, er
 		changed = true
 	}
 
+	if patch.STTEnabled != nil {
+		cfg.STTEnabled = *patch.STTEnabled
+		changed = true
+	}
+	if patch.STTModel != nil {
+		model := strings.ToLower(strings.TrimSpace(*patch.STTModel))
+		if !validWhisperModels[model] {
+			catalogMu.Unlock()
+			return SpeechConfig{}, fmt.Errorf("invalid stt_model %q: must be tiny, base, small, medium, or large-v3", *patch.STTModel)
+		}
+		cfg.STTModel = model
+		changed = true
+	}
+	if patch.LiveEnabled != nil {
+		cfg.LiveEnabled = *patch.LiveEnabled
+		changed = true
+	}
+	if patch.LiveProvider != nil {
+		provider := strings.ToLower(strings.TrimSpace(*patch.LiveProvider))
+		if provider != "google" && provider != "local" {
+			catalogMu.Unlock()
+			return SpeechConfig{}, fmt.Errorf("invalid live_provider %q: must be 'google' or 'local'", *patch.LiveProvider)
+		}
+		cfg.LiveProvider = provider
+		changed = true
+	}
+	if patch.LiveModel != nil {
+		model := strings.TrimSpace(*patch.LiveModel)
+		if model == "" {
+			catalogMu.Unlock()
+			return SpeechConfig{}, errors.New("live_model cannot be empty")
+		}
+		cfg.LiveModel = model
+		changed = true
+	}
+	if patch.LiveVoice != nil {
+		voiceName := strings.TrimSpace(*patch.LiveVoice)
+		if voiceName == "" {
+			catalogMu.Unlock()
+			return SpeechConfig{}, errors.New("live_voice cannot be empty")
+		}
+		cfg.LiveVoice = voiceName
+		changed = true
+	}
+
 	if !changed {
 		catalogMu.Unlock()
 		return SpeechConfig{}, errors.New("no speech configuration fields provided")
@@ -207,7 +284,113 @@ func readSpeechConfigFile(speechPath string) (SpeechConfig, error) {
 	if cfg.SampleRateHz <= 0 {
 		cfg.SampleRateHz = 24000
 	}
+	if strings.TrimSpace(cfg.STTModel) == "" {
+		cfg.STTModel = "tiny"
+	}
+	if !validWhisperModels[cfg.STTModel] {
+		cfg.STTModel = "tiny"
+	}
+	if strings.TrimSpace(cfg.LiveProvider) == "" {
+		cfg.LiveProvider = "google"
+	}
+	if strings.TrimSpace(cfg.LiveModel) == "" {
+		cfg.LiveModel = DefaultGeminiLiveModel
+	}
+	if strings.TrimSpace(cfg.LiveVoice) == "" {
+		cfg.LiveVoice = DefaultGeminiLiveVoice
+	}
 	return cfg, nil
+}
+
+// TranscriptionSegment mirrors faster-whisper segment metadata.
+type TranscriptionSegment struct {
+	StartSecond float64 `json:"start_second"`
+	EndSecond   float64 `json:"end_second"`
+	Text        string  `json:"text"`
+}
+
+// TranscriptionResult mirrors the structured output of the local faster-whisper CLI.
+type TranscriptionResult struct {
+	Text            string                 `json:"text"`
+	Language        string                 `json:"language"`
+	DurationSeconds float64                `json:"duration_seconds"`
+	Segments        []TranscriptionSegment `json:"segments,omitempty"`
+}
+
+// SetSTTTool overrides the underlying audio_transcribe tool implementation (intended for tests).
+func (g *Gateway) SetSTTTool(tool tools.Tool) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.sttTool = tool
+}
+
+// TranscribeAudioFile transcribes a local audio file using the configured local faster-whisper model.
+func (g *Gateway) TranscribeAudioFile(ctx context.Context, audioPath string, model string) (TranscriptionResult, error) {
+	cleanPath := strings.TrimSpace(audioPath)
+	if cleanPath == "" {
+		return TranscriptionResult{}, errors.New("audio path cannot be empty")
+	}
+	if strings.TrimSpace(model) == "" && g != nil {
+		if cfg, err := g.GetSpeechConfig(); err == nil {
+			model = cfg.STTModel
+		}
+	}
+	model = strings.ToLower(strings.TrimSpace(model))
+	if model == "" {
+		model = "tiny"
+	}
+	if !validWhisperModels[model] {
+		return TranscriptionResult{}, fmt.Errorf("invalid stt_model %q", model)
+	}
+
+	var tool tools.Tool
+	if g != nil {
+		g.mu.RLock()
+		tool = g.sttTool
+		g.mu.RUnlock()
+	}
+	if tool == nil {
+		tool = fs.NewAudioTranscribeTool()
+	}
+
+	argsBytes, err := json.Marshal(map[string]interface{}{
+		"path":  cleanPath,
+		"model": model,
+		"json":  true,
+	})
+	if err != nil {
+		return TranscriptionResult{}, fmt.Errorf("failed to marshal transcription options: %w", err)
+	}
+
+	res, err := tool.Execute(ctx, string(argsBytes))
+	if err != nil {
+		return TranscriptionResult{}, err
+	}
+	if res == nil {
+		return TranscriptionResult{}, errors.New("audio_transcribe returned nil result")
+	}
+	if res.IsError {
+		msg := strings.TrimSpace(res.Stderr)
+		if msg == "" {
+			msg = strings.TrimSpace(res.Stdout)
+		}
+		return TranscriptionResult{}, errors.New(msg)
+	}
+
+	raw := strings.TrimSpace(res.Stdout)
+	if raw == "" {
+		return TranscriptionResult{Language: "unknown"}, nil
+	}
+	var result TranscriptionResult
+	if err := json.Unmarshal([]byte(raw), &result); err != nil {
+		// Preserve compatibility with plain-text tool output.
+		return TranscriptionResult{Text: raw}, nil
+	}
+	result.Text = strings.TrimSpace(result.Text)
+	return result, nil
 }
 
 // SpeechPlayOptions configures local or file-backed speech synthesis via Gateway.SpeakText.
@@ -404,5 +587,3 @@ func (c *ResponseTextCollector) Process(ev OutboundEvent) {
 func (c *ResponseTextCollector) Text() string {
 	return strings.TrimSpace(c.buf.String())
 }
-
-

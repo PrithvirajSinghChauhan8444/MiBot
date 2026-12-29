@@ -64,10 +64,20 @@ class SpeechSynthesisResult:
 
 
 def _find_repo_root() -> Path:
-    """Walk up from this module to locate the repository root."""
+    """Walk up from this module to locate the repository root.
+
+    Prefer the directory that owns ``config/speech.json`` (the monorepo root)
+    over ``backend/go.mod``, otherwise model lookups incorrectly resolve to
+    ``backend/models`` instead of the top-level ``models/`` and
+    ``reference/models/`` directories.
+    """
     here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "config" / "speech.json").exists() or (parent / "go.mod").exists():
+    parents = list(here.parents)
+    for parent in parents:
+        if (parent / "config" / "speech.json").exists():
+            return parent
+    for parent in parents:
+        if (parent / "go.work").exists() or (parent / "go.mod").exists():
             return parent
     return Path.cwd().resolve()
 
@@ -153,6 +163,10 @@ def _candidate_model_dirs(
         candidates.append(cfg_dir)
     candidates.append(repo_root / "models")
     candidates.append(repo_root / "reference" / "models")
+    # Also tolerate legacy checkouts where the backend directory was treated as repo root.
+    if repo_root.name == "backend":
+        candidates.append(repo_root.parent / "models")
+        candidates.append(repo_root.parent / "reference" / "models")
 
     deduped: List[Path] = []
     seen = set()

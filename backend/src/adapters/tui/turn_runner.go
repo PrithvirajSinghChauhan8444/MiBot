@@ -47,10 +47,15 @@ func (a *TUIAdapter) submitHITLResponse(ctx context.Context, pending *gateway.HI
 	}
 	a.state.AppendLog("APPROVAL", fmt.Sprintf("%s %s", verb, pending.ToolName), !approved)
 
+	sessionID, epoch := a.currentSessionSnapshot()
 	go func() {
+		if a.isOfflineCheckpoint(ctx, sessionID, pending.RequestID) {
+			a.resumeStoredCheckpoint(ctx, sessionID, epoch, pending, approved)
+			return
+		}
 		err := a.gw.RespondHITL(ctx, gateway.HITLResponse{
 			RequestID:   pending.RequestID,
-			SessionID:   a.sessionID,
+			SessionID:   sessionID,
 			Approved:    approved,
 			Secret:      secret,
 			RespondedAt: time.Now().UTC(),
@@ -62,17 +67,95 @@ func (a *TUIAdapter) submitHITLResponse(ctx context.Context, pending *gateway.HI
 	}()
 }
 
+func (a *TUIAdapter) isOfflineCheckpoint(ctx context.Context, sessionID, requestID string) bool {
+	checkpoints, err := a.gw.GetPendingCheckpoints(ctx, sessionID)
+	if err != nil {
+		return false
+	}
+	for _, cp := range checkpoints {
+		if cp.RequestID == requestID {
+			return !cp.IsLiveInMemory
+		}
+	}
+	return false
+}
+
+func (a *TUIAdapter) resumeStoredCheckpoint(
+	ctx context.Context,
+	sessionID string,
+	epoch uint64,
+	pending *gateway.HITLApprovalPrompt,
+	approved bool,
+) {
+	turnCtx, cancel := context.WithCancel(ctx)
+	token := &tuiTurnCancel{cancel: cancel}
+	a.turnMu.Lock()
+	if a.cancelActive != nil {
+		a.cancelActive()
+	}
+	a.cancelActive = cancel
+	a.activeToken = token
+	a.turnMu.Unlock()
+
+	a.state.mu.Lock()
+	if a.state.SessionID == sessionID {
+		a.state.IsGenerating = true
+		a.state.PendingHITL = nil
+		a.state.StatusMessage = "Resuming checkpoint..."
+		a.state.ResponseScroll = 0
+	}
+	a.state.mu.Unlock()
+
+	eventCh, err := a.gw.ResumeCheckpoint(turnCtx, pending.RequestID, approved, "")
+	if err != nil {
+		cancel()
+		a.turnMu.Lock()
+		if a.activeToken == token {
+			a.cancelActive = nil
+			a.activeToken = nil
+		}
+		a.turnMu.Unlock()
+		a.state.mu.Lock()
+		if a.state.SessionID == sessionID {
+			a.state.IsGenerating = false
+			a.state.StatusMessage = ""
+		}
+		a.state.mu.Unlock()
+		a.state.AppendLog("ERROR", fmt.Sprintf("Failed to resume checkpoint: %v", err), true)
+		a.triggerRedraw()
+		return
+	}
+
+	defer func() {
+		cancel()
+		a.turnMu.Lock()
+		if a.activeToken == token {
+			a.cancelActive = nil
+			a.activeToken = nil
+		}
+		a.turnMu.Unlock()
+	}()
+	a.consumeTurnStream(turnCtx, eventCh, "", sessionID, epoch)
+}
+
 func (a *TUIAdapter) submitTurn(ctx context.Context, prompt string) {
 	a.submitTurnForAgent(ctx, prompt, "")
 }
 
 func (a *TUIAdapter) submitTurnForAgent(ctx context.Context, prompt string, targetAgentOverride string) {
+	a.startTurn(ctx, prompt, targetAgentOverride, false)
+}
+
+func (a *TUIAdapter) startTurn(ctx context.Context, prompt string, targetAgentOverride string, queueIfActive bool) <-chan struct{} {
+	done := make(chan struct{})
 	if a.gw == nil {
 		a.state.AppendMessage(RoleUser, prompt)
 		a.state.AppendMessage(RoleError, "Gateway not attached")
-		return
+		close(done)
+		return done
 	}
 
+	sessionID, epoch := a.currentSessionSnapshot()
 	a.state.AppendMessage(RoleUser, prompt)
 	a.state.mu.Lock()
 	a.state.ResponseScroll = 0
@@ -82,15 +165,27 @@ func (a *TUIAdapter) submitTurnForAgent(ctx context.Context, prompt string, targ
 	a.state.mu.Unlock()
 
 	turnCtx, cancel := context.WithCancel(ctx)
+	token := &tuiTurnCancel{cancel: cancel}
 	a.turnMu.Lock()
-	if a.cancelActive != nil {
-		a.cancelActive()
+	queuedBehindActive := queueIfActive && (a.cancelActive != nil || a.gw.IsSessionBusy(sessionID))
+	if queuedBehindActive {
+		a.queuedCancels = append(a.queuedCancels, token)
+	} else {
+		if a.cancelActive != nil {
+			a.cancelActive()
+		}
+		a.cancelActive = cancel
+		a.activeToken = token
+		a.activePrompt = prompt
 	}
-	a.cancelActive = cancel
 	a.turnMu.Unlock()
 
+	if queuedBehindActive {
+		a.state.AppendLog("VOICE", "Request queued behind active turn", false)
+	}
+
 	rawReq := gateway.InboundTurnRequest{
-		SessionID: a.sessionID,
+		SessionID: sessionID,
 		Channel:   gateway.ClientTypeCLI,
 		Trigger:   gateway.TriggerInteractive,
 		Prompt:    prompt,
@@ -104,13 +199,20 @@ func (a *TUIAdapter) submitTurnForAgent(ctx context.Context, prompt string, targ
 	eventCh, _, err := a.gw.SubmitTurn(turnCtx, rawReq)
 	if err != nil {
 		cancel()
-		a.turnMu.Lock()
-		a.cancelActive = nil
-		a.turnMu.Unlock()
-		a.state.mu.Lock()
-		a.state.IsGenerating = false
-		a.state.StatusMessage = ""
-		a.state.mu.Unlock()
+		a.removeTurnCancel(token)
+		if !queuedBehindActive {
+			a.turnMu.Lock()
+			if a.activeToken == token {
+				a.cancelActive = nil
+				a.activeToken = nil
+				a.activePrompt = ""
+			}
+			a.turnMu.Unlock()
+			a.state.mu.Lock()
+			a.state.IsGenerating = false
+			a.state.StatusMessage = ""
+			a.state.mu.Unlock()
+		}
 
 		msg := err.Error()
 		if a.gw.IsQuotaExceeded(msg) {
@@ -118,34 +220,62 @@ func (a *TUIAdapter) submitTurnForAgent(ctx context.Context, prompt string, targ
 		}
 		a.state.AppendMessage(RoleError, msg)
 		a.state.AppendLog("ERROR", err.Error(), true)
-		return
+		close(done)
+		return done
 	}
 
 	go func() {
+		defer close(done)
 		defer func() {
 			cancel()
+			a.removeTurnCancel(token)
 			a.turnMu.Lock()
-			a.cancelActive = nil
+			if a.activeToken == token {
+				a.cancelActive = nil
+				a.activeToken = nil
+				a.activePrompt = ""
+			}
 			a.turnMu.Unlock()
 		}()
-		a.consumeTurnStream(turnCtx, eventCh, prompt)
+		a.consumeTurnStream(turnCtx, eventCh, prompt, sessionID, epoch)
 	}()
+	return done
 }
 
-func (a *TUIAdapter) consumeTurnStream(ctx context.Context, eventCh <-chan gateway.OutboundEvent, userPrompt string) {
+func (a *TUIAdapter) removeTurnCancel(token *tuiTurnCancel) {
+	if token == nil {
+		return
+	}
+	a.turnMu.Lock()
+	defer a.turnMu.Unlock()
+	kept := a.queuedCancels[:0]
+	for _, existing := range a.queuedCancels {
+		if existing != token {
+			kept = append(kept, existing)
+		}
+	}
+	a.queuedCancels = kept
+}
+
+func (a *TUIAdapter) consumeTurnStream(ctx context.Context, eventCh <-chan gateway.OutboundEvent, userPrompt, sessionID string, epoch uint64) {
 	var collector gateway.ResponseTextCollector
 	var hadTurnErr bool
 
 	for {
 		select {
 		case <-ctx.Done():
-			if a.demuxer != nil {
-				a.demuxer.CancelActiveTurn()
+			if a.isSessionEpochCurrent(epoch) {
+				if a.demuxer != nil {
+					a.demuxer.CancelActiveTurn()
+				}
+				a.triggerRedraw()
 			}
-			a.triggerRedraw()
 			return
 		case ev, ok := <-eventCh:
 			if !ok {
+				if !a.isSessionEpochCurrent(epoch) {
+					return
+				}
 				a.state.mu.Lock()
 				a.state.IsGenerating = false
 				a.state.PendingHITL = nil
@@ -153,24 +283,15 @@ func (a *TUIAdapter) consumeTurnStream(ctx context.Context, eventCh <-chan gatew
 				a.state.mu.Unlock()
 				a.triggerRedraw()
 
-				if !hadTurnErr && a.IsVoiceEnabled() && a.gw != nil {
+				if !hadTurnErr && a.IsVoiceEnabled() && a.gw != nil && ctx.Err() == nil {
 					if finalText := collector.Text(); finalText != "" {
-						go func(origPrompt, text string) {
-							meta, speakErr := a.gw.SpeakText(context.Background(), text, gateway.SpeechPlayOptions{
-								Summarize:  true,
-								UserPrompt: origPrompt,
-								Channel:    "tui",
-							})
-							if speakErr != nil {
-								a.state.AppendLog("VOICE-ERR", speakErr.Error(), true)
-							} else {
-								a.state.AppendLog("VOICE", fmt.Sprintf("Spoke via %s (%s, %.1fs)", meta.Engine, meta.Voice, meta.DurationSeconds), false)
-							}
-							a.triggerRedraw()
-						}(userPrompt, finalText)
+						a.speakFinalResponse(ctx, userPrompt, finalText)
 					}
 				}
 				return
+			}
+			if !a.isSessionEpochCurrent(epoch) || (ev.SessionID != "" && ev.SessionID != sessionID) {
+				continue
 			}
 			if ev.Type == gateway.EventTurnError {
 				hadTurnErr = true

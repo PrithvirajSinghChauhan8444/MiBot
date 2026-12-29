@@ -36,6 +36,7 @@ type Gateway struct {
 	ollamaService *ollama.ModelService
 	speechMu      sync.Mutex
 	speechTool    tools.Tool
+	sttTool       tools.Tool
 }
 
 // NewGateway creates a verified Gateway backed by a downstream TurnHandler and an ObserverHub.
@@ -51,6 +52,7 @@ func NewGateway(handler TurnHandler) (*Gateway, error) {
 		modelService:  genai.NewModelService(""),
 		ollamaService: ollama.NewModelService(""),
 		speechTool:    fs.NewAudioSpeakTool(),
+		sttTool:       fs.NewAudioTranscribeTool(),
 	}
 	gw.queue = NewPriorityTurnQueue(gw.runTurnPipeline)
 	gw.queue.Start(context.Background())

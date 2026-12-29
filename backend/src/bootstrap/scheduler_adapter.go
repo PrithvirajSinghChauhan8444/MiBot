@@ -25,6 +25,7 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	adapter := web.NewWebAdapter(stack.Gateway)
 	if stack != nil {
 		adapter.SetTTSTool(fs.NewAudioSpeakToolWithConfig(stack.Config.ConfigDir))
+		adapter.SetSTTTool(fs.NewAudioTranscribeTool())
 	}
 	if stack.Notifier != nil {
 		adapter.SetNotifyService(stack.Notifier)

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-
-	"assistant/src/gateway"
 )
 
 func (a *TUIAdapter) handlePersonasCommand(target string) {
@@ -42,55 +40,6 @@ func (a *TUIAdapter) handlePersonasCommand(target string) {
 	}
 	b.WriteString("\nSwitch anytime: `/persona <name>`")
 	a.state.AppendMessage(RoleSystem, b.String())
-}
-
-func (a *TUIAdapter) handleVoiceCommand(arg string) {
-	action, engine, err := gateway.ParseVoiceCommand(arg)
-	if err != nil {
-		a.state.AppendMessage(RoleError, err.Error())
-		return
-	}
-
-	a.turnMu.Lock()
-	switch action {
-	case "on":
-		a.voiceEnabled = true
-	case "off":
-		a.voiceEnabled = false
-	case "toggle":
-		a.voiceEnabled = !a.voiceEnabled
-	case "engine":
-		if a.gw == nil {
-			a.turnMu.Unlock()
-			a.state.AppendMessage(RoleError, "Gateway not attached.")
-			return
-		}
-		if _, updErr := a.gw.UpdateSpeechConfig(gateway.SpeechConfigUpdate{Engine: &engine}); updErr != nil {
-			a.turnMu.Unlock()
-			a.state.AppendMessage(RoleError, fmt.Sprintf("Failed to update speech engine: %v", updErr))
-			return
-		}
-		a.voiceEnabled = true
-	}
-	enabled := a.voiceEnabled
-	a.turnMu.Unlock()
-
-	status := "OFF"
-	if enabled {
-		status = "ON"
-	}
-	cfgInfo := ""
-	if a.gw != nil {
-		if cfg, cfgErr := a.gw.GetSpeechConfig(); cfgErr == nil {
-			voice := cfg.VoiceKokoro
-			if cfg.Engine == "piper" {
-				voice = cfg.VoicePiper
-			}
-			cfgInfo = fmt.Sprintf(" (`%s` · `%s` · %.1fx)", cfg.Engine, voice, cfg.Speed)
-		}
-	}
-	a.state.AppendMessage(RoleSystem, fmt.Sprintf("Auto-speak final responses: **%s**%s", status, cfgInfo))
-	a.state.AppendLog("VOICE", fmt.Sprintf("Auto-speak %s%s", status, cfgInfo), false)
 }
 
 func (a *TUIAdapter) handleDaemonAction(ctx context.Context, action, name string) {
@@ -157,7 +106,7 @@ func (a *TUIAdapter) handleSwitchAgent(target string) {
 		a.state.ActiveAgent = "manager"
 		a.state.mu.Unlock()
 		if a.gw != nil {
-			_ = a.gw.SetActiveAgent(a.sessionID, "")
+			_ = a.gw.SetActiveAgent(a.currentSessionID(), "")
 		}
 		a.syncAssignedModel()
 		a.state.AppendMessage(RoleSystem, "Switched target to `@manager` (automatic planner mode).")
@@ -179,7 +128,7 @@ func (a *TUIAdapter) handleSwitchAgent(target string) {
 		if !ag.Enabled {
 			_ = a.gw.SetAgentStatus(clean, true)
 		}
-		if err := a.gw.SetActiveAgent(a.sessionID, clean); err != nil {
+		if err := a.gw.SetActiveAgent(a.currentSessionID(), clean); err != nil {
 			a.state.AppendMessage(RoleError, fmt.Sprintf("Failed to switch agent: %v", err))
 			return
 		}

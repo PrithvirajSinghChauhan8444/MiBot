@@ -14,6 +14,14 @@ var validSpeechEngines = map[string]bool{
 	"piper":  true,
 }
 
+var validSTTModels = map[string]bool{
+	"tiny":     true,
+	"base":     true,
+	"small":    true,
+	"medium":   true,
+	"large-v3": true,
+}
+
 // ConfigGetSpeechTool reads current neural TTS settings from config/speech.json.
 type ConfigGetSpeechTool struct {
 	deps Dependencies
@@ -27,7 +35,7 @@ func (t *ConfigGetSpeechTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:               "config_get_speech",
 		Category:           "config",
-		Description:        "Reads the assistant's neural TTS configuration from config/speech.json (engine, speed, voices, sample_rate_hz, speaker_id).",
+		Description:        "Reads the assistant's speech configuration from config/speech.json (TTS engine, speed, voices, sample_rate_hz, speaker_id, STT enabled/model).",
 		ParameterSchema:    `{"type":"object","properties":{}}`,
 		PromptUsageTip:     "Use before modifying speech settings so you can verify active engine and voices.",
 		Risk:               tools.RiskLow,
@@ -63,8 +71,8 @@ func (t *ConfigSetSpeechTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:               "config_set_speech",
 		Category:           "config",
-		Description:        "Safely updates neural TTS settings in config/speech.json (engine, speed, voice_kokoro, voice_piper, voice_piper_hi, voice_piper_en, sample_rate_hz, speaker_id). Takes effect immediately.",
-		ParameterSchema:    `{"type":"object","properties":{"engine":{"type":"string","enum":["kokoro","piper"],"description":"Primary local TTS engine"},"speed":{"type":"number","description":"Playback speed multiplier between 0.5 and 2.0"},"voice_kokoro":{"type":"string","description":"Kokoro voice preset (e.g. am_michael, af_bella)"},"voice_piper":{"type":"string","description":"Default Piper ONNX voice filename"},"voice_piper_hi":{"type":"string","description":"Piper ONNX voice filename for Hindi text"},"voice_piper_en":{"type":"string","description":"Piper ONNX voice filename for English text"},"sample_rate_hz":{"type":"integer","description":"Sample rate in Hz (e.g. 24000 for Kokoro, 22050 for Piper)"},"speaker_id":{"type":"integer","description":"Optional multi-speaker Piper ID (>= 0)"},"clear_speaker_id":{"type":"boolean","description":"Set true to reset speaker_id to null"}}}`,
+		Description:        "Safely updates speech settings in config/speech.json (TTS engine, speed, voices, sample_rate_hz, speaker_id, stt_enabled, stt_model). Takes effect immediately.",
+		ParameterSchema:    `{"type":"object","properties":{"engine":{"type":"string","enum":["kokoro","piper"],"description":"Primary local TTS engine"},"speed":{"type":"number","description":"Playback speed multiplier between 0.5 and 2.0"},"voice_kokoro":{"type":"string","description":"Kokoro voice preset (e.g. am_michael, af_bella)"},"voice_piper":{"type":"string","description":"Default Piper ONNX voice filename"},"voice_piper_hi":{"type":"string","description":"Piper ONNX voice filename for Hindi text"},"voice_piper_en":{"type":"string","description":"Piper ONNX voice filename for English text"},"sample_rate_hz":{"type":"integer","description":"Sample rate in Hz (e.g. 24000 for Kokoro, 22050 for Piper)"},"speaker_id":{"type":"integer","description":"Optional multi-speaker Piper ID (>= 0)"},"clear_speaker_id":{"type":"boolean","description":"Set true to reset speaker_id to null"},"stt_enabled":{"type":"boolean","description":"Enable local faster-whisper speech-to-text"},"stt_model":{"type":"string","enum":["tiny","base","small","medium","large-v3"],"description":"Local faster-whisper model size"}}}`,
 		PromptUsageTip:     "Use config_get_speech first to inspect current values. Changes apply immediately on the next TTS synthesis without restart.",
 		Risk:               tools.RiskMedium,
 		RequiredCapability: "config",
@@ -82,6 +90,8 @@ func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tool
 		SampleRateHz   *int     `json:"sample_rate_hz"`
 		SpeakerID      *int     `json:"speaker_id"`
 		ClearSpeakerID bool     `json:"clear_speaker_id"`
+		STTEnabled     *bool    `json:"stt_enabled"`
+		STTModel       *string  `json:"stt_model"`
 	}
 	if errRes := decodeArgs(argsJSON, &args); errRes != nil {
 		return errRes, nil
@@ -154,6 +164,19 @@ func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tool
 		updated = append(updated, "speaker_id")
 	}
 
+	if args.STTEnabled != nil {
+		cfg["stt_enabled"] = *args.STTEnabled
+		updated = append(updated, "stt_enabled")
+	}
+	if args.STTModel != nil {
+		model := strings.ToLower(strings.TrimSpace(*args.STTModel))
+		if !validSTTModels[model] {
+			return toolError("stt_model must be one of: tiny, base, small, medium, large-v3"), nil
+		}
+		cfg["stt_model"] = model
+		updated = append(updated, "stt_model")
+	}
+
 	if len(updated) == 0 {
 		return toolError("no supported speech settings fields provided to update"), nil
 	}
@@ -181,5 +204,7 @@ func defaultSpeechConfigMap() map[string]interface{} {
 		"voice_piper_en": "en_US-lessac-medium.onnx",
 		"sample_rate_hz": 24000,
 		"speaker_id":     nil,
+		"stt_enabled":    true,
+		"stt_model":      "tiny",
 	}
 }

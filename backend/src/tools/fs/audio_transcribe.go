@@ -15,8 +15,9 @@ import (
 )
 
 type AudioTranscribeArgs struct {
-	Path  string `json:"path"`
-	Model string `json:"model,omitempty"`
+	Path       string `json:"path"`
+	Model      string `json:"model,omitempty"`
+	JSONOutput bool   `json:"json,omitempty"`
 }
 
 type AudioTranscribeTool struct {
@@ -39,7 +40,7 @@ func (t *AudioTranscribeTool) Metadata() tools.ToolMetadata {
 		Name:               "audio_transcribe",
 		Category:           "filesystem",
 		Description:        "Transcribes audio and voice recordings (MP3, WAV, OGG, M4A) to text using local faster-whisper.",
-		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Absolute or relative path to the audio file"},"model":{"type":"string","description":"Whisper model size (tiny, base, small, medium; default: tiny)"}},"required":["path"]}`,
+		ParameterSchema:    `{"type":"object","properties":{"path":{"type":"string","description":"Absolute or relative path to the audio file"},"model":{"type":"string","description":"Whisper model size (tiny, base, small, medium; default: tiny)"},"json":{"type":"boolean","description":"Return structured JSON transcription metadata instead of plain text"}},"required":["path"]}`,
 		PromptUsageTip:     "Use audio_transcribe to convert voice memos, audio files, or meeting recordings into text.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "fs:read",
@@ -99,7 +100,11 @@ func (t *AudioTranscribeTool) Execute(ctx context.Context, argsJSON string) (*to
 	cmdCtx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(cmdCtx, t.pythonBin, "-m", "src.models.audio.transcriber", absPath, "--model", model)
+	cmdArgs := []string{"-m", "src.models.audio.transcriber", absPath, "--model", model}
+	if args.JSONOutput {
+		cmdArgs = append(cmdArgs, "--json")
+	}
+	cmd := exec.CommandContext(cmdCtx, t.pythonBin, cmdArgs...)
 	cmd.Dir = t.repoRoot
 	cmd.Env = append(os.Environ(), fmt.Sprintf("PYTHONPATH=%s", t.repoRoot))
 

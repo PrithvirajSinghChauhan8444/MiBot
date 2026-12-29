@@ -71,7 +71,7 @@ func RenderScreen(s *UIState) ViewResult {
 
 	hitlStr := ""
 	hitlHeight := 0
-	if s.PendingHITL != nil {
+	if s.PendingHITL != nil && !s.ShowResumePane {
 		hitlStr = renderHITLCard(s)
 		hitlHeight = lineCount(hitlStr)
 	}
@@ -176,7 +176,11 @@ func renderHeader(s *UIState) string {
 		logsTag = styleDimText.Render("Logs:On")
 	}
 
-	right := statusBadge + styleMuted.Render(" │ ") + logsTag + " "
+	voiceBadge := ""
+	if s.VoiceStatus != "" {
+		voiceBadge = styleBrand.Render("🎙 "+s.VoiceStatus) + styleMuted.Render(" │ ")
+	}
+	right := voiceBadge + statusBadge + styleMuted.Render(" │ ") + logsTag + " "
 	rightW := ansi.StringWidth(right)
 
 	leftMax := s.Width - rightW - 2
@@ -213,6 +217,13 @@ func renderFooter(s *UIState) string {
 	}
 	var items []hint
 	switch {
+	case s.ShowResumePane:
+		items = []hint{
+			{"↑/↓", "select session"},
+			{"Enter", "resume"},
+			{"Esc", "close"},
+			{"Ctrl+C", "cancel/quit"},
+		}
 	case s.PendingHITL != nil && s.PendingHITL.RequiresSecret:
 		items = []hint{
 			{"Enter", "submit"},
@@ -239,10 +250,10 @@ func renderFooter(s *UIState) string {
 		items = []hint{
 			{"Tab", "complete"},
 			{"Enter", "send"},
+			{"Ctrl+R", "voice"},
 			{"Ctrl+E", "mails"},
 			{"Ctrl+L", "logs"},
 			{"Ctrl+T", "focus"},
-			{"PgUp/Dn", "scroll"},
 			{"Ctrl+C", "cancel/quit"},
 			{"/help", "commands"},
 		}
@@ -260,6 +271,9 @@ func renderFooter(s *UIState) string {
 }
 
 func renderMainPanes(s *UIState, height int) string {
+	if s.ShowResumePane {
+		return renderResumePane(s, height)
+	}
 	if s.ShowMailsPane {
 		return renderMailPanes(s, height)
 	}

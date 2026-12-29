@@ -19,6 +19,9 @@ func (a *TUIAdapter) refreshInterceptedMails() int {
 func (a *TUIAdapter) openMailsPane() {
 	count := a.refreshInterceptedMails()
 	a.state.mu.Lock()
+	a.state.ShowResumePane = false
+	a.state.ResumeSessions = nil
+	a.state.SelectedSession = 0
 	a.state.ShowMailsPane = true
 	a.state.MailDetailScroll = 0
 	a.state.mu.Unlock()

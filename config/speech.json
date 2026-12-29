@@ -7,5 +7,11 @@
   "voice_piper_hi": "hi_IN-pratham-medium.onnx",
   "voice_piper_en": "en_US-lessac-medium.onnx",
   "sample_rate_hz": 24000,
-  "speaker_id": null
+  "speaker_id": null,
+  "stt_enabled": true,
+  "stt_model": "tiny",
+  "live_enabled": true,
+  "live_provider": "google",
+  "live_model": "gemini-2.5-flash-native-audio-preview-12-2025",
+  "live_voice": "Puck"
 }

@@ -145,6 +145,9 @@ func (a *WebAdapter) bodyLimitMiddleware(next http.Handler) http.Handler {
 			if r.URL.Path == "/api/attachments" && limit < maxAttachmentUploadBytes {
 				limit = maxAttachmentUploadBytes
 			}
+			if r.URL.Path == "/api/speech/transcribe" && limit < maxVoiceAudioUploadBytes {
+				limit = maxVoiceAudioUploadBytes
+			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		next.ServeHTTP(w, r)
@@ -200,7 +203,7 @@ func isMutatingMethod(method string) bool {
 }
 
 func isStreamingPath(path string) bool {
-	return path == "/api/stream" || path == "/ws"
+	return path == "/api/stream" || path == "/ws" || path == "/api/voice/live"
 }
 
 func isArtifactDownloadRequest(r *http.Request) bool {

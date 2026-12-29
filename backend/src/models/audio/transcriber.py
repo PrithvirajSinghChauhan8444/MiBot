@@ -9,8 +9,12 @@ import argparse
 import json
 import os
 import sys
+import threading
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
+
+_MODEL_CACHE: Dict[tuple[str, str], Any] = {}
+_MODEL_CACHE_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -32,7 +36,13 @@ class AudioTranscriptionResult:
 
 
 def load_whisper_model(model_size: str = "tiny", preferred_device: str = "auto"):
-    """Instantiate a faster-whisper model with automatic CPU fallback."""
+    """Instantiate or reuse a faster-whisper model with automatic CPU fallback."""
+    cache_key = (model_size, preferred_device)
+    with _MODEL_CACHE_LOCK:
+        cached = _MODEL_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
     from faster_whisper import WhisperModel
 
     devices_to_try = []
@@ -53,7 +63,10 @@ def load_whisper_model(model_size: str = "tiny", preferred_device: str = "auto")
     last_error = None
     for device, compute_type in devices_to_try:
         try:
-            return WhisperModel(model_size, device=device, compute_type=compute_type)
+            model = WhisperModel(model_size, device=device, compute_type=compute_type)
+            with _MODEL_CACHE_LOCK:
+                _MODEL_CACHE[cache_key] = model
+            return model
         except Exception as exc:
             last_error = exc
             continue

@@ -60,13 +60,15 @@ func NewSuggestionEngineWithAgents(agentEntries []AgentSuggestion) *SuggestionEn
 		{Token: "/personas", Title: "Personas", Description: "List available assistant personas", Kind: KindSlashCommand},
 		{Token: "/quick", Title: "Quick Research", Description: "Fast single-query web lookup via @research", Kind: KindSlashCommand},
 		{Token: "/quit", Title: "Quit", Description: "Safely restore terminal and exit session", Kind: KindSlashCommand},
+		{Token: "/resume", Title: "Resume Session", Description: "Open session picker or resume a saved session by ID, number, title, or latest", Kind: KindSlashCommand},
 		{Token: "/session", Title: "Session", Description: "Show active session ID and target agent", Kind: KindSlashCommand},
+		{Token: "/sessions", Title: "Sessions", Description: "List saved conversation sessions and switch between them", Kind: KindSlashCommand},
 		{Token: "/skill", Title: "Use Skill", Description: "Select or run a skill: /skill:<name> [prompt] or /skill clear", Kind: KindSlashCommand},
 		{Token: "/skills", Title: "Skills", Description: "List available SKILL.md skills", Kind: KindSlashCommand},
 		{Token: "/standard", Title: "Standard Research", Description: "Balanced multi-source verification via @research", Kind: KindSlashCommand},
 		{Token: "/status", Title: "Status", Description: "Inspect memory, goroutines, and gateway health", Kind: KindSlashCommand},
 		{Token: "/switch", Title: "Switch Agent", Description: "Focus session on an agent (e.g. /switch browser, /switch auto)", Kind: KindSlashCommand},
-		{Token: "/voice", Title: "Voice TTS", Description: "Toggle auto-speak for final responses (/voice on|off|kokoro|piper)", Kind: KindSlashCommand},
+		{Token: "/voice", Title: "Voice", Description: "Voice TTS/STT/live: /voice on|off|kokoro|piper|listen|live|stt <model>", Kind: KindSlashCommand},
 	}
 
 	var agentItems []SuggestionItem

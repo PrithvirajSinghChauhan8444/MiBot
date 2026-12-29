@@ -23,7 +23,10 @@ import (
 // TUIAdapter coordinates an interactive dual-pane terminal user interface.
 type TUIAdapter struct {
 	gw             *gateway.Gateway
+	sessionMu      sync.RWMutex
 	sessionID      string
+	sessionEpoch   uint64
+	autonomousSess string
 	in             io.Reader
 	out            io.Writer
 	state          *UIState
@@ -31,12 +34,44 @@ type TUIAdapter struct {
 	demuxer        *EventDemuxer
 	daemonProvider DaemonProvider
 
-	turnMu       sync.Mutex
-	cancelActive context.CancelFunc
-	renderMu     sync.Mutex
-	redrawCh     chan struct{}
-	inPaste      bool
-	voiceEnabled bool
+	turnMu          sync.Mutex
+	cancelActive    context.CancelFunc
+	activeToken     *tuiTurnCancel
+	activePrompt    string
+	queuedCancels   []*tuiTurnCancel
+	renderMu        sync.Mutex
+	redrawCh        chan struct{}
+	inPaste         bool
+	voiceEnabled    bool
+	speechMu        sync.Mutex
+	speechGen       uint64
+	speechCancel    context.CancelFunc
+	voiceMu         sync.Mutex
+	voicePTT        *tuiVoicePTTSession
+	voiceLiveOn     bool
+	voiceLiveGen    uint64
+	voiceLiveCancel context.CancelFunc
+	voicePending    *tuiVoicePendingFollowUp
+}
+
+type tuiTurnCancel struct {
+	cancel context.CancelFunc
+}
+
+type tuiVoicePTTSession struct {
+	cancel     context.CancelFunc
+	result     <-chan tuiVoiceCaptureResult
+	sampleRate int
+}
+
+type tuiVoiceCaptureResult struct {
+	pcm []byte
+	err error
+}
+
+type tuiVoicePendingFollowUp struct {
+	transcript   string
+	activePrompt string
 }
 
 // NewTUIAdapter instantiates the standalone TUI adapter.
@@ -82,14 +117,15 @@ func NewTUIAdapter(gw *gateway.Gateway, in io.Reader, out io.Writer, sessionID s
 	}
 
 	a := &TUIAdapter{
-		gw:        gw,
-		sessionID: sessionID,
-		in:        in,
-		out:       out,
-		state:     state,
-		engine:    engine,
-		demuxer:   demuxer,
-		redrawCh:  make(chan struct{}, 16),
+		gw:           gw,
+		sessionID:    sessionID,
+		sessionEpoch: 1,
+		in:           in,
+		out:          out,
+		state:        state,
+		engine:       engine,
+		demuxer:      demuxer,
+		redrawCh:     make(chan struct{}, 16),
 	}
 	a.syncAssignedModel()
 	return a
@@ -151,18 +187,16 @@ func (a *TUIAdapter) StartInteractive(ctx context.Context) error {
 		}
 	}
 
+	defer a.ShutdownVoice()
+
 	sigWin := make(chan os.Signal, 2)
 	signal.Notify(sigWin, syscall.SIGWINCH)
 	defer signal.Stop(sigWin)
 
 	if a.gw != nil {
-		a.gw.RegisterAutonomousConsumer(a.sessionID, func(req gateway.InboundTurnRequest, eventCh <-chan gateway.OutboundEvent) {
-			a.refreshInterceptedMails()
-			a.state.AppendLog("WATCHER", "Autonomous inbound turn triggered", false)
-			a.triggerRedraw()
-			a.consumeTurnStream(ctx, eventCh, req.Prompt)
-		})
-		defer a.gw.UnregisterAutonomousConsumer(a.sessionID)
+		sessionID, epoch := a.currentSessionSnapshot()
+		a.bindAutonomousConsumer(ctx, sessionID, epoch)
+		defer a.unbindAutonomousConsumer()
 	}
 
 	a.updateTerminalSize(fd)

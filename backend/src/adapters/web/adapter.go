@@ -23,6 +23,7 @@ type WebAdapter struct {
 	mux              *http.ServeMux
 	server           *http.Server
 	ttsTool          tools.Tool
+	sttTool          tools.Tool
 	notifySvc        NotifyService
 	scheduleSvc      ScheduleService
 	signalSvc        SignalService
@@ -140,6 +141,7 @@ func (a *WebAdapter) registerRoutes() {
 	a.mux.HandleFunc("/api/persona", a.handleSetPersona)
 	a.mux.HandleFunc("/api/speech", a.handleSpeechConfig)
 	a.mux.HandleFunc("/api/speech/synthesize", a.handleSpeechSynthesize)
+	a.mux.HandleFunc("/api/speech/transcribe", a.handleSpeechTranscribe)
 	a.mux.HandleFunc("/api/notify", a.handleNotify)
 	a.mux.HandleFunc("/api/schedules", a.handleSchedules)
 	a.mux.HandleFunc("/api/schedules/history", a.handleScheduleHistory)
@@ -156,6 +158,7 @@ func (a *WebAdapter) registerRoutes() {
 	a.mux.HandleFunc("/api/workspace/tasks", a.handleWorkspaceTaskStatus)
 	a.mux.HandleFunc("/api/stream", a.handleSSE)
 	a.mux.HandleFunc("/api/auth/session", a.handleAuthSession)
+	a.mux.HandleFunc("/api/voice/live", a.handleVoiceLive)
 	a.mux.HandleFunc("/ws", a.handleWS)
 }
 
