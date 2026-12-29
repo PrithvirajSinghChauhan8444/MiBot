@@ -14,6 +14,126 @@
       "required_capability": "browser"
     },
     {
+      "name": "browser_navigate",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_snapshot",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_read_content",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_find",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_click",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_type",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_fill_form",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_select_option",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_press_key",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_hover",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_scroll",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_wait_for",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_take_screenshot",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_evaluate",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_handle_dialog",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_file_upload",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_tabs",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_console_messages",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_navigate_back",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_close",
+      "risk": "MEDIUM",
+      "requires_interactive": false,
+      "required_capability": "browser"
+    },
+    {
       "name": "computer_use",
       "risk": "LOW",
       "requires_interactive": false,
@@ -864,6 +984,174 @@
       "risk": "MEDIUM",
       "requires_interactive": true,
       "required_capability": "hyprland"
+    },
+    {
+      "name": "mobile__mobile_list_available_devices",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_foreground_app",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_list_apps",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_screen_size",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_orientation",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_list_elements_on_screen",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_take_screenshot",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_save_screenshot",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_device_logs",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_list_crashes",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_crash",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_launch_app",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_click_on_screen_at_coordinates",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_double_tap_on_screen",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_drag_on_screen",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_long_press_on_screen_at_coordinates",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_swipe_on_screen",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_type_keys",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_fill_text",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_press_button",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_open_url",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_set_orientation",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_fold_device",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_set_location",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_clipboard",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile_wireless_status",
+      "risk": "LOW",
+      "requires_interactive": false,
+      "required_capability": "mobile:adb"
+    },
+    {
+      "name": "mobile_connect_wireless",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mobile:adb"
+    },
+    {
+      "name": "mobile_pair_wireless",
+      "risk": "MEDIUM",
+      "requires_interactive": true,
+      "required_capability": "mobile:adb"
     }
   ]
 }

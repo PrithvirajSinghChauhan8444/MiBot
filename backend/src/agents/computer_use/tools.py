@@ -1,7 +1,8 @@
-"""Tool definitions for ComputerUseAgent backed by the agent-desktop MCP server."""
+"""Tool definitions for ComputerUseAgent backed by agent-desktop and mobile-mcp."""
 
 from typing import Any, Dict, List, Optional
 
+from src.agents.computer_use.mobile_tools import MOBILE_TOOLS
 from src.agents.contracts import ToolDefinition
 
 _SURFACE_ENUM = [
@@ -677,4 +678,4 @@ _HOST_TOOLS: List[ToolDefinition] = [
     ),
 ]
 
-COMPUTER_USE_TOOLS: List[ToolDefinition] = _DESKTOP_TOOLS + _HOST_TOOLS
+COMPUTER_USE_TOOLS: List[ToolDefinition] = _DESKTOP_TOOLS + MOBILE_TOOLS + _HOST_TOOLS

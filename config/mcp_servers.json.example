@@ -50,6 +50,14 @@
       "command": "agent-desktop",
       "args": ["mcp"],
       "enabled": true
+    },
+    "mobile": {
+      "command": "npx",
+      "args": ["-y", "@mobilenext/mobile-mcp@latest"],
+      "env": {
+        "MOBILEMCP_DISABLE_TELEMETRY": "1"
+      },
+      "enabled": true
     }
   }
 }

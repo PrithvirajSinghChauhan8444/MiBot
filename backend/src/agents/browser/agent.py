@@ -21,10 +21,16 @@ from src.models.base import BaseLLMClient
 class BrowserAgent:
     """Specialized worker for Playwright browser automation, navigation, and visual inspection."""
 
-    def __init__(self, model_client: BaseLLMClient, agent_name: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        model_client: BaseLLMClient,
+        agent_name: Optional[str] = None,
+        max_iterations: int = 0,
+    ) -> None:
         self.model_client = model_client
         self.agent_type = AgentType.BROWSER
         self.agent_name = agent_name or "BrowserAgent"
+        self.max_iterations = max(0, int(max_iterations or 0))
         self.system_prompt = get_browser_prompt()
         self.tools = BROWSER_TOOLS
 
@@ -53,6 +59,7 @@ class BrowserAgent:
             persona_section=build_persona_prompt_section_or_none(),
         )
 
+        effective_max = max_iterations if max_iterations and max_iterations > 0 else self.max_iterations
         ctx = AgentContext(
             session_id=session_id,
             turn_id=turn_id,
@@ -61,7 +68,7 @@ class BrowserAgent:
             system_prompt=effective_prompt,
             conversation_history=history or [],
             available_tools=self.tools,
-            max_iterations=max_iterations,
+            max_iterations=effective_max,
             attachments=list(attachments) if attachments else [],
             agent_name=self.agent_name,
         )

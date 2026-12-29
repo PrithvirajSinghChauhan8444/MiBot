@@ -2,6 +2,7 @@
   "browser": {
     "config_path": "src/agents/browser/browser_config.json",
     "enabled": true,
+    "max_iterations": 25,
     "model_override": "google:gemini-3.1-flash-lite",
     "name": "Tabby",
     "temperature": 0.2

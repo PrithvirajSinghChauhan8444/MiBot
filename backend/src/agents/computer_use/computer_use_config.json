@@ -2,7 +2,7 @@
   "$schema": "https://assistant.local/schemas/agent_manifest_v1.json",
   "agent_identifier": "computer_use",
   "display_name": "Computer Use Agent",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "agent_aliases": [
     "computer_use",
     "computer",
@@ -11,17 +11,25 @@
     "desktop",
     "cua",
     "agent-desktop",
-    "agent_desktop"
+    "agent_desktop",
+    "mobile",
+    "phone",
+    "phones",
+    "android",
+    "ios",
+    "mobile-mcp",
+    "mobile_mcp"
   ],
   "fallback_capability": "system",
   "model": {
     "default": "google:gemini-3.1-flash-lite",
     "temperature": 0.2
   },
-  "description": "Operates the Linux desktop through the agent-desktop MCP server: inspects accessibility trees and screenshots, clicks/types/scrolls in GUI apps, launches apps with accessibility flags, and falls back to Hyprland window tools plus local uinput pointer/keyboard tools for Wayland input.",
+  "description": "Operates the Linux desktop through the agent-desktop MCP server and connected Android/iOS phones, simulators, and emulators through the mobile-mcp MCP server, including seamless Android wireless-debugging discovery, pairing, and connection via mDNS/adb: inspects accessibility trees and screenshots, taps/types/swipes in apps, launches apps, and falls back to Hyprland window tools plus local uinput pointer/keyboard tools for Wayland input.",
   "routing_rules": [
     "Assign when the user asks to control or inspect the native desktop screen, click/type/scroll in a GUI app, launch an app, or operate an application through its accessibility interface.",
-    "Prefer Browser Agent for browser-only web automation unless native desktop/GUI control is explicitly required."
+    "Assign when the user asks to operate a phone, Android or iOS device, simulator, or emulator: list/tap/type/swipe in mobile apps, launch mobile apps, open URLs, pair or connect an Android device over wireless debugging, or inspect mobile screens/logs/crashes.",
+    "Prefer Browser Agent for browser-only web automation unless native desktop or mobile device control is explicitly required."
   ],
   "tools": [
     {
@@ -184,6 +192,202 @@
       "risk": "MEDIUM",
       "execution_domain": "mcp_bridge",
       "required_capability": "mcp:desktop"
+    },
+    {
+      "name": "mobile__mobile_list_available_devices",
+      "description": "List all connected Android and iOS devices, simulators, and emulators available to control.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_foreground_app",
+      "description": "Get the app currently in the foreground on the device, including focused activity or view controller when available.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_list_apps",
+      "description": "List all installed apps on the device with their names and package IDs.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_screen_size",
+      "description": "Get the screen size of the mobile device in pixels.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_orientation",
+      "description": "Get the current screen orientation of the mobile device.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_list_elements_on_screen",
+      "description": "List on-screen UI elements with their refs, coordinates, and labels/accessibility text.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_take_screenshot",
+      "description": "Take a screenshot of the mobile device and return it as an image attachment.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_save_screenshot",
+      "description": "Save a screenshot of the mobile device to a file.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_device_logs",
+      "description": "Collect live device logs (logcat on Android, unified log on iOS) after the call starts.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_list_crashes",
+      "description": "List crash reports available on the mobile device.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_get_crash",
+      "description": "Get the full content of a crash report by its ID.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_launch_app",
+      "description": "Launch an app on the device by package name or bundle ID.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_click_on_screen_at_coordinates",
+      "description": "Tap the screen at x,y pixel coordinates or on an element ref from mobile__mobile_list_elements_on_screen.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_double_tap_on_screen",
+      "description": "Double-tap the screen at x,y coordinates or on an element ref.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_drag_on_screen",
+      "description": "Drag one finger from one point to another using coordinates or element refs.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_long_press_on_screen_at_coordinates",
+      "description": "Long press the screen at x,y coordinates or on an element ref.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_swipe_on_screen",
+      "description": "Swipe the screen up, down, left, or right.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_type_keys",
+      "description": "Type text into the focused element, optionally submitting it.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_fill_text",
+      "description": "Replace the focused text field's text; pass an empty string to clear it.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_press_button",
+      "description": "Press a hardware or navigation button such as HOME, BACK, ENTER, BACKSPACE, APP_SWITCH, POWER, VOLUME_UP, or LOCK.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_open_url",
+      "description": "Open an http:// or https:// URL in the device browser.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_set_orientation",
+      "description": "Change the device screen orientation to portrait or landscape.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_fold_device",
+      "description": "Fold or unfold a foldable device by posture or hinge angle.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_set_location",
+      "description": "Override the GPS location reported by the device, or omit latitude/longitude to clear the override.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile__mobile_clipboard",
+      "description": "Read the device clipboard when text is omitted, or replace it when text is provided.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:mobile"
+    },
+    {
+      "name": "mobile_wireless_status",
+      "description": "Show connected Android ADB devices and discovered wireless-debugging mDNS pairing/connect endpoints (useful before pairing a phone or tablet).",
+      "risk": "LOW",
+      "execution_domain": "go_native",
+      "required_capability": "mobile:adb"
+    },
+    {
+      "name": "mobile_connect_wireless",
+      "description": "Discover and connect to an already-paired Android wireless-debugging device via mDNS (or an explicit host:port), then verify it is online for mobile-mcp.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "mobile:adb"
+    },
+    {
+      "name": "mobile_pair_wireless",
+      "description": "Pair with an Android device using its 6-digit Wireless debugging code. Auto-discovers the mDNS pairing and connect endpoints, runs adb pair, connects the device, and verifies it is online for mobile-mcp.",
+      "risk": "MEDIUM",
+      "execution_domain": "go_native",
+      "required_capability": "mobile:adb"
     },
     {
       "name": "media_read",

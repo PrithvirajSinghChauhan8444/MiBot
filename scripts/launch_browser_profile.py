@@ -77,19 +77,19 @@ def resolve_browser(browser_type: str) -> tuple[str, str]:
                     return found
         return None
 
-    if b_type == "brave":
-        return "brave", find_exe(search_candidates["brave"]) or "/usr/bin/brave"
-    if b_type in ("chrome", "google-chrome"):
-        return "chrome", find_exe(search_candidates["chrome"]) or "/usr/bin/google-chrome"
-    if b_type == "chromium":
-        return "chromium", find_exe(search_candidates["chromium"]) or "/usr/bin/chromium"
+    if b_type == "google-chrome":
+        b_type = "chrome"
+    if b_type != "auto":
+        exe = find_exe(search_candidates.get(b_type, []))
+        if exe:
+            return b_type, exe
 
     for typ in ["brave", "chrome", "chromium"]:
         exe = find_exe(search_candidates[typ])
         if exe:
             return typ, exe
 
-    return "chromium", "/usr/bin/chromium"
+    return "chromium", ""
 
 
 def resolve_user_data_dir(browser_type: str, profile_name: str | None, explicit_dir: str | None) -> str:
@@ -131,11 +131,24 @@ def main() -> None:
         default=None,
         help="Override profile directory path directly.",
     )
+    parser.add_argument(
+        "--cdp-port",
+        type=int,
+        default=None,
+        help="Expose Chrome DevTools Protocol on this port (set BROWSER_ATTACH_CDP=true to attach).",
+    )
     args = parser.parse_args()
 
     browser_type, exe_path = resolve_browser(args.browser)
     if os.getenv("BROWSER_EXECUTABLE_PATH") and not args.browser:
         exe_path = os.getenv("BROWSER_EXECUTABLE_PATH")
+    if not exe_path or not os.path.isfile(exe_path):
+        print(
+            "❌ No supported browser executable found. Install Brave, Chrome, or Chromium, "
+            "or set BROWSER_EXECUTABLE_PATH.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     explicit_dir = args.path or os.getenv("BROWSER_USER_DATA_DIR")
     profile_dir = resolve_user_data_dir(browser_type, args.profile, explicit_dir)
@@ -149,6 +162,8 @@ def main() -> None:
     print(f"  • Profile Name:   {args.profile}")
     print(f"  • User Data Dir:  {profile_dir}")
     print(f"  • Starting URL:   {args.url}")
+    if args.cdp_port:
+        print(f"  • CDP Endpoint:   http://localhost:{args.cdp_port} (set BROWSER_ATTACH_CDP=true to attach)")
     print("-" * 70)
     print("👉 INSTRUCTIONS:")
     print("   1. The browser window will open using the dedicated profile.")
@@ -165,6 +180,8 @@ def main() -> None:
         "--no-first-run",
         "--no-default-browser-check",
     ]
+    if args.cdp_port:
+        cmd.append(f"--remote-debugging-port={args.cdp_port}")
     if args.url and args.url != "about:blank":
         cmd.append(args.url)
 

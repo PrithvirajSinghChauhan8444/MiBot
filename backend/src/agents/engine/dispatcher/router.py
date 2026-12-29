@@ -13,6 +13,7 @@ GO_TOOL_PREFIXES: Tuple[str, ...] = (
     "net_",
     "workspace_",
     "hypr_",
+    "mobile_",
     "classroom_",
     "gmail_",
     "calendar_",

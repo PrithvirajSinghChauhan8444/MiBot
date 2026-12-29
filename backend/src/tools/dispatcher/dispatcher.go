@@ -24,6 +24,7 @@ import (
 	"assistant/src/tools/github"
 	"assistant/src/tools/hyprland"
 	logtools "assistant/src/tools/logs"
+	"assistant/src/tools/mobile"
 	notifytools "assistant/src/tools/notify"
 	schedulertools "assistant/src/tools/scheduler"
 	signaltools "assistant/src/tools/signals"
@@ -128,8 +129,9 @@ func RegisterAllTools(registry *tools.ToolRegistry, configDir string, workspaceD
 
 	// Research Agent Tools (from AgentTools/tools.go)
 	allTools = append(allTools, researchtools.GetAllTools()...)
-	allTools = append(allTools, browser.GetAllBrowserTools(nil)...)
+	allTools = append(allTools, browser.GetAllBrowserTools(nil, workspaceDir)...)
 	allTools = append(allTools, hyprland.GetAllHyprlandTools()...)
+	allTools = append(allTools, mobile.GetAllMobileTools()...)
 	allTools = append(allTools, github.GetAllTools(configDir)...)
 
 	return registerToolSlice(registry, allTools)

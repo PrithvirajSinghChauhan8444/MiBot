@@ -2,91 +2,166 @@
   "$schema": "https://assistant.local/schemas/agent_manifest_v1.json",
   "agent_identifier": "browser",
   "display_name": "Browser Agent",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "agent_aliases": [
     "browser",
     "web"
   ],
   "fallback_capability": "research",
   "headless": false,
+  "isolated": false,
   "cdp_url": "http://localhost:9222",
-  "slow_mo_ms": 1000,
+  "viewport_size": "1280x720",
+  "action_timeout_ms": 15000,
+  "navigation_timeout_ms": 60000,
+  "output_max_size_bytes": 268435456,
   "model": {
     "default": "google:gemini-3.5-flash-lite",
     "temperature": 0.0
   },
-  "description": "Interactive web browser automation using Playwright MCP: navigating URLs, clicking elements, reading accessibility DOM snapshots, taking visual screenshots, and managing tabs.",
+  "description": "Interactive web browser automation via Playwright MCP: navigates JavaScript-heavy sites, extracts compact page text or accessibility snapshots, interacts with elements via snapshot refs, fills forms, handles tabs/dialogs/uploads, and captures visual screenshots with persistent sessions.",
   "routing_rules": [
-    "Assign when a task requires rendering modern JavaScript websites, logging into web dashboards, or visual UI verification."
+    "Assign when a task requires rendering modern JavaScript websites, interacting with pages (clicking, typing, forms, tabs), logging into web dashboards, or visual UI verification.",
+    "Prefer research or system HTTP tools for static pages or raw API/curl fetches that need no browser interaction."
   ],
   "tools": [
     {
       "name": "browser_navigate",
-      "description": "Navigates to a target URL in the browser and waits for the page to load.",
+      "description": "Open a URL in the active browser tab and wait for the page to load.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_snapshot",
-      "description": "Captures the structural accessibility DOM snapshot of the current page with interactive element references.",
+      "description": "Capture the accessibility tree of the current page with interactive element refs.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_read_content",
+      "description": "Extract the current page title, URL, and visible text in compact form.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_find",
+      "description": "Search the page accessibility snapshot for text or regex and return matching nodes with refs.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_click",
-      "description": "Clicks an interactive button, link, or element on the current page.",
+      "description": "Click an interactive element by snapshot ref or CSS selector.",
       "risk": "MEDIUM",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_type",
-      "description": "Enters text into a form input, textarea, or contenteditable element.",
+      "description": "Type or fill text into an editable element.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_fill_form",
+      "description": "Fill multiple form fields in one action.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_select_option",
+      "description": "Select one or more options in a dropdown/select element.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_press_key",
+      "description": "Press a keyboard key on the page.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_hover",
+      "description": "Hover over an element to reveal hover-only controls.",
       "risk": "MEDIUM",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_scroll",
-      "description": "Scrolls the browser viewport in the specified direction.",
+      "description": "Scroll the page viewport up, down, to top, or to bottom.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_wait_for",
-      "description": "Waits for dynamic text to appear or disappear, or pauses for a specified duration.",
+      "description": "Wait for text to appear/disappear or pause for a number of seconds.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_take_screenshot",
-      "description": "Captures a visual screenshot of the current page and stores it in the artifacts directory.",
+      "description": "Capture a visual screenshot and return it as an image attachment.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
+      "name": "browser_evaluate",
+      "description": "Evaluate a JavaScript expression in the page for structured extraction.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_handle_dialog",
+      "description": "Accept or dismiss a JavaScript alert, confirm, or prompt dialog.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_file_upload",
+      "description": "Attach local files to a file input on the page.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
       "name": "browser_tabs",
-      "description": "Manages browser tabs: list, create new, close, or select active tab.",
+      "description": "List, create, select, or close browser tabs.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "browser"
+    },
+    {
+      "name": "browser_console_messages",
+      "description": "Inspect browser console messages for the current page.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_navigate_back",
-      "description": "Navigates back to the previous page in browser history.",
+      "description": "Navigate back to the previous page in browser history.",
       "risk": "LOW",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     },
     {
       "name": "browser_close",
-      "description": "Closes the current page or active browser session.",
-      "risk": "LOW",
+      "description": "Close the current browser page and all controlled tabs.",
+      "risk": "MEDIUM",
       "execution_domain": "mcp_bridge",
       "required_capability": "browser"
     }

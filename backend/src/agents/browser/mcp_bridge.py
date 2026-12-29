@@ -1,145 +1,44 @@
 """Playwright MCP Bridge for Layer 6 BrowserAgent.
 
-Connects the Python Cognitive Layer to an isolated or persistent Playwright MCP Server
-spawning the user-configured browser (e.g. Brave, Chrome, Chromium) over stdio JSON-RPC.
+Connects the Python Cognitive Layer to the official ``@playwright/mcp`` server over
+stdio JSON-RPC. Requests are correlated by JSON-RPC id, notifications are skipped,
+oversized responses are paginated, and screenshot image blocks are saved as
+multimodal attachments.
 """
 
+from __future__ import annotations
+
 import asyncio
+import collections
 import json
 import logging
 import os
-import shutil
-import socket
+import queue
 import subprocess
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+import threading
+import time
+from typing import Any, Deque, Dict, List, Optional
 
+from src.agents.browser.bridge_config import (
+    env_bool,
+    is_cdp_open,
+    load_browser_config,
+    resolve_browser,
+    resolve_browser_output_dir,
+    resolve_output_filename,
+    resolve_user_data_dir,
+    try_load_dotenv,
+)
+from src.agents.browser.browser_media import collect_image_attachments
+from src.agents.browser.request_mapping import normalize_tool_call, postprocess_tool_output
+from src.agents.browser.response_format import strip_playwright_boilerplate
 from src.agents.contracts import PipeReaderProtocol, ToolCallIntent, ToolCallResult
 
 logger = logging.getLogger(__name__)
 
 
-def try_load_dotenv() -> None:
-    """Attempts to load .env key-value pairs if not already present in os.environ."""
-    candidates = [".env", "config/.env", "../config/.env", "../../config/.env"]
-    for path in candidates:
-        if os.path.isfile(path):
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    for line in f:
-                        line = line.strip()
-                        if not line or line.startswith("#"):
-                            continue
-                        if "=" in line:
-                            key, val = line.split("=", 1)
-                            key = key.strip()
-                            val = val.strip().strip("'\"")
-                            if key not in os.environ:
-                                os.environ[key] = val
-                return
-            except Exception:
-                pass
-
-
-def resolve_browser(browser_type: Optional[str] = None) -> Tuple[str, str]:
-    """Resolves browser binary for brave, chrome, or chromium."""
-    b_type = (browser_type or os.getenv("BROWSER_TYPE", "auto")).lower().strip()
-    if not b_type:
-        b_type = "auto"
-
-    search_candidates = {
-        "brave": [
-            "brave",
-            "brave-browser",
-            "/usr/bin/brave",
-            "/usr/bin/brave-browser",
-            "/opt/brave.com/brave/brave-browser",
-            "/snap/bin/brave",
-        ],
-        "chrome": [
-            "google-chrome-stable",
-            "google-chrome",
-            "chrome",
-            "/usr/bin/google-chrome-stable",
-            "/usr/bin/google-chrome",
-            "/opt/google/chrome/google-chrome",
-        ],
-        "chromium": [
-            "chromium",
-            "chromium-browser",
-            "/usr/bin/chromium",
-            "/usr/lib/chromium/chromium",
-            "/usr/bin/chromium-browser",
-            "/snap/bin/chromium",
-        ],
-    }
-
-    def find_exe(candidates: List[str]) -> Optional[str]:
-        for cand in candidates:
-            if "/" in cand:
-                if os.path.isfile(cand) and os.access(cand, os.X_OK):
-                    return cand
-            else:
-                found = shutil.which(cand)
-                if found:
-                    return found
-        return None
-
-    if b_type == "brave":
-        return "brave", find_exe(search_candidates["brave"]) or "/usr/bin/brave"
-    if b_type in ("chrome", "google-chrome"):
-        return "chrome", find_exe(search_candidates["chrome"]) or "/usr/bin/google-chrome"
-    if b_type == "chromium":
-        return "chromium", find_exe(search_candidates["chromium"]) or "/usr/bin/chromium"
-
-    # auto mode: check in priority order
-    for typ in ["brave", "chrome", "chromium"]:
-        exe = find_exe(search_candidates[typ])
-        if exe:
-            return typ, exe
-
-    return "chromium", "/usr/bin/chromium"
-
-
-def resolve_user_data_dir(
-    browser_type: str,
-    profile_name: Optional[str] = None,
-    explicit_dir: Optional[str] = None,
-) -> str:
-    """Computes the persistent profile directory path for the assistant."""
-    if explicit_dir:
-        return os.path.expanduser(explicit_dir)
-
-    p_name = (profile_name or os.getenv("BROWSER_PROFILE_NAME", "assistant-profile")).strip()
-    if not p_name:
-        p_name = "assistant-profile"
-
-    home = os.path.expanduser("~")
-    folder_name = f"{browser_type}-{p_name}"
-    return os.path.join(home, ".config", folder_name)
-
-
-def is_cdp_open(cdp_url: str) -> bool:
-    """Checks if CDP remote debugging port is open."""
-    host = "127.0.0.1"
-    port = 9222
-    if "://" in cdp_url:
-        parts = cdp_url.split("://", 1)[1].rstrip("/").split(":")
-        host = parts[0]
-        if len(parts) > 1:
-            try:
-                port = int(parts[1])
-            except ValueError:
-                port = 9222
-    try:
-        with socket.create_connection((host, port), timeout=0.5):
-            return True
-    except (OSError, socket.timeout):
-        return False
-
-
 class PlaywrightMCPBridge(PipeReaderProtocol):
-    """Bridges ReAct tool calls directly to a running Playwright MCP server."""
+    """Bridges BrowserAgent tool calls to an official Playwright MCP server process."""
 
     def __init__(
         self,
@@ -150,122 +49,176 @@ class PlaywrightMCPBridge(PipeReaderProtocol):
         headless: Optional[bool] = None,
         browser_type: Optional[str] = None,
         profile_name: Optional[str] = None,
+        output_dir: Optional[str] = None,
     ) -> None:
         try_load_dotenv()
+        cfg = load_browser_config()
 
-        resolved_type, auto_exe = resolve_browser(browser_type)
+        resolved_type, auto_executable = resolve_browser(browser_type)
         self.browser_type = resolved_type
-        self.executable_path = executable_path or os.getenv("BROWSER_EXECUTABLE_PATH") or auto_exe
-
+        self.executable_path = (
+            executable_path or os.getenv("BROWSER_EXECUTABLE_PATH") or auto_executable
+        )
         self.profile_name = profile_name or os.getenv("BROWSER_PROFILE_NAME", "assistant-profile")
         self.user_data_dir = resolve_user_data_dir(
             self.browser_type,
             self.profile_name,
             user_data_dir or os.getenv("BROWSER_USER_DATA_DIR"),
         )
-
-        cfg_path = Path("src/agents/browser/browser_config.json")
-        browser_cfg = {}
-        if cfg_path.is_file():
-            try:
-                browser_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-
         self.viewport_size = viewport_size or os.getenv("BROWSER_VIEWPORT", "1280x720")
-
-        if isolated is not None:
-            self.isolated = isolated
-        else:
-            self.isolated = os.getenv("BROWSER_ISOLATED", "false").lower() == "true"
-
+        self.isolated = (
+            bool(isolated)
+            if isolated is not None
+            else env_bool("BROWSER_ISOLATED", bool(cfg.get("isolated", False)))
+        )
         if headless is not None:
-            self.headless = headless
-        elif "headless" in browser_cfg and os.getenv("BROWSER_HEADLESS") is None:
-            self.headless = bool(browser_cfg["headless"])
+            self.headless = bool(headless)
+        elif os.getenv("BROWSER_HEADLESS") is not None:
+            self.headless = env_bool("BROWSER_HEADLESS", False)
         else:
-            self.headless = os.getenv("BROWSER_HEADLESS", "false").lower() == "true"
+            self.headless = bool(cfg.get("headless", False))
+        if not self.headless and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+            self.headless = True
+        self.attach_cdp = env_bool("BROWSER_ATTACH_CDP", False)
+        self.cdp_url = os.getenv("BROWSER_CDP_URL") or str(cfg.get("cdp_url") or "http://localhost:9222")
+        self.action_timeout_ms = int(
+            os.getenv("BROWSER_ACTION_TIMEOUT_MS") or cfg.get("action_timeout_ms") or 15000
+        )
+        self.navigation_timeout_ms = int(
+            os.getenv("BROWSER_NAVIGATION_TIMEOUT_MS") or cfg.get("navigation_timeout_ms") or 60000
+        )
+        configured_output = str(cfg.get("output_dir") or "")
+        self.output_dir = os.path.expanduser(
+            output_dir or configured_output or resolve_browser_output_dir()
+        )
+        self.no_sandbox = env_bool("BROWSER_NO_SANDBOX", hasattr(os, "geteuid") and os.geteuid() == 0)
 
-        self.attach_cdp = os.getenv("BROWSER_ATTACH_CDP", "false").lower() == "true"
-        self.cdp_url = os.getenv("BROWSER_CDP_URL") or browser_cfg.get("cdp_url", "http://localhost:9222")
-        self.slow_mo_ms = browser_cfg.get("slow_mo_ms", 1000)
-
-        self._proc: Optional[subprocess.Popen] = None
+        self._proc: Optional[subprocess.Popen[str]] = None
+        self._lines: Optional["queue.Queue[Optional[str]]"] = None
+        self._stderr_tail: Deque[str] = collections.deque(maxlen=40)
+        self._write_lock = threading.Lock()
         self._req_id = 0
         self._pending_intents: List[ToolCallIntent] = []
         self._lock = asyncio.Lock()
 
-    def start(self) -> None:
-        """Launches the Playwright MCP server process with configured flags."""
-        if self._proc is not None:
-            return
-
+    def _build_command(self) -> List[str]:
         cmd = ["npx", "-y", "@playwright/mcp@latest"]
-
-        # CDP mode if user explicitly enabled it and port is active
         if self.attach_cdp and self.cdp_url and is_cdp_open(self.cdp_url):
             cmd.append(f"--cdp-endpoint={self.cdp_url}")
         else:
-            if self.executable_path:
-                cmd.append(f"--executable-path={os.path.expanduser(self.executable_path)}")
-
+            if not self.executable_path or not os.path.isfile(self.executable_path):
+                raise RuntimeError(
+                    "No browser executable found; install brave/chrome/chromium or set BROWSER_EXECUTABLE_PATH."
+                )
+            cmd.append(f"--executable-path={os.path.expanduser(self.executable_path)}")
             if self.isolated:
                 cmd.append("--isolated")
-            elif self.user_data_dir:
+            else:
                 resolved_dir = os.path.expanduser(self.user_data_dir)
                 os.makedirs(resolved_dir, exist_ok=True)
                 cmd.append(f"--user-data-dir={resolved_dir}")
-
             if self.viewport_size:
                 cmd.append(f"--viewport-size={self.viewport_size}")
-
             if self.headless:
                 cmd.append("--headless")
+        os.makedirs(self.output_dir, exist_ok=True)
+        cmd.extend(
+            [
+                f"--output-dir={self.output_dir}",
+                "--file-paths=absolute",
+                "--snapshot-mode=none",
+                f"--timeout-action={self.action_timeout_ms}",
+                f"--timeout-navigation={self.navigation_timeout_ms}",
+            ]
+        )
+        if self.no_sandbox:
+            cmd.append("--no-sandbox")
+        return cmd
 
-        self._proc = subprocess.Popen(
-            cmd,
+    def _read_stdout(self, proc: subprocess.Popen[str], lines: "queue.Queue[Optional[str]]") -> None:
+        assert proc.stdout is not None
+        try:
+            for line in proc.stdout:
+                lines.put(line)
+        except (OSError, ValueError) as exc:
+            logger.warning("Playwright MCP stdout reader stopped: %s", exc)
+        finally:
+            lines.put(None)
+
+    def _read_stderr(self, proc: subprocess.Popen[str]) -> None:
+        if proc.stderr is None:
+            return
+        try:
+            for line in proc.stderr:
+                text = line.strip()
+                if text:
+                    self._stderr_tail.append(text)
+        except (OSError, ValueError) as exc:
+            logger.warning("Playwright MCP stderr reader stopped: %s", exc)
+
+    def start(self) -> None:
+        """Launches the Playwright MCP server and completes the MCP handshake."""
+        if self._proc is not None:
+            return
+        proc = subprocess.Popen(
+            self._build_command(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             bufsize=1,
         )
+        lines: "queue.Queue[Optional[str]]" = queue.Queue()
+        threading.Thread(target=self._read_stdout, args=(proc, lines), daemon=True).start()
+        threading.Thread(target=self._read_stderr, args=(proc,), daemon=True).start()
+        self._proc = proc
+        self._lines = lines
 
-        # Step 1: Initialize
-        self._send_rpc({
-            "jsonrpc": "2.0",
-            "id": self._next_id(),
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": {"name": "browser-agent-bridge", "version": "1.0.0"},
-            },
-        })
-        init_res = self._recv_rpc()
-        if "error" in init_res:
-            raise RuntimeError(f"Playwright MCP initialization failed: {init_res['error']}")
-
-        # Step 2: Notify initialized
-        self._send_rpc({
-            "jsonrpc": "2.0",
-            "method": "notifications/initialized",
-            "params": {},
-        })
+        init_id = self._next_id()
+        try:
+            self._write_rpc(
+                {
+                    "jsonrpc": "2.0",
+                    "id": init_id,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {},
+                        "clientInfo": {"name": "browser-agent-bridge", "version": "2.0.0"},
+                    },
+                }
+            )
+            response = self._wait_for_response(init_id, timeout=120.0)
+            if "error" in response:
+                raise RuntimeError(f"Playwright MCP initialization failed: {response['error']}")
+            self._write_rpc({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
+        except Exception:
+            self.stop()
+            raise
 
     def stop(self) -> None:
-        """Shuts down the Playwright MCP server subprocess."""
-        if self._proc is not None:
-            try:
-                self._proc.terminate()
-                self._proc.wait(timeout=3)
-            except Exception:
-                try:
-                    self._proc.kill()
-                except Exception:
-                    pass
-            finally:
-                self._proc = None
+        """Shuts down the Playwright MCP server subprocess gracefully."""
+        proc = self._proc
+        self._proc = None
+        self._lines = None
+        if proc is None:
+            return
+        try:
+            if proc.stdin:
+                proc.stdin.close()
+        except OSError as exc:
+            logger.debug("Closing MCP stdin failed: %s", exc)
+        try:
+            proc.wait(timeout=2)
+            return
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+        try:
+            proc.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=1)
 
     def queue_intent(self, intent: ToolCallIntent) -> None:
         """Enqueues an incoming tool intent from the ReAct engine."""
@@ -275,84 +228,130 @@ class PlaywrightMCPBridge(PipeReaderProtocol):
         """Processes enqueued browser intents and returns ToolCallResults."""
         intents = self._pending_intents[:expected_count]
         self._pending_intents = self._pending_intents[expected_count:]
-
         results: List[ToolCallResult] = []
         for intent in intents:
-            res = await self.execute_tool(intent.tool_name, intent.arguments, intent.call_id)
-            results.append(res)
+            results.append(await self.execute_tool(intent.tool_name, intent.arguments, intent.call_id))
         return results
 
-    async def execute_tool(self, tool_name: str, arguments: Dict[str, Any], call_id: str = "") -> ToolCallResult:
+    async def execute_tool(
+        self, tool_name: str, arguments: Dict[str, Any], call_id: str = ""
+    ) -> ToolCallResult:
         """Executes a single tool via Playwright MCP JSON-RPC."""
         async with self._lock:
-            if self._proc is None:
-                self.start()
-
-            # Normalize tool names & parameters to Playwright MCP format
-            mapped_name = tool_name
-            mapped_args = dict(arguments)
-
-            if tool_name == "browser_read_content":
-                mapped_name = "browser_snapshot"
-                mapped_args = {}
-            elif tool_name == "browser_screenshot":
-                mapped_name = "browser_take_screenshot"
-            elif tool_name == "browser_type":
-                if "selector" in mapped_args and "target" not in mapped_args:
-                    mapped_args["target"] = mapped_args.pop("selector")
-            elif tool_name == "browser_click":
-                if "selector" in mapped_args and "target" not in mapped_args:
-                    mapped_args["target"] = mapped_args.pop("selector")
-
-            req_id = self._next_id()
-            rpc_req = {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "method": "tools/call",
-                "params": {
-                    "name": mapped_name,
-                    "arguments": mapped_args,
-                },
-            }
-
             try:
-                await asyncio.to_thread(self._send_rpc, rpc_req)
-                resp = await asyncio.to_thread(self._recv_rpc)
-
-                if "error" in resp:
-                    err_msg = resp["error"].get("message", "Unknown MCP error")
-                    return ToolCallResult(call_id=call_id, output=f"MCP Error: {err_msg}", is_error=True)
-
-                result_data = resp.get("result", {})
-                is_error = result_data.get("isError", False)
-                content_blocks = result_data.get("content", [])
-
-                texts = []
-                for block in content_blocks:
-                    if block.get("type") == "text":
-                        texts.append(block.get("text", ""))
-
-                output_str = "\n".join(texts) if texts else "Action completed successfully."
-                return ToolCallResult(call_id=call_id, output=output_str, is_error=is_error)
-
+                if self._proc is None:
+                    await asyncio.to_thread(self.start)
+                original_args = dict(arguments or {})
+                mcp_name, mcp_args = normalize_tool_call(tool_name, original_args, self.output_dir)
+                req_id = self._next_id()
+                request = {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "method": "tools/call",
+                    "params": {"name": mcp_name, "arguments": mcp_args},
+                }
+                await asyncio.to_thread(self._write_rpc, request)
+                timeout = 75.0 if mcp_name == "browser_wait_for" else 90.0
+                response = await asyncio.to_thread(self._wait_for_response, req_id, timeout)
             except Exception as exc:
-                return ToolCallResult(call_id=call_id, output=f"Failed to execute tool {tool_name}: {exc}", is_error=True)
+                return ToolCallResult(
+                    call_id=call_id, output=f"Browser tool {tool_name} failed: {exc}", is_error=True
+                )
+
+            if "error" in response:
+                err = response["error"] or {}
+                return ToolCallResult(
+                    call_id=call_id,
+                    output=f"MCP Error: {err.get('message', 'Unknown MCP error')}",
+                    is_error=True,
+                )
+            result_data = response.get("result") or {}
+            is_error = bool(result_data.get("isError", False))
+            blocks = result_data.get("content") or []
+            texts = [
+                str(block.get("text", ""))
+                for block in blocks
+                if isinstance(block, dict) and block.get("type") == "text" and block.get("text")
+            ]
+            raw = "\n".join(texts)
+            output = postprocess_tool_output(tool_name, original_args, strip_playwright_boilerplate(raw))
+            attachments, warnings = collect_image_attachments(self.output_dir, output, blocks)
+            if warnings:
+                output = (output + "\n" if output else "") + "\n".join(warnings)
+            if not output and not is_error:
+                output = f"Tool {tool_name} completed successfully."
+            artifact_path = attachments[0]["path"] if attachments else None
+            return ToolCallResult(
+                call_id=call_id,
+                output=output,
+                is_error=is_error,
+                artifact_path=artifact_path,
+                attachments=attachments,
+            )
 
     def _next_id(self) -> int:
         self._req_id += 1
         return self._req_id
 
-    def _send_rpc(self, msg: Dict[str, Any]) -> None:
-        if self._proc is None or self._proc.stdin is None:
+    def _write_rpc(self, msg: Dict[str, Any]) -> None:
+        proc = self._proc
+        if proc is None or proc.stdin is None:
             raise RuntimeError("Playwright MCP process is not running")
         line = json.dumps(msg) + "\n"
-        self._proc.stdin.write(line)
-        self._proc.stdin.flush()
+        with self._write_lock:
+            proc.stdin.write(line)
+            proc.stdin.flush()
 
-    def _recv_rpc(self) -> Dict[str, Any]:
-        if self._proc is None or self._proc.stdout is None:
+    def _wait_for_response(self, req_id: int, timeout: float) -> Dict[str, Any]:
+        lines = self._lines
+        if lines is None:
             raise RuntimeError("Playwright MCP process is not running")
-        line = self._proc.stdout.readline()
-        if not line:
-            return {"error": {"message": "EOF from Playwright MCP process"}}
-        return json.loads(line)
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self._notify_cancelled(req_id, "timeout")
+                raise TimeoutError(f"timed out after {timeout:.0f}s waiting for MCP response")
+            try:
+                line = lines.get(timeout=remaining)
+            except queue.Empty:
+                self._notify_cancelled(req_id, "timeout")
+                raise TimeoutError(f"timed out after {timeout:.0f}s waiting for MCP response") from None
+            if line is None:
+                stderr = " | ".join(self._stderr_tail)
+                suffix = f" (stderr: {stderr})" if stderr else ""
+                raise RuntimeError(f"Playwright MCP process exited{suffix}")
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                payload = json.loads(stripped)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(payload, dict) and payload.get("id") == req_id:
+                return payload
+
+    def _notify_cancelled(self, req_id: int, reason: str) -> None:
+        try:
+            self._write_rpc(
+                {
+                    "jsonrpc": "2.0",
+                    "method": "notifications/cancelled",
+                    "params": {"requestId": req_id, "reason": reason},
+                }
+            )
+        except Exception as exc:  # best-effort cancellation
+            logger.debug("Failed to send MCP cancellation: %s", exc)
+
+
+__all__ = [
+    "PlaywrightMCPBridge",
+    "is_cdp_open",
+    "normalize_tool_call",
+    "postprocess_tool_output",
+    "resolve_browser",
+    "resolve_browser_output_dir",
+    "resolve_output_filename",
+    "resolve_user_data_dir",
+    "try_load_dotenv",
+]

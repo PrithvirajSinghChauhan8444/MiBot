@@ -36,6 +36,17 @@
       "command": "agent-desktop",
       "enabled": true
     },
+    "mobile": {
+      "args": [
+        "-y",
+        "@mobilenext/mobile-mcp@latest"
+      ],
+      "command": "npx",
+      "enabled": true,
+      "env": {
+        "MOBILEMCP_DISABLE_TELEMETRY": "1"
+      }
+    },
     "github": {
       "args": [
         "-y",
@@ -53,7 +64,7 @@
         "@executeautomation/playwright-mcp-server"
       ],
       "command": "npx",
-      "enabled": true,
+      "enabled": false,
       "env": {
         "BROWSER_HEADLESS": "true"
       }
