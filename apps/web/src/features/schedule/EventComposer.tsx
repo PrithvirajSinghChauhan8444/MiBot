@@ -229,15 +229,24 @@ export const EventComposer: React.FC<EventComposerProps> = ({
                   active ? 'ring-2 ring-[var(--route-accent)] ring-offset-1' : 'hover:scale-110'
                 }`}
               >
-                <span className={`h-4 w-4 rounded-full ${token.dot}`} />
+                <span
+                  data-event-color={id}
+                  className={`h-4 w-4 rounded-full ${token.dot}`}
+                />
               </button>
             );
           })}
         </div>
 
         <div className="flex items-center gap-2">
- {onCancel && (
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          {onCancel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onCancel}
+              className="me2-sched-ghost-btn"
+            >
               Cancel
             </Button>
           )}
@@ -246,8 +255,9 @@ export const EventComposer: React.FC<EventComposerProps> = ({
             variant="primary"
             size="sm"
             disabled={!title.trim()}
+            className="me2-sched-primary-btn h-9 rounded-full px-4 text-[12.5px] font-semibold"
           >
- {submitLabel}
+            {submitLabel}
           </Button>
         </div>
       </div>

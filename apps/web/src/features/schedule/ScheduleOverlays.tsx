@@ -11,7 +11,6 @@ import {
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
-import { CALENDAR_COLORS } from '../../lib/calendarColors';
 import { formatMonthDayYear } from '../../lib/datetime';
 import type { PositionedEvent } from '../daily/calendarModel';
 import { EventComposer, type EventComposerInput } from './EventComposer';
@@ -33,7 +32,6 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
   onAskAssistant,
   onOpenDay,
 }) => {
-  const token = CALENDAR_COLORS[event.color];
   const isUrl =
     typeof event.location === 'string' &&
     /^https?:\/\//i.test(event.location.trim());
@@ -47,11 +45,12 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
       aria-label={`Event details: ${event.title}`}
     >
       <div
-        className="me2-wizard-dialog me2-animate-popover relative w-full max-w-md overflow-hidden rounded-2xl p-5"
+        className="me2-wizard-dialog me2-sched-dialog me2-animate-popover relative w-full max-w-md overflow-hidden rounded-[24px] p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className={`absolute top-0 right-0 left-0 h-1 ${token.dot}`}
+          data-event-color={event.color}
+          className="absolute top-0 right-0 left-0 h-1"
           aria-hidden="true"
         />
 
@@ -59,7 +58,8 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`h-2 w-2 shrink-0 rounded-full ${token.dot}`}
+                data-event-color={event.color}
+                className="h-2 w-2 shrink-0 rounded-full"
                 aria-hidden="true"
               />
               <span className="text-[12px] font-semibold text-ink-muted">
@@ -75,7 +75,7 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
                 <Badge tone="neutral">Google</Badge>
               )}
             </div>
-            <h2 className="mt-1.5 font-display text-[18px] font-bold leading-snug tracking-tight text-ink">
+            <h2 className="me2-sched-dialog-title mt-1.5 font-display text-[20px] font-bold leading-snug tracking-[-0.03em] text-ink">
               {event.title}
             </h2>
           </div>
@@ -90,7 +90,7 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
           </button>
         </div>
 
-        <div className="mt-4 space-y-2.5 rounded-xl border border-line-subtle bg-surface-subtle p-3.5 text-[13px]">
+        <div className="me2-sched-detail mt-4 space-y-2.5 rounded-xl border p-3.5 text-[13px]">
           <div className="flex items-center gap-2.5 text-ink">
             <Calendar
               className="h-4 w-4 shrink-0 text-ink-muted"
@@ -156,17 +156,17 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
             )}
           </div>
 
-          <Button
-            variant="primary"
-            size="sm"
+          <button
+            type="button"
             onClick={() => {
               onAskAssistant(event);
               onClose();
             }}
+            className="me2-sched-primary-btn inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Prep with Me2
-          </Button>
+          </button>
         </div>
       </div>
     </div>
@@ -197,18 +197,18 @@ export const EventComposerModal: React.FC<EventComposerModalProps> = ({
       aria-label="New schedule event"
     >
       <div
-        className="me2-wizard-dialog me2-animate-popover w-full max-w-md rounded-2xl p-4"
+        className="me2-wizard-dialog me2-sched-dialog me2-animate-popover w-full max-w-lg rounded-[24px] p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-[15px] font-bold tracking-tight text-ink">
+            <h2 className="me2-sched-dialog-title font-display text-[22px] font-bold tracking-[-0.03em] text-ink">
               New event
             </h2>
-            <p className="font-mono text-[11px] text-ink-muted">
+            <p className="mt-0.5 text-[13px] font-medium text-[var(--sched-muted)]">
               {defaultDate.toLocaleDateString(undefined, {
-                weekday: 'short',
-                month: 'short',
+                weekday: 'long',
+                month: 'long',
                 day: 'numeric',
               })}
             </p>
@@ -217,7 +217,7 @@ export const EventComposerModal: React.FC<EventComposerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close new event dialog"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sched-item)] text-[var(--sched-muted)] transition-colors hover:bg-[var(--sched-item-hover)] hover:text-[var(--sched-heading)] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -231,6 +231,7 @@ export const EventComposerModal: React.FC<EventComposerModalProps> = ({
           submitLabel="Save event"
           onCancel={onClose}
           onCreate={onCreate}
+          className="me2-sched-composer"
         />
       </div>
     </div>

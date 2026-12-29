@@ -54,6 +54,14 @@ Schedule route accent (`--route-accent*`) is neutralized on `.me2-route-root[dat
 - **Day:** `ScheduleDayCanvas` is a proportional hour timeline using `computeVisibleHourRange` + `layoutDayEvents`, with all-day chips, centered hour labels, now line, and click-to-create empty slots.
 - **Month:** `ScheduleMonthGrid` (schedule-only) renders all events per day in scrollable cells with time + title; Overview compact calendar shows colored dots, expanded shows up to 3 vivid chips + overflow.
 
+## 4b. Dialogs (Event Composer & Inspector)
+
+- `me2-sched-dialog` replaces the translucent `.me2-wizard-dialog` look on the schedule page: crisp `#121212` / `#3a3a3a` in dark, `#ffffff` / `#c8c8c8` in light, 24px radius, no backdrop-filter.
+- `me2-sched-composer` strips the muted `route-accent-wash` form box; inputs are 40px tall with crisp neutral fills and a vivid blue `#2f62e6` focus ring.
+- Title heading is 22px bold; date subtitle is 13px medium.
+- Color swatches use the same vivid `[data-event-color]` palette as event content; selected swatch gets a crisp white ring.
+- Primary action (`Save event`, `Prep with Me2`) uses `me2-sched-primary-btn` (white/black in dark, black/white in light); Cancel uses `me2-sched-ghost-btn`.
+
 ## 5. Guardrails
 
 - Add `data-event-color={event.color}` to every schedule event surface so the vivid color rules apply; use `me2-sched-dot` for the inner dot.
