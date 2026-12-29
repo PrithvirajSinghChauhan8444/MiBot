@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, Repeat } from 'lucide-react';
 import { formatTimeOfDay } from '../../lib/datetime';
 import {
@@ -161,7 +162,7 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                     <span
                       className={`flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[15px] font-bold tabular-nums transition-all ${
                         day.isToday
-                          ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
+                          ? 'me2-sched-inverse'
                           : day.isSelected
                             ? 'bg-[var(--sched-item-hover)] text-ink'
                             : 'text-ink group-hover:bg-[var(--sched-item)]'
@@ -172,7 +173,7 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                     {eventCount > 0 && (
                       <span
                         className="hidden h-1.5 w-1.5 rounded-full bg-[var(--route-accent-mid)] sm:inline-block"
-                        title={`${eventCount} ${eventCount === 1 ? 'event' : 'events'}`}
+                        aria-label={`${eventCount} ${eventCount === 1 ? 'event' : 'events'}`}
                         aria-hidden="true"
                       />
                     )}
@@ -199,7 +200,7 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                             key={event.id}
                             type="button"
                             onClick={() => onSelectEvent(event)}
-                            title={`${event.title} · All day`}
+                            aria-label={`${event.title} · All day`}
                             data-event-color={event.color}
                             className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[12px] font-semibold cursor-pointer"
                           >
@@ -494,10 +495,11 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
       </div>
 
       {/* Hover preview card */}
-      {hoveredEvent && (
+      {hoveredEvent &&
+        createPortal(
         <div
           role="tooltip"
-          className="me2-surface-popover me2-animate-popover pointer-events-none fixed z-[90] w-[272px] rounded-xl border p-3 text-left"
+          className="me2-schedule-page me2-surface-popover me2-sched-tooltip pointer-events-none fixed z-[90] w-[272px] rounded-xl border p-3 text-left"
           style={{
             left: Math.max(8, hoveredEvent.x),
             top: Math.max(8, hoveredEvent.y),
@@ -531,8 +533,9 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
           <p className="mt-1 text-[11px] font-medium text-ink-faint">
             {hoveredEvent.event.calendarName} · Click to inspect
           </p>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

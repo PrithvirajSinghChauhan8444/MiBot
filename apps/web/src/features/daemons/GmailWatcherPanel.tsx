@@ -11,7 +11,6 @@ import { ApiError, USE_MOCKS } from '../../api/client';
 import { submitHitlDecision } from '../../api/hitl';
 import { mapSessionInfoToChatSession } from '../../api/mappers';
 import { getSession, submitTurn } from '../../api/sessions';
-import { Button } from '../../components/ui/Button';
 import {
   getMessageApprovals,
   type ApprovalStatus,
@@ -57,7 +56,9 @@ function parseWatcherEmailPrompt(content: string): WatcherEmailEvent | null {
   if (!content.startsWith('New incoming email received in account ')) {
     return null;
   }
-  const accountMatch = content.match(/^New incoming email received in account '([^']*)':/);
+  const accountMatch = content.match(
+    /^New incoming email received in account '([^']*)':/
+  );
   const fromMatch = content.match(/^From: (.*)$/m);
   const subjectMatch = content.match(/^Subject: (.*)$/m);
   if (!accountMatch) return null;
@@ -79,7 +80,10 @@ function parseWatcherEmailPrompt(content: string): WatcherEmailEvent | null {
     account: accountMatch[1].trim(),
     from: fromMatch?.[1]?.trim() || 'Unknown sender',
     subject: subjectMatch?.[1]?.trim() || '(No subject)',
-    body: trimmedBody.length > 260 ? `${trimmedBody.slice(0, 257)}…` : trimmedBody,
+    body:
+      trimmedBody.length > 260
+        ? `${trimmedBody.slice(0, 257)}…`
+        : trimmedBody,
   };
 }
 
@@ -87,41 +91,35 @@ const WatcherEmailEventCard: React.FC<{
   event: WatcherEmailEvent;
   timestamp: string;
 }> = ({ event, timestamp }) => (
-  <div className="rounded-2xl border border-line bg-surface-elevated px-4 py-3">
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-hover text-[var(--route-accent)]">
-          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+  <article className="me2-daemons-email-card">
+    <div className="me2-daemons-email-card__head">
+      <div className="me2-daemons-email-card__identity">
+        <span className="me2-daemons-email-card__icon" aria-hidden="true">
+          <Mail className="h-3.5 w-3.5" />
         </span>
         <span className="min-w-0">
-          <span className="block text-[13px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+          <span className="me2-daemons-email-card__eyebrow">
             Incoming email
           </span>
-          <span className="block truncate text-[13px] text-ink-muted">
+          <span className="me2-daemons-email-card__account">
             {event.account}
           </span>
         </span>
       </div>
-      <span className="text-[13px] text-ink-faint">{timestamp}</span>
+      <span className="me2-daemons-email-card__time">{timestamp}</span>
     </div>
 
-    <div className="mt-2.5">
-      <p className="break-words text-[15px] font-semibold text-ink">
-        {event.subject}
-      </p>
-      <p className="mt-0.5 break-words text-[14px] text-ink-muted">
-        {event.from}
-      </p>
+    <div className="me2-daemons-email-card__body">
+      <p className="me2-daemons-email-card__subject">{event.subject}</p>
+      <p className="me2-daemons-email-card__from">{event.from}</p>
       {event.body && (
-        <details className="mt-2 text-[14px] text-ink-muted">
-          <summary className="cursor-pointer select-none text-[13px] font-medium text-ink-muted hover:text-ink">
-            Email preview
-          </summary>
-          <p className="mt-1.5 break-words leading-relaxed">{event.body}</p>
+        <details className="me2-daemons-email-card__details">
+          <summary>Email preview</summary>
+          <p>{event.body}</p>
         </details>
       )}
     </div>
-  </div>
+  </article>
 );
 
 function applyApprovalDecision(
@@ -131,7 +129,8 @@ function applyApprovalDecision(
 ): ChatMessage[] {
   return messages.map((message) => {
     const approvals = getMessageApprovals(message);
-    if (!approvals.some((approval) => approval.id === approvalId)) return message;
+    if (!approvals.some((approval) => approval.id === approvalId))
+      return message;
     const updatedApprovals = approvals.map((approval) =>
       approval.id === approvalId ? { ...approval, status } : approval
     );
@@ -162,43 +161,50 @@ export const GmailWatcherPanel: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const load = useCallback(async (silent = false, isCancelled?: () => boolean) => {
-    if (USE_MOCKS) return;
-    if (!silent) setLoading(true);
-    try {
-      const detail = await getSession(GMAIL_WATCHER_SESSION_ID);
-      if (isCancelled?.()) return;
-      const mapped = mapSessionInfoToChatSession(detail.session, detail).messages;
-      setMessages((prev) => {
-        if (awaitingReplyRef.current && mapped.length < prev.length) return prev;
-        return mapped;
-      });
-      if (
-        awaitingReplyRef.current &&
-        mapped.length > 0 &&
-        mapped[mapped.length - 1]?.role === 'assistant'
-      ) {
-        awaitingReplyRef.current = false;
-        setAwaitingReply(false);
-      }
-      setMissing(false);
-      setError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setMissing(true);
-        setMessages([]);
+  const load = useCallback(
+    async (silent = false, isCancelled?: () => boolean) => {
+      if (USE_MOCKS) return;
+      if (!silent) setLoading(true);
+      try {
+        const detail = await getSession(GMAIL_WATCHER_SESSION_ID);
+        if (isCancelled?.()) return;
+        const mapped = mapSessionInfoToChatSession(
+          detail.session,
+          detail
+        ).messages;
+        setMessages((prev) => {
+          if (awaitingReplyRef.current && mapped.length < prev.length)
+            return prev;
+          return mapped;
+        });
+        if (
+          awaitingReplyRef.current &&
+          mapped.length > 0 &&
+          mapped[mapped.length - 1]?.role === 'assistant'
+        ) {
+          awaitingReplyRef.current = false;
+          setAwaitingReply(false);
+        }
+        setMissing(false);
         setError(null);
-      } else if (!silent) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to load Gmail watcher activity'
-        );
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          setMissing(true);
+          setMessages([]);
+          setError(null);
+        } else if (!silent) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load Gmail watcher activity'
+          );
+        }
+      } finally {
+        if (!silent) setLoading(false);
       }
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     if (USE_MOCKS) return;
@@ -265,7 +271,10 @@ export const GmailWatcherPanel: React.FC = () => {
     awaitingReplyRef.current = true;
     setAwaitingReply(true);
     try {
-      await submitTurn({ sessionId: GMAIL_WATCHER_SESSION_ID, prompt: trimmed });
+      await submitTurn({
+        sessionId: GMAIL_WATCHER_SESSION_ID,
+        prompt: trimmed,
+      });
       await load(true);
     } catch (err) {
       awaitingReplyRef.current = false;
@@ -322,20 +331,18 @@ export const GmailWatcherPanel: React.FC = () => {
   };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col pt-3">
-      <div className="flex shrink-0 flex-wrap items-start justify-between gap-2 pb-3">
+    <section className="me2-daemons-gmail">
+      <div className="me2-daemons-panel-head">
         <div>
-          <h2 className="text-[17px] font-semibold text-ink">
-            Watcher activity
-          </h2>
-          <p className="mt-0.5 max-w-2xl text-[14px] leading-relaxed text-ink-muted">
+          <h2 className="me2-daemons-panel-title">Watcher activity</h2>
+          <p className="me2-daemons-panel-desc">
             The Gmail watcher&apos;s private triage conversation. Send guidance
             here and approve drafts in place — it stays out of your main chats.
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
+          className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
           onClick={handleRefresh}
           disabled={refreshing || loading}
           aria-label="Refresh Gmail watcher activity"
@@ -345,15 +352,12 @@ export const GmailWatcherPanel: React.FC = () => {
             aria-hidden="true"
           />
           Refresh
-        </Button>
+        </button>
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-2.5 text-[14px] text-rose-ink"
-        >
-          <span className="flex items-start gap-2">
+        <div role="alert" className="me2-daemons-alert">
+          <span className="me2-daemons-alert__body">
             <TriangleAlert
               className="mt-0.5 h-4 w-4 shrink-0"
               aria-hidden="true"
@@ -363,36 +367,34 @@ export const GmailWatcherPanel: React.FC = () => {
           <button
             type="button"
             onClick={handleRefresh}
-            className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
+            className="me2-daemons-alert__retry"
           >
             Retry
           </button>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface-input">
-        <div
-          ref={scrollRef}
-          className="me2-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4"
-        >
+      <div className="me2-daemons-chat">
+        <div ref={scrollRef} className="me2-daemons-chat__scroll me2-scroll">
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-[14px] text-ink-muted">
+            <div className="me2-daemons-empty">
               <LoaderCircle
-                className="h-4 w-4 animate-spin"
+                className="h-4 w-4 animate-spin text-[var(--tools-ink-muted)]"
                 aria-hidden="true"
               />
-              Loading watcher activity…
+              <p className="me2-daemons-empty__title">
+                Loading watcher activity…
+              </p>
             </div>
           ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-              <MessageSquare
-                className="h-6 w-6 text-ink-faint"
-                aria-hidden="true"
-              />
-              <h3 className="mt-3 text-[15px] font-semibold text-ink">
+            <div className="me2-daemons-empty">
+              <span className="me2-daemons-empty__icon" aria-hidden="true">
+                <MessageSquare className="h-5 w-5" />
+              </span>
+              <h3 className="me2-daemons-empty__title">
                 {missing ? 'No watcher activity yet' : 'Watcher is quiet'}
               </h3>
-              <p className="mt-1 max-w-sm text-[14px] leading-relaxed text-ink-muted">
+              <p className="me2-daemons-empty__desc">
                 New incoming email triage will appear here. You can also send
                 the watcher a note below to steer how it handles mail.
               </p>
@@ -429,7 +431,7 @@ export const GmailWatcherPanel: React.FC = () => {
           )}
 
           {awaitingReply && (
-            <div className="flex items-center gap-2 text-[14px] text-ink-muted">
+            <div className="me2-daemons-chat__thinking">
               <LoaderCircle
                 className="h-3.5 w-3.5 animate-spin"
                 aria-hidden="true"
@@ -444,9 +446,9 @@ export const GmailWatcherPanel: React.FC = () => {
             event.preventDefault();
             void handleSend();
           }}
-          className="shrink-0 border-t border-line p-3"
+          className="me2-daemons-composer"
         >
-          <div className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-2 transition-colors focus-within:border-line-strong">
+          <div className="me2-daemons-composer__box">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -456,12 +458,11 @@ export const GmailWatcherPanel: React.FC = () => {
               placeholder="Message the Gmail watcher…"
               aria-label="Message the Gmail watcher"
               disabled={sending}
-              className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-[15px] leading-relaxed text-ink placeholder:text-ink-faint focus:outline-none disabled:opacity-60"
+              className="me2-daemons-composer__input"
             />
-            <Button
+            <button
               type="submit"
-              variant="primary"
-              size="sm"
+              className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
               disabled={!prompt.trim() || sending}
               aria-label="Send message to Gmail watcher"
             >
@@ -474,7 +475,7 @@ export const GmailWatcherPanel: React.FC = () => {
                 <SendHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               Send
-            </Button>
+            </button>
           </div>
         </form>
       </div>

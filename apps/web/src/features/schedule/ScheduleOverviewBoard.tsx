@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
-  Check,
-  ChevronDown,
   Clock,
   MapPin,
   Plus,
   Repeat,
   X,
 } from 'lucide-react';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
 import { DueBadge } from '../../components/ui/DueBadge';
 import {
@@ -29,6 +28,7 @@ import {
   ScheduleTilingSplitter,
 } from './ScheduleBoxFrame';
 import { ScheduleInteractiveCalendar } from './ScheduleInteractiveCalendar';
+import { ScheduleSelect } from './ScheduleSelect';
 import {
   BOX_MIN_SIZES,
   DEFAULT_SCHEDULE_LAYOUT,
@@ -159,6 +159,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   } | null>(null);
   const boardRowRef = useRef<HTMLDivElement | null>(null);
   const splitRefs = useRef(new Map<string, HTMLDivElement>());
+  const dragCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     saveScheduleLayout(layout);
@@ -178,30 +179,202 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
 
   const isResizingAny = activeSplitter !== null || activeCorner !== null;
 
+  useEffect(
+    () => () => {
+      dragCleanupRef.current?.();
+      document.body.classList.remove('me2-schedule-resizing');
+      document.body.classList.remove('me2-schedule-reordering');
+      document.body.style.removeProperty('--sched-resize-blur');
+    },
+    []
+  );
+
   const startTilingDrag = (
     splitterId: string,
     onMoveFrame: (moveEvent: PointerEvent) => boolean,
     cornerInfo?: { boxId: ScheduleBoxId; corner: ScheduleCorner }
   ) => {
+    dragCleanupRef.current?.();
     setActiveSplitter(splitterId);
     setLimitSplitter(null);
     if (cornerInfo) setActiveCorner(cornerInfo);
+    document.body.classList.add('me2-schedule-resizing');
 
-    const onMove = (moveEvent: PointerEvent) => {
-      const hitLimit = onMoveFrame(moveEvent);
+    const makePointerEvent = (x: number, y: number) =>
+      ({ clientX: x, clientY: y } as PointerEvent);
+
+    let initialized = false;
+    let released = false;
+    let finished = false;
+    let posX = 0;
+    let posY = 0;
+    let targetX = 0;
+    let targetY = 0;
+    let velX = 0;
+    let velY = 0;
+    let rafId: number | null = null;
+    let lastFrameTime = 0;
+    let limitActive = false;
+
+    const applyLimit = (hitLimit: boolean) => {
+      if (hitLimit === limitActive) return;
+      limitActive = hitLimit;
       setLimitSplitter(hitLimit ? splitterId : null);
     };
 
-    const onUp = () => {
+    const applyBlur = (speed: number) => {
+      const blur = Math.min(1.8, Math.max(0, (speed - 140) / 850));
+      document.body.style.setProperty(
+        '--sched-resize-blur',
+        `${blur.toFixed(2)}px`
+      );
+    };
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onRelease);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
       setActiveSplitter(null);
       setLimitSplitter(null);
       setActiveCorner(null);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      document.body.classList.remove('me2-schedule-resizing');
+      document.body.style.removeProperty('--sched-resize-blur');
+      if (dragCleanupRef.current === finish) dragCleanupRef.current = null;
     };
 
+    const tick = (now: number) => {
+      rafId = null;
+      if (finished) return;
+      if (lastFrameTime === 0) lastFrameTime = now;
+      const dt = Math.min(0.032, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      // Under-damped spring: follows the pointer smoothly, picks up velocity on
+      // release and settles with a gentle overshoot (damping ratio ~0.63).
+      const stiffness = 560;
+      const damping = 30;
+      velX += (-stiffness * (posX - targetX) - damping * velX) * dt;
+      velY += (-stiffness * (posY - targetY) - damping * velY) * dt;
+      posX += velX * dt;
+      posY += velY * dt;
+
+      const speed = Math.hypot(velX, velY);
+      applyBlur(speed);
+      const hitLimit = onMoveFrame(makePointerEvent(posX, posY));
+      applyLimit(hitLimit);
+
+      const atRest =
+        Math.abs(posX - targetX) < 0.35 &&
+        Math.abs(posY - targetY) < 0.35 &&
+        speed < 5;
+      if (released && atRest) {
+        finish();
+        return;
+      }
+      if (!released && atRest) {
+        applyBlur(0);
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (!initialized) {
+        initialized = true;
+        posX = event.clientX;
+        posY = event.clientY;
+        targetX = event.clientX;
+        targetY = event.clientY;
+        velX = 0;
+        velY = 0;
+        lastFrameTime = 0;
+      } else {
+        targetX = event.clientX;
+        targetY = event.clientY;
+      }
+      if (rafId === null && !finished) {
+        lastFrameTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const onRelease = () => {
+      if (finished) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onRelease);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      released = true;
+      if (!initialized) {
+        finish();
+        return;
+      }
+      if (rafId === null) {
+        lastFrameTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+      window.setTimeout(() => {
+        if (!finished) finish();
+      }, 750);
+    };
+
+    const onCancel = () => finish();
+
+    dragCleanupRef.current = finish;
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', onRelease);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+  };
+
+  const stepExpandedSplitter = (direction: -1 | 1) => {
+    setLayout((prev) => {
+      const next = Math.min(
+        MAX_EXPANDED_RIGHT_RATIO,
+        Math.max(
+          MIN_EXPANDED_RIGHT_RATIO,
+          prev.expandedRightWidthRatio - direction * 0.04
+        )
+      );
+      return Math.abs(next - prev.expandedRightWidthRatio) < 0.0001
+        ? prev
+        : { ...prev, expandedRightWidthRatio: next };
+    });
+  };
+
+  const stepTreeSplitter = (
+    splitPath: number[],
+    boundaryIndex: number,
+    direction: -1 | 1
+  ) => {
+    setLayout((prev) => {
+      const nextRoot = updateScheduleSplitWeights(
+        prev.root,
+        splitPath,
+        (weights) => {
+          if (weights.length <= boundaryIndex + 1) return weights;
+          const pairWeight =
+            weights[boundaryIndex] + weights[boundaryIndex + 1];
+          const nextWeightA = clampSplitWeight(
+            weights[boundaryIndex] + direction * pairWeight * 0.06
+          );
+          const boundedA = Math.min(
+            pairWeight - 0.08,
+            Math.max(0.08, nextWeightA)
+          );
+          const nextWeights = [...weights];
+          nextWeights[boundaryIndex] = boundedA;
+          nextWeights[boundaryIndex + 1] = pairWeight - boundedA;
+          return nextWeights;
+        }
+      );
+      return nextRoot === prev.root ? prev : { ...prev, root: nextRoot };
+    });
   };
 
   const handleDragOverBox = (
@@ -238,6 +411,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         : 'center';
     setDraggedBoxId(null);
     setDropTarget(null);
+    document.body.classList.remove('me2-schedule-reordering');
     if (!sourceId || sourceId === targetId) return;
 
     setLayout((prev) => ({
@@ -249,6 +423,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   const handleDropOnBoxEnd = () => {
     setDraggedBoxId(null);
     setDropTarget(null);
+    document.body.classList.remove('me2-schedule-reordering');
   };
 
   const buildExpandedSplitUpdater = ():
@@ -539,27 +714,21 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
       key={task.id}
       className="me2-schedule-hover-cell group flex items-center gap-2.5 rounded-xl bg-[var(--sched-item)] px-3 py-2 hover:bg-[var(--sched-item-hover)]"
     >
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={task.completed}
-        aria-disabled={task.readOnly}
-        aria-label={
+      <Checkbox
+        checked={task.completed}
+        onChange={() => toggleTask(task.id)}
+        disabled={task.readOnly}
+        label={
           task.readOnly
             ? `${task.title} (read-only)`
             : `Mark ${task.title} ${task.completed ? 'not done' : 'done'}`
         }
-        onClick={() => toggleTask(task.id)}
-        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
           task.completed
-            ? 'border-[#1fd17a] bg-[#1fd17a] text-[#0a0a0a] light:border-[#059669] light:bg-[#059669] light:text-white'
+            ? 'me2-sched-emerald-fill'
             : 'border-ink-faint bg-transparent hover:border-[var(--route-accent)]'
         } ${task.readOnly ? 'cursor-not-allowed opacity-60' : ''}`}
-      >
-        {task.completed && (
-          <Check className="me2-check-pop h-2.5 w-2.5" strokeWidth={2.75} />
-        )}
-      </button>
+      />
 
       <div className="min-w-0 flex-1">
         <p
@@ -733,26 +902,22 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <div className="relative">
-            <select
-              value={taskFilter}
-              onChange={(event) => {
-                setTaskFilter(event.target.value as TaskFilter);
-                resetTaskFeed();
-              }}
-              aria-label="Filter tasks"
-              className="me2-sched-select h-7 rounded-full pr-6 pl-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
-            >
-              <option value="open">Open</option>
-              <option value="due">Dated</option>
-              <option value="done">Done</option>
-              <option value="google">Google</option>
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-muted"
-              aria-hidden="true"
-            />
-          </div>
+          <ScheduleSelect
+            value={taskFilter}
+            options={[
+              { value: 'open', label: 'Open' },
+              { value: 'due', label: 'Dated' },
+              { value: 'done', label: 'Done' },
+              { value: 'google', label: 'Google' },
+            ]}
+            onChange={(next) => {
+              setTaskFilter(next);
+              resetTaskFeed();
+            }}
+            ariaLabel="Filter tasks"
+            align="end"
+            className="me2-sched-select h-7 rounded-full pr-6 pl-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+          />
 
           <button
             type="button"
@@ -762,7 +927,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
             title={showQuickTask ? 'Close quick task' : 'Add task'}
             className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
               showQuickTask
-                ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
+                ? 'me2-sched-inverse'
                 : 'bg-[var(--sched-item)] text-ink-secondary hover:bg-[var(--sched-item-hover)] hover:text-ink'
             }`}
           >
@@ -799,7 +964,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           <button
             type="submit"
             disabled={!quickTitle.trim()}
-            className="inline-flex h-7 items-center rounded-xl bg-[#f2f2f2] px-3 text-[11.5px] font-semibold text-[#111111] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer light:bg-[#111111] light:text-white"
+            className="me2-sched-inverse inline-flex h-7 items-center rounded-xl px-3 text-[11.5px] font-semibold transition-opacity disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
           >
             Add
           </button>
@@ -846,24 +1011,22 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
           </span>
         </div>
 
-        <div className="relative shrink-0">
-          <select
+        <div className="shrink-0">
+          <ScheduleSelect
             value={courseTab}
-            onChange={(event) => {
-              setCourseTab(event.target.value as CourseTab);
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'undated', label: 'No date' },
+              { value: 'archived', label: 'Past' },
+              { value: 'done', label: 'Done' },
+            ]}
+            onChange={(next) => {
+              setCourseTab(next);
               resetCourseFeed();
             }}
-            aria-label="Filter Classroom work"
+            ariaLabel="Filter Classroom work"
+            align="end"
             className="me2-sched-select h-7 rounded-full pr-6 pl-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
-          >
-            <option value="active">Active</option>
-            <option value="undated">No date</option>
-            <option value="archived">Past</option>
-            <option value="done">Done</option>
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-muted"
-            aria-hidden="true"
           />
         </div>
       </div>
@@ -1040,7 +1203,10 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         }
         cornerEdges={cornerEdges}
         className="h-full w-full min-h-0"
-        onDragStartBox={(id) => setDraggedBoxId(id)}
+        onDragStartBox={(id) => {
+          setDraggedBoxId(id);
+          document.body.classList.add('me2-schedule-reordering');
+        }}
         onDragOverBox={(e, id) => handleDragOverBox(e, id)}
         onDropOnBox={handleDropOnBox}
         onDragEndBox={handleDropOnBoxEnd}
@@ -1111,6 +1277,9 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
                   onPointerDown={(e) =>
                     handleTreeSplitterPointerDown(e, path, index)
                   }
+                  onKeyStep={(direction) =>
+                    stepTreeSplitter(path, index, direction)
+                  }
                   onDoubleClick={() => resetAdjacentSplitWeights(path, index)}
                 />
               )}
@@ -1139,22 +1308,18 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
       className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
     >
       <div className="flex shrink-0 items-center lg:hidden">
-        <select
+        <ScheduleSelect
           value={narrowSection}
-          onChange={(event) =>
-            setNarrowSection(event.target.value as NarrowSection)
-          }
-          aria-label="Schedule section"
-          className="h-8 rounded-full border border-line bg-surface-subtle px-3 text-[12px] font-semibold text-ink cursor-pointer"
-        >
-          <option value="calendar">
-            Calendar ({upcomingEvents.length})
-          </option>
-          <option value="tasks">Tasks ({stats.openTasks})</option>
-          <option value="courses">
-            Classroom ({buckets.active.length})
-          </option>
-        </select>
+          options={[
+            { value: 'calendar', label: `Calendar (${upcomingEvents.length})` },
+            { value: 'tasks', label: `Tasks (${stats.openTasks})` },
+            { value: 'courses', label: `Classroom (${buckets.active.length})` },
+          ]}
+          onChange={(next) => setNarrowSection(next)}
+          ariaLabel="Schedule section"
+          align="start"
+          className="h-8 rounded-full border border-line bg-surface-subtle pr-8 pl-3 text-[12px] font-semibold text-ink cursor-pointer"
+        />
       </div>
 
       {/* EXPANDED CALENDAR LAYOUT vs COMPACT TILING LAYOUT */}
@@ -1193,6 +1358,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
               atLimit={limitSplitter === 'expanded-rail'}
               className="hidden lg:flex"
               onPointerDown={handleExpandedSplitterPointerDown}
+              onKeyStep={stepExpandedSplitter}
               onDoubleClick={() =>
                 setLayout((prev) => ({
                   ...prev,
@@ -1215,23 +1381,23 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
 
                 <div className="flex min-h-0 flex-1 flex-col gap-2">
                   <div className="hidden shrink-0 items-center lg:flex">
-                    <select
+                    <ScheduleSelect
                       value={compactRightTab}
-                      onChange={(event) =>
-                        setCompactRightTab(
-                          event.target.value as 'tasks' | 'courses'
-                        )
-                      }
-                      aria-label="Right rail panel"
-                      className="me2-sched-select h-7 rounded-full px-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
-                    >
-                      <option value="tasks">
-                        Tasks ({stats.openTasks})
-                      </option>
-                      <option value="courses">
-                        Classroom ({buckets.active.length})
-                      </option>
-                    </select>
+                      options={[
+                        {
+                          value: 'tasks',
+                          label: `Tasks (${stats.openTasks})`,
+                        },
+                        {
+                          value: 'courses',
+                          label: `Classroom (${buckets.active.length})`,
+                        },
+                      ]}
+                      onChange={(next) => setCompactRightTab(next)}
+                      ariaLabel="Right rail panel"
+                      align="start"
+                      className="me2-sched-select h-7 rounded-full pr-6 pl-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+                    />
                   </div>
 
                   {narrowSection === 'courses'

@@ -1,145 +1,85 @@
 /* ==========================================================================
-   Schedule dashboard — solid tonal color-blocked surfaces, no blue tint.
+   Schedule dashboard — porcelain/obsidian surfaces per apps/web/DESIGN.md.
    Scope: schedule page only (imported by ScheduleView).
    ========================================================================== */
 
-/* Neutralize the Periwinkle route accent on the schedule route only. */
-.me2-route-root[data-route-theme="schedule"] {
-  --route-accent: #6e6e6e !important;
-  --route-accent-base: #6e6e6e !important;
-  --route-accent-ink: #f5f5f5 !important;
-  --route-accent-rgb: 110, 110, 110 !important;
-  --route-accent-soft: rgba(255, 255, 255, 0.08) !important;
-  --route-accent-soft-strong: rgba(255, 255, 255, 0.14) !important;
-  --route-accent-border: rgba(255, 255, 255, 0.2) !important;
-  --route-accent-border-soft: rgba(255, 255, 255, 0.12) !important;
-  --route-accent-border-strong: rgba(255, 255, 255, 0.32) !important;
-  --route-accent-wash: rgba(255, 255, 255, 0.04) !important;
-  --route-accent-wash-strong: rgba(255, 255, 255, 0.07) !important;
-  --route-accent-mid: #9a9a9a !important;
-  --route-accent-ring: rgba(255, 255, 255, 0.24) !important;
-  --route-shell-from: #000000 !important;
-  --route-shell-via: #000000 !important;
-  --route-shell-to: #000000 !important;
-  --route-glow-a: #000000 !important;
-  --route-glow-b: #000000 !important;
-  --route-glow-c: #000000 !important;
-  --me2-canvas: #000000 !important;
-  --me2-window: #000000 !important;
+.me2-schedule-page {
+  --sched-bg: var(--tools-surface);
+  --sched-border: var(--tools-border);
+  --sched-item: var(--tools-surface-muted);
+  --sched-item-hover: var(--tools-surface-inset);
+  --sched-heading: var(--tools-ink);
+  --sched-muted: var(--tools-ink-muted);
 }
 
-.me2-route-root[data-route-theme="schedule"] .me2-main-window {
-  background: #000000;
+.me2-schedule-page .me2-surface-card,
+.me2-schedule-page .me2-surface-popover {
+  border-color: var(--tools-border);
+  background: var(--tools-surface);
+  box-shadow: var(--tools-inset-highlight);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
-:root[data-theme="light"] .me2-route-root[data-route-theme="schedule"] .me2-main-window {
-  background: var(--me2-light-mesh);
-}
-
-:root[data-theme="light"] .me2-route-root[data-route-theme="schedule"] {
-  --route-accent: #191919 !important;
-  --route-accent-base: #191919 !important;
-  --route-accent-ink: #ffffff !important;
-  --route-accent-rgb: 25, 25, 25 !important;
-  --route-accent-soft: rgba(25, 25, 25, 0.08) !important;
-  --route-accent-soft-strong: rgba(25, 25, 25, 0.14) !important;
-  --route-accent-border: rgba(25, 25, 25, 0.2) !important;
-  --route-accent-border-soft: rgba(25, 25, 25, 0.12) !important;
-  --route-accent-border-strong: rgba(25, 25, 25, 0.32) !important;
-  --route-accent-wash: rgba(25, 25, 25, 0.04) !important;
-  --route-accent-wash-strong: rgba(25, 25, 25, 0.07) !important;
-  --route-accent-mid: #7a7a7a !important;
-  --route-accent-ring: rgba(25, 25, 25, 0.24) !important;
-  --route-shell-from: #ece7df !important;
-  --route-shell-via: #f2eee7 !important;
-  --route-shell-to: #e8e3da !important;
-  --route-glow-a: #f4f0e8 !important;
-  --route-glow-b: #faf8f4 !important;
-  --route-glow-c: #ece7de !important;
-  --me2-light-mesh: linear-gradient(180deg, #f7f7f8 0%, #fbfbfc 50%, #f3f3f5 100%) !important;
+:root[data-theme="light"] .me2-schedule-page .me2-surface-card,
+:root[data-theme="light"] .me2-schedule-page .me2-surface-popover {
+  border-color: var(--tools-border);
+  background: var(--tools-surface);
+  box-shadow: var(--tools-inset-highlight);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .me2-sched-card {
-  --sched-bg: #121212;
-  --sched-border: #333333;
-  --sched-item: #1d1d1d;
-  --sched-item-hover: #292929;
-  --sched-heading: #f5f5f5;
-  --sched-muted: #a8a8a8;
-  border-radius: 20px;
+  border-radius: 16px;
   border: 1px solid var(--sched-border);
   background: var(--sched-bg);
-  box-shadow: 0 22px 46px -34px rgba(0, 0, 0, 0.95);
+  box-shadow: var(--tools-inset-highlight);
   color: var(--sched-heading);
-}
-
-.me2-sched-card--events,
-.me2-sched-card--calendar,
-.me2-sched-card--day,
-.me2-sched-card--tasks,
-.me2-sched-card--courses {
-  --sched-bg: #121212;
-  --sched-border: #333333;
-}
-
-:root[data-theme="light"] .me2-sched-card {
-  --sched-bg: #ffffff;
-  --sched-border: #c8c8c8;
-  --sched-item: #f0f0f0;
-  --sched-item-hover: #e4e4e4;
-  --sched-heading: #000000;
-  --sched-muted: #454545;
-  box-shadow: 0 14px 30px -26px rgba(0, 0, 0, 0.22);
-}
-
-:root[data-theme="light"] .me2-sched-card--events,
-:root[data-theme="light"] .me2-sched-card--calendar,
-:root[data-theme="light"] .me2-sched-card--day,
-:root[data-theme="light"] .me2-sched-card--tasks,
-:root[data-theme="light"] .me2-sched-card--courses {
-  --sched-bg: #ffffff;
-  --sched-border: #c8c8c8;
 }
 
 .me2-sched-select {
   appearance: none;
   -webkit-appearance: none;
+  border: 1px solid var(--sched-border);
   background-color: var(--sched-item);
   color: var(--sched-heading);
 }
 
 .me2-sched-select:hover {
+  border-color: var(--tools-border-strong);
   background-color: var(--sched-item-hover);
 }
 
+.me2-sched-select:focus {
+  border-color: var(--tools-iris);
+  box-shadow: 0 0 0 3px var(--tools-iris-soft);
+  outline: none;
+}
+
 .me2-sched-select option {
-  background-color: var(--me2-surface-solid);
-  color: var(--me2-ink);
+  background-color: var(--sched-bg);
+  color: var(--sched-heading);
 }
 
-/* Vivid semantic accents on the schedule page: no muted shades, no yellow/orange. */
-.me2-schedule-page {
-  --me2-amber-dot: #a259ff;
-  --me2-amber-ink: #c9a3ff;
-  --me2-amber-bg: #251a38;
-  --me2-amber-bg-strong: #302148;
-  --me2-amber-border: #573a80;
-  --me2-emerald-dot: #1fd17a;
-  --me2-emerald-ink: #45e896;
-  --me2-emerald-bg: #0f2a1e;
-  --me2-emerald-border: #1e5a3d;
+.me2-sched-inverse {
+  background-color: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
 }
 
-:root[data-theme="light"] .me2-schedule-page {
-  --me2-amber-dot: #7c3aed;
-  --me2-amber-ink: #5b21b6;
-  --me2-amber-bg: #ede9fe;
-  --me2-amber-bg-strong: #ddd6fe;
-  --me2-amber-border: #a78bfa;
-  --me2-emerald-dot: #059669;
-  --me2-emerald-ink: #047857;
-  --me2-emerald-bg: #d1fae5;
-  --me2-emerald-border: #34d399;
+.me2-sched-inverse:hover:not(:disabled) {
+  background-color: var(--tools-obsidian-hover);
+}
+
+.me2-sched-today {
+  border: 2px solid var(--tools-iris);
+  color: var(--tools-iris);
+}
+
+.me2-sched-emerald-fill {
+  border-color: var(--tools-emerald);
+  background-color: var(--tools-emerald);
+  color: var(--tools-surface);
 }
 
 /* Vivid solid event blocks (no pastels, no yellow, no orange). */
@@ -173,21 +113,23 @@
   background-color: rgba(255, 255, 255, 0.9);
 }
 
-/* Event composer & inspector dialogs — crisp neutral surfaces, vivid actions. */
+/* Event composer & inspector dialogs — porcelain surfaces, obsidian actions. */
 .me2-sched-dialog {
-  background: #121212;
-  border: 1px solid #3a3a3a;
-  box-shadow: 0 32px 80px -24px rgba(0, 0, 0, 0.95);
+  background: var(--tools-surface);
+  border: 1px solid var(--tools-border);
+  box-shadow: var(--tools-popover-shadow);
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  color: #f5f5f5;
+  color: var(--tools-ink);
 }
 
 :root[data-theme="light"] .me2-sched-dialog {
-  background: #ffffff;
-  border: 1px solid #c8c8c8;
-  box-shadow: 0 32px 72px -24px rgba(0, 0, 0, 0.28);
+  background: var(--tools-surface);
+  border: 1px solid var(--tools-border);
+  box-shadow: var(--tools-popover-shadow);
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  color: #000000;
+  color: var(--tools-ink);
 }
 
 .me2-sched-composer {
@@ -200,10 +142,11 @@
 .me2-sched-composer input:not([type="checkbox"]),
 .me2-sched-composer select {
   height: 40px;
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--tools-border);
   border-radius: 12px;
-  background: #1d1d1d;
-  color: #f5f5f5;
+  background: var(--tools-surface-muted);
+  color: var(--tools-ink);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   padding: 0 12px;
@@ -211,74 +154,45 @@
 
 .me2-sched-composer input:not([type="checkbox"]):focus,
 .me2-sched-composer select:focus {
-  border-color: #2f62e6;
+  border-color: var(--tools-iris);
   outline: none;
-  box-shadow: 0 0 0 2px rgba(47, 98, 230, 0.25);
+  box-shadow: 0 0 0 3px var(--tools-iris-soft);
 }
 
 .me2-sched-composer input::placeholder {
-  color: #8a8a8a;
+  color: var(--tools-ink-muted);
 }
 
 .me2-sched-composer label span {
   font-size: 12px;
   font-weight: 600;
-  color: #a8a8a8;
+  color: var(--tools-ink-secondary);
 }
 
 .me2-sched-composer input[type="checkbox"] {
-  accent-color: #15996a;
+  accent-color: var(--tools-iris);
   width: 16px;
   height: 16px;
 }
 
-:root[data-theme="light"] .me2-sched-composer input:not([type="checkbox"]),
-:root[data-theme="light"] .me2-sched-composer select {
-  border-color: #c8c8c8;
-  background: #f4f4f4;
-  color: #000000;
-}
-
-:root[data-theme="light"] .me2-sched-composer input::placeholder {
-  color: #6b6b6b;
-}
-
-:root[data-theme="light"] .me2-sched-composer label span {
-  color: #454545;
-}
-
 .me2-sched-primary-btn {
-  background: #f2f2f2;
-  color: #111111;
+  background: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+  box-shadow: var(--tools-inset-highlight);
 }
 
 .me2-sched-primary-btn:hover:not(:disabled) {
-  background: #ffffff;
+  background: var(--tools-obsidian-hover);
 }
 
 .me2-sched-primary-btn:disabled {
   opacity: 0.45;
 }
 
-:root[data-theme="light"] .me2-sched-primary-btn {
-  background: #111111;
-  color: #ffffff;
-}
-
-:root[data-theme="light"] .me2-sched-primary-btn:hover:not(:disabled) {
-  background: #000000;
-}
-
 .me2-sched-detail {
-  border-color: #333333;
-  background: #1d1d1d;
-  color: #f5f5f5;
-}
-
-:root[data-theme="light"] .me2-sched-detail {
-  border-color: #c8c8c8;
-  background: #f4f4f4;
-  color: #000000;
+  border-color: var(--tools-border);
+  background: var(--tools-surface-muted);
+  color: var(--tools-ink);
 }
 
 .me2-sched-ghost-btn {
@@ -293,4 +207,668 @@
 .me2-schedule-page input[type="date"]::-webkit-calendar-picker-indicator {
   filter: none;
   opacity: 0.55;
+}
+
+.me2-sched-composer input:not([type="checkbox"]),
+.me2-sched-composer select {
+  transition:
+    border-color 160ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)),
+    box-shadow 160ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)),
+    background-color 160ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+/* ==========================================================================
+   Motion & interaction — Apple-style press feedback, springs, drag/resize
+   Scoped to the schedule page. Springs are critically damped by default;
+   bounce is reserved for momentum-style interactions.
+   ========================================================================== */
+.me2-schedule-page {
+  --sched-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --sched-standard: cubic-bezier(0.2, 0, 0, 1);
+  --sched-spring-bouncy: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017 19.4%,
+    1.058 22.2%,
+    1.084 25%,
+    1.098 27.8%,
+    1.102 30.6%,
+    1.097 33.3%,
+    1.083 36.1%,
+    1.06 38.9%,
+    1.033 41.7%,
+    1.006 44.4%,
+    0.982 47.2%,
+    0.965 50%,
+    0.955 52.8%,
+    0.952 55.6%,
+    0.956 58.3%,
+    0.966 61.1%,
+    0.979 63.9%,
+    0.993 66.7%,
+    1.005 69.4%,
+    1.015 72.2%,
+    1.021 75%,
+    1.025 77.8%,
+    1.026 80.6%,
+    1.025 83.3%,
+    1.023 86.1%,
+    1.02 88.9%,
+    1.017 91.7%,
+    1.014 94.4%,
+    1.012 97.2%,
+    1.01
+  );
+}
+
+/* Press feedback fires instantly on pointer-down for every enabled control. */
+.me2-schedule-page button:not(:disabled):not(.me2-sched-menu-item) {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 150ms var(--sched-spring),
+    translate 220ms var(--sched-spring),
+    background-color 180ms var(--sched-standard),
+    border-color 180ms var(--sched-standard),
+    color 180ms var(--sched-standard),
+    box-shadow 220ms var(--sched-spring),
+    opacity 180ms var(--sched-standard);
+}
+
+.me2-schedule-page button:not(:disabled):not(.me2-sched-menu-item):active {
+  scale: 0.96;
+}
+
+.me2-schedule-page button[data-event-color]:not(:disabled):active {
+  scale: 0.985;
+}
+
+/* Refined card/row transitions tied to the shared schedule springs. */
+.me2-schedule-page .me2-schedule-hover-cell {
+  transition:
+    background-color 160ms var(--sched-standard),
+    border-color 160ms var(--sched-standard),
+    color 160ms var(--sched-standard),
+    box-shadow 200ms var(--sched-spring),
+    translate 180ms var(--sched-spring),
+    scale 180ms var(--sched-spring),
+    opacity 160ms var(--sched-standard);
+}
+
+.me2-schedule-page .me2-schedule-col-transition {
+  transition: width 320ms var(--sched-spring);
+}
+
+.me2-schedule-page .me2-schedule-pane-elastic {
+  transition:
+    flex-grow 320ms var(--sched-spring),
+    width 320ms var(--sched-spring),
+    translate 240ms var(--sched-spring),
+    scale 240ms var(--sched-spring),
+    opacity 200ms var(--sched-standard),
+    box-shadow 240ms var(--sched-spring);
+}
+
+.me2-schedule-page .me2-schedule-splitter-pill {
+  transition:
+    transform 240ms var(--sched-spring),
+    background-color 180ms var(--sched-standard),
+    opacity 180ms var(--sched-standard),
+    box-shadow 220ms var(--sched-spring);
+}
+
+.me2-schedule-page [role="separator"]:focus-visible .me2-schedule-splitter-pill {
+  opacity: 1;
+  background-color: var(--route-accent);
+}
+
+/* 1:1 direct manipulation: kill easing while a divider or corner is being dragged. */
+body.me2-schedule-resizing,
+body.me2-schedule-resizing * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+body.me2-schedule-resizing .me2-schedule-col-transition,
+body.me2-schedule-resizing .me2-schedule-pane-elastic,
+body.me2-schedule-resizing .me2-schedule-splitter-pill,
+body.me2-schedule-resizing .me2-schedule-hover-cell {
+  transition: none !important;
+}
+
+/* Motion blur on the resized card edges, driven by spring velocity. */
+body.me2-schedule-resizing .me2-sched-card {
+  filter: blur(var(--sched-resize-blur, 0px));
+  transition: none !important;
+  will-change: filter;
+}
+
+.me2-schedule-page .me2-sched-card {
+  transition: filter 220ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+body.me2-schedule-reordering,
+body.me2-schedule-reordering * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+/* Drag-and-drop previews settle along a spring curve. */
+.me2-schedule-page .me2-schedule-drop-preview {
+  transition:
+    inset 180ms var(--sched-spring),
+    opacity 160ms var(--sched-standard);
+}
+
+.me2-schedule-page .me2-schedule-drop-overlay {
+  animation: me2-sched-fade-in 160ms var(--sched-standard) both;
+}
+
+.me2-sched-view-enter {
+  transform-origin: top center;
+  animation: me2-sched-view-in 240ms
+    var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.me2-schedule-page .me2-schedule-calendar-expand,
+.me2-schedule-page .me2-schedule-calendar-compact {
+  transform-origin: top left;
+  animation: none;
+}
+
+/* Springy calendar transitions: month shifts and expand/collapse slide with an
+   elastic overshoot and a soft motion blur that resolves to sharp edges. */
+.me2-sched-cal-shift {
+  animation: me2-sched-cal-shift 360ms
+    var(--sched-spring-bouncy, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  will-change: transform, opacity, filter;
+}
+
+.me2-sched-cal-shift[data-dir="-1"] {
+  --sched-cal-dir: -1;
+}
+
+.me2-sched-cal-shift[data-dir="1"] {
+  --sched-cal-dir: 1;
+}
+
+@keyframes me2-sched-cal-shift {
+  from {
+    opacity: 0;
+    translate: calc(var(--sched-cal-dir, 1) * 18px) 0;
+    scale: 0.98;
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+.me2-schedule-page .me2-sched-cal-cell {
+  transition:
+    scale 240ms var(--sched-spring-bouncy, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    translate 240ms var(--sched-spring-bouncy, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 160ms var(--sched-standard),
+    border-color 160ms var(--sched-standard),
+    box-shadow 220ms var(--sched-spring),
+    filter 180ms var(--sched-standard),
+    opacity 160ms var(--sched-standard) !important;
+}
+
+.me2-schedule-page .me2-sched-cal-cell:hover {
+  translate: 0 -1px;
+}
+
+.me2-schedule-page .me2-sched-cal-cell:active,
+.me2-schedule-page button.me2-sched-cal-cell:active {
+  scale: 0.93;
+  filter: blur(0.6px);
+}
+
+.me2-schedule-page .me2-sched-cal-cell--lg:active {
+  scale: 0.985;
+}
+
+.me2-schedule-page .me2-sched-cal-cell[aria-pressed="true"] .me2-sched-cal-daynum,
+.me2-schedule-page .me2-sched-cal-cell[aria-current="date"] .me2-sched-cal-daynum {
+  animation: me2-sched-pop 320ms
+    var(--sched-spring-bouncy, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+@keyframes me2-sched-pop {
+  from {
+    scale: 0.78;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+.me2-sched-tooltip {
+  transform-origin: top left;
+  animation: me2-sched-tooltip-in 400ms
+    var(--sched-spring-bouncy, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+@keyframes me2-sched-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes me2-sched-view-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.992;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes me2-sched-expand-in {
+  from {
+    opacity: 0;
+    scale: 0.985;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes me2-sched-compact-in {
+  from {
+    opacity: 0;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes me2-sched-tooltip-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+    scale: 0.86;
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* ==========================================================================
+   Custom anchored dropdowns
+   ========================================================================== */
+.me2-sched-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.me2-sched-trigger__chevron {
+  transition:
+    rotate 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 160ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.me2-sched-trigger[aria-expanded="true"] .me2-sched-trigger__chevron {
+  rotate: 180deg;
+}
+
+.me2-sched-menu {
+  position: fixed;
+  z-index: 70;
+  width: max-content;
+  max-width: 260px;
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid var(--tools-border);
+  background: var(--tools-surface);
+  box-shadow: var(--tools-popover-shadow);
+  opacity: 0;
+  scale: 0.94;
+  translate: 0 -6px;
+  transform-origin: top right;
+  transition:
+    opacity 140ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)),
+    scale 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+    translate 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.me2-sched-menu[data-align="start"] {
+  transform-origin: top left;
+}
+
+.me2-sched-menu[data-align="end"] {
+  transform-origin: top right;
+}
+
+.me2-sched-menu[data-placement="top"] {
+  translate: 0 6px;
+}
+
+.me2-sched-menu[data-placement="top"][data-align="start"] {
+  transform-origin: bottom left;
+}
+
+.me2-sched-menu[data-placement="top"][data-align="end"] {
+  transform-origin: bottom right;
+}
+
+.me2-sched-menu[data-state="open"] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+}
+
+.me2-sched-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tools-ink-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)),
+    color 140ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)),
+    scale 120ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.me2-sched-menu-item[aria-selected="true"] {
+  color: var(--tools-ink);
+}
+
+.me2-sched-menu-item[data-active="true"],
+.me2-sched-menu-item[data-active="true"][aria-selected="true"] {
+  background: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+}
+
+.me2-sched-menu-item:active {
+  scale: 0.98;
+}
+
+/* ==========================================================================
+   Modal enter / exit — symmetric path, anchored scale from center
+   ========================================================================== */
+.me2-sched-backdrop {
+  animation: me2-sched-backdrop-in 180ms
+    var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+.me2-sched-backdrop[data-state="closing"] {
+  animation: me2-sched-backdrop-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.me2-sched-dialog-anim {
+  transform-origin: center;
+  animation: me2-sched-modal-in 260ms
+    var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.me2-sched-dialog-anim[data-state="closing"] {
+  animation: me2-sched-modal-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes me2-sched-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes me2-sched-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes me2-sched-modal-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes me2-sched-modal-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.97;
+  }
+}
+
+/* ==========================================================================
+   Accessibility: reduced motion, reduced transparency, increased contrast
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .me2-schedule-page button:not(:disabled):not(.me2-sched-menu-item) {
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease,
+      opacity 120ms ease;
+  }
+
+  .me2-schedule-page button:not(:disabled):not(.me2-sched-menu-item):active,
+  .me2-schedule-page button[data-event-color]:not(:disabled):active,
+  .me2-sched-menu-item:active {
+    scale: none;
+  }
+
+  .me2-schedule-page .me2-schedule-col-transition,
+  .me2-schedule-page .me2-schedule-pane-elastic,
+  .me2-schedule-page .me2-schedule-splitter-pill,
+  .me2-schedule-page .me2-schedule-hover-cell,
+  .me2-schedule-page .me2-schedule-drop-preview,
+  .me2-schedule-page .me2-sched-cal-cell {
+    transition: none !important;
+  }
+
+  .me2-schedule-page .me2-sched-cal-cell:active,
+  .me2-schedule-page button.me2-sched-cal-cell:active {
+    scale: none !important;
+    filter: none !important;
+  }
+
+  .me2-schedule-page .me2-sched-cal-cell[aria-pressed="true"] .me2-sched-cal-daynum,
+  .me2-schedule-page .me2-sched-cal-cell[aria-current="date"] .me2-sched-cal-daynum {
+    animation: none;
+  }
+
+  body.me2-schedule-resizing .me2-sched-card {
+    filter: none !important;
+  }
+
+  .me2-sched-menu {
+    transition: opacity 120ms ease !important;
+    scale: none;
+    translate: none;
+  }
+
+  .me2-sched-view-enter,
+  .me2-sched-backdrop,
+  .me2-sched-dialog-anim,
+  .me2-sched-tooltip,
+  .me2-sched-cal-shift,
+  .me2-schedule-page .me2-schedule-calendar-expand,
+  .me2-schedule-page .me2-schedule-calendar-compact,
+  .me2-schedule-page .me2-schedule-drop-overlay {
+    animation: me2-sched-fade-in 120ms ease-out both !important;
+  }
+
+  .me2-sched-menu-item,
+  .me2-sched-trigger__chevron {
+    transition: background-color 120ms ease, color 120ms ease !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .me2-sched-dialog,
+  .me2-sched-menu,
+  .me2-schedule-page .me2-schedule-drop-preview__label {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ==========================================================================
+   Dark mode restoration — pure black canvas, crisp neutral charcoal cards,
+   vivid content colors. Keeps the light "porcelain" tools palette intact.
+   ========================================================================== */
+:root:not([data-theme="light"]) .me2-route-root[data-route-theme="schedule"] {
+  --route-accent: #6e6e6e !important;
+  --route-accent-base: #6e6e6e !important;
+  --route-accent-ink: #f5f5f5 !important;
+  --route-accent-rgb: 110, 110, 110 !important;
+  --route-accent-soft: rgba(255, 255, 255, 0.08) !important;
+  --route-accent-soft-strong: rgba(255, 255, 255, 0.14) !important;
+  --route-accent-border: rgba(255, 255, 255, 0.2) !important;
+  --route-accent-border-soft: rgba(255, 255, 255, 0.12) !important;
+  --route-accent-border-strong: rgba(255, 255, 255, 0.32) !important;
+  --route-accent-wash: rgba(255, 255, 255, 0.04) !important;
+  --route-accent-wash-strong: rgba(255, 255, 255, 0.07) !important;
+  --route-accent-mid: #9a9a9a !important;
+  --route-accent-ring: rgba(255, 255, 255, 0.24) !important;
+  --route-shell-from: #000000 !important;
+  --route-shell-via: #000000 !important;
+  --route-shell-to: #000000 !important;
+  --route-glow-a: #000000 !important;
+  --route-glow-b: #000000 !important;
+  --route-glow-c: #000000 !important;
+  --me2-canvas: #000000 !important;
+  --me2-window: #000000 !important;
+}
+
+:root:not([data-theme="light"])
+  .me2-route-root[data-route-theme="schedule"]
+  .me2-main-window {
+  background: #000000 !important;
+}
+
+:root:not([data-theme="light"])
+  .me2-route-root[data-route-theme="schedule"]
+  .me2-route-shell {
+  background-color: #000000 !important;
+}
+
+:root:not([data-theme="light"]) .me2-schedule-page {
+  --tools-ground: #000000;
+  --tools-surface: #121212;
+  --tools-surface-muted: #1d1d1d;
+  --tools-surface-inset: #292929;
+  --tools-border: #333333;
+  --tools-border-strong: #4a4a4a;
+  --tools-ink: #f5f5f5;
+  --tools-ink-secondary: #c8c8c8;
+  --tools-ink-muted: #a8a8a8;
+  --tools-obsidian: #f2f2f2;
+  --tools-obsidian-hover: #ffffff;
+  --tools-on-obsidian: #111111;
+  --tools-iris: #6b93ff;
+  --tools-iris-soft: rgba(107, 147, 255, 0.14);
+  --tools-iris-border: rgba(107, 147, 255, 0.36);
+  --tools-slate: #a3a3a3;
+  --tools-emerald: #1fd17a;
+  --tools-emerald-bg: #0f2a1e;
+  --tools-emerald-border: #1e5a3d;
+  --tools-amber: #a259ff;
+  --tools-amber-bg: #251a38;
+  --tools-amber-border: #573a80;
+  --tools-rose: #ff6b6b;
+  --tools-rose-bg: #2b1514;
+  --tools-rose-border: #5e2f2a;
+  --tools-popover-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+  --tools-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --sched-bg: #121212;
+  --sched-border: #333333;
+  --sched-item: #1d1d1d;
+  --sched-item-hover: #292929;
+  --sched-heading: #f5f5f5;
+  --sched-muted: #a8a8a8;
+  --route-accent: #6e6e6e;
+  --route-accent-ink: #f5f5f5;
+  --route-accent-soft: rgba(255, 255, 255, 0.08);
+  --route-accent-soft-strong: rgba(255, 255, 255, 0.14);
+  --route-accent-border: rgba(255, 255, 255, 0.2);
+  --route-accent-border-strong: rgba(255, 255, 255, 0.32);
+  --route-accent-wash: rgba(255, 255, 255, 0.04);
+  --route-accent-wash-strong: rgba(255, 255, 255, 0.07);
+  --route-accent-mid: #9a9a9a;
+  background: #000000;
+  color: #f5f5f5;
+}
+
+:root:not([data-theme="light"]) .me2-sched-card {
+  background: #121212;
+  border-color: #333333;
+  box-shadow:
+    0 18px 40px -32px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+:root:not([data-theme="light"]) .me2-sched-tooltip {
+  background: #1c1c1c;
+  border-color: #3a3a3a;
+}
+
+:root:not([data-theme="light"]) .me2-sched-today {
+  border: 2px solid #6b93ff;
+  color: #8db0ff;
+}
+
+:root:not([data-theme="light"]) .me2-sched-inverse {
+  background-color: #f2f2f2;
+  color: #111111;
+}
+
+:root:not([data-theme="light"]) .me2-sched-inverse:hover:not(:disabled) {
+  background-color: #ffffff;
 }

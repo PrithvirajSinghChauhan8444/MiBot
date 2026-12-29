@@ -1,20 +1,14 @@
 import React from 'react';
-import {
-  Play,
-  Plug,
-  Send,
-  Volume2,
-} from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
+import { Play, Plug, Send, Volume2 } from 'lucide-react';
 import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import '../../styles/workspaceToolsTheme.css';
+import './connectionsTheme.css';
 
 const VOICE_CHOICES = [
- { id: 'am_michael', label: 'Michael · Natural English (Kokoro)' },
- { id: 'en_US-lessac-medium.onnx', label: 'Lessac · Crisp English (Piper)' },
- { id: 'hi_IN-pratham-medium.onnx', label: 'Pratham · Hindi (Piper)' },
+  { id: 'am_michael', label: 'Michael · Natural English (Kokoro)' },
+  { id: 'en_US-lessac-medium.onnx', label: 'Lessac · Crisp English (Piper)' },
+  { id: 'hi_IN-pratham-medium.onnx', label: 'Pratham · Hindi (Piper)' },
 ];
 
 export const IntegrationsView: React.FC = () => {
@@ -28,207 +22,286 @@ export const IntegrationsView: React.FC = () => {
     submitPrompt,
   } = useWorkspace();
 
+  const telegramAccount = config.connectedAccounts.find(
+    (account) => account.provider === 'Telegram'
+  );
+  const telegramConnected = telegramAccount?.status === 'connected';
+  const enabledPlugins = mcpPlugins.filter((plugin) => plugin.enabled).length;
+
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
-      <div className="mx-auto max-w-5xl">
-        <header>
-          <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-            Connections, Plugins & Voice
-          </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Manage Me2’s MCP tool plugins (YouTube, Excalidraw, Web Browser), local neural speech, and remote Telegram companion.
-          </p>
+    <section className="me2-tools-page me2-connections-page me2-scroll flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="me2-tools-page__inner">
+        <header className="me2-tools-header me2-animate-stagger">
+          <div className="me2-tools-header__lead">
+            <span className="me2-tools-mark" aria-hidden="true">
+              <Plug className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="me2-tools-title">Connections</h1>
+              <p className="me2-tools-subtitle">
+                Manage Me2&apos;s MCP tool plugins, local neural speech, and
+                remote Telegram companion.
+              </p>
+            </div>
+          </div>
+          <div className="me2-tools-header__actions">
+            <span className="me2-tools-chip me2-tools-chip--neutral">
+              {enabledPlugins}/{mcpPlugins.length} plugins on
+            </span>
+            <span
+              className={`me2-tools-chip me2-tools-chip--${
+                telegramConnected ? 'safe' : 'review'
+              }`}
+            >
+              {telegramConnected ? 'Telegram connected' : 'Telegram setup needed'}
+            </span>
+          </div>
         </header>
 
- {/* Voice & Telegram Companion Row */}
-        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card className="bg-surface">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]">
-                  <Volume2 className="h-4.5 w-4.5" aria-hidden="true" />
+        <div className="me2-connections-grid">
+          <section className="me2-tools-panel me2-connection-card">
+            <div className="me2-connection-card__head">
+              <div className="me2-connection-card__identity">
+                <span
+                  className="me2-connection-card__icon me2-connection-card__icon--iris"
+                  aria-hidden="true"
+                >
+                  <Volume2 className="h-4.5 w-4.5" />
                 </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">
-                    Local Neural Voice (Kokoro / Piper)
+                <div className="min-w-0">
+                  <h2 className="me2-tools-panel__title">
+                    Local Neural Voice
                   </h2>
-                  <p className="mt-0.5 text-xs text-ink-secondary">
-                    Speak summaries aloud offline without sending audio to cloud APIs.
+                  <p className="me2-tools-panel__desc">
+                    Kokoro / Piper · Speak summaries aloud offline without
+                    sending audio to cloud APIs.
                   </p>
                 </div>
               </div>
               <Switch
                 checked={speechSettings.enabled}
-                onChange={(checked) => updateSpeechSettings({ enabled: checked })}
+                onChange={(checked) =>
+                  updateSpeechSettings({ enabled: checked })
+                }
                 label="Enable local neural voice"
               />
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="voice-select"
-                  className="block text-[14px] font-medium text-ink-muted"
-                >
-                  Voice preset
-                </label>
-                <select
-                  id="voice-select"
-                  value={speechSettings.voice}
-                  onChange={(e) => updateSpeechSettings({ voice: e.target.value })}
-                  className="mt-1 h-9 w-full rounded-xl border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
-                >
- {VOICE_CHOICES.map((v) => (
-                    <option key={v.id} value={v.id}>
- {v.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="voice-speed"
-                  className="block text-[14px] font-medium text-ink-muted"
-                >
-                  Playback speed ({speechSettings.speed.toFixed(1)}x)
-                </label>
-                <input
-                  id="voice-speed"
-                  type="range"
-                  min={0.8}
-                  max={1.4}
-                  step={0.1}
-                  value={speechSettings.speed}
-                  onChange={(e) =>
-                    updateSpeechSettings({ speed: Number(e.target.value) })
-                  }
-                  className="mt-2.5 w-full accent-[var(--route-accent)]"
-                />
-              </div>
-            </div>
-            <div className="mt-3 flex justify-end">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  void synthesizeAndPlaySpeech(
- 'Hello! Local neural speech is ready.'
-                  )
-                }
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                Test voice
-              </Button>
-            </div>
-          </Card>
-
-          <Card className="flex flex-col justify-between bg-surface">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-soft text-sky-ink">
-                  <Send className="h-4.5 w-4.5" aria-hidden="true" />
-                </span>
+            <div className="me2-connection-card__body">
+              <div className="me2-connection-fields">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-ink">
+                  <label htmlFor="voice-select" className="me2-tools-label">
+                    Voice preset
+                  </label>
+                  <select
+                    id="voice-select"
+                    value={speechSettings.voice}
+                    onChange={(e) =>
+                      updateSpeechSettings({ voice: e.target.value })
+                    }
+                    className="me2-tools-select"
+                  >
+                    {VOICE_CHOICES.map((voice) => (
+                      <option key={voice.id} value={voice.id}>
+                        {voice.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="me2-connection-speed-row">
+                    <label htmlFor="voice-speed" className="me2-tools-label">
+                      Playback speed
+                    </label>
+                    <span
+                      key={speechSettings.speed}
+                      className="me2-connection-speed me2-check-pop"
+                    >
+                      {speechSettings.speed.toFixed(1)}×
+                    </span>
+                  </div>
+                  <input
+                    id="voice-speed"
+                    type="range"
+                    min={0.8}
+                    max={1.4}
+                    step={0.1}
+                    value={speechSettings.speed}
+                    onChange={(e) =>
+                      updateSpeechSettings({ speed: Number(e.target.value) })
+                    }
+                    className="me2-connection-range"
+                    style={
+                      {
+                        '--me2-range-fill': `${((speechSettings.speed - 0.8) / 0.6) * 100}%`,
+                      } as React.CSSProperties
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="me2-connection-card__footer">
+                <span className="me2-connection-card__hint">
+                  {speechSettings.enabled
+                    ? 'Ready to preview offline'
+                    : 'Turn on to use voice in chats'}
+                </span>
+                <button
+                  type="button"
+                  className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
+                  onClick={() =>
+                    void synthesizeAndPlaySpeech(
+                      'Hello! Local neural speech is ready.'
+                    )
+                  }
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  Test voice
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="me2-tools-panel me2-connection-card">
+            <div className="me2-connection-card__head">
+              <div className="me2-connection-card__identity">
+                <span className="me2-connection-card__icon" aria-hidden="true">
+                  <Send className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="me2-connection-card__title-row">
+                    <h2 className="me2-tools-panel__title">
                       Telegram Mobile Companion
                     </h2>
- {(() => {
-                      const tg = config.connectedAccounts.find(
-                        (a) => a.provider === 'Telegram'
-                      );
-                      const connected = tg?.status === 'connected';
-                      return (
-                        <Badge tone={connected ? 'emerald' : 'amber'}>
- {connected ? 'Connected' : 'Setup needed'}
-                        </Badge>
-                      );
-                    })()}
+                    <span
+                      className={`me2-tools-tag me2-tools-tag--${
+                        telegramConnected ? 'emerald' : 'amber'
+                      }`}
+                    >
+                      {telegramConnected ? 'Connected' : 'Setup needed'}
+                    </span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                    Chat with Me2 from your phone, send files straight to your PC, and tap Approve/Decline on remote HITL alerts.
+                  <p className="me2-tools-panel__desc">
+                    Chat with Me2 from your phone, send files straight to your
+                    PC, and approve remote HITL alerts.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3 text-xs">
-              <span className="font-mono text-ink-muted">
- {config.connectedAccounts.find((a) => a.provider === 'Telegram')
-                  ?.lastSync || 'TELEGRAM_BOT_TOKEN not set'}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  submitPrompt(
- 'Show me how to pair and test my Telegram mobile bot with Me2.',
- 'system'
-                  )
-                }
-              >
-                Pairing guide
-              </Button>
-            </div>
-          </Card>
-        </div>
-
- {/* MCP Servers / Plugins */}
-        <h2 className="mt-7 text-base font-semibold text-ink">
-          MCP Tool Plugins
-        </h2>
-        <p className="mt-1 text-xs text-ink-secondary">
-          Toggle extra abilities Me2 can reach for—like YouTube transcripts or Excalidraw diagrams.
-        </p>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
- {mcpPlugins.map((plugin) => (
-            <Card key={plugin.id} className="flex flex-col justify-between bg-surface">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-ink">
-                      <Plug className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-semibold text-ink">
- {plugin.name}
-                      </h3>
-                      <span className="text-[14px] text-ink-muted">
- {plugin.runtimeLabel}
-                      </span>
-                    </div>
-                  </div>
-                  <Switch
-                    checked={plugin.enabled}
-                    onChange={() => toggleMcpPlugin(plugin.id)}
-                    label={`Enable ${plugin.name}`}
-                  />
-                </div>
-
-                <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
- {plugin.description}
-                </p>
+            <div className="me2-connection-card__body">
+              <div className="me2-connection-status">
+                <span className="me2-connection-status__label">Last sync</span>
+                <span className="me2-connection-status__value">
+                  {telegramAccount?.lastSync || 'TELEGRAM_BOT_TOKEN not set'}
+                </span>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-line-subtle pt-3">
-                <Badge tone={plugin.enabled ? 'emerald' : 'neutral'}>
- {plugin.enabled ? 'Enabled' : 'Disabled'}
-                </Badge>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={!plugin.enabled}
-                  onClick={() => submitPrompt(plugin.samplePrompt, 'research')}
+              <div className="me2-connection-card__footer">
+                <span className="me2-connection-card__hint">
+                  {telegramConnected
+                    ? 'Ready for remote approvals'
+                    : 'Add your bot token in configuration'}
+                </span>
+                <button
+                  type="button"
+                  className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
+                  onClick={() =>
+                    submitPrompt(
+                      'Show me how to pair and test my Telegram mobile bot with Me2.',
+                      'system'
+                    )
+                  }
                 >
-                  <Play className="h-3 w-3" aria-hidden="true" />
-                  Try
-                </Button>
+                  Pairing guide
+                </button>
               </div>
-            </Card>
-          ))}
+            </div>
+          </section>
         </div>
+
+        <section className="me2-connections-plugins">
+          <div className="me2-connections-section-head">
+            <div>
+              <h2 className="me2-tools-section-title">MCP tool plugins</h2>
+              <p className="me2-connections-section-desc">
+                Toggle extra abilities Me2 can reach for—like YouTube
+                transcripts or Excalidraw diagrams.
+              </p>
+            </div>
+            <span className="me2-tools-chip me2-tools-chip--neutral">
+              {mcpPlugins.length} available
+            </span>
+          </div>
+
+          {mcpPlugins.length === 0 ? (
+            <div className="me2-tools-empty">
+              <span className="me2-tools-empty__icon" aria-hidden="true">
+                <Plug className="h-4 w-4" />
+              </span>
+              <p className="me2-tools-empty__title">No plugins configured</p>
+              <p className="me2-tools-empty__desc">
+                Add an MCP server in configuration and it will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="me2-connections-plugin-grid">
+              {mcpPlugins.map((plugin) => (
+                <article
+                  key={plugin.id}
+                  className="me2-tools-panel me2-plugin-card"
+                  data-enabled={plugin.enabled}
+                >
+                  <div className="me2-plugin-card__head">
+                    <span
+                      className="me2-plugin-card__icon"
+                      aria-hidden="true"
+                    >
+                      <Plug className="h-4 w-4" />
+                    </span>
+                    <Switch
+                      checked={plugin.enabled}
+                      onChange={() => toggleMcpPlugin(plugin.id)}
+                      label={`Enable ${plugin.name}`}
+                    />
+                  </div>
+
+                  <div className="me2-plugin-card__body">
+                    <h3 className="me2-plugin-card__name">{plugin.name}</h3>
+                    <span className="me2-plugin-card__runtime">
+                      {plugin.runtimeLabel}
+                    </span>
+                    <p className="me2-plugin-card__desc">
+                      {plugin.description}
+                    </p>
+                  </div>
+
+                  <div className="me2-plugin-card__footer">
+                    <span
+                      className={`me2-tools-tag me2-tools-tag--${
+                        plugin.enabled ? 'emerald' : 'neutral'
+                      }`}
+                    >
+                      {plugin.enabled ? 'Enabled' : 'Disabled'}
+                    </span>
+                    <button
+                      type="button"
+                      className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+                      disabled={!plugin.enabled}
+                      onClick={() =>
+                        submitPrompt(plugin.samplePrompt, 'research')
+                      }
+                    >
+                      <Play className="h-3 w-3" aria-hidden="true" />
+                      Try
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );

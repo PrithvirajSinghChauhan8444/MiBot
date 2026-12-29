@@ -154,6 +154,92 @@ func (s *webArtifactsService) ReadArtifact(_ context.Context, id string) (*web.W
 	}, nil
 }
 
+func (s *webArtifactsService) UpdateArtifact(_ context.Context, id string, content []byte) (*web.WebArtifact, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	target, cleanID, err := s.resolveArtifactPath(id)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, web.ErrArtifactNotFound
+		}
+		return nil, err
+	}
+	if info.IsDir() {
+		return nil, web.ErrInvalidArtifactPath
+	}
+	if !isEditableArtifactFile(cleanID) {
+		return nil, web.ErrArtifactNotEditable
+	}
+	if err := writeArtifactFileAtomic(target, content, info.Mode().Perm()); err != nil {
+		return nil, err
+	}
+	updatedInfo, err := os.Stat(target)
+	if err != nil {
+		return nil, err
+	}
+	sharedMap := s.readSharedMap()
+	return &web.WebArtifact{
+		ID:               cleanID,
+		Title:            formatArtifactTitle(cleanID),
+		Filename:         filepath.Base(cleanID),
+		Kind:             classifyArtifactKind(cleanID),
+		SizeBytes:        updatedInfo.Size(),
+		SizeLabel:        formatByteSize(updatedInfo.Size()),
+		CreatedAt:        updatedInfo.ModTime().UTC().Format(time.RFC3339),
+		Summary:          fmt.Sprintf("Saved artifact (%s)", formatByteSize(updatedInfo.Size())),
+		SourceHelper:     inferArtifactHelper(cleanID),
+		SharedToTelegram: sharedMap[cleanID],
+	}, nil
+}
+
+func isEditableArtifactFile(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case ".txt", ".md", ".markdown", ".json", ".html", ".htm", ".css",
+		".js", ".jsx", ".ts", ".tsx", ".py", ".go", ".rs", ".java",
+		".c", ".h", ".cpp", ".hpp", ".cs", ".sh", ".bash", ".zsh",
+		".yml", ".yaml", ".toml", ".ini", ".xml", ".svg", ".csv",
+		".sql", ".excalidraw", ".mermaid", ".log":
+		return true
+	}
+	ctype := strings.ToLower(mime.TypeByExtension(ext))
+	return strings.HasPrefix(ctype, "text/")
+}
+
+func writeArtifactFileAtomic(target string, data []byte, perm os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(target), ".artifact-edit-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	cleanup := func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+	}
+	if _, err := tmp.Write(data); err != nil {
+		cleanup()
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		cleanup()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, target); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	return nil
+}
+
 func (s *webArtifactsService) ShareToTelegram(ctx context.Context, id string) (*web.WebArtifact, error) {
 	s.mu.Lock()
 	target, cleanID, err := s.resolveArtifactPath(id)

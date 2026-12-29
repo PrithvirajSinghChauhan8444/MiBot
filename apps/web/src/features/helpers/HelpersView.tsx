@@ -1,35 +1,46 @@
 import React from 'react';
-import { Palette, Settings } from 'lucide-react';
-import { Button } from '../../components/ui/Button';
+import { Palette, Settings, Sparkles } from 'lucide-react';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import '../../styles/workspaceToolsTheme.css';
+import './helpersTheme.css';
 import { HelperDetailCard } from './HelperDetailCard';
 
 export const HelpersView: React.FC = () => {
-  const { helpers, submitPrompt, config, setActiveRoute, setConfigTab } = useWorkspace();
+  const { helpers, submitPrompt, config, setActiveRoute, setConfigTab } =
+    useWorkspace();
+  const activeCount = helpers.filter((helper) => helper.enabled).length;
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
-      <div className="mx-auto max-w-4xl">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">
-              Specialist Helpers
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Me2 coordinates these focused helpers behind the scenes—or you can launch one directly in a click.
-            </p>
+    <section className="me2-tools-page me2-helpers-page me2-scroll flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="me2-tools-page__inner">
+        <header className="me2-tools-header me2-animate-stagger">
+          <div className="me2-tools-header__lead">
+            <span className="me2-tools-mark" aria-hidden="true">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="me2-tools-title">Specialist Helpers</h1>
+              <p className="me2-tools-subtitle">
+                Me2 coordinates these focused helpers behind the scenes—or
+                launch one directly with a single click.
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="me2-tools-header__actions">
+            <span className="me2-tools-chip me2-tools-chip--safe">
+              <span className="me2-tools-chip__dot" aria-hidden="true" />
+              {activeCount} active
+            </span>
             <a
               href="/mascot-lab"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover"
+              className="me2-tools-btn me2-tools-btn--secondary"
             >
               <Palette className="h-3.5 w-3.5" aria-hidden="true" />
               Open Mascot Lab
             </a>
-            <Button
-              variant="secondary"
-              size="sm"
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--secondary"
               onClick={() => {
                 setConfigTab('models');
                 setActiveRoute('config');
@@ -37,12 +48,12 @@ export const HelpersView: React.FC = () => {
             >
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
               Configure models
-            </Button>
+            </button>
           </div>
         </header>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
- {helpers.map((helper) => (
+        <div className="me2-helpers-grid">
+          {helpers.map((helper) => (
             <HelperDetailCard
               key={helper.id}
               helper={helper}

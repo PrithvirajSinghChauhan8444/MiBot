@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   BookOpen,
-  Check,
   ChevronLeft,
   ChevronRight,
   Plus,
   X,
 } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { Button } from '../../components/ui/Button';
+import { Checkbox } from '../../components/ui/Checkbox';
 import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
 import { DueBadge } from '../../components/ui/DueBadge';
 import {
@@ -49,6 +51,7 @@ export const ScheduleActionDock: React.FC<ScheduleActionDockProps> = ({
     isGoogleSyncing,
   } = useWorkspace();
 
+  const prefersReducedMotion = useReducedMotion();
   const [tab, setTab] = useState<DockTab>('queue');
   const [page, setPage] = useState(0);
   const [taskFilter, setTaskFilter] = useState<TaskSubFilter>('open');
@@ -123,27 +126,21 @@ export const ScheduleActionDock: React.FC<ScheduleActionDockProps> = ({
       key={task.id}
       className="group flex items-center gap-2 rounded-xl border border-transparent bg-surface-subtle px-2.5 py-2 transition-colors hover:border-[var(--route-accent-border)] hover:bg-surface-hover"
     >
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={task.completed}
-        aria-disabled={task.readOnly}
-        aria-label={
+      <Checkbox
+        checked={task.completed}
+        onChange={() => toggleTask(task.id)}
+        disabled={task.readOnly}
+        label={
           task.readOnly
             ? `${task.title} (read-only)`
             : `Mark ${task.title} ${task.completed ? 'not done' : 'done'}`
         }
-        onClick={() => toggleTask(task.id)}
-        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
           task.completed
             ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
             : 'border-line-strong bg-surface hover:border-[var(--route-accent)]'
         } ${task.readOnly ? 'cursor-not-allowed opacity-60' : ''}`}
-      >
-        {task.completed && (
-          <Check className="me2-check-pop h-2.5 w-2.5" strokeWidth={2.75} />
-        )}
-      </button>
+      />
 
       <div className="min-w-0 flex-1">
         <p
@@ -255,15 +252,21 @@ export const ScheduleActionDock: React.FC<ScheduleActionDockProps> = ({
                     setTab(item.id);
                     setPage(0);
                   }}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[var(--route-accent)] text-white shadow-[0_1px_4px_rgba(var(--route-accent-rgb),0.3)]'
-                      : 'text-ink-muted hover:text-ink'
+                  className={`relative isolate inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+                    active ? 'text-white' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
-                  <span>{item.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="me2-action-dock-tab"
+                      aria-hidden="true"
+                      className="absolute inset-0 -z-10 rounded-lg bg-[var(--route-accent)] shadow-[0_1px_4px_rgba(var(--route-accent-rgb),0.3)]"
+                      transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
                   <span
-                    className={`tabular-nums text-[11px] ${
+                    className={`relative z-10 tabular-nums text-[11px] ${
                       active ? 'text-white/85' : 'text-ink-faint'
                     }`}
                   >
@@ -359,7 +362,7 @@ export const ScheduleActionDock: React.FC<ScheduleActionDockProps> = ({
                 type="submit"
                 variant="primary"
                 size="sm"
-                className="h-7 px-2.5 text-[11px]"
+                className="me2-sched-primary-btn h-7 px-2.5 text-[11px]"
                 disabled={!taskTitle.trim()}
               >
                 Add

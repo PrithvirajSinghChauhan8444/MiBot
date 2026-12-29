@@ -123,17 +123,23 @@ export const ScheduleMiniMonth: React.FC<ScheduleMiniMonthProps> = ({
                       month: 'long',
                       day: 'numeric',
                     })}
-                    className={`me2-schedule-hover-cell group relative flex h-9 flex-col items-center justify-center rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] active:scale-[0.97] ${
-                      cell.isToday
-                        ? 'bg-[#f2f2f2] text-[#111111] font-bold light:bg-[#111111] light:text-white'
-                        : cell.isSelected
-                          ? 'bg-[var(--sched-item-hover)] text-ink font-semibold'
-                          : cell.inMonth
-                            ? 'text-ink hover:bg-[var(--sched-item)]'
-                            : 'text-ink-faint hover:bg-surface-hover'
+                    className={`me2-schedule-hover-cell me2-sched-cal-cell group relative flex h-9 flex-col items-center justify-center rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                      cell.isSelected
+                        ? 'bg-[var(--sched-item-hover)]'
+                        : cell.inMonth
+                          ? 'text-ink hover:bg-[var(--sched-item)]'
+                          : 'text-ink-faint hover:bg-surface-hover'
                     }`}
                   >
-                    <span className="text-[13px] leading-none font-semibold tabular-nums">
+                    <span
+                      className={`me2-sched-cal-daynum inline-flex h-7 w-7 items-center justify-center rounded-full text-[13px] leading-none font-semibold tabular-nums ${
+                        cell.isSelected
+                          ? 'me2-sched-inverse font-bold'
+                          : cell.isToday
+                            ? 'me2-sched-today font-bold'
+                            : ''
+                      }`}
+                    >
                       {cell.date.getDate()}
                     </span>
 
@@ -145,11 +151,7 @@ export const ScheduleMiniMonth: React.FC<ScheduleMiniMonthProps> = ({
                         {uniqueColors.map((color) => (
                           <span
                             key={color}
-                            className={`h-[3px] w-[3px] rounded-full ${
-                              cell.isToday
-                                ? 'bg-white/90'
-                                : CALENDAR_COLORS[color].dot
-                            }`}
+                            className={`h-[3px] w-[3px] rounded-full ${CALENDAR_COLORS[color].dot}`}
                           />
                         ))}
                       </span>

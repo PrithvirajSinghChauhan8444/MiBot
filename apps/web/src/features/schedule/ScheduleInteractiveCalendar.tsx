@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BookOpen,
   ChevronLeft,
@@ -7,7 +8,7 @@ import {
   Minimize2,
   Plus,
 } from 'lucide-react';
-import { formatWeekdayShort, isSameDay, startOfWeek } from '../../lib/datetime';
+import { formatWeekdayShort } from '../../lib/datetime';
 import type { MonthCell, PositionedEvent } from '../daily/calendarModel';
 import type { DayItemMarkers } from './scheduleHelpers';
 import { getDayMarkersForDate, getIsoWeekNumber } from './scheduleHelpers';
@@ -28,6 +29,9 @@ interface ScheduleInteractiveCalendarProps {
 
 const PEEK_WIDTH = 264;
 const PEEK_HEIGHT = 104;
+const DAY_POPUP_WIDTH = 264;
+const DAY_HOVER_DELAY = 450;
+const EVENT_HOVER_DELAY = 260;
 
 function peekPosition(bounds: DOMRect) {
   const left = Math.min(
@@ -36,9 +40,21 @@ function peekPosition(bounds: DOMRect) {
   );
   const top =
     bounds.bottom + PEEK_HEIGHT + 8 <= window.innerHeight
-      ? bounds.bottom + 8
+      ? bounds.bottom + 6
       : Math.max(8, bounds.top - PEEK_HEIGHT - 8);
   return { x: left, y: top };
+}
+
+function dayPopupPosition(bounds: DOMRect) {
+  const left = Math.min(
+    Math.max(8, bounds.left),
+    window.innerWidth - DAY_POPUP_WIDTH - 8
+  );
+  const openAbove =
+    window.innerHeight - bounds.bottom < 150 && bounds.top > 160;
+  return openAbove
+    ? { x: left, y: Math.round(window.innerHeight - bounds.top + 6), above: true }
+    : { x: left, y: Math.round(bounds.bottom + 6), above: false };
 }
 
 export const ScheduleInteractiveCalendar: React.FC<
@@ -62,8 +78,79 @@ export const ScheduleInteractiveCalendar: React.FC<
     x: number;
     y: number;
   } | null>(null);
+  const [hoveredDay, setHoveredDay] = useState<{
+    cell: MonthCell;
+    x: number;
+    y: number;
+    above: boolean;
+  } | null>(null);
+  const dayHoverTimer = useRef<ReturnType<typeof window.setTimeout> | null>(
+    null
+  );
 
-  const activeWeekStart = useMemo(() => startOfWeek(anchorDate), [anchorDate]);
+  const openDayHover = (cell: MonthCell, element: HTMLElement) => {
+    if (dayHoverTimer.current) window.clearTimeout(dayHoverTimer.current);
+    dayHoverTimer.current = window.setTimeout(() => {
+      setHoveredDay({
+        cell,
+        ...dayPopupPosition(element.getBoundingClientRect()),
+      });
+    }, DAY_HOVER_DELAY);
+  };
+
+  const closeDayHover = () => {
+    if (dayHoverTimer.current) window.clearTimeout(dayHoverTimer.current);
+    setHoveredDay(null);
+  };
+
+  useEffect(
+    () => () => {
+      if (dayHoverTimer.current) window.clearTimeout(dayHoverTimer.current);
+    },
+    []
+  );
+
+  useEffect(() => {
+    setHoveredDay(null);
+  }, [expanded]);
+  const [monthShift, setMonthShift] = useState<{ dir: -1 | 1; tick: number }>({
+    dir: 1,
+    tick: 0,
+  });
+  const cardRef = useRef<HTMLElement | null>(null);
+  const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const element = cardRef.current;
+    if (!element) return;
+    const updateSize = () => {
+      const rect = element.getBoundingClientRect();
+      setCardSize((prev) =>
+        Math.abs(prev.width - rect.width) < 2 &&
+        Math.abs(prev.height - rect.height) < 2
+          ? prev
+          : { width: rect.width, height: rect.height }
+      );
+    };
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Small cards use dot-only days; once the card has room, show event names.
+  const showEventNames =
+    expanded || (cardSize.width >= 380 && cardSize.height >= 330);
+  const compactTight = cardSize.height < 460;
+  const compactChipLimit = cardSize.height >= 560 ? 2 : 1;
+  const selectedBadgeClass = 'me2-sched-inverse';
+  const todayBadgeClass = 'me2-sched-today';
+
+  const shiftMonth = (dir: -1 | 1) => {
+    closeDayHover();
+    setMonthShift((prev) => ({ dir, tick: prev.tick + 1 }));
+    onShiftMonth(dir);
+  };
 
   const weekdays = useMemo(
     () => cells.slice(0, 7).map((cell) => cell.date),
@@ -90,6 +177,7 @@ export const ScheduleInteractiveCalendar: React.FC<
 
   return (
     <section
+      ref={cardRef}
       aria-label="Interactive calendar"
       className="me2-sched-card me2-sched-card--calendar relative flex min-h-0 flex-1 flex-col overflow-hidden"
     >
@@ -103,7 +191,7 @@ export const ScheduleInteractiveCalendar: React.FC<
           <div className="flex items-center rounded-full bg-[var(--sched-item)] p-0.5">
             <button
               type="button"
-              onClick={() => onShiftMonth(-1)}
+              onClick={() => shiftMonth(-1)}
               aria-label="Previous month"
               className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-[var(--sched-item-hover)] hover:text-ink cursor-pointer"
             >
@@ -111,7 +199,7 @@ export const ScheduleInteractiveCalendar: React.FC<
             </button>
             <button
               type="button"
-              onClick={() => onShiftMonth(1)}
+              onClick={() => shiftMonth(1)}
               aria-label="Next month"
               className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-[var(--sched-item-hover)] hover:text-ink cursor-pointer"
             >
@@ -154,22 +242,23 @@ export const ScheduleInteractiveCalendar: React.FC<
         ))}
       </div>
 
-      {/* COMPACT MODE: Month grid with colored event previews */}
-      {!expanded ? (
-        <div
-          key="compact-grid"
-          className="me2-schedule-calendar-compact flex min-h-0 flex-1 flex-col gap-1 px-3 pt-0.5 pb-3"
-        >
+      {/* Compact / expanded grids share a springy shift wrapper */}
+      <div
+        key={`${expanded ? 'expanded' : 'compact'}-${monthLabel}-${monthShift.tick}`}
+        data-dir={monthShift.dir}
+        className="me2-sched-cal-shift flex min-h-0 flex-1 flex-col"
+      >
+        {/* COMPACT MODE: Month grid with colored event previews */}
+        {!expanded ? (
+          <div
+            key="compact-grid"
+            className="me2-schedule-calendar-compact flex min-h-0 flex-1 flex-col gap-1 px-3 pt-0.5 pb-3"
+          >
           {rows.map((row) => {
-            const isActiveWeek = row.days.some((c) =>
-              isSameDay(startOfWeek(c.date), activeWeekStart)
-            );
             return (
               <div
                 key={row.days[0]?.date.toISOString()}
-                className={`grid min-h-0 flex-1 grid-cols-7 gap-1 rounded-2xl ${
-                  isActiveWeek ? 'bg-[var(--sched-item)]' : ''
-                }`}
+                className="grid min-h-0 flex-1 grid-cols-7 gap-1"
               >
                 {row.days.map((cell) => {
                   const markers = getDayMarkersForDate(markersMap, cell.date);
@@ -180,15 +269,133 @@ export const ScheduleInteractiveCalendar: React.FC<
                     (markers?.tasks.length ?? 0) > 0 ||
                     (markers?.assignments.length ?? 0) > 0;
 
+                  if (showEventNames) {
+                    const shownEvents = cell.events.slice(0, compactChipLimit);
+                    const hiddenEventCount = Math.max(
+                      0,
+                      cell.events.length - shownEvents.length
+                    );
+                    return (
+                      <div
+                        key={cell.date.toISOString()}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectDay(cell.date)}
+                        onDoubleClick={() => onToggleExpand()}
+                        onMouseEnter={(e) => openDayHover(cell, e.currentTarget)}
+                        onMouseLeave={closeDayHover}
+                        onFocus={(e) => openDayHover(cell, e.currentTarget)}
+                        onBlur={closeDayHover}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectDay(cell.date);
+                          }
+                        }}
+                        aria-current={cell.isToday ? 'date' : undefined}
+                        aria-pressed={cell.isSelected}
+                        aria-label={`${cell.date.toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })}${
+                          cell.events.length > 0
+                            ? ` · ${cell.events.map((e) => e.title).join(', ')}`
+                            : ''
+                        }`}
+                        className={`me2-schedule-hover-cell me2-sched-cal-cell me2-sched-cal-cell--lg group relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border ${compactTight ? 'p-1' : 'p-1.5'} text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                          cell.isSelected
+                            ? 'border-[var(--route-accent)] bg-[var(--sched-item-hover)]'
+                            : cell.inMonth
+                              ? 'border-transparent bg-[var(--sched-item)] hover:bg-[var(--sched-item-hover)]'
+                              : 'border-transparent bg-transparent opacity-40 hover:bg-[var(--sched-item)] hover:opacity-70'
+                        }`}
+                      >
+                        <div className="flex shrink-0 items-center justify-between gap-1">
+                          <span
+                            className={`me2-sched-cal-daynum font-display inline-flex items-center justify-center rounded-full px-1 font-bold tabular-nums ${
+                              compactTight
+                                ? 'h-5 min-w-5 text-[12px]'
+                                : 'h-6 min-w-6 text-[14px]'
+                            } ${
+                              cell.isSelected
+                                ? selectedBadgeClass
+                                : cell.isToday
+                                  ? todayBadgeClass
+                                  : cell.inMonth
+                                    ? 'text-ink'
+                                    : 'text-ink-faint'
+                            }`}
+                          >
+                            {cell.date.getDate()}
+                          </span>
+                          {hasDue && (
+                            <span
+                              className="flex items-center gap-1"
+                              aria-hidden="true"
+                            >
+                              {(markers?.tasks.length ?? 0) > 0 && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-dot" />
+                              )}
+                              {(markers?.assignments.length ?? 0) > 0 && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-dot" />
+                              )}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-0.5 min-h-0 flex-1 space-y-0.5 overflow-hidden">
+                          {shownEvents.map((ev) => {
+                            const isSelected = selectedEventId === ev.id;
+                            return (
+                              <button
+                                key={ev.id}
+                                type="button"
+                                data-event-color={ev.color}
+                                onMouseEnter={closeDayHover}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectEvent(ev);
+                                }}
+                                aria-label={`${ev.title} · ${
+                                  ev.allDay ? 'All day' : ev.timeRange
+                                }`}
+                                className={`me2-schedule-hover-cell flex w-full items-center truncate rounded-md px-1 text-left font-semibold hover:-translate-y-[0.5px] cursor-pointer ${
+                                  compactTight
+                                    ? 'py-0 text-[9.5px] leading-[12px]'
+                                    : 'py-[2px] text-[10px]'
+                                } ${
+                                  isSelected
+                                    ? 'ring-1 ring-[var(--route-accent)]'
+                                    : ''
+                                }`}
+                              >
+                                <span className="truncate">{ev.title}</span>
+                              </button>
+                            );
+                          })}
+                          {hiddenEventCount > 0 && !compactTight && (
+                            <span className="block pl-1 text-[10px] font-medium text-ink-muted">
+                              +{hiddenEventCount} more
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <button
                       key={cell.date.toISOString()}
                       type="button"
                       onClick={() => onSelectDay(cell.date)}
                       onDoubleClick={() => onToggleExpand()}
+                      onMouseEnter={(e) => openDayHover(cell, e.currentTarget)}
+                      onMouseLeave={closeDayHover}
+                      onFocus={(e) => openDayHover(cell, e.currentTarget)}
+                      onBlur={closeDayHover}
                       aria-current={cell.isToday ? 'date' : undefined}
                       aria-pressed={cell.isSelected}
-                      title={`${cell.date.toLocaleDateString(undefined, {
+                      aria-label={`${cell.date.toLocaleDateString(undefined, {
                         month: 'short',
                         day: 'numeric',
                       })}${
@@ -196,19 +403,19 @@ export const ScheduleInteractiveCalendar: React.FC<
                           ? ` · ${cell.events.map((e) => e.title).join(', ')}`
                           : ''
                       }`}
-                      className={`me2-schedule-hover-cell flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
-                        cell.isToday
+                      className={`me2-schedule-hover-cell me2-sched-cal-cell flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                        cell.isSelected
                           ? 'bg-[var(--sched-item-hover)] ring-1 ring-[var(--route-accent)]'
-                          : cell.isSelected
-                            ? 'bg-[var(--sched-item-hover)] ring-1 ring-[var(--route-accent)]/50'
-                            : 'hover:bg-[var(--sched-item)]'
+                          : 'hover:bg-[var(--sched-item-hover)]'
                       } ${cell.inMonth ? '' : 'opacity-40'}`}
                     >
                       <span
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[15px] font-bold tabular-nums ${
-                          cell.isToday
-                            ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
-                            : 'text-ink'
+                        className={`me2-sched-cal-daynum inline-flex h-7 w-7 items-center justify-center rounded-full text-[15px] font-bold tabular-nums ${
+                          cell.isSelected
+                            ? selectedBadgeClass
+                            : cell.isToday
+                              ? todayBadgeClass
+                              : 'text-ink'
                         }`}
                       >
                         {cell.date.getDate()}
@@ -226,7 +433,7 @@ export const ScheduleInteractiveCalendar: React.FC<
                             />
                           ))}
                           {eventDots.length === 0 && hasDue && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#a259ff]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--tools-amber)]" />
                           )}
                         </span>
                       )}
@@ -269,6 +476,10 @@ export const ScheduleInteractiveCalendar: React.FC<
                     key={cell.date.toISOString()}
                     onClick={() => onSelectDay(cell.date)}
                     onDoubleClick={() => onOpenDayView(cell.date)}
+                    onMouseEnter={(e) => openDayHover(cell, e.currentTarget)}
+                    onMouseLeave={closeDayHover}
+                    onFocus={(e) => openDayHover(cell, e.currentTarget)}
+                    onBlur={closeDayHover}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
@@ -279,23 +490,21 @@ export const ScheduleInteractiveCalendar: React.FC<
                     }}
                     aria-current={cell.isToday ? 'date' : undefined}
                     aria-pressed={cell.isSelected}
-                    className={`me2-schedule-hover-cell group relative flex min-h-0 flex-col overflow-hidden rounded-xl border p-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
-                      cell.isToday
+                    className={`me2-schedule-hover-cell me2-sched-cal-cell me2-sched-cal-cell--lg group relative flex min-h-0 flex-col overflow-hidden rounded-xl border p-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                      cell.isSelected
                         ? 'border-[var(--route-accent)] bg-[var(--sched-item-hover)]'
-                        : cell.isSelected
-                          ? 'border-[var(--route-accent)]/45 bg-[var(--sched-item-hover)]'
-                          : cell.inMonth
-                            ? 'border-transparent bg-[var(--sched-item)] hover:bg-[var(--sched-item-hover)]'
-                            : 'border-transparent bg-transparent opacity-40 hover:bg-[var(--sched-item)] hover:opacity-70'
+                        : cell.inMonth
+                          ? 'border-transparent bg-[var(--sched-item)] hover:bg-[var(--sched-item-hover)]'
+                          : 'border-transparent bg-transparent opacity-40 hover:bg-[var(--sched-item)] hover:opacity-70'
                     }`}
                   >
                     <div className="flex shrink-0 items-center justify-between gap-1">
                       <span
-                        className={`font-display inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[16px] font-bold tabular-nums ${
-                          cell.isToday
-                            ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
-                            : cell.isSelected
-                              ? 'bg-[var(--sched-item-hover)] text-ink'
+                        className={`me2-sched-cal-daynum font-display inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[16px] font-bold tabular-nums ${
+                          cell.isSelected
+                            ? selectedBadgeClass
+                            : cell.isToday
+                              ? todayBadgeClass
                               : cell.inMonth
                                 ? 'text-ink'
                                 : 'text-ink-faint'
@@ -307,13 +516,13 @@ export const ScheduleInteractiveCalendar: React.FC<
                       <div className="flex items-center gap-1">
                         {taskCount > 0 && (
                           <span
-                            title={`${taskCount} ${taskCount === 1 ? 'task' : 'tasks'} due`}
+                            aria-label={`${taskCount} ${taskCount === 1 ? 'task' : 'tasks'} due`}
                             className="h-1.5 w-1.5 rounded-full bg-emerald-dot"
                           />
                         )}
                         {courseCount > 0 && (
                           <span
-                            title={`${courseCount} Classroom ${courseCount === 1 ? 'item' : 'items'}`}
+                            aria-label={`${courseCount} Classroom ${courseCount === 1 ? 'item' : 'items'}`}
                             className="h-1.5 w-1.5 rounded-full bg-amber-dot"
                           />
                         )}
@@ -347,6 +556,7 @@ export const ScheduleInteractiveCalendar: React.FC<
                               onSelectEvent(ev);
                             }}
                             onMouseEnter={(pointer) => {
+                              closeDayHover();
                               if (hoverTimer.current)
                                 window.clearTimeout(hoverTimer.current);
                               const pos = peekPosition(
@@ -354,7 +564,7 @@ export const ScheduleInteractiveCalendar: React.FC<
                               );
                               hoverTimer.current = window.setTimeout(() => {
                                 setHoveredEvent({ event: ev, ...pos });
-                              }, 140);
+                              }, EVENT_HOVER_DELAY);
                             }}
                             onMouseLeave={() => {
                               if (hoverTimer.current)
@@ -382,7 +592,7 @@ export const ScheduleInteractiveCalendar: React.FC<
 
                       {shownAssignment && (
                         <div
-                          title={`${shownAssignment.courseName}: ${shownAssignment.title}`}
+                          aria-label={`${shownAssignment.courseName}: ${shownAssignment.title}`}
                           className="flex items-center gap-1 truncate rounded-md bg-[var(--sched-item-hover)] px-1.5 py-[3px] text-[10.5px] font-medium text-ink-secondary"
                         >
                           <BookOpen
@@ -406,13 +616,87 @@ export const ScheduleInteractiveCalendar: React.FC<
               })}
             </div>
           ))}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
-      {hoveredEvent && (
+      {hoveredDay &&
+        createPortal(
         <div
           role="tooltip"
-          className="me2-surface-popover me2-animate-popover pointer-events-none fixed z-[90] w-[264px] rounded-xl border p-3 text-left"
+          className="me2-schedule-page me2-surface-popover me2-sched-tooltip me2-sched-day-popup pointer-events-none fixed z-[85] w-[264px] rounded-2xl border p-3 text-left"
+          style={{
+            left: Math.max(8, hoveredDay.x),
+            ...(hoveredDay.above
+              ? { bottom: hoveredDay.y }
+              : { top: hoveredDay.y }),
+            transformOrigin: hoveredDay.above ? 'bottom left' : 'top left',
+          }}
+        >
+          <p className="font-display text-[13px] font-bold text-ink">
+            {hoveredDay.cell.date.toLocaleDateString(undefined, {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+            })}
+          </p>
+          {hoveredDay.cell.events.length > 0 ? (
+            <div className="mt-2 space-y-1.5">
+              {hoveredDay.cell.events.slice(0, 4).map((ev) => (
+                <div key={ev.id} className="flex items-center gap-2">
+                  <span
+                    data-event-color={ev.color}
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink">
+                    {ev.title}
+                  </span>
+                  <span className="shrink-0 text-[10.5px] tabular-nums text-ink-muted">
+                    {ev.allDay
+                      ? 'All day'
+                      : ev.timeRange.split(/[–—-]/)[0]?.trim()}
+                  </span>
+                </div>
+              ))}
+              {hoveredDay.cell.events.length > 4 && (
+                <p className="pl-4 text-[10.5px] text-ink-muted">
+                  +{hoveredDay.cell.events.length - 4} more
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-1 text-[11.5px] text-ink-muted">No events</p>
+          )}
+          {(() => {
+            const markers = getDayMarkersForDate(
+              markersMap,
+              hoveredDay.cell.date
+            );
+            const tasks = markers?.tasks.length ?? 0;
+            const assignments = markers?.assignments.length ?? 0;
+            if (tasks + assignments === 0) return null;
+            return (
+              <p className="mt-2 text-[10.5px] font-medium text-ink-muted">
+                {tasks > 0
+                  ? `${tasks} task${tasks === 1 ? '' : 's'}`
+                  : ''}
+                {tasks > 0 && assignments > 0 ? ' · ' : ''}
+                {assignments > 0
+                  ? `${assignments} deadline${assignments === 1 ? '' : 's'}`
+                  : ''}
+              </p>
+            );
+          })()}
+        </div>,
+          document.body
+        )}
+
+      {hoveredEvent &&
+        createPortal(
+        <div
+          role="tooltip"
+          className="me2-schedule-page me2-surface-popover me2-sched-tooltip pointer-events-none fixed z-[90] w-[264px] rounded-xl border p-3 text-left"
           style={{
             left: Math.max(8, hoveredEvent.x),
             top: Math.max(8, hoveredEvent.y),
@@ -441,8 +725,9 @@ export const ScheduleInteractiveCalendar: React.FC<
           <p className="mt-1 text-[10.5px] font-medium text-ink-faint">
             {hoveredEvent.event.calendarName} · Click to inspect
           </p>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </section>
   );
 };

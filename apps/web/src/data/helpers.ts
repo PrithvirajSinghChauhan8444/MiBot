@@ -148,9 +148,9 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
     handle: '@computer_use',
     name: 'Clicky',
     shortLabel: 'Clicky',
-    tagline: 'Controls the desktop via agent-desktop',
+    tagline: 'Controls the desktop and phones',
     description:
-      'Inspects accessibility trees and screenshots, clicks/types/scrolls, and launches apps through agent-desktop with local Hyprland pointer/keyboard fallback and safety approval.',
+      'Inspects accessibility trees and screenshots, clicks/taps/types/scrolls, and launches apps on the Linux desktop via agent-desktop and on Android/iOS devices via mobile-mcp, with local Hyprland input fallback and safety approval.',
     accentBg: 'bg-sky-soft',
     accentText: 'text-sky-ink',
     accentDot: 'bg-sky-ink',
@@ -159,6 +159,7 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
     sampleTasks: [
       'Look at my screen and open the app I need, then click the right button',
       'Fill in the visible form fields and verify the result on screen',
+      'On my Android phone, open the app and complete this flow, then verify it worked',
     ],
   },
   {

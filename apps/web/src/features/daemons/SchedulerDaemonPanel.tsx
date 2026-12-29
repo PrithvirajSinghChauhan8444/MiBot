@@ -17,8 +17,6 @@ import {
   type BackendScheduleRunRecord,
   type BackendScheduledItem,
 } from '../../api/schedule';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { formatDaemonState } from './daemonPresentation';
 
@@ -96,7 +94,9 @@ function formatWhen(iso?: string): string {
   });
 }
 
-function itemStatusTone(status: string): 'emerald' | 'amber' | 'neutral' | 'rose' {
+function itemStatusTone(
+  status: string
+): 'emerald' | 'amber' | 'neutral' | 'rose' {
   switch (status.toLowerCase()) {
     case 'active':
     case 'ringing':
@@ -111,7 +111,9 @@ function itemStatusTone(status: string): 'emerald' | 'amber' | 'neutral' | 'rose
   }
 }
 
-function runStatusTone(status: string): 'emerald' | 'amber' | 'neutral' | 'rose' {
+function runStatusTone(
+  status: string
+): 'emerald' | 'amber' | 'neutral' | 'rose' {
   switch (status.toLowerCase()) {
     case 'success':
       return 'emerald';
@@ -230,31 +232,29 @@ export const SchedulerDaemonPanel: React.FC = () => {
   const totalRuns = items.reduce((sum, item) => sum + (item.run_count ?? 0), 0);
 
   return (
-    <section className="me2-scroll min-h-0 flex-1 overflow-y-auto pt-3 pr-1">
-      <div className="flex flex-wrap items-start justify-between gap-2 pb-3">
+    <section className="me2-daemons-panel-scroll me2-scroll">
+      <div className="me2-daemons-panel-head">
         <div>
-          <h2 className="text-[17px] font-semibold text-ink">
-            Scheduler activity
-          </h2>
-          <p className="mt-0.5 max-w-2xl text-[14px] leading-relaxed text-ink-muted">
+          <h2 className="me2-daemons-panel-title">Scheduler activity</h2>
+          <p className="me2-daemons-panel-desc">
             Everything the scheduler daemon is watching: alarms, routines,
-            autonomous prompts, and recent runs. Run items now or manage them in
-            Schedule.
+            autonomous prompts, and recent runs. Run items now or manage them
+            in Schedule.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
+        <div className="me2-daemons-panel-actions">
+          <button
+            type="button"
+            className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
             onClick={openSchedule}
             aria-label="Open Schedule"
           >
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             Open Schedule
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
+          </button>
+          <button
+            type="button"
+            className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
             onClick={handleRefresh}
             disabled={refreshing || loading}
             aria-label="Refresh scheduler activity"
@@ -264,16 +264,13 @@ export const SchedulerDaemonPanel: React.FC = () => {
               aria-hidden="true"
             />
             Refresh
-          </Button>
+          </button>
         </div>
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-2.5 text-[14px] text-rose-ink"
-        >
-          <span className="flex items-start gap-2">
+        <div role="alert" className="me2-daemons-alert">
+          <span className="me2-daemons-alert__body">
             <TriangleAlert
               className="mt-0.5 h-4 w-4 shrink-0"
               aria-hidden="true"
@@ -283,211 +280,229 @@ export const SchedulerDaemonPanel: React.FC = () => {
           <button
             type="button"
             onClick={handleRefresh}
-            className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
+            className="me2-daemons-alert__retry"
           >
             Retry
           </button>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-line bg-surface-input p-3.5">
-          <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-muted">
-            <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-            Scheduled items
-          </div>
-          <div className="mt-1 text-[24px] font-semibold tabular-nums text-ink">
-            {loading ? '—' : items.length}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-line bg-surface-input p-3.5">
-          <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-muted">
-            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-            Active
-          </div>
-          <div className="mt-1 text-[24px] font-semibold tabular-nums text-ink">
-            {loading ? '—' : activeItems}
+      <div className="me2-daemons-kpis">
+        <div className="me2-tools-panel me2-daemons-kpi">
+          <span
+            className="me2-daemons-kpi__icon me2-daemons-kpi__icon--accent"
+            aria-hidden="true"
+          >
+            <ListChecks className="h-4 w-4" />
+          </span>
+          <div className="me2-daemons-kpi__body">
+            <div className="me2-daemons-kpi__label">Scheduled items</div>
+            <div className="me2-daemons-kpi__value">
+              {loading ? '—' : items.length}
+            </div>
           </div>
         </div>
-        <div className="col-span-2 rounded-2xl border border-line bg-surface-input p-3.5 sm:col-span-1">
-          <div className="flex items-center gap-1.5 text-[13px] font-medium text-ink-muted">
-            <History className="h-3.5 w-3.5" aria-hidden="true" />
-            Total runs
+        <div className="me2-tools-panel me2-daemons-kpi">
+          <span
+            className="me2-daemons-kpi__icon me2-daemons-kpi__icon--safe"
+            aria-hidden="true"
+          >
+            <CalendarClock className="h-4 w-4" />
+          </span>
+          <div className="me2-daemons-kpi__body">
+            <div className="me2-daemons-kpi__label">Active</div>
+            <div className="me2-daemons-kpi__value">
+              {loading ? '—' : activeItems}
+            </div>
           </div>
-          <div className="mt-1 text-[24px] font-semibold tabular-nums text-ink">
-            {loading ? '—' : totalRuns}
+        </div>
+        <div className="me2-tools-panel me2-daemons-kpi">
+          <span className="me2-daemons-kpi__icon" aria-hidden="true">
+            <History className="h-4 w-4" />
+          </span>
+          <div className="me2-daemons-kpi__body">
+            <div className="me2-daemons-kpi__label">Total runs</div>
+            <div className="me2-daemons-kpi__value">
+              {loading ? '—' : totalRuns}
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-3 rounded-2xl border border-line bg-surface-input">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h3 className="text-[15px] font-semibold text-ink">
-            Scheduled items
-          </h3>
-          <span className="text-[13px] tabular-nums text-ink-muted">
+      <section className="me2-tools-panel me2-daemons-panel">
+        <div className="me2-daemons-panel__header">
+          <h3 className="me2-daemons-panel__title">Scheduled items</h3>
+          <span className="me2-tools-tag me2-tools-tag--neutral">
             {items.length}
           </span>
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 px-4 py-8 text-[14px] text-ink-muted">
+          <div className="me2-daemons-empty">
             <LoaderCircle
-              className="h-4 w-4 animate-spin"
+              className="h-4 w-4 animate-spin text-[var(--tools-ink-muted)]"
               aria-hidden="true"
             />
-            Loading scheduled items…
+            <p className="me2-daemons-empty__title">
+              Loading scheduled items…
+            </p>
           </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
-            <ListChecks className="h-6 w-6 text-ink-faint" aria-hidden="true" />
-            <h4 className="mt-2 text-[15px] font-semibold text-ink">
-              No scheduled items
-            </h4>
-            <p className="mt-1 max-w-md text-[14px] leading-relaxed text-ink-muted">
+          <div className="me2-daemons-empty">
+            <span className="me2-daemons-empty__icon" aria-hidden="true">
+              <ListChecks className="h-5 w-5" />
+            </span>
+            <h4 className="me2-daemons-empty__title">No scheduled items</h4>
+            <p className="me2-daemons-empty__desc">
               Alarms, routines, and autonomous prompts you create in Schedule
               will appear here with their run history.
             </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-3"
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm me2-daemons-empty__action"
               onClick={openSchedule}
             >
               Open Schedule
-            </Button>
+            </button>
           </div>
         ) : (
-          <ul className="space-y-2 p-3">
-            {items.map((item) => {
-              const nextLabel = formatWhen(item.next_run_at || item.run_at);
-              const busy = triggeringId !== null;
-              return (
-                <li
-                  key={item.id}
-                  className="flex flex-col gap-2 rounded-xl border border-line bg-surface-elevated p-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[15px] font-semibold text-ink">
-                        {item.name}
-                      </span>
-                      <Badge tone="neutral">
-                        {KIND_LABELS[item.kind] ?? formatDaemonState(item.kind)}
-                      </Badge>
-                      <Badge tone={itemStatusTone(item.status)}>
-                        {formatDaemonState(item.status)}
-                      </Badge>
-                    </div>
-                    {(item.description || item.prompt) && (
-                      <p className="mt-1 break-words text-[14px] leading-relaxed text-ink-muted">
-                        {item.description || item.prompt}
-                      </p>
-                    )}
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-ink-faint">
-                      {item.schedule_expr && (
-                        <span className="font-mono">{item.schedule_expr}</span>
-                      )}
-                      {nextLabel && <span>Next: {nextLabel}</span>}
-                      {typeof item.run_count === 'number' && (
-                        <span>
-                          {item.run_count} run{item.run_count === 1 ? '' : 's'}
+          <div className="me2-daemons-panel__body">
+            <ul className="me2-daemons-item-list">
+              {items.map((item) => {
+                const nextLabel = formatWhen(item.next_run_at || item.run_at);
+                const busy = triggeringId !== null;
+                return (
+                  <li key={item.id} className="me2-daemons-item">
+                    <div className="me2-daemons-item__body">
+                      <div className="me2-daemons-item__title-line">
+                        <span className="me2-daemons-item__name">
+                          {item.name}
                         </span>
+                        <span className="me2-tools-tag me2-tools-tag--neutral">
+                          {KIND_LABELS[item.kind] ??
+                            formatDaemonState(item.kind)}
+                        </span>
+                        <span
+                          className={`me2-tools-tag me2-tools-tag--${itemStatusTone(
+                            item.status
+                          )}`}
+                        >
+                          {formatDaemonState(item.status)}
+                        </span>
+                      </div>
+                      {(item.description || item.prompt) && (
+                        <p className="me2-daemons-item__desc">
+                          {item.description || item.prompt}
+                        </p>
                       )}
-                    </p>
-                  </div>
+                      <p className="me2-daemons-item__meta">
+                        {item.schedule_expr && (
+                          <span className="me2-daemons-item__meta-mono">
+                            {item.schedule_expr}
+                          </span>
+                        )}
+                        {nextLabel && <span>Next: {nextLabel}</span>}
+                        {typeof item.run_count === 'number' && (
+                          <span>
+                            {item.run_count} run
+                            {item.run_count === 1 ? '' : 's'}
+                          </span>
+                        )}
+                      </p>
+                    </div>
 
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void handleTrigger(item)}
-                    aria-label={`Run ${item.name} now`}
-                    className="shrink-0 self-start sm:self-center"
-                  >
-                    {triggeringId === item.id ? (
-                      <LoaderCircle
-                        className="h-3.5 w-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    Run now
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+                    <button
+                      type="button"
+                      className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm me2-daemons-item__action"
+                      disabled={busy}
+                      onClick={() => void handleTrigger(item)}
+                      aria-label={`Run ${item.name} now`}
+                    >
+                      {triggeringId === item.id ? (
+                        <LoaderCircle
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      Run now
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
-      </div>
+      </section>
 
-      <div className="mt-3 rounded-2xl border border-line bg-surface-input">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h3 className="text-[15px] font-semibold text-ink">
-            Recent runs
-          </h3>
-          <span className="text-[13px] tabular-nums text-ink-muted">
+      <section className="me2-tools-panel me2-daemons-panel">
+        <div className="me2-daemons-panel__header">
+          <h3 className="me2-daemons-panel__title">Recent runs</h3>
+          <span className="me2-tools-tag me2-tools-tag--neutral">
             {runs.length}
           </span>
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 px-4 py-8 text-[14px] text-ink-muted">
+          <div className="me2-daemons-empty">
             <LoaderCircle
-              className="h-4 w-4 animate-spin"
+              className="h-4 w-4 animate-spin text-[var(--tools-ink-muted)]"
               aria-hidden="true"
             />
-            Loading run history…
+            <p className="me2-daemons-empty__title">Loading run history…</p>
           </div>
         ) : runs.length === 0 ? (
-          <div className="px-4 py-8 text-center">
-            <History className="mx-auto h-6 w-6 text-ink-faint" aria-hidden="true" />
-            <h4 className="mt-2 text-[15px] font-semibold text-ink">
+          <div className="me2-daemons-empty">
+            <span className="me2-daemons-empty__icon" aria-hidden="true">
+              <History className="h-5 w-5" />
+            </span>
+            <h4 className="me2-daemons-empty__title">
               No scheduler runs yet
             </h4>
-            <p className="mt-1 text-[14px] leading-relaxed text-ink-muted">
+            <p className="me2-daemons-empty__desc">
               Trigger a scheduled item to see its result here.
             </p>
           </div>
         ) : (
-          <ul className="space-y-2 p-3">
-            {runs.map((run) => {
-              const detail =
-                run.error_message || run.defer_reason || run.output_summary;
-              return (
-                <li
-                  key={run.id}
-                  className="rounded-xl border border-line bg-surface-elevated p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="truncate text-[15px] font-semibold text-ink">
-                        {run.item_name || run.item_id}
+          <div className="me2-daemons-panel__body">
+            <ul className="me2-daemons-run-list">
+              {runs.map((run) => {
+                const detail =
+                  run.error_message || run.defer_reason || run.output_summary;
+                return (
+                  <li key={run.id} className="me2-daemons-run">
+                    <div className="me2-daemons-run__head">
+                      <div className="me2-daemons-run__identity">
+                        <span className="me2-daemons-run__name">
+                          {run.item_name || run.item_id}
+                        </span>
+                        <span
+                          className={`me2-tools-tag me2-tools-tag--${runStatusTone(
+                            run.status
+                          )}`}
+                        >
+                          {formatDaemonState(run.status)}
+                        </span>
+                      </div>
+                      <span className="me2-daemons-run__time">
+                        {formatWhen(run.executed_at)}
                       </span>
-                      <Badge tone={runStatusTone(run.status)}>
-                        {formatDaemonState(run.status)}
-                      </Badge>
                     </div>
-                    <span className="text-[13px] tabular-nums text-ink-faint">
-                      {formatWhen(run.executed_at)}
-                    </span>
-                  </div>
-                  {detail && (
-                    <p className="mt-1 break-words text-[14px] leading-relaxed text-ink-muted">
-                      {detail}
+                    {detail && (
+                      <p className="me2-daemons-run__detail">{detail}</p>
+                    )}
+                    <p className="me2-daemons-run__meta">
+                      {KIND_LABELS[run.kind] ?? formatDaemonState(run.kind)} ·{' '}
+                      {run.duration_ms} ms
                     </p>
-                  )}
-                  <p className="mt-1 text-[13px] text-ink-faint">
-                    {KIND_LABELS[run.kind] ?? formatDaemonState(run.kind)} ·{' '}
-                    {run.duration_ms} ms
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
-      </div>
+      </section>
     </section>
   );
 };

@@ -95,7 +95,7 @@ export const ScheduleDayCanvas: React.FC<ScheduleDayCanvasProps> = ({
         <button
           type="button"
           onClick={() => onCreateAtSlot(date)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f2f2f2] px-3.5 text-[12px] font-semibold text-[#111111] transition-opacity hover:opacity-90 cursor-pointer light:bg-[#111111] light:text-white"
+          className="me2-sched-inverse inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-opacity cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">Add event</span>
@@ -205,7 +205,7 @@ export const ScheduleDayCanvas: React.FC<ScheduleDayCanvasProps> = ({
                 type="button"
                 onClick={() => onSelectEvent(event)}
                 data-event-color={event.color}
-                title={`${event.title} · ${eventTimeLabel(event)}`}
+                aria-label={`${event.title} · ${eventTimeLabel(event)}`}
                 style={{
                   top: `calc(${topPct}% + 1px)`,
                   height: `calc(${Math.max(heightPct, 2)}% - 2px)`,

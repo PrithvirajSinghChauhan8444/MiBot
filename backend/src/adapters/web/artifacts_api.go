@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,6 +13,8 @@ var (
 	ErrArtifactNotFound = errors.New("artifact not found")
 	// ErrInvalidArtifactPath indicates a path traversal or invalid artifact identifier.
 	ErrInvalidArtifactPath = errors.New("invalid artifact path")
+	// ErrArtifactNotEditable indicates the artifact is not a text-based editable file.
+	ErrArtifactNotEditable = errors.New("artifact is not editable")
 	// ErrTelegramNotConfigured indicates Telegram bot credentials/chat ID are not configured.
 	ErrTelegramNotConfigured = errors.New("telegram bot is not configured")
 )
@@ -41,8 +44,11 @@ type WebArtifactContent struct {
 type ArtifactsService interface {
 	ListArtifacts(ctx context.Context) ([]WebArtifact, error)
 	ReadArtifact(ctx context.Context, id string) (*WebArtifactContent, error)
+	UpdateArtifact(ctx context.Context, id string, content []byte) (*WebArtifact, error)
 	ShareToTelegram(ctx context.Context, id string) (*WebArtifact, error)
 }
+
+const maxArtifactEditBytes = 10 << 20
 
 // SetArtifactsService attaches an artifacts service to the web adapter.
 func (a *WebAdapter) SetArtifactsService(svc ArtifactsService) {
@@ -52,6 +58,7 @@ func (a *WebAdapter) SetArtifactsService(svc ArtifactsService) {
 func (a *WebAdapter) registerArtifactRoutes() {
 	a.mux.HandleFunc("GET /api/artifacts", a.handleListArtifacts)
 	a.mux.HandleFunc("GET /api/artifacts/{id}", a.handleGetArtifact)
+	a.mux.HandleFunc("PUT /api/artifacts/{id}/content", a.handleUpdateArtifact)
 	a.mux.HandleFunc("POST /api/artifacts/{id}/share-telegram", a.handleShareArtifactTelegram)
 }
 
@@ -93,6 +100,28 @@ func (a *WebAdapter) handleGetArtifact(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *WebAdapter) handleUpdateArtifact(w http.ResponseWriter, r *http.Request) {
+	if a.artifactsSvc == nil {
+		writeAPIError(w, http.StatusServiceUnavailable, "artifacts_unavailable", "artifacts service not configured")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxArtifactEditBytes)
+	var payload struct {
+		Content string `json:"content"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeAPIError(w, http.StatusBadRequest, "invalid_request", "invalid artifact content payload")
+		return
+	}
+	id := strings.TrimSpace(r.PathValue("id"))
+	updated, err := a.artifactsSvc.UpdateArtifact(r.Context(), id, []byte(payload.Content))
+	if err != nil {
+		writeArtifactErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
 func (a *WebAdapter) handleShareArtifactTelegram(w http.ResponseWriter, r *http.Request) {
 	if a.artifactsSvc == nil {
 		writeAPIError(w, http.StatusServiceUnavailable, "artifacts_unavailable", "artifacts service not configured")
@@ -113,6 +142,8 @@ func writeArtifactErr(w http.ResponseWriter, err error) {
 		writeAPIError(w, http.StatusNotFound, "artifact_not_found", err.Error())
 	case errors.Is(err, ErrInvalidArtifactPath):
 		writeAPIError(w, http.StatusBadRequest, "invalid_artifact_path", err.Error())
+	case errors.Is(err, ErrArtifactNotEditable):
+		writeAPIError(w, http.StatusUnsupportedMediaType, "artifact_not_editable", err.Error())
 	case errors.Is(err, ErrTelegramNotConfigured):
 		writeAPIError(w, http.StatusServiceUnavailable, "telegram_not_configured", err.Error())
 	default:

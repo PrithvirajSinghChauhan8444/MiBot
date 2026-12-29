@@ -8,9 +8,9 @@ import {
 } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
 import { controlDaemon, listDaemons } from '../../api/daemons';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import type { DaemonAction, DaemonInfo } from '../../types/daemons';
+import '../../styles/workspaceToolsTheme.css';
+import './daemonsTheme.css';
 import { DaemonDetailView } from './DaemonDetailView';
 import { DaemonRow } from './DaemonRow';
 import { sortDaemons } from './daemonPresentation';
@@ -44,9 +44,7 @@ export const DaemonsView: React.FC = () => {
       setLastUpdated(new Date());
     } catch (err) {
       if (!silent) {
-        setError(
-          err instanceof Error ? err.message : 'Failed to load daemons'
-        );
+        setError(err instanceof Error ? err.message : 'Failed to load daemons');
       }
     } finally {
       setLoading(false);
@@ -97,8 +95,8 @@ export const DaemonsView: React.FC = () => {
   const updatedLabel = formatUpdatedAt(lastUpdated);
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-5 sm:px-6 lg:px-8">
-      <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col">
+    <section className="me2-tools-page me2-daemons-page flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="me2-tools-page__inner me2-daemons-page__inner">
         {selectedDaemon ? (
           <DaemonDetailView
             daemon={selectedDaemon}
@@ -116,52 +114,54 @@ export const DaemonsView: React.FC = () => {
           />
         ) : (
           <>
-            <header className="flex shrink-0 flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-                  <Cpu
-                    className="h-3.5 w-3.5 text-[var(--route-accent)]"
-                    aria-hidden="true"
-                  />
-                  Background runtime
+            <header className="me2-tools-header me2-animate-stagger">
+              <div className="me2-tools-header__lead">
+                <span className="me2-tools-mark" aria-hidden="true">
+                  <Cpu className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="me2-tools-title">Daemons</h1>
+                  <p className="me2-tools-subtitle">
+                    Open a daemon to interact with it — read the Gmail
+                    watcher&apos;s private triage chat, inspect scheduler runs,
+                    or manage a service. New daemons appear automatically.
+                  </p>
                 </div>
-                <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
-                  Daemons
-                </h1>
-                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-muted">
-                  Open a daemon to interact with it — read the Gmail watcher&apos;s
-                  private triage chat, inspect scheduler runs, or manage a
-                  service. New daemons appear here automatically.
-                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge tone={error ? 'rose' : 'emerald'}>
+              <div className="me2-tools-header__actions">
+                <span
+                  className={`me2-tools-chip me2-tools-chip--${
+                    !error && activeCount > 0 ? 'safe' : 'neutral'
+                  }`}
+                >
+                  {!error && activeCount > 0 && (
+                    <span className="me2-tools-chip__dot" aria-hidden="true" />
+                  )}
                   {loading
                     ? 'Checking…'
                     : `${activeCount}/${daemons.length} active`}
-                </Badge>
-                <Button
-                  variant="secondary"
-                  size="sm"
+                </span>
+                <button
+                  type="button"
+                  className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
                   onClick={() => void refresh()}
                   disabled={refreshing}
                   aria-label="Refresh daemons"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                    className={`h-3.5 w-3.5 ${
+                      refreshing ? 'animate-spin' : ''
+                    }`}
                     aria-hidden="true"
                   />
                   Refresh
-                </Button>
+                </button>
               </div>
             </header>
 
             {error && (
-              <div
-                role="alert"
-                className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-3 text-[14px] text-rose-ink"
-              >
-                <span className="flex items-start gap-2">
+              <div role="alert" className="me2-daemons-alert">
+                <span className="me2-daemons-alert__body">
                   <TriangleAlert
                     className="mt-0.5 h-4 w-4 shrink-0"
                     aria-hidden="true"
@@ -171,53 +171,54 @@ export const DaemonsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void refresh()}
-                  className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
+                  className="me2-daemons-alert__retry"
                 >
                   Retry
                 </button>
               </div>
             )}
 
-            <div className="mt-4 flex shrink-0 items-center justify-between gap-3 border-b border-line pb-3">
-              <span className="text-[15px] text-ink-muted">
+            <div className="me2-daemons-toolbar">
+              <span className="me2-daemons-toolbar__summary">
                 {loading
                   ? 'Reading runtime status…'
-                  : `${daemons.length} service${daemons.length === 1 ? '' : 's'} · ${activeCount} active`}
+                  : `${daemons.length} service${
+                      daemons.length === 1 ? '' : 's'
+                    } · ${activeCount} active`}
               </span>
               {updatedLabel && (
-                <span className="text-[13px] tabular-nums text-ink-faint">
+                <span className="me2-daemons-toolbar__updated">
                   Updated {updatedLabel}
                 </span>
               )}
             </div>
 
-            <div className="me2-scroll mt-4 min-h-0 flex-1 overflow-y-auto pr-1 pb-2">
+            <div className="me2-daemons-list-scroll me2-scroll">
               {loading ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface-input px-4 py-12 text-center">
+                <div className="me2-daemons-empty me2-daemons-empty--page">
                   <LoaderCircle
-                    className="h-5 w-5 animate-spin text-ink-muted"
+                    className="h-5 w-5 animate-spin text-[var(--tools-ink-muted)]"
                     aria-hidden="true"
                   />
-                  <p className="mt-2 text-[15px] text-ink-muted">
+                  <p className="me2-daemons-empty__title">
                     Reading runtime status…
                   </p>
                 </div>
               ) : daemons.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface-input px-4 py-12 text-center">
-                  <Server
-                    className="h-6 w-6 text-ink-faint"
-                    aria-hidden="true"
-                  />
-                  <h2 className="mt-3 text-[15px] font-semibold text-ink">
+                <div className="me2-daemons-empty me2-daemons-empty--page">
+                  <span className="me2-daemons-empty__icon" aria-hidden="true">
+                    <Server className="h-5 w-5" />
+                  </span>
+                  <h2 className="me2-daemons-empty__title">
                     No daemons reported
                   </h2>
-                  <p className="mt-1 max-w-sm text-[14px] leading-relaxed text-ink-muted">
+                  <p className="me2-daemons-empty__desc">
                     Background services attached to the backend will show up
                     here as soon as they start.
                   </p>
                 </div>
               ) : (
-                <ul className="space-y-3">
+                <ul className="me2-daemons-list">
                   {daemons.map((daemon) => (
                     <li key={daemon.name}>
                       <DaemonRow
@@ -233,7 +234,7 @@ export const DaemonsView: React.FC = () => {
               )}
 
               {USE_MOCKS && (
-                <p className="mt-4 text-[13px] text-ink-faint">
+                <p className="me2-daemons-mock-note">
                   Showing sample daemon data because mock mode is enabled.
                 </p>
               )}

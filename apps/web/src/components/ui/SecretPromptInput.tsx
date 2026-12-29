@@ -6,6 +6,7 @@ interface SecretPromptInputProps {
   label?: string;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }
 
 export const SecretPromptInput: React.FC<SecretPromptInputProps> = ({
@@ -13,9 +14,12 @@ export const SecretPromptInput: React.FC<SecretPromptInputProps> = ({
   label,
   value,
   onChange,
+  className = '',
 }) => {
   return (
-    <div className="mt-3 rounded-xl border border-amber-border bg-surface px-3 py-2.5">
+    <div
+      className={`mt-3 rounded-xl border border-amber-border bg-surface px-3 py-2.5 ${className}`}
+    >
       <label
         htmlFor={id}
         className="flex items-center gap-1.5 text-[15px] font-medium text-amber-ink"

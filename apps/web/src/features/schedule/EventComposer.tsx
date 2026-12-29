@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { Checkbox } from '../../components/ui/Checkbox';
 import type { CalendarColorName } from '../../types/memory';
 import { CALENDAR_COLORS, CALENDAR_COLOR_ORDER } from '../../lib/calendarColors';
 import {
@@ -178,11 +179,16 @@ export const EventComposer: React.FC<EventComposerProps> = ({
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-secondary">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={allDay}
-            onChange={(e) => setAllDay(e.target.checked)}
-            className="h-3.5 w-3.5 rounded border-line-strong text-[var(--route-accent)] focus:ring-[var(--route-accent)]"
+            onChange={() => setAllDay((prev) => !prev)}
+            label="All day event"
+            checkClassName="h-2.5 w-2.5"
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+              allDay
+                ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
+                : 'border-line-strong bg-surface hover:border-[var(--route-accent)]'
+            }`}
           />
           All day
         </label>
@@ -225,8 +231,8 @@ export const EventComposer: React.FC<EventComposerProps> = ({
                 aria-label={token.label}
                 aria-pressed={active}
                 title={token.label}
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
-                  active ? 'ring-2 ring-[var(--route-accent)] ring-offset-1' : 'hover:scale-110'
+                className={`me2-pressable inline-flex h-6 w-6 items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                  active ? 'me2-check-pop ring-2 ring-[var(--route-accent)] ring-offset-1' : 'hover:scale-110'
                 }`}
               >
                 <span

@@ -1,26 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import { Check, FileCode2, Plus, Save } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
+import React, { useState } from 'react';
+import { Brain, Plus } from 'lucide-react';
 import { SearchInput } from '../../components/ui/SearchInput';
-import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { MemoryTier } from '../../types/memory';
 import type { MemoryTab } from '../../types/navigation';
+import '../../styles/workspaceToolsTheme.css';
+import './memoryTheme.css';
+import { MemoryCuriosityPanel } from './MemoryCuriosityPanel';
 import { MemoryItemRow } from './MemoryItemRow';
+import { MemoryVaultEditor } from './MemoryVaultEditor';
 
 const TIER_FILTERS: { id: 'all' | MemoryTier; label: string }[] = [
- { id: 'all', label: 'All memories' },
- { id: 'preference', label: 'Preferences & Rules' },
- { id: 'account', label: 'Accounts & Paths' },
- { id: 'fact', label: 'Saved Facts' },
+  { id: 'all', label: 'All memories' },
+  { id: 'preference', label: 'Preferences & Rules' },
+  { id: 'account', label: 'Accounts & Paths' },
+  { id: 'fact', label: 'Saved Facts' },
 ];
 
 const MEMORY_TABS: { id: MemoryTab; label: string }[] = [
- { id: 'entries', label: 'Preferences & Facts' },
- { id: 'vault', label: 'Knowledge Vault (.md)' },
- { id: 'curiosity', label: 'Curiosity Q&A' },
+  { id: 'entries', label: 'Preferences & Facts' },
+  { id: 'vault', label: 'Knowledge Vault (.md)' },
+  { id: 'curiosity', label: 'Curiosity Q&A' },
 ];
 
 export const MemoryVaultView: React.FC = () => {
@@ -44,24 +44,6 @@ export const MemoryVaultView: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newDetail, setNewDetail] = useState('');
 
-  const [activeDocId, setActiveDocId] = useState(vaultDocs[0]?.id ?? '');
-  const activeDoc = vaultDocs.find((d) => d.id === activeDocId) ?? vaultDocs[0];
-  const [docDraft, setDocDraft] = useState(activeDoc?.content ?? '');
-
-  useEffect(() => {
-    if (!activeDoc) return;
-    if (!activeDocId) {
-      setActiveDocId(activeDoc.id);
-    }
-    setDocDraft(activeDoc.content);
-  }, [activeDoc, activeDocId]);
-
-  const handleSelectDoc = (id: string) => {
-    setActiveDocId(id);
-    const found = vaultDocs.find((d) => d.id === id);
-    setDocDraft(found?.content ?? '');
-  };
-
   const visible = memories.filter((item) => {
     const matchesTier = tierFilter === 'all' || item.tier === tierFilter;
     const matchesSearch =
@@ -70,6 +52,17 @@ export const MemoryVaultView: React.FC = () => {
       item.detail.toLowerCase().includes(search.toLowerCase());
     return matchesTier && matchesSearch;
   });
+
+  const tabCounts: Record<MemoryTab, number> = {
+    entries: memories.length,
+    vault: vaultDocs.length,
+    curiosity: curiosityQuestions.length,
+  };
+
+  const tierCount = (id: 'all' | MemoryTier) =>
+    id === 'all'
+      ? memories.length
+      : memories.filter((item) => item.tier === id).length;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,256 +74,206 @@ export const MemoryVaultView: React.FC = () => {
   };
 
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
-      <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-              Memory & Knowledge Vault
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Preferences, Markdown vault notes, and quick Curiosity questions Me2 uses to stay helpful.
-            </p>
+    <section className="me2-tools-page me2-memory-page me2-scroll flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="me2-tools-page__inner">
+        <header className="me2-tools-header me2-animate-stagger">
+          <div className="me2-tools-header__lead">
+            <span className="me2-tools-mark" aria-hidden="true">
+              <Brain className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="me2-tools-title">Memory Vault</h1>
+              <p className="me2-tools-subtitle">
+                Preferences, Markdown notes, and quick answers Me2 remembers so
+                you never repeat yourself.
+              </p>
+            </div>
           </div>
- {memoryTab === 'entries' && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setShowAddForm((prev) => !prev)}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add rule or fact
-            </Button>
-          )}
+          <div className="me2-tools-header__actions">
+            <span className="me2-tools-chip me2-tools-chip--neutral">
+              {memories.length} memories
+            </span>
+            {memoryTab === 'entries' && (
+              <button
+                type="button"
+                className="me2-tools-btn me2-tools-btn--primary"
+                aria-expanded={showAddForm}
+                onClick={() => setShowAddForm((prev) => !prev)}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add rule or fact
+              </button>
+            )}
+          </div>
         </header>
 
         <nav
           aria-label="Memory vault sections"
-          className="mt-5 flex flex-wrap gap-1.5 border-b border-line pb-3"
+          className="me2-tools-tabs"
         >
- {MEMORY_TABS.map((tab) => (
+          {MEMORY_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
+              data-active={memoryTab === tab.id}
+              aria-pressed={memoryTab === tab.id}
               onClick={() => setMemoryTab(tab.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                memoryTab === tab.id
-                  ? 'bg-[var(--route-accent)] text-white'
-                  : 'border border-line bg-surface text-ink-secondary hover:text-ink'
-              }`}
+              className="me2-tools-tab"
             >
- {tab.label}
+              {tab.label}
+              <span className="me2-tools-tab__count">{tabCounts[tab.id]}</span>
             </button>
           ))}
         </nav>
 
- {memoryTab === 'entries' && (
+        {memoryTab === 'entries' && (
           <>
- {showAddForm && (
-              <Card className="mt-5 bg-surface">
-                <form onSubmit={handleSave} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-ink">
+            {showAddForm && (
+              <form
+                onSubmit={handleSave}
+                className="me2-tools-panel me2-memory-form me2-animate-stagger"
+              >
+                <div className="me2-memory-form__head">
+                  <div>
+                    <h2 className="me2-tools-panel__title">
                       Teach Me2 something new
                     </h2>
-                    <select
-                      aria-label="Memory category"
-                      value={newTier}
-                      onChange={(e) => setNewTier(e.target.value as MemoryTier)}
-                      className="h-8 rounded-xl border border-line bg-surface-card px-2.5 text-xs font-medium text-ink"
-                    >
-                      <option value="preference">Preference & Rule</option>
-                      <option value="account">Account & Path</option>
-                      <option value="fact">Saved Fact</option>
-                    </select>
+                    <p className="me2-tools-panel__desc">
+                      Saved rules and facts apply in every future chat.
+                    </p>
                   </div>
-                  <input
-                    type="text"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Short rule or fact (e.g., Always format meeting summaries as 3 bullet points)"
-                    className="h-9 w-full rounded-xl border border-line bg-surface-card px-3 text-sm text-ink placeholder:text-ink-muted focus:border-line-focus focus:bg-surface focus:outline-none"
-                  />
-                  <textarea
-                    rows={2}
-                    value={newDetail}
-                    onChange={(e) => setNewDetail(e.target.value)}
-                    placeholder="Extra context for when Me2 should apply this..."
-                    className="w-full rounded-xl border border-line bg-surface-card p-3 text-sm text-ink placeholder:text-ink-muted focus:border-line-focus focus:bg-surface focus:outline-none"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowAddForm(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      disabled={!newTitle.trim() || !newDetail.trim()}
-                    >
-                      Save to Memory
-                    </Button>
+                  <select
+                    aria-label="Memory category"
+                    value={newTier}
+                    onChange={(e) => setNewTier(e.target.value as MemoryTier)}
+                    className="me2-tools-select me2-memory-form__tier"
+                  >
+                    <option value="preference">Preference &amp; Rule</option>
+                    <option value="account">Account &amp; Path</option>
+                    <option value="fact">Saved Fact</option>
+                  </select>
+                </div>
+                <div className="me2-memory-form__fields">
+                  <div>
+                    <label htmlFor="memory-title" className="me2-tools-label">
+                      Rule or fact
+                    </label>
+                    <input
+                      id="memory-title"
+                      type="text"
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="e.g., Always format meeting summaries as 3 bullet points"
+                      className="me2-tools-input"
+                    />
                   </div>
-                </form>
-              </Card>
+                  <div>
+                    <label htmlFor="memory-detail" className="me2-tools-label">
+                      Extra context
+                    </label>
+                    <textarea
+                      id="memory-detail"
+                      rows={2}
+                      value={newDetail}
+                      onChange={(e) => setNewDetail(e.target.value)}
+                      placeholder="When should Me2 apply this, and how?"
+                      className="me2-tools-textarea"
+                    />
+                  </div>
+                </div>
+                <div className="me2-memory-form__actions">
+                  <button
+                    type="button"
+                    className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+                    onClick={() => setShowAddForm(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+                    disabled={!newTitle.trim() || !newDetail.trim()}
+                  >
+                    Save to memory
+                  </button>
+                </div>
+              </form>
             )}
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-1.5">
- {TIER_FILTERS.map((tab) => (
+            <div className="me2-memory-toolbar">
+              <div
+                className="me2-tools-tabs"
+                role="group"
+                aria-label="Filter memories by category"
+              >
+                {TIER_FILTERS.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
+                    data-active={tierFilter === tab.id}
+                    aria-pressed={tierFilter === tab.id}
                     onClick={() => setTierFilter(tab.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      tierFilter === tab.id
-                        ? 'bg-[var(--route-accent)] text-white'
-                        : 'border border-line bg-surface text-ink-secondary hover:text-ink'
-                    }`}
+                    className="me2-tools-tab"
                   >
- {tab.label}
+                    {tab.label}
+                    <span className="me2-tools-tab__count">
+                      {tierCount(tab.id)}
+                    </span>
                   </button>
                 ))}
               </div>
-
               <SearchInput
                 value={search}
                 onChange={setSearch}
                 placeholder="Filter memories..."
-                className="w-full sm:w-64"
+                className="me2-tools-search me2-memory-toolbar__search"
                 ariaLabel="Filter memories"
               />
             </div>
 
-            <div className="mt-4 space-y-2.5">
- {visible.length === 0 ? (
-                <Card className="text-center text-sm text-ink-secondary">
-                  No matching memories found. Add a preference or clear your search filter.
-                </Card>
-              ) : (
-                visible.map((entry) => (
+            <div className="me2-memory-list-meta" aria-live="polite">
+              Showing {visible.length} of {memories.length} memories
+            </div>
+
+            {visible.length === 0 ? (
+              <div className="me2-tools-empty">
+                <span className="me2-tools-empty__icon" aria-hidden="true">
+                  <Brain className="h-4 w-4" />
+                </span>
+                <p className="me2-tools-empty__title">
+                  No matching memories
+                </p>
+                <p className="me2-tools-empty__desc">
+                  Try a different filter or clear the search to see everything
+                  Me2 remembers.
+                </p>
+              </div>
+            ) : (
+              <div className="me2-memory-list">
+                {visible.map((entry) => (
                   <MemoryItemRow
                     key={entry.id}
                     entry={entry}
                     onDelete={deleteMemory}
                   />
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </>
         )}
 
- {memoryTab === 'vault' && (
-          <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="space-y-2">
- {vaultDocs.map((doc) => {
-                const selected = doc.id === activeDoc?.id;
-                return (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => handleSelectDoc(doc.id)}
-                    className={`w-full rounded-2xl border p-3.5 text-left transition-colors cursor-pointer ${
-                      selected
-                        ? 'border-[var(--route-accent)] bg-surface shadow-sm'
-                        : 'border-line bg-surface-elevated hover:bg-surface'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                        <FileCode2 className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
- {doc.title}
-                      </span>
-                      <span className="font-mono text-[14px] text-ink-muted">
- {doc.filename}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-ink-secondary">{doc.description}</p>
-                  </button>
-                );
-              })}
-            </div>
-
- {activeDoc && (
-              <Card className="lg:col-span-2 bg-surface">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-semibold text-ink">
- {activeDoc.title}
-                    </h2>
-                    <span className="font-mono text-[14px] text-ink-muted">
-                      Memory/{activeDoc.filename} · {activeDoc.updatedAt}
-                    </span>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => updateVaultDoc(activeDoc.id, docDraft)}
-                  >
-                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    Save note
-                  </Button>
-                </div>
-
-                <textarea
-                  rows={11}
-                  value={docDraft}
-                  onChange={(e) => setDocDraft(e.target.value)}
-                  aria-label={`Edit ${activeDoc.filename}`}
-                  className="mt-3 w-full rounded-xl border border-line bg-surface-card p-3.5 font-mono text-xs leading-relaxed text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
-                />
-              </Card>
-            )}
-          </div>
+        {memoryTab === 'vault' && (
+          <MemoryVaultEditor
+            vaultDocs={vaultDocs}
+            onSaveDoc={updateVaultDoc}
+          />
         )}
 
- {memoryTab === 'curiosity' && (
-          <div className="mt-5 space-y-3.5">
- {curiosityQuestions.map((item) => (
-              <Card key={item.id} className="bg-surface">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-elevated">
-                    <MascotCharacter variant="circle" color="#83B51A" className="h-6 w-6" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-sm font-semibold text-ink">
- {item.question}
-                      </h2>
- {item.answeredValue && (
-                        <Badge tone="emerald">
-                          <Check className="h-3 w-3" aria-hidden="true" />
-                          Saved: {item.answeredValue}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-ink-secondary">{item.context}</p>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
- {item.suggestions.map((option) => (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => answerCuriosityQuestion(item.id, option)}
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                            item.answeredValue === option
-                              ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-                              : 'border-line bg-surface-card text-ink hover:border-line-strong hover:bg-surface'
-                          }`}
-                        >
- {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </div>
+        {memoryTab === 'curiosity' && (
+          <MemoryCuriosityPanel
+            questions={curiosityQuestions}
+            onAnswer={answerCuriosityQuestion}
+          />
         )}
       </div>
     </section>

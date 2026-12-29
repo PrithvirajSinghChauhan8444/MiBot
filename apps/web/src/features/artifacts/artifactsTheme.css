@@ -1,0 +1,299 @@
+/* ==========================================================================
+   Artifacts page — porcelain/obsidian surfaces per apps/web/DESIGN.md.
+   Scope: artifacts page only (imported by ArtifactsView).
+   ========================================================================== */
+
+.me2-artifacts-page {
+  --art-card-bg: var(--tools-surface);
+  --art-card-border: var(--tools-border);
+  --art-item: var(--tools-surface-muted);
+  --art-item-hover: var(--tools-surface-inset);
+  --art-heading: var(--tools-ink);
+  --art-muted: var(--tools-ink-muted);
+}
+
+.me2-artifacts-page .me2-surface-card,
+.me2-artifacts-page .me2-surface-popover {
+  border-color: var(--tools-border);
+  background: var(--tools-surface);
+  box-shadow: var(--tools-inset-highlight);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-theme="light"] .me2-artifacts-page .me2-surface-card,
+:root[data-theme="light"] .me2-artifacts-page .me2-surface-popover {
+  border-color: var(--tools-border);
+  background: var(--tools-surface);
+  box-shadow: var(--tools-inset-highlight);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.me2-artifacts-card {
+  border-radius: 16px;
+  border: 1px solid var(--art-card-border);
+  background: var(--art-card-bg);
+  box-shadow: var(--tools-inset-highlight);
+  color: var(--art-heading);
+}
+
+/* Vivid artifact-kind badges: saturated fills with white text, no pastels. */
+.me2-artifacts-page [data-artifact-color] {
+  color: #ffffff;
+}
+
+.me2-artifacts-page [data-artifact-color="blue"] {
+  background-color: #2f62e6;
+}
+
+.me2-artifacts-page [data-artifact-color="green"] {
+  background-color: #15996a;
+}
+
+.me2-artifacts-page [data-artifact-color="teal"] {
+  background-color: #0f8a8a;
+}
+
+.me2-artifacts-page [data-artifact-color="purple"] {
+  background-color: #7c4fd1;
+}
+
+.me2-artifacts-page [data-artifact-color="pink"] {
+  background-color: #c94b8c;
+}
+
+.me2-artifacts-page [data-artifact-color="red"] {
+  background-color: #d94848;
+}
+
+.me2-artifacts-page .me2-artifacts-inverse {
+  border-color: var(--tools-obsidian);
+  background-color: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+}
+
+.me2-artifacts-page .me2-artifacts-nav-active {
+  background-color: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+  font-weight: 600;
+}
+
+.me2-artifacts-page .me2-artifacts-nav-active span {
+  color: var(--tools-on-obsidian);
+  opacity: 0.72;
+}
+
+.me2-artifacts-page .me2-artifacts-search input {
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid var(--art-card-border);
+  background-color: var(--art-item);
+  color: var(--art-heading);
+  padding-left: 2.25rem;
+  padding-right: 1.875rem;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.me2-artifacts-page .me2-artifacts-search input::placeholder {
+  color: var(--art-muted);
+  font-weight: 400;
+}
+
+.me2-artifacts-page .me2-artifacts-search input:focus {
+  border-color: var(--route-accent);
+  background-color: var(--art-card-bg);
+  box-shadow: 0 0 0 3px var(--tools-iris-soft);
+  outline: none;
+}
+
+.me2-artifacts-page .me2-artifacts-search > svg {
+  left: 0.75rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--art-muted);
+}
+
+.me2-artifacts-page .me2-artifacts-search button {
+  color: var(--art-muted);
+}
+
+.me2-artifacts-page .me2-artifacts-search button:hover {
+  background-color: var(--art-item-hover);
+  color: var(--art-heading);
+}
+
+.me2-artifacts-page .me2-artifacts-action {
+  border-color: var(--art-card-border);
+  background-color: var(--art-card-bg);
+  color: var(--art-heading);
+  box-shadow: none;
+}
+
+.me2-artifacts-page .me2-artifacts-action:hover:not(:disabled) {
+  border-color: var(--tools-border-strong);
+  background-color: var(--art-item);
+  color: var(--art-heading);
+}
+
+.me2-artifacts-page .me2-artifacts-primary {
+  border-color: transparent;
+  background-color: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+  box-shadow: var(--tools-inset-highlight);
+}
+
+.me2-artifacts-page .me2-artifacts-primary:hover:not(:disabled) {
+  background-color: var(--tools-obsidian-hover);
+  color: var(--tools-on-obsidian);
+  filter: none;
+}
+
+.me2-artifacts-dialog {
+  border: 1px solid var(--art-card-border);
+  background-color: var(--art-card-bg);
+  color: var(--art-heading);
+  box-shadow: var(--tools-popover-shadow);
+}
+
+.me2-artifacts-page .me2-artifacts-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--art-card-border);
+  background-color: var(--art-card-bg);
+  color: var(--art-heading);
+}
+
+.me2-artifacts-page .me2-artifacts-select:hover {
+  border-color: var(--tools-border-strong);
+  background-color: var(--art-item);
+}
+
+.me2-artifacts-page .me2-artifacts-select:focus {
+  border-color: var(--route-accent);
+  box-shadow: 0 0 0 3px var(--tools-iris-soft);
+  outline: none;
+}
+
+.me2-artifacts-page .me2-artifacts-select option {
+  background-color: var(--art-card-bg);
+  color: var(--art-heading);
+}
+
+.me2-artifacts-page .me2-artifacts-preview {
+  border: 1px solid var(--art-card-border);
+  background-color: var(--art-item);
+}
+
+.me2-artifacts-page .me2-artifacts-code-viewer {
+  border-color: var(--art-card-border);
+  background-color: var(--art-card-bg);
+}
+
+.me2-artifacts-code-pre {
+  margin: 0;
+}
+
+.me2-artifacts-code-line {
+  display: flex;
+  min-width: max-content;
+}
+
+.me2-artifacts-code-gutter {
+  flex: 0 0 auto;
+  width: 2.75rem;
+  padding-right: 1rem;
+  text-align: right;
+  color: var(--art-muted);
+  opacity: 0.45;
+  user-select: none;
+}
+
+.me2-artifacts-code-text {
+  white-space: pre;
+}
+
+.me2-artifacts-editor {
+  tab-size: 2;
+}
+
+.me2-artifacts-editor:focus {
+  border-color: var(--route-accent);
+  box-shadow: 0 0 0 3px var(--tools-iris-soft);
+}
+
+.me2-artifacts-page .me2-artifacts-preview-surface {
+  border-color: var(--art-card-border);
+  background-color: var(--art-card-bg);
+}
+
+.me2-artifacts-page .me2-artifacts-item {
+  background-color: var(--art-item);
+}
+
+.me2-artifacts-page .me2-artifacts-item-hover:hover {
+  background-color: var(--art-item-hover);
+}
+
+/* Keep rendered markdown/code neutral inside the artifacts preview. */
+.me2-artifacts-page .me2-markdown {
+  color: var(--art-muted);
+}
+
+.me2-artifacts-page .me2-markdown :is(h1, h2, h3, h4, strong, th) {
+  color: var(--art-heading);
+}
+
+.me2-artifacts-page .me2-markdown blockquote {
+  border-color: var(--art-card-border);
+  color: var(--art-muted);
+}
+
+.me2-artifacts-page .me2-markdown a {
+  color: var(--route-accent-ink);
+}
+
+.me2-artifacts-page .me2-markdown table {
+  border-color: var(--art-card-border);
+}
+
+.me2-artifacts-page .me2-markdown thead {
+  background-color: var(--art-card-bg);
+}
+
+.me2-artifacts-page .me2-markdown tr,
+.me2-artifacts-page .me2-markdown th,
+.me2-artifacts-page .me2-markdown td {
+  border-color: var(--art-card-border);
+}
+
+.me2-artifacts-page .me2-markdown td {
+  color: var(--art-muted);
+}
+
+.me2-artifacts-page .me2-markdown code:not(.hljs) {
+  background-color: var(--art-item-hover);
+  color: var(--art-heading);
+}
+
+.me2-artifacts-page .me2-code-block {
+  border-color: var(--art-card-border);
+  background-color: var(--art-card-bg);
+}
+
+.me2-artifacts-page .me2-code-block > div:first-child {
+  border-color: var(--art-card-border);
+  background-color: var(--art-card-bg);
+}
+
+.me2-artifacts-page .me2-mermaid {
+  border-color: var(--art-card-border);
+  background-color: var(--art-card-bg);
+}
+
+.me2-artifacts-page input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.55;
+}

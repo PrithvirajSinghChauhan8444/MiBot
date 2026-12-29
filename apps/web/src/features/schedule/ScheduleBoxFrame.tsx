@@ -141,7 +141,7 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
         onPointerDown={() => setDragArmed(true)}
         onPointerUp={() => setDragArmed(false)}
         onBlur={() => setDragArmed(false)}
-        className="absolute top-1 left-1/2 z-20 inline-flex h-4 -translate-x-1/2 items-center justify-center rounded-full border border-line-subtle bg-surface/90 px-2 text-ink-muted opacity-0 shadow-xs backdrop-blur-xs transition-[opacity,background-color,color,border-color,transform] duration-150 hover:scale-105 hover:border-[var(--route-accent)] hover:text-[var(--route-accent-ink)] group-hover/box:opacity-100 focus-visible:opacity-100 cursor-grab active:cursor-grabbing"
+        className="absolute top-1 left-1/2 z-20 inline-flex h-4 -translate-x-1/2 touch-none items-center justify-center rounded-full border border-line-subtle bg-surface/90 px-2 text-ink-muted opacity-0 shadow-xs backdrop-blur-xs hover:scale-105 hover:border-[var(--route-accent)] hover:text-[var(--route-accent-ink)] group-hover/box:opacity-100 focus-visible:opacity-100 cursor-grab active:cursor-grabbing"
       >
         <GripHorizontal className="h-3 w-3" aria-hidden="true" />
       </button>
@@ -183,7 +183,7 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
               aria-label={`Resize ${label} from ${corner.id} corner`}
               title="Drag corner to resize"
               onPointerDown={(e) => onCornerPointerDown(e, corner.id)}
-              className={`group/corner absolute z-30 hidden h-4 w-4 select-none lg:block ${corner.posClass} ${corner.cursorClass}`}
+              className={`group/corner absolute z-30 hidden h-4 w-4 touch-none select-none lg:block ${corner.posClass} ${corner.cursorClass}`}
             >
               <span
                 className={`me2-schedule-splitter-pill pointer-events-none absolute h-3 w-3 ${corner.borderClass} ${
@@ -207,6 +207,7 @@ interface ScheduleTilingSplitterProps {
   className?: string;
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onDoubleClick: () => void;
+  onKeyStep?: (direction: -1 | 1) => void;
 }
 
 export const ScheduleTilingSplitter: React.FC<ScheduleTilingSplitterProps> = ({
@@ -217,21 +218,36 @@ export const ScheduleTilingSplitter: React.FC<ScheduleTilingSplitterProps> = ({
   className = '',
   onPointerDown,
   onDoubleClick,
+  onKeyStep,
 }) => {
   const isVertical = orientation === 'vertical';
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onKeyStep) return;
+    let direction: -1 | 1 | null = null;
+    if (isVertical && event.key === 'ArrowLeft') direction = -1;
+    else if (isVertical && event.key === 'ArrowRight') direction = 1;
+    else if (!isVertical && event.key === 'ArrowUp') direction = -1;
+    else if (!isVertical && event.key === 'ArrowDown') direction = 1;
+    if (direction === null) return;
+    event.preventDefault();
+    onKeyStep(direction);
+  };
 
   return (
     <div
       role="separator"
+      tabIndex={0}
       aria-orientation={orientation}
       aria-label={label}
-      title={`${label} · Double-click to reset`}
+      title={`${label} · Drag or use arrow keys · Double-click to reset`}
       onPointerDown={onPointerDown}
+      onKeyDown={handleKeyDown}
       onDoubleClick={(e) => {
         e.stopPropagation();
         onDoubleClick();
       }}
-      className={`group/splitter flex shrink-0 items-center justify-center select-none ${
+      className={`group/splitter flex shrink-0 touch-none items-center justify-center rounded-md outline-none select-none ${
         isVertical ? 'w-3 cursor-col-resize' : 'h-3 cursor-row-resize'
       } ${className}`}
     >
@@ -249,10 +265,10 @@ export const ScheduleTilingSplitter: React.FC<ScheduleTilingSplitterProps> = ({
                 (isVertical
                   ? 'scale-y-125 scale-x-110'
                   : 'scale-x-125 scale-y-110')
-            : 'bg-line-strong/55 opacity-0 group-hover/splitter:opacity-100 group-hover/splitter:bg-[var(--route-accent)] ' +
+            : 'bg-line-strong/55 opacity-0 group-hover/splitter:opacity-100 group-hover/splitter:bg-[var(--route-accent)] group-focus-visible/splitter:opacity-100 group-focus-visible/splitter:bg-[var(--route-accent)] ' +
               (isVertical
-                ? 'group-hover/splitter:scale-y-110'
-                : 'group-hover/splitter:scale-x-110')
+                ? 'group-hover/splitter:scale-y-110 group-focus-visible/splitter:scale-y-110'
+                : 'group-hover/splitter:scale-x-110 group-focus-visible/splitter:scale-x-110')
         }`}
       />
     </div>

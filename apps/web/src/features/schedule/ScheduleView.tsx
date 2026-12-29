@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -17,6 +17,7 @@ import {
   startOfDay,
 } from '../../lib/datetime';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import '../../styles/workspaceToolsTheme.css';
 import './scheduleTheme.css';
 import { ScheduleMonthGrid } from './ScheduleMonthGrid';
 import {
@@ -34,6 +35,7 @@ import {
   EventInspectorModal,
 } from './ScheduleOverlays';
 import { ScheduleOverviewBoard } from './ScheduleOverviewBoard';
+import { ScheduleSelect } from './ScheduleSelect';
 import { ScheduleWeekTimeline } from './ScheduleWeekTimeline';
 import {
   computeWorkloadStats,
@@ -212,11 +214,12 @@ export const ScheduleView: React.FC = () => {
   return (
     <section className="me2-schedule-page flex h-full min-h-0 flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-4">
       <div className="mx-auto flex h-full min-h-0 w-full flex-col gap-4">
-        <header className="me2-animate-stagger flex shrink-0 flex-nowrap items-center justify-between gap-3 overflow-x-auto">
+        <header className="me2-animate-stagger me2-scroll flex shrink-0 flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:overflow-x-auto">
           <div className="flex min-w-0 flex-nowrap items-center gap-3">
-            <h1 className="font-display truncate text-[30px] font-bold leading-none tracking-[-0.045em] text-ink sm:text-[38px]">
-              Schedule
-            </h1>
+            <span className="me2-tools-mark shrink-0" aria-hidden="true">
+              <CalendarDays className="h-5 w-5" />
+            </span>
+            <h1 className="me2-tools-title shrink-0 truncate">Schedule</h1>
 
             <div className="flex items-center gap-0.5 rounded-full border border-line bg-surface/75 p-1">
               <button
@@ -260,27 +263,18 @@ export const ScheduleView: React.FC = () => {
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
-            <div className="relative">
-              <select
-                value={viewMode}
-                onChange={(event) =>
-                  setViewMode(event.target.value as CalendarViewMode)
-                }
-                aria-label="Calendar view"
-                title="Calendar view (O/W/D/M)"
-                className="h-8 appearance-none rounded-full border border-line bg-surface/80 pr-7 pl-3 text-[12px] font-semibold text-ink cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
-              >
-                {VIEW_MODES.map((mode) => (
-                  <option key={mode.id} value={mode.id}>
-                    {mode.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
-                aria-hidden="true"
-              />
-            </div>
+            <ScheduleSelect
+              value={viewMode}
+              options={VIEW_MODES.map((mode) => ({
+                value: mode.id,
+                label: mode.label,
+              }))}
+              onChange={(next) => setViewMode(next)}
+              ariaLabel="Calendar view"
+              title="Calendar view (O/W/D/M)"
+              align="end"
+              className="h-8 rounded-full border border-line bg-surface/80 pr-8 pl-3 text-[12px] font-semibold text-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+            />
 
             <button
               type="button"
@@ -314,7 +308,7 @@ export const ScheduleView: React.FC = () => {
               type="button"
               onClick={() => openComposer(anchorDate)}
               title="New event (N)"
-              className="inline-flex h-8 max-sm:h-11 max-sm:min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-[#f2f2f2] px-3.5 max-sm:px-3 text-[12px] font-semibold text-[#111111] transition-opacity hover:opacity-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface light:bg-[#111111] light:text-white"
+              className="me2-sched-inverse inline-flex h-8 max-sm:h-11 max-sm:min-w-[44px] items-center justify-center gap-1.5 rounded-full px-3.5 max-sm:px-3 text-[12px] font-semibold transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Add event</span>
@@ -342,8 +336,8 @@ export const ScheduleView: React.FC = () => {
         {/* Main stage */}
         {viewMode === 'overview' ? (
           <div
-            className="me2-animate-stagger flex min-h-0 flex-1 flex-col"
-            style={{ animationDelay: '35ms' }}
+            key="view-overview"
+            className="me2-sched-view-enter flex min-h-0 flex-1 flex-col"
           >
             <ScheduleOverviewBoard
               now={now}
@@ -366,25 +360,25 @@ export const ScheduleView: React.FC = () => {
           <>
             {/* Mobile pane switcher for Week/Day/Month modes */}
             <div className="flex shrink-0 items-center lg:hidden">
-              <select
+              <ScheduleSelect
                 value={mobilePane}
-                onChange={(event) =>
-                  setMobilePane(event.target.value as MobilePane)
-                }
-                aria-label="Schedule pane"
-                className="h-8 rounded-full border border-line bg-surface-subtle px-3 text-[12px] font-semibold text-ink cursor-pointer"
-              >
-                <option value="calendar">Calendar</option>
-                <option value="queue">
-                  Tasks &amp; Courses (
-                  {workload.openTasks + workload.openAssignments})
-                </option>
-              </select>
+                options={[
+                  { value: 'calendar', label: 'Calendar' },
+                  {
+                    value: 'queue',
+                    label: `Tasks & Courses (${workload.openTasks + workload.openAssignments})`,
+                  },
+                ]}
+                onChange={(next) => setMobilePane(next)}
+                ariaLabel="Schedule pane"
+                align="start"
+                className="h-8 rounded-full border border-line bg-surface-subtle pr-8 pl-3 text-[12px] font-semibold text-ink cursor-pointer"
+              />
             </div>
 
             <div
-              className="me2-animate-stagger flex min-h-0 flex-1 gap-3"
-              style={{ animationDelay: '35ms' }}
+              key={`view-${viewMode}`}
+              className="me2-sched-view-enter flex min-h-0 flex-1 gap-3"
             >
               <div
                 className={`min-h-0 min-w-0 flex-1 flex-col ${

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -14,6 +14,47 @@ import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
 import { formatMonthDayYear } from '../../lib/datetime';
 import type { PositionedEvent } from '../daily/calendarModel';
 import { EventComposer, type EventComposerInput } from './EventComposer';
+
+const MODAL_EXIT_MS = 150;
+
+/** Exit-animated dismissal with Escape support shared by schedule dialogs. */
+function useScheduleModalDismiss(onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [closing, setClosing] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const requestClose = useCallback(() => {
+    if (timerRef.current !== null) return;
+    setClosing(true);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      onCloseRef.current();
+    }, MODAL_EXIT_MS);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      requestClose();
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [requestClose]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    },
+    []
+  );
+
+  return { closing, requestClose };
+}
 
 interface EventInspectorModalProps {
   event: PositionedEvent;
@@ -32,20 +73,23 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
   onAskAssistant,
   onOpenDay,
 }) => {
+  const { closing, requestClose } = useScheduleModalDismiss(onClose);
   const isUrl =
     typeof event.location === 'string' &&
     /^https?:\/\//i.test(event.location.trim());
 
   return (
     <div
-      className="me2-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
+      className="me2-sched-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      data-state={closing ? 'closing' : 'open'}
+      onClick={requestClose}
       role="dialog"
       aria-modal="true"
       aria-label={`Event details: ${event.title}`}
     >
       <div
-        className="me2-wizard-dialog me2-sched-dialog me2-animate-popover relative w-full max-w-md overflow-hidden rounded-[24px] p-6"
+        className="me2-wizard-dialog me2-sched-dialog me2-sched-dialog-anim relative w-full max-w-md overflow-hidden rounded-[24px] p-6"
+        data-state={closing ? 'closing' : 'open'}
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -82,9 +126,9 @@ export const EventInspectorModal: React.FC<EventInspectorModalProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close event details"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--sched-item)] text-[var(--sched-muted)] transition-colors hover:bg-[var(--sched-item-hover)] hover:text-[var(--sched-heading)] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -188,16 +232,19 @@ export const EventComposerModal: React.FC<EventComposerModalProps> = ({
   onClose,
   onCreate,
 }) => {
+  const { closing, requestClose } = useScheduleModalDismiss(onClose);
   return (
     <div
-      className="me2-animate-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
+      className="me2-sched-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      data-state={closing ? 'closing' : 'open'}
+      onClick={requestClose}
       role="dialog"
       aria-modal="true"
       aria-label="New schedule event"
     >
       <div
-        className="me2-wizard-dialog me2-sched-dialog me2-animate-popover w-full max-w-lg rounded-[24px] p-6"
+        className="me2-wizard-dialog me2-sched-dialog me2-sched-dialog-anim w-full max-w-lg rounded-[24px] p-6"
+        data-state={closing ? 'closing' : 'open'}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -215,7 +262,7 @@ export const EventComposerModal: React.FC<EventComposerModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close new event dialog"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--sched-item)] text-[var(--sched-muted)] transition-colors hover:bg-[var(--sched-item-hover)] hover:text-[var(--sched-heading)] cursor-pointer"
           >
@@ -229,7 +276,7 @@ export const EventComposerModal: React.FC<EventComposerModalProps> = ({
           defaultStartHour={defaultStartHour}
           autoFocusTitle
           submitLabel="Save event"
-          onCancel={onClose}
+          onCancel={requestClose}
           onCreate={onCreate}
           className="me2-sched-composer"
         />

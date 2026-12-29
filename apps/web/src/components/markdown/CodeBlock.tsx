@@ -34,10 +34,10 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ code, language = '' }) => 
           type="button"
           onClick={() => void handleCopy()}
           aria-label={copied ? 'Code copied' : 'Copy code block'}
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface-card-slate hover:text-ink cursor-pointer"
+          className="me2-pressable inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-ink-muted hover:bg-surface-card-slate hover:text-ink cursor-pointer"
         >
           {copied ? (
-            <Check className="h-3 w-3" aria-hidden="true" />
+            <Check className="me2-check-pop h-3 w-3" aria-hidden="true" />
           ) : (
             <Copy className="h-3 w-3" aria-hidden="true" />
           )}

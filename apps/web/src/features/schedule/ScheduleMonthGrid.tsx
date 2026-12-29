@@ -57,10 +57,12 @@ export const ScheduleMonthGrid: React.FC<ScheduleMonthGridProps> = ({
                 month: 'long',
                 day: 'numeric',
               })}`}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full text-[16px] font-bold tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
-                cell.isToday
-                  ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
-                  : 'text-ink hover:bg-[var(--sched-item-hover)]'
+              className={`me2-sched-cal-cell inline-flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full text-[16px] font-bold tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
+                cell.isSelected
+                  ? 'me2-sched-inverse'
+                  : cell.isToday
+                    ? 'me2-sched-today'
+                    : 'text-ink hover:bg-[var(--sched-item-hover)]'
               }`}
             >
               {cell.date.getDate()}
@@ -74,7 +76,7 @@ export const ScheduleMonthGrid: React.FC<ScheduleMonthGridProps> = ({
                     type="button"
                     onClick={() => onSelectEvent(event)}
                     data-event-color={event.color}
-                    title={`${event.title} · ${eventTimeLabel(event)}`}
+                    aria-label={`${event.title} · ${eventTimeLabel(event)}`}
                     className={`block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-semibold cursor-pointer ${
                       selectedEventId === event.id
                         ? 'ring-1 ring-[var(--route-accent)]'

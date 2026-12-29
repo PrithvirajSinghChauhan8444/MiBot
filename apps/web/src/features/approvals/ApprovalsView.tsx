@@ -1,22 +1,14 @@
-import React, { useState } from 'react';
-import { Bell, Calendar, CheckCheck, Mail, ShieldCheck } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
+import React, { useMemo, useState } from 'react';
+import { Bell, CheckCheck, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import {
-  getMessageApprovals,
-  type ApprovalRequest,
-} from '../../types/chat';
-import { ApprovalQueueItem } from './ApprovalQueueItem';
-
-interface PendingItem {
-  sessionId: string;
-  sessionTitle: string;
-  approval: ApprovalRequest;
-}
-
-type FeedFilter = 'all' | 'unread' | 'inbox';
+import { getMessageApprovals } from '../../types/chat';
+import { DigestNotificationsLayout } from './DigestNotificationsLayout';
+import type {
+  FeedFilter,
+  PendingApprovalItem,
+} from './notificationsViewTypes';
+import './notificationsTheme.css';
 
 export const ApprovalsView: React.FC = () => {
   const {
@@ -32,219 +24,131 @@ export const ApprovalsView: React.FC = () => {
 
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
 
-  const pendingItems: PendingItem[] = [];
-  for (const session of sessions) {
-    for (const msg of session.messages) {
-      for (const approval of getMessageApprovals(msg)) {
-        if (approval.status === 'pending') {
-          pendingItems.push({
-            sessionId: session.id,
-            sessionTitle: session.title,
-            approval,
-          });
+  const pendingItems = useMemo(() => {
+    const items: PendingApprovalItem[] = [];
+    for (const session of sessions) {
+      for (const msg of session.messages) {
+        for (const approval of getMessageApprovals(msg)) {
+          if (approval.status === 'pending') {
+            items.push({
+              sessionId: session.id,
+              sessionTitle: session.title,
+              approval,
+            });
+          }
         }
       }
     }
-  }
+    return items;
+  }, [sessions]);
 
-  const visibleNotifications = notifications.filter((notif) => {
-    if (feedFilter === 'unread') return notif.unread;
-    if (feedFilter === 'inbox') return notif.kind === 'inbox';
-    return true;
-  });
+  const filterCounts = useMemo<Record<FeedFilter, number>>(
+    () => ({
+      all: notifications.length,
+      unread: unreadNotificationCount,
+      inbox: notifications.filter((notif) => notif.kind === 'inbox').length,
+    }),
+    [notifications, unreadNotificationCount]
+  );
+
+  const visibleNotifications = useMemo(
+    () =>
+      notifications.filter((notif) => {
+        if (feedFilter === 'unread') return notif.unread;
+        if (feedFilter === 'inbox') return notif.kind === 'inbox';
+        return true;
+      }),
+    [feedFilter, notifications]
+  );
+
+  const layoutProps = {
+    pendingItems,
+    visibleNotifications,
+    feedFilter,
+    filterCounts,
+    onFeedFilterChange: setFeedFilter,
+    onApprove: (
+      item: PendingApprovalItem,
+      secret?: string
+    ) =>
+      resolveApproval(
+        item.sessionId,
+        item.approval.id,
+        'approved',
+        secret
+      ),
+    onDecline: (item: PendingApprovalItem) =>
+      resolveApproval(item.sessionId, item.approval.id, 'declined'),
+    onOpenApprovalSession: (item: PendingApprovalItem) =>
+      selectSession(item.sessionId),
+    onOpenNotification: (notif: (typeof notifications)[number]) => {
+      markNotificationRead(notif.id);
+      if (notif.sessionId) selectSession(notif.sessionId);
+    },
+    onHandleNotification: (notif: (typeof notifications)[number]) => {
+      markNotificationRead(notif.id);
+      submitPrompt(
+        `Follow up on "${notif.title}": ${notif.description}`,
+        'productivity'
+      );
+    },
+  };
 
   return (
-    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
-      <div className="flex h-full min-h-0 w-full flex-col gap-3">
- {/* Header */}
-        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-              Notifications &amp; Approvals
-            </h1>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Review paused actions before Me2 makes changes, plus proactive inbox alerts.
-            </p>
+    <section className="me2-notifications-page me2-scroll flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-4 lg:overflow-hidden lg:px-5 lg:py-4">
+      <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col gap-4 lg:h-full lg:min-h-0">
+        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="me2-notif-mark" aria-hidden="true">
+              <Bell className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-[30px] font-semibold leading-none tracking-[-0.03em] text-[var(--notif-ink)] sm:text-[32px]">
+                Notifications
+              </h1>
+              <p className="mt-1.5 max-w-[68ch] text-[13px] leading-relaxed text-[var(--notif-ink-secondary)]">
+                Review paused actions before Me2 makes changes, plus proactive
+                inbox and calendar alerts from your helpers.
+              </p>
+            </div>
           </div>
- {unreadNotificationCount > 0 && (
-            <Button variant="secondary" size="sm" onClick={markAllNotificationsRead}>
-              <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Mark all read
-            </Button>
-          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {pendingItems.length > 0 ? (
+              <span className="me2-notif-chip me2-notif-chip--review">
+                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                {pendingItems.length} awaiting approval
+              </span>
+            ) : (
+              <span className="me2-notif-chip me2-notif-chip--safe">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                No approvals waiting
+              </span>
+            )}
+
+            <span className="me2-notif-chip me2-notif-chip--unread">
+              {unreadNotificationCount > 0 && (
+                <span className="me2-notif-chip__dot" aria-hidden="true" />
+              )}
+              {unreadNotificationCount} unread
+            </span>
+
+            {unreadNotificationCount > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={markAllNotificationsRead}
+                className="me2-notif-btn me2-notif-btn-secondary"
+              >
+                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Mark all read
+              </Button>
+            )}
+          </div>
         </header>
 
- {/* Split-Pane Layout (Zero Page Scroll) */}
-        <div
-          className="me2-animate-stagger grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12"
-          style={{ animationDelay: '45ms' }}
-        >
- {/* Left: 1-Click Approvals */}
-          <Card
-            padding="md"
-            className="flex min-h-0 flex-col overflow-hidden bg-surface lg:col-span-5"
-          >
-            <div className="flex shrink-0 items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">
-                Waiting for your 1-click OK
-              </h2>
-              <Badge tone={pendingItems.length > 0 ? 'amber' : 'emerald'}>
- {pendingItems.length} pending
-              </Badge>
-            </div>
-
-            <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
- {pendingItems.length === 0 ? (
-                <div className="flex items-start gap-3 rounded-2xl border border-dashed border-line bg-surface-inset p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-soft text-emerald-ink">
-                    <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <div className="text-sm font-semibold text-ink">
-                      No actions waiting right now
-                    </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-                      Whenever Me2 stages an email, file move, or form submission, it appears here for one-click sign-off.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                pendingItems.map((item) => (
-                  <ApprovalQueueItem
-                    key={item.approval.id}
-                    sessionTitle={item.sessionTitle}
-                    approval={item.approval}
-                    onApprove={(secret) =>
-                      resolveApproval(item.sessionId, item.approval.id, 'approved', secret)
-                    }
-                    onDecline={() =>
-                      resolveApproval(item.sessionId, item.approval.id, 'declined')
-                    }
-                    onOpenSession={() => selectSession(item.sessionId)}
-                  />
-                ))
-              )}
-            </div>
-          </Card>
-
- {/* Right: Proactive Activity Feed */}
-          <Card
-            padding="md"
-            className="flex min-h-0 flex-col overflow-hidden bg-surface lg:col-span-7"
-          >
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-ink">
-                  Proactive activity feed
-                </h2>
-                <Badge tone="neutral">{visibleNotifications.length}</Badge>
-              </div>
-
-              <div className="inline-flex rounded-full border border-line bg-surface-inset p-0.5">
- {(['all', 'unread', 'inbox'] as FeedFilter[]).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setFeedFilter(tab)}
-                    className={`rounded-full px-2.5 py-0.5 text-[14px] font-semibold capitalize transition-all cursor-pointer ${
-                      feedFilter === tab
-                        ? 'bg-[var(--route-accent)] text-white shadow-[0_1px_2px_rgba(20,23,31,0.06)]'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
- {tab}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="me2-scroll mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
- {visibleNotifications.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-line bg-surface-inset px-4 py-6 text-center text-xs text-ink-muted">
-                  No notifications in this view.
-                </div>
-              ) : (
-                visibleNotifications.map((notif) => (
-                  <div
-                    key={notif.id}
-                    className={`me2-interactive-row flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 ${
-                      notif.unread
-                        ? 'border-[var(--route-accent-border)] bg-[var(--route-accent-wash)]/60'
-                        : 'border-line-subtle bg-surface-card'
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                      <span
-                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                          notif.kind === 'inbox'
-                            ? 'bg-sky-soft text-sky-ink'
-                            : notif.kind === 'calendar'
-                            ? 'bg-emerald-soft text-emerald-ink'
-                            : 'bg-amber-soft text-amber-ink'
-                        }`}
-                      >
- {notif.kind === 'inbox' ? (
-                          <Mail className="h-4 w-4" />
-                        ) : notif.kind === 'calendar' ? (
-                          <Calendar className="h-4 w-4" />
-                        ) : (
-                          <Bell className="h-4 w-4" />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-xs font-semibold text-ink">
- {notif.title}
-                          </span>
- {notif.unread && (
-                            <span
-                              className="h-2 w-2 shrink-0 rounded-full bg-[var(--route-accent)]"
-                              aria-label="Unread"
-                            />
-                          )}
-                        </div>
-                        <p className="mt-0.5 line-clamp-2 text-[14px] text-ink-muted">
- {notif.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-[14px] tabular-nums text-ink-muted">
- {notif.timeAgo}
-                      </span>
- {notif.sessionId ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            markNotificationRead(notif.id);
-                            selectSession(notif.sessionId!);
-                          }}
-                        >
-                          Open
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            markNotificationRead(notif.id);
-                            submitPrompt(
- `Follow up on "${notif.title}": ${notif.description}`,
- 'productivity'
-                            );
-                          }}
-                        >
-                          Handle
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </Card>
+        <div className="me2-notif-layout flex min-h-0 flex-1 flex-col">
+          <DigestNotificationsLayout {...layoutProps} />
         </div>
       </div>
     </section>

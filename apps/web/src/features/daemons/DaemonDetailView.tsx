@@ -8,8 +8,6 @@ import {
   Square,
   TriangleAlert,
 } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import type { DaemonAction, DaemonInfo } from '../../types/daemons';
 import {
   daemonBadgeTone,
@@ -49,89 +47,84 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
     daemon.detail || 'Background service managed by the Me2 runtime.';
 
   return (
-    <>
-      <header className="shrink-0 border-b border-line pb-4">
+    <div className="me2-daemons-detail">
+      <header className="me2-daemons-detail-header">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-[14px] font-medium text-ink-muted transition-colors hover:text-ink cursor-pointer"
+          className="me2-daemons-back"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           All daemons
         </button>
 
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-elevated text-[var(--route-accent)]">
-              <Icon className="h-5 w-5" aria-hidden="true" />
+        <div className="me2-daemons-detail-top">
+          <div className="me2-daemons-detail-identity">
+            <span className="me2-daemons-detail-icon" aria-hidden="true">
+              <Icon className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[22px] font-semibold tracking-tight text-ink">
-                  {displayName}
-                </h1>
-                <Badge tone={daemonBadgeTone(daemon)}>
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-current"
-                    aria-hidden="true"
-                  />
+              <div className="me2-daemons-detail-title-row">
+                <h1 className="me2-daemons-detail-title">{displayName}</h1>
+                <span
+                  className={`me2-tools-tag me2-tools-tag--${daemonBadgeTone(
+                    daemon
+                  )}`}
+                >
+                  <span className="me2-daemons-state-dot" aria-hidden="true" />
                   {stateLabel}
-                </Badge>
+                </span>
                 {!daemon.controllable && (
-                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-faint">
+                  <span className="me2-daemon-row__core">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                     core
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 break-words text-[15px] leading-relaxed text-ink-muted">
-                {detail}
-              </p>
-              <p className="mt-0.5 font-mono text-[13px] text-ink-faint">
-                {daemon.name}
-              </p>
+              <p className="me2-daemons-detail-detail">{detail}</p>
+              <p className="me2-daemons-detail-id">{daemon.name}</p>
             </div>
           </div>
 
           {daemon.controllable && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="me2-daemons-detail-actions">
               {pending && (
                 <LoaderCircle
-                  className="h-4 w-4 animate-spin text-ink-muted"
+                  className="h-4 w-4 animate-spin text-[var(--tools-ink-muted)]"
                   aria-hidden="true"
                 />
               )}
               {canStart && (
-                <Button
-                  variant="primary"
-                  size="sm"
+                <button
+                  type="button"
+                  className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
                   disabled={busy}
                   onClick={() => onAction('start')}
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   Start
-                </Button>
+                </button>
               )}
               {canStop && (
                 <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <button
+                    type="button"
+                    className="me2-tools-btn me2-tools-btn--danger me2-tools-btn--sm"
                     disabled={busy}
                     onClick={() => onAction('stop')}
                   >
                     <Square className="h-3.5 w-3.5" aria-hidden="true" />
                     Stop
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
+                  </button>
+                  <button
+                    type="button"
+                    className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
                     disabled={busy}
                     onClick={() => onAction('restart')}
                   >
                     <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Restart
-                  </Button>
+                  </button>
                 </>
               )}
             </div>
@@ -139,11 +132,8 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-border bg-rose-soft px-4 py-2.5 text-[14px] text-rose-ink"
-          >
-            <span className="flex items-start gap-2">
+          <div role="alert" className="me2-daemons-alert">
+            <span className="me2-daemons-alert__body">
               <TriangleAlert
                 className="mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
@@ -153,7 +143,7 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
             <button
               type="button"
               onClick={onRetry}
-              className="rounded-lg px-2 py-1 text-[13px] font-medium text-rose-ink-strong transition-colors hover:bg-rose-soft cursor-pointer"
+              className="me2-daemons-alert__retry"
             >
               Retry
             </button>
@@ -166,55 +156,43 @@ export const DaemonDetailView: React.FC<DaemonDetailViewProps> = ({
       ) : daemon.name === 'scheduler-daemon' ? (
         <SchedulerDaemonPanel />
       ) : (
-        <div className="me2-scroll min-h-0 flex-1 overflow-y-auto pt-3 pr-1">
-          <div className="rounded-2xl border border-line bg-surface-input p-4">
-            <h2 className="text-[17px] font-semibold text-ink">
-              Runtime details
-            </h2>
-            <p className="mt-1 max-w-2xl text-[14px] leading-relaxed text-ink-muted">
+        <div className="me2-daemons-detail-body me2-scroll">
+          <section className="me2-tools-panel me2-daemons-runtime">
+            <h2 className="me2-tools-panel__title">Runtime details</h2>
+            <p className="me2-tools-panel__desc">
               This service runs quietly in the background. Its status is
               refreshed with the rest of the runtime, and dedicated interaction
               panels will appear here as this daemon gains them.
             </p>
-            <dl className="mt-4 grid grid-cols-1 gap-2 text-[14px] sm:grid-cols-2">
-              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-ink-muted">
-                  State
-                </dt>
-                <dd className="mt-0.5 font-medium text-ink">
-                  {stateLabel}
-                </dd>
+            <dl className="me2-daemons-meta-grid">
+              <div className="me2-daemons-meta-tile">
+                <dt className="me2-daemons-meta-tile__label">State</dt>
+                <dd className="me2-daemons-meta-tile__value">{stateLabel}</dd>
               </div>
-              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-ink-muted">
-                  Active
-                </dt>
-                <dd className="mt-0.5 font-medium text-ink">
+              <div className="me2-daemons-meta-tile">
+                <dt className="me2-daemons-meta-tile__label">Active</dt>
+                <dd className="me2-daemons-meta-tile__value">
                   {daemon.active ? 'Yes' : 'No'}
                 </dd>
               </div>
-              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-ink-muted">
-                  Service ID
-                </dt>
-                <dd className="mt-0.5 break-all font-mono text-[13px] font-medium text-ink">
+              <div className="me2-daemons-meta-tile">
+                <dt className="me2-daemons-meta-tile__label">Service ID</dt>
+                <dd className="me2-daemons-meta-tile__value me2-daemons-meta-tile__value--mono">
                   {daemon.name}
                 </dd>
               </div>
-              <div className="rounded-xl border border-line bg-surface-elevated px-3 py-2.5">
-                <dt className="text-[13px] font-medium text-ink-muted">
-                  Lifecycle
-                </dt>
-                <dd className="mt-0.5 font-medium text-ink">
+              <div className="me2-daemons-meta-tile">
+                <dt className="me2-daemons-meta-tile__label">Lifecycle</dt>
+                <dd className="me2-daemons-meta-tile__value">
                   {daemon.controllable
                     ? 'Controllable'
                     : 'Managed by core runtime'}
                 </dd>
               </div>
             </dl>
-          </div>
+          </section>
         </div>
       )}
-    </>
+    </div>
   );
 };

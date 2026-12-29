@@ -84,7 +84,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({ chart }) => {
   }
 
   return (
-    <div className="me2-mermaid my-3 overflow-x-auto rounded-xl border border-line bg-surface-subtle px-4 py-4">
+    <div className="me2-mermaid me2-scroll my-3 overflow-x-auto rounded-xl border border-line bg-surface-subtle px-4 py-4">
       {svg ? (
         <div className="flex min-w-fit justify-center" dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (

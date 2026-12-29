@@ -39,7 +39,10 @@ export async function getArtifactContent(id: string): Promise<{
   };
 }
 
-export async function getArtifactPreview(id: string): Promise<{
+export async function getArtifactPreview(
+  id: string,
+  signal?: AbortSignal
+): Promise<{
   blob: Blob;
   contentType: string;
 }> {
@@ -48,7 +51,7 @@ export async function getArtifactPreview(id: string): Promise<{
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const response = await fetch(
     buildApiUrl(`/api/artifacts/${encodeURIComponent(id)}?download=1`),
-    { headers, credentials: 'include' }
+    { headers, credentials: 'include', signal }
   );
   if (!response.ok) {
     const message = (await response.text().catch(() => '')).trim();
@@ -58,6 +61,20 @@ export async function getArtifactPreview(id: string): Promise<{
     blob: await response.blob(),
     contentType: response.headers.get('Content-Type') ?? 'application/octet-stream',
   };
+}
+
+export async function saveArtifactContent(
+  id: string,
+  content: string
+): Promise<ArtifactItem> {
+  const res = await apiRequest<BackendArtifact>(
+    `/api/artifacts/${encodeURIComponent(id)}/content`,
+    {
+      method: 'PUT',
+      body: { content },
+    }
+  );
+  return mapArtifact(res);
 }
 
 export async function shareArtifactToTelegram(id: string): Promise<ArtifactItem> {
