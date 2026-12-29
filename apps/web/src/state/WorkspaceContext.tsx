@@ -174,12 +174,7 @@ import {
   type SessionFilterTab,
 } from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
-import type {
-  EvalSuite,
-  EvalTelemetry,
-  EvalTrendPoint,
-  ModelEvalScore,
-} from '../types/evals';
+import type { EvalSuite, EvalTrendPoint, ModelEvalScore } from '../types/evals';
 import type {
   ArtifactItem,
   CalendarColorName,
@@ -303,8 +298,6 @@ interface WorkspaceContextValue {
   evalSuites: EvalSuite[];
   evalTrend: EvalTrendPoint[];
   modelEvalScores: ModelEvalScore[];
-  evalTelemetry: EvalTelemetry | null;
-  refreshEvals: () => Promise<void>;
   runEvalSuite: (suiteId: string) => Promise<void>;
 
   artifacts: ArtifactItem[];
@@ -492,20 +485,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [modelEvalScores, setModelEvalScores] = useState<ModelEvalScore[]>(
     USE_MOCKS ? MODEL_EVAL_COMPARISON : []
   );
-  const [evalTelemetry, setEvalTelemetry] = useState<EvalTelemetry | null>(
-    null
-  );
-
-  const refreshEvals = useCallback(async (): Promise<void> => {
-    if (USE_MOCKS) return;
-    const dash = await apiListEvalDashboard();
-    setEvalSuites(dash.suites);
-    setEvalTrend(dash.trend);
-    setModelEvalScores(dash.modelScores);
-    setEvalTelemetry(dash.telemetry);
-    setBackendError(null);
-  }, []);
-
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(
     USE_MOCKS ? INITIAL_ARTIFACTS : []
   );
@@ -912,9 +891,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     } else if (activeRoute === 'artifacts') {
       void refreshArtifacts();
     } else if (activeRoute === 'evals') {
-      void refreshEvals().catch((err) =>
-        reportBackendError('Failed to load eval suites', err)
-      );
+      void apiListEvalDashboard()
+        .then((dash) => {
+          setEvalSuites(dash.suites);
+          setEvalTrend(dash.trend);
+          setModelEvalScores(dash.modelScores);
+        })
+        .catch((err) => reportBackendError('Failed to load eval suites', err));
     } else if (activeRoute === 'approvals') {
       const pendingUnhydrated = sessions.filter(
         (s) =>
@@ -938,7 +921,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     refreshOperationalData,
     refreshConfigAndIntegrations,
     refreshArtifacts,
-    refreshEvals,
     reportBackendError,
     hydrateSessionDetail,
     sessions,
@@ -1874,7 +1856,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const run = await apiStartEvalSuiteRun(suiteId);
-      for (let attempt = 0; attempt < 240; attempt += 1) {
+      for (let attempt = 0; attempt < 35; attempt += 1) {
         await new Promise((r) => window.setTimeout(r, 1500));
         const status = await apiGetEvalRunStatus(run.run_id);
         if (status.status !== 'running') {
@@ -1884,7 +1866,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               prev.map((s) => (s.id === suiteId ? mapped : s))
             );
           }
-          await refreshEvals();
+          const dash = await apiListEvalDashboard();
+          setEvalSuites(dash.suites);
+          setEvalTrend(dash.trend);
+          setModelEvalScores(dash.modelScores);
+          setBackendError(null);
           return;
         }
       }
@@ -2193,8 +2179,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         evalSuites,
         evalTrend,
         modelEvalScores,
-        evalTelemetry,
-        refreshEvals,
         runEvalSuite,
         artifacts,
         refreshArtifacts,
