@@ -23,8 +23,8 @@ const scheduledItemColumns = `
 
 // SQLiteStore persists scheduled items and execution history in SQLite WAL mode.
 type SQLiteStore struct {
-	db        *sql.DB
-	ownsDB    bool
+	db     *sql.DB
+	ownsDB bool
 }
 
 // NewSQLiteStore wraps an existing *sql.DB connection and initializes scheduler tables.

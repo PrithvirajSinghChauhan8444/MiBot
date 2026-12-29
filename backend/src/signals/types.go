@@ -92,16 +92,16 @@ type UpdateTaskInput struct {
 
 // SignalRunRecord records a single signal-triggered task assignment.
 type SignalRunRecord struct {
-	ID          int64     `json:"id"`
-	TaskID      string    `json:"task_id"`
-	TaskName    string    `json:"task_name"`
-	Signal      string    `json:"signal"`
-	SessionID   string    `json:"session_id,omitempty"`
-	Status      string    `json:"status"` // "success", "error"
-	Output      string    `json:"output,omitempty"`
-	Error       string    `json:"error,omitempty"`
-	DurationMs  int64     `json:"duration_ms"`
-	ExecutedAt  time.Time `json:"executed_at"`
+	ID         int64     `json:"id"`
+	TaskID     string    `json:"task_id"`
+	TaskName   string    `json:"task_name"`
+	Signal     string    `json:"signal"`
+	SessionID  string    `json:"session_id,omitempty"`
+	Status     string    `json:"status"` // "success", "error"
+	Output     string    `json:"output,omitempty"`
+	Error      string    `json:"error,omitempty"`
+	DurationMs int64     `json:"duration_ms"`
+	ExecutedAt time.Time `json:"executed_at"`
 }
 
 // SignalEvent represents an emitted system or custom signal with runtime state.

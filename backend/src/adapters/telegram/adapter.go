@@ -17,23 +17,23 @@ type TelegramAdapter struct {
 	chatID           int64
 	throttleInterval time.Duration
 
-	mu            sync.Mutex
-	statusMsgID   int
+	mu               sync.Mutex
+	statusMsgID      int
 	lastEditTime     time.Time
 	pendingEdit      bool
 	lastRenderedText string
 	currentPhase     gateway.ExecutionPhase
-	activeWorker   string
-	activeSubtask  string
-	activeTool     string
-	planSummary    string
-	statusDetail   string
-	thoughtBuffer  strings.Builder
-	thoughtPreview string
-	answerBuffer   strings.Builder
-	finalized      bool
-	closed         bool
-	uploadWg       sync.WaitGroup
+	activeWorker     string
+	activeSubtask    string
+	activeTool       string
+	planSummary      string
+	statusDetail     string
+	thoughtBuffer    strings.Builder
+	thoughtPreview   string
+	answerBuffer     strings.Builder
+	finalized        bool
+	closed           bool
+	uploadWg         sync.WaitGroup
 }
 
 // NewTelegramAdapter constructs a TelegramAdapter observer for the specified chat.

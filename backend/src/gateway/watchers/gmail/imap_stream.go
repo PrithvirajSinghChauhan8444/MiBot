@@ -15,10 +15,10 @@ import (
 )
 
 var (
-	ErrNotConnected    = errors.New("imap stream is not connected")
-	ErrAuthFailed      = errors.New("imap xoauth2 authentication failed")
-	ErrIDLERefused     = errors.New("imap server refused idle command")
-	ErrStreamClosed    = errors.New("imap stream was closed")
+	ErrNotConnected = errors.New("imap stream is not connected")
+	ErrAuthFailed   = errors.New("imap xoauth2 authentication failed")
+	ErrIDLERefused  = errors.New("imap server refused idle command")
+	ErrStreamClosed = errors.New("imap stream was closed")
 )
 
 // TLSIMAPStream implements IMAPStream over a secure TLS connection.

@@ -33,10 +33,10 @@ func NewSysProcessTool() *SysProcessTool {
 // Metadata returns the tool specification.
 func (t *SysProcessTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
-		Name:        "sys_process",
-		Category:    "system",
-		Description: "Manages tracked background processes: list active jobs, inspect their output logs, or terminate them cleanly.",
-		ParameterSchema: `{"type":"object","properties":{"action":{"type":"string","enum":["list","kill","logs"],"description":"Action to perform"},"pid":{"type":"integer","description":"Target process ID (required for kill and logs)"},"signal":{"type":"string","enum":["SIGTERM","SIGKILL"],"description":"Signal to send when terminating (default: SIGTERM)","default":"SIGTERM"},"lines":{"type":"integer","description":"Number of trailing log lines to retrieve (default: 50)","default":50}},"required":["action"]}`,
+		Name:               "sys_process",
+		Category:           "system",
+		Description:        "Manages tracked background processes: list active jobs, inspect their output logs, or terminate them cleanly.",
+		ParameterSchema:    `{"type":"object","properties":{"action":{"type":"string","enum":["list","kill","logs"],"description":"Action to perform"},"pid":{"type":"integer","description":"Target process ID (required for kill and logs)"},"signal":{"type":"string","enum":["SIGTERM","SIGKILL"],"description":"Signal to send when terminating (default: SIGTERM)","default":"SIGTERM"},"lines":{"type":"integer","description":"Number of trailing log lines to retrieve (default: 50)","default":50}},"required":["action"]}`,
 		PromptUsageTip:     "Use sys_process to monitor background servers and GUI apps started by sys_exec, check their live logs, or terminate them.",
 		Risk:               tools.RiskLow,
 		RequiredCapability: "sys:exec",

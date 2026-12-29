@@ -17,21 +17,21 @@ var (
 
 // WebSystemConfig exposes safe, non-secret runtime settings to the web frontend.
 type WebSystemConfig struct {
-	UserName            string            `json:"user_name"`
-	UserHandle          string            `json:"user_handle"`
-	Provider            string            `json:"provider"`
-	DefaultModel        string            `json:"default_model"`
-	ActiveModel         string            `json:"active_model"`
-	FallbackModels      []string          `json:"fallback_models"`
-	ThinkingBudget      int               `json:"thinking_budget"`
-	Timezone            string            `json:"timezone"`
-	Persona             string            `json:"persona"`
-	SafetyMode          string            `json:"safety_mode"`
-	EnableMailWatcher   bool              `json:"enable_mail_watcher"`
-	EnableScheduler     bool              `json:"enable_scheduler"`
-	UseLocalOllama      bool              `json:"use_local_ollama"`
-	HelperModels        map[string]string `json:"helper_models"`
-	AvailableModels     []string          `json:"available_models,omitempty"`
+	UserName          string            `json:"user_name"`
+	UserHandle        string            `json:"user_handle"`
+	Provider          string            `json:"provider"`
+	DefaultModel      string            `json:"default_model"`
+	ActiveModel       string            `json:"active_model"`
+	FallbackModels    []string          `json:"fallback_models"`
+	ThinkingBudget    int               `json:"thinking_budget"`
+	Timezone          string            `json:"timezone"`
+	Persona           string            `json:"persona"`
+	SafetyMode        string            `json:"safety_mode"`
+	EnableMailWatcher bool              `json:"enable_mail_watcher"`
+	EnableScheduler   bool              `json:"enable_scheduler"`
+	UseLocalOllama    bool              `json:"use_local_ollama"`
+	HelperModels      map[string]string `json:"helper_models"`
+	AvailableModels   []string          `json:"available_models,omitempty"`
 }
 
 // WebSystemConfigPatch specifies partial safe updates to system and per-agent configuration.

@@ -183,14 +183,14 @@ type UpdateItemInput struct {
 	ScheduleExpr        *string           `json:"schedule_expr,omitempty"`
 	RunAt               *time.Time        `json:"run_at,omitempty"`
 	Timezone            *string           `json:"timezone,omitempty"`
-	SnoozeMinutes       *int            `json:"snooze_minutes,omitempty"`
-	SpeakText           *string         `json:"speak_text,omitempty"`
-	SoundEnabled        *bool           `json:"sound_enabled,omitempty"`
-	SpeakEnabled        *bool           `json:"speak_enabled,omitempty"`
-	Prompt              *string         `json:"prompt,omitempty"`
-	TargetAgent         *string         `json:"target_agent,omitempty"`
-	AllowedCapabilities []string        `json:"allowed_capabilities,omitempty"`
-	NotifyMode          *NotifyMode     `json:"notify_mode,omitempty"`
+	SnoozeMinutes       *int              `json:"snooze_minutes,omitempty"`
+	SpeakText           *string           `json:"speak_text,omitempty"`
+	SoundEnabled        *bool             `json:"sound_enabled,omitempty"`
+	SpeakEnabled        *bool             `json:"speak_enabled,omitempty"`
+	Prompt              *string           `json:"prompt,omitempty"`
+	TargetAgent         *string           `json:"target_agent,omitempty"`
+	AllowedCapabilities []string          `json:"allowed_capabilities,omitempty"`
+	NotifyMode          *NotifyMode       `json:"notify_mode,omitempty"`
 	Smart               *SmartCondition   `json:"smart,omitempty"`
 	Steps               []RoutineStep     `json:"steps,omitempty"`
 	Metadata            map[string]string `json:"metadata,omitempty"`
@@ -206,30 +206,30 @@ type ItemFilter struct {
 
 // RunRecord stores a historical execution attempt for diagnostics and auditing.
 type RunRecord struct {
-	ID             int64     `json:"id"`
-	ItemID         string    `json:"item_id"`
-	ItemName       string    `json:"item_name"`
-	Kind           ItemKind  `json:"kind"`
-	SessionID      string    `json:"session_id,omitempty"`
-	Status         RunStatus `json:"status"`
-	Notified       bool      `json:"notified"`
-	OutputSummary  string    `json:"output_summary,omitempty"`
-	ErrorMessage   string    `json:"error_message,omitempty"`
-	DeferReason    string    `json:"defer_reason,omitempty"`
-	DurationMs     int64     `json:"duration_ms"`
-	ExecutedAt     time.Time `json:"executed_at"`
+	ID            int64     `json:"id"`
+	ItemID        string    `json:"item_id"`
+	ItemName      string    `json:"item_name"`
+	Kind          ItemKind  `json:"kind"`
+	SessionID     string    `json:"session_id,omitempty"`
+	Status        RunStatus `json:"status"`
+	Notified      bool      `json:"notified"`
+	OutputSummary string    `json:"output_summary,omitempty"`
+	ErrorMessage  string    `json:"error_message,omitempty"`
+	DeferReason   string    `json:"defer_reason,omitempty"`
+	DurationMs    int64     `json:"duration_ms"`
+	ExecutedAt    time.Time `json:"executed_at"`
 }
 
 // SchedulerStats summarizes live daemon metrics and item counts.
 type SchedulerStats struct {
-	Running        bool            `json:"running"`
-	TotalItems     int             `json:"total_items"`
-	ActiveItems    int             `json:"active_items"`
-	RingingAlarms  int             `json:"ringing_alarms"`
-	SnoozedAlarms  int             `json:"snoozed_alarms"`
-	TotalRuns      int             `json:"total_runs"`
-	ByKind         map[string]int  `json:"by_kind"`
-	LastTickAt     *time.Time      `json:"last_tick_at,omitempty"`
+	Running       bool           `json:"running"`
+	TotalItems    int            `json:"total_items"`
+	ActiveItems   int            `json:"active_items"`
+	RingingAlarms int            `json:"ringing_alarms"`
+	SnoozedAlarms int            `json:"snoozed_alarms"`
+	TotalRuns     int            `json:"total_runs"`
+	ByKind        map[string]int `json:"by_kind"`
+	LastTickAt    *time.Time     `json:"last_tick_at,omitempty"`
 }
 
 // TurnDispatchRequest encapsulates an isolated autonomous turn requested by the scheduler.

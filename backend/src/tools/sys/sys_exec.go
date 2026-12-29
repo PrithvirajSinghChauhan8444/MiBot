@@ -43,10 +43,10 @@ func NewSysExecTool(defaultCwd ...string) *SysExecTool {
 // Metadata returns the tool specification.
 func (t *SysExecTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
-		Name:        "sys_exec",
-		Category:    "system",
-		Description: "Executes a Linux bash command synchronously with timeout and safety checks, or spawns detached background/GUI processes.",
-		ParameterSchema: `{"type":"object","properties":{"command":{"type":"string","description":"Bash or shell command to execute"},"timeout_seconds":{"type":"integer","description":"Command timeout deadline in seconds (default: 60)","default":60},"cwd":{"type":"string","description":"Working directory for the process (default: configured workspace directory)"},"detach":{"type":"boolean","description":"Set to true for GUI apps or background services to run detached without waiting","default":false},"confirmation_id":{"type":"string","description":"Confirmation token returned when a destructive command was challenged"},"log_file":{"type":"string","description":"Optional custom path for output log file when running detached"}},"required":["command"]}`,
+		Name:               "sys_exec",
+		Category:           "system",
+		Description:        "Executes a Linux bash command synchronously with timeout and safety checks, or spawns detached background/GUI processes.",
+		ParameterSchema:    `{"type":"object","properties":{"command":{"type":"string","description":"Bash or shell command to execute"},"timeout_seconds":{"type":"integer","description":"Command timeout deadline in seconds (default: 60)","default":60},"cwd":{"type":"string","description":"Working directory for the process (default: configured workspace directory)"},"detach":{"type":"boolean","description":"Set to true for GUI apps or background services to run detached without waiting","default":false},"confirmation_id":{"type":"string","description":"Confirmation token returned when a destructive command was challenged"},"log_file":{"type":"string","description":"Optional custom path for output log file when running detached"}},"required":["command"]}`,
 		PromptUsageTip:     "Use sys_exec for shell commands, builds, and tools. Set detach: true for GUI apps or servers. Destructive commands (rm -rf, git reset --hard) will return a confirmation_id requiring user approval.",
 		Risk:               tools.RiskHigh,
 		RequiredCapability: "sys:exec",

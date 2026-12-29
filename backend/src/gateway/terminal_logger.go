@@ -121,4 +121,3 @@ func shortSessionID(s string) string {
 	}
 	return s
 }
-

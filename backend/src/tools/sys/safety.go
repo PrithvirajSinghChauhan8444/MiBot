@@ -41,17 +41,17 @@ var activeConfirmations = &confirmationStore{
 }
 
 var destructivePatterns = []*regexp.Regexp{
-	regexp.MustCompile(`\brm\s+-[a-zA-Z]*r[a-zA-Z]*f?\b`),       // rm -r, rm -rf, rm -fr
-	regexp.MustCompile(`\brm\s+--recursive\b`),                 // rm --recursive
-	regexp.MustCompile(`\bunlink\s+`),                          // unlink
-	regexp.MustCompile(`\bmkfs(\.[a-z0-9]+)?\b`),               // mkfs, mkfs.ext4
-	regexp.MustCompile(`\bdd\s+if=`),                           // dd writes
-	regexp.MustCompile(`\bfdisk\b`),                            // disk partition
-	regexp.MustCompile(`\bgit\s+reset\s+--hard\b`),             // git reset --hard
-	regexp.MustCompile(`\bgit\s+clean\s+-[a-zA-Z]*f\b`),        // git clean -f
-	regexp.MustCompile(`\bgit\s+push\s+.*--force\b`),           // git push --force
-	regexp.MustCompile(`\b(sudo|su)\b`),                        // privilege escalation
-	regexp.MustCompile(`\bchmod\s+-[a-zA-Z]*R\s+777\s+/`),      // recursive root chmod
+	regexp.MustCompile(`\brm\s+-[a-zA-Z]*r[a-zA-Z]*f?\b`), // rm -r, rm -rf, rm -fr
+	regexp.MustCompile(`\brm\s+--recursive\b`),            // rm --recursive
+	regexp.MustCompile(`\bunlink\s+`),                     // unlink
+	regexp.MustCompile(`\bmkfs(\.[a-z0-9]+)?\b`),          // mkfs, mkfs.ext4
+	regexp.MustCompile(`\bdd\s+if=`),                      // dd writes
+	regexp.MustCompile(`\bfdisk\b`),                       // disk partition
+	regexp.MustCompile(`\bgit\s+reset\s+--hard\b`),        // git reset --hard
+	regexp.MustCompile(`\bgit\s+clean\s+-[a-zA-Z]*f\b`),   // git clean -f
+	regexp.MustCompile(`\bgit\s+push\s+.*--force\b`),      // git push --force
+	regexp.MustCompile(`\b(sudo|su)\b`),                   // privilege escalation
+	regexp.MustCompile(`\bchmod\s+-[a-zA-Z]*R\s+777\s+/`), // recursive root chmod
 }
 
 var (
