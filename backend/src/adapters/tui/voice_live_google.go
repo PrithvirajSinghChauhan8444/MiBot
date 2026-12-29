@@ -177,7 +177,7 @@ func (a *TUIAdapter) runGoogleLiveVoiceLoop(ctx context.Context, gen uint64, cfg
 			speaking := assistantActive
 			last := lastAudioAt
 			playbackMu.Unlock()
-			if !speaking && time.Since(last) > 600*time.Millisecond {
+			if !speaking && time.Since(last) > 300*time.Millisecond {
 				chunk := make([]byte, n)
 				copy(chunk, buf[:n])
 				if sendErr := liveSession.SendAudio(ctx, chunk); sendErr != nil {

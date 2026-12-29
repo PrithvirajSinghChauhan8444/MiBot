@@ -23,6 +23,7 @@ import {
   getBotAccent,
   getBotPlaceholder,
 } from './composerBots';
+import { VoiceActivityPill } from './VoiceActivityPill';
 
 const SAMPLE_ATTACHMENTS = [
  'Electric_Bill_Nov.pdf',
@@ -141,18 +142,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     getBotAccent(selectedHelper)
   );
   const activeAccent = activeMascot.color;
-  const voiceStatusLabel =
-    voice.status === 'listening'
-      ? 'Listening…'
-      : voice.status === 'transcribing'
-        ? 'Transcribing…'
-        : voice.status === 'thinking'
-          ? 'Thinking…'
-          : voice.status === 'speaking'
-            ? 'Speaking…'
-            : voice.liveMode
-              ? 'Live voice'
-              : '';
+  const voiceVisible = voice.status !== 'idle' || voice.liveMode;
   const voiceNotice = voice.error ?? voice.hint;
 
   const mentionMatches = useMemo(() => {
@@ -726,27 +716,25 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {(voiceStatusLabel || voiceNotice) && (
-                <div
-                  className="hidden max-w-[180px] flex-col items-end text-right sm:flex"
-                  aria-live="polite"
+              <AnimatePresence initial={false}>
+                {voiceVisible && (
+                  <VoiceActivityPill
+                    key="voice-activity"
+                    status={voice.status}
+                    liveMode={voice.liveMode}
+                    levelsRef={voice.levelsRef}
+                  />
+                )}
+              </AnimatePresence>
+              {voiceNotice && (
+                <span
+                  className={`hidden max-w-[150px] truncate text-[10px] sm:inline-block ${
+                    voice.error ? 'text-red-600' : 'text-ink-muted'
+                  }`}
+                  title={voiceNotice}
                 >
-                  {voiceStatusLabel && (
-                    <span className="text-[11px] font-medium text-ink-muted">
-                      {voiceStatusLabel}
-                    </span>
-                  )}
-                  {voiceNotice && (
-                    <span
-                      className={`truncate text-[10px] ${
-                        voice.error ? 'text-red-600' : 'text-ink-muted'
-                      }`}
-                      title={voiceNotice}
-                    >
-                      {voiceNotice}
-                    </span>
-                  )}
-                </div>
+                  {voiceNotice}
+                </span>
               )}
               <button
                 type="button"
@@ -763,21 +751,16 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                     ? 'Voice capture is not supported in this browser'
                     : voice.liveMode
                       ? 'Stop live voice conversation'
-                      : 'Start live voice conversation (VAD + local STT + TTS)'
+                      : 'Start live voice conversation (Gemini Live audio-to-audio)'
                 }
-                className={`me2-composer-tool me2-pressable hidden h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 sm:inline-flex cursor-pointer ${
-                  voice.liveMode
-                    ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
-                    : ''
+                className={`me2-composer-tool me2-pressable me2-voice-live-btn inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
+                  voice.liveMode ? `me2-voice-live-btn--${voice.status}` : ''
                 }`}
               >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    voice.liveMode ? 'animate-pulse bg-red-500' : 'bg-ink-muted'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>{voice.liveMode ? 'Stop live' : 'Live'}</span>
+                <span className="me2-voice-live-btn__dot" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {voice.liveMode ? 'Stop live' : 'Live'}
+                </span>
               </button>
               <button
                 type="button"
@@ -786,7 +769,9 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 aria-label={
                   voice.status === 'listening'
                     ? 'Stop voice recording'
-                    : 'Push to talk'
+                    : voice.status === 'connecting'
+                      ? 'Opening microphone'
+                      : 'Push to talk'
                 }
                 title={
                   !voice.supported
@@ -795,11 +780,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                       ? 'Live voice is active'
                       : voice.status === 'listening'
                         ? 'Stop recording and transcribe'
-                        : 'Push to talk (local STT)'
+                        : voice.status === 'connecting'
+                          ? 'Opening microphone…'
+                          : 'Push to talk (local STT)'
                 }
-                className={`me2-composer-tool me2-pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
-                  voice.status === 'listening'
-                    ? 'border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100'
+                className={`me2-composer-tool me2-pressable me2-voice-mic-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
+                  voice.status === 'listening' && !voice.liveMode
+                    ? 'me2-voice-mic-btn--listening'
                     : ''
                 }`}
               >

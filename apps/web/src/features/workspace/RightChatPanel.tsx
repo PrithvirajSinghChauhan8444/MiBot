@@ -4,6 +4,7 @@ import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { resolveAgentMascotDesign } from '../../components/mascot/mascotPresets';
 import { HELPER_MAP } from '../../data/helpers';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import { AsciiAvatarRing } from './AsciiAvatarRing';
 import { CommandComposer } from './CommandComposer';
 import { getBotAccent } from './composerBots';
 import { ConversationThread } from './ConversationThread';
@@ -214,6 +215,10 @@ export const RightChatPanel: React.FC = () => {
           <div className="me2-floating-chat__empty me2-scroll">
             <div className="me2-floating-chat__hero">
               <div className="me2-floating-chat__avatar">
+                <AsciiAvatarRing
+                  className="absolute -inset-[20px]"
+                  accent="var(--fc-iris)"
+                />
                 <MascotCharacter
                   variant={activeMascot.shape}
                   color={activeMascot.color}

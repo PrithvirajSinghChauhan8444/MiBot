@@ -319,11 +319,12 @@ func (a *TUIAdapter) redrawLoop(ctx context.Context) {
 		case <-ticker.C:
 			a.state.mu.Lock()
 			isGen := a.state.IsGenerating
-			if isGen {
+			hasVoice := a.state.VoiceStatus != ""
+			if isGen || hasVoice {
 				a.state.SpinnerTick++
 			}
 			a.state.mu.Unlock()
-			if isGen {
+			if isGen || hasVoice {
 				a.drawFrame()
 			}
 		}

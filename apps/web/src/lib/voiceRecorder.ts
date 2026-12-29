@@ -287,6 +287,7 @@ export interface RecordUtteranceOptions {
   vad?: Partial<VoiceVadConfig>;
   signal?: AbortSignal;
   onSpeechStart?: () => void;
+  onLevel?: (rms: number) => void;
 }
 
 export async function recordUtterance(
@@ -321,6 +322,7 @@ export async function recordUtterance(
 
   const handleChunk = (samples: Float32Array, rms: number) => {
     if (finished) return;
+    options.onLevel?.(rms);
     const sampleRate = recorder.getSampleRate();
     const durationMs = (samples.length / sampleRate) * 1000;
     const event = detector.feed(rms, durationMs);
@@ -394,7 +396,7 @@ export class LivePcmMic {
   private readonly targetSampleRate: number;
 
   constructor(options: LivePcmMicOptions = {}) {
-    this.chunkSamples = options.chunkSamples ?? 1600; // 100ms at 16kHz
+    this.chunkSamples = options.chunkSamples ?? 640; // 40ms at 16kHz for lower latency
     this.targetSampleRate = options.targetSampleRate ?? 16000;
   }
 

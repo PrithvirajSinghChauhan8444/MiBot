@@ -42,6 +42,8 @@ var (
 
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
+var voiceMeterFrames = []string{"▁▃▅▃▁", "▃▅▇▅▃", "▅▇█▇▅", "▇█▇▅▃"}
+
 // ViewResult contains the rendered ANSI string and 1-based hardware cursor coordinates.
 type ViewResult struct {
 	Screen    string
@@ -178,7 +180,11 @@ func renderHeader(s *UIState) string {
 
 	voiceBadge := ""
 	if s.VoiceStatus != "" {
-		voiceBadge = styleBrand.Render("🎙 "+s.VoiceStatus) + styleMuted.Render(" │ ")
+		glyph := "🎙"
+		if s.VoiceStatus == "Live" || s.VoiceStatus == "Listening" || s.VoiceStatus == "Speaking" || s.VoiceStatus == "Working" {
+			glyph = voiceMeterFrames[s.SpinnerTick%len(voiceMeterFrames)]
+		}
+		voiceBadge = styleBrand.Render(glyph+" "+s.VoiceStatus) + styleMuted.Render(" │ ")
 	}
 	right := voiceBadge + statusBadge + styleMuted.Render(" │ ") + logsTag + " "
 	rightW := ansi.StringWidth(right)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { buildApiWebSocketUrl } from '../../api/client';
+import { buildApiWebSocketUrl, getAuthToken } from '../../api/client';
 import { transcribeAudio } from '../../api/speech';
 import { LivePcmMic, PcmRecorder, recordUtterance } from '../../lib/voiceRecorder';
 import type { ChatSession } from '../../types/chat';
@@ -8,10 +8,18 @@ import { PcmStreamPlayer } from './liveAudioPlayer';
 
 export type VoiceControllerStatus =
   | 'idle'
+  | 'connecting'
   | 'listening'
   | 'transcribing'
   | 'thinking'
   | 'speaking';
+
+export interface VoiceLevelState {
+  input: number;
+  output: number;
+  inputAt: number;
+  outputAt: number;
+}
 
 export interface VoiceControllerDeps {
   enabled: boolean;
@@ -33,12 +41,28 @@ export interface VoiceController {
   supported: boolean;
   error: string | null;
   hint: string | null;
+  levelsRef: { current: VoiceLevelState };
   togglePushToTalk: () => void;
   toggleLiveMode: () => void;
   stopVoice: () => void;
 }
 
-type LocalPhase = 'idle' | 'listening' | 'transcribing' | 'thinking';
+type LocalPhase = 'idle' | 'connecting' | 'listening' | 'transcribing' | 'thinking';
+
+function levelFromRms(rms: number): number {
+  if (!Number.isFinite(rms) || rms <= 0) return 0;
+  return Math.min(1, Math.max(0, (rms - 0.006) * 7));
+}
+
+function pcm16Rms(samples: Int16Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const value = (samples[i] ?? 0) / 32768;
+    sum += value * value;
+  }
+  return Math.sqrt(sum / samples.length);
+}
 
 const CONTRADICTION_HINTS = [
   'actually',
@@ -96,6 +120,12 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
   const liveMicRef = useRef<LivePcmMic | null>(null);
   const livePlayerRef = useRef<PcmStreamPlayer | null>(null);
   const liveAudioResetTimerRef = useRef<number | undefined>(undefined);
+  const levelsRef = useRef<VoiceLevelState>({
+    input: 0,
+    output: 0,
+    inputAt: 0,
+    outputAt: 0,
+  });
 
   const status: VoiceControllerStatus = deps.isSpeaking
     ? 'speaking'
@@ -104,6 +134,25 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
       : deps.activeSession?.inFlight
         ? 'thinking'
         : phase;
+
+  const updateInputLevel = useCallback((rms: number) => {
+    levelsRef.current.input = levelFromRms(rms);
+    levelsRef.current.inputAt =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+  }, []);
+
+  const updateOutputLevel = useCallback((rms: number) => {
+    levelsRef.current.output = levelFromRms(rms);
+    levelsRef.current.outputAt =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+  }, []);
+
+  const resetLevels = useCallback(() => {
+    levelsRef.current.input = 0;
+    levelsRef.current.output = 0;
+    levelsRef.current.inputAt = 0;
+    levelsRef.current.outputAt = 0;
+  }, []);
 
   const handleTranscript = useCallback((rawText: string): boolean => {
     const text = rawText.trim();
@@ -161,28 +210,32 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     current.stopSpeaking();
     setError(null);
     setHint(null);
+    setPhase('connecting');
     pttStartingRef.current = true;
     const recorder = new PcmRecorder();
     try {
-      await recorder.start();
+      await recorder.start((_samples, rms) => updateInputLevel(rms));
     } catch (err) {
       pttStartingRef.current = false;
+      setPhase('idle');
       setError(err instanceof Error ? err.message : 'Microphone access failed');
       return;
     }
     pttStartingRef.current = false;
     if (liveRef.current) {
       recorder.cancel();
+      setPhase('idle');
       return;
     }
     pttRecorderRef.current = recorder;
     setPhase('listening');
-  }, []);
+  }, [updateInputLevel]);
 
   const stopPushToTalk = useCallback(() => {
     const recorder = pttRecorderRef.current;
     pttRecorderRef.current = null;
     setPhase('idle');
+    resetLevels();
     if (!recorder) return;
     const blob = recorder.stop();
     if (!blob || blob.size < 1000) {
@@ -192,7 +245,7 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     void transcribeBlob(blob).then((text) => {
       if (text) handleTranscript(text);
     });
-  }, [handleTranscript, transcribeBlob]);
+  }, [handleTranscript, resetLevels, transcribeBlob]);
 
   const togglePushToTalk = useCallback(() => {
     if (pttRecorderRef.current) {
@@ -272,7 +325,10 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
         setPhase('listening');
         let recorded;
         try {
-          recorded = await recordUtterance({ signal: controller.signal });
+          recorded = await recordUtterance({
+            signal: controller.signal,
+            onLevel: updateInputLevel,
+          });
         } catch (err) {
           if (liveRef.current && liveGenRef.current === gen) {
             setError(err instanceof Error ? err.message : 'Microphone capture failed');
@@ -296,7 +352,7 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
         }
       }
     },
-    [handleTranscript, transcribeBlob, waitForIdle, waitForTurnAndSpeech]
+    [handleTranscript, transcribeBlob, updateInputLevel, waitForIdle, waitForTurnAndSpeech]
   );
 
   const closeCloudLive = useCallback((markStopped: boolean) => {
@@ -330,6 +386,9 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
       window.clearTimeout(liveAudioResetTimerRef.current);
       liveAudioResetTimerRef.current = undefined;
     }
+    const levels = levelsRef.current;
+    levels.input = 0;
+    levels.output = 0;
     setLiveAudioPlaying(false);
     setPhase('idle');
     if (markStopped) {
@@ -344,11 +403,12 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     async (gen: number) => {
       const current = depsRef.current;
       const sessionId = current.activeSession?.id;
-      const wsUrl = buildApiWebSocketUrl(
-        '/api/voice/live',
-        sessionId ? { session_id: sessionId } : undefined
-      );
+      const wsUrl = buildApiWebSocketUrl('/api/voice/live', {
+        session_id: sessionId,
+        token: getAuthToken(),
+      });
       const player = new PcmStreamPlayer();
+      player.prime();
       livePlayerRef.current = player;
       const ws = new WebSocket(wsUrl);
       ws.binaryType = 'arraybuffer';
@@ -410,7 +470,8 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
               mic = new LivePcmMic();
               liveMicRef.current = mic;
               void mic
-                .start((pcm) => {
+                .start((pcm, rms) => {
+                  updateInputLevel(rms);
                   if (ws.readyState !== WebSocket.OPEN) return;
                   const buffer = pcm.buffer.slice(
                     pcm.byteOffset,
@@ -435,6 +496,7 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
             }
           } else if (type === 'interrupted') {
             player.clear();
+            levelsRef.current.output = 0;
             setLiveAudioPlaying(false);
             setPhase('listening');
           } else if (type === 'turn_complete') {
@@ -442,12 +504,20 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
             if (liveAudioResetTimerRef.current !== undefined) {
               window.clearTimeout(liveAudioResetTimerRef.current);
             }
-            liveAudioResetTimerRef.current = window.setTimeout(() => {
-              liveAudioResetTimerRef.current = undefined;
-              if (liveRef.current && liveGenRef.current === gen) {
-                setLiveAudioPlaying(false);
+            const checkAudioDrained = () => {
+              if (!liveRef.current || liveGenRef.current !== gen) {
+                liveAudioResetTimerRef.current = undefined;
+                return;
               }
-            }, 400);
+              if (player.remainingMs() > 12) {
+                liveAudioResetTimerRef.current = window.setTimeout(checkAudioDrained, 60);
+                return;
+              }
+              liveAudioResetTimerRef.current = undefined;
+              levelsRef.current.output = 0;
+              setLiveAudioPlaying(false);
+            };
+            liveAudioResetTimerRef.current = window.setTimeout(checkAudioDrained, 60);
           } else if (type === 'error') {
             fail(String(payload.message ?? 'Live voice error'));
           }
@@ -455,8 +525,10 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
         }
         if (event.data instanceof ArrayBuffer) {
           if (event.data.byteLength < 2) return;
+          const pcm = new Int16Array(event.data);
+          updateOutputLevel(pcm16Rms(pcm));
           setLiveAudioPlaying(true);
-          player.enqueuePcm16(new Int16Array(event.data), 24000);
+          player.enqueuePcm16(pcm, 24000);
         }
       };
       ws.onerror = () => {
@@ -469,7 +541,7 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
         cleanup();
       };
     },
-    []
+    [updateInputLevel, updateOutputLevel]
   );
 
   const stopVoice = useCallback(() => {
@@ -485,9 +557,10 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     setLiveMode(false);
     setPhase('idle');
     setLiveAudioPlaying(false);
+    resetLevels();
     depsRef.current.setSuppressLocalTTS?.(false);
     depsRef.current.stopSpeaking();
-  }, [closeCloudLive]);
+  }, [closeCloudLive, resetLevels]);
 
   const toggleLiveMode = useCallback(() => {
     if (liveRef.current) {
@@ -510,7 +583,8 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     current.stopSpeaking();
     setError(null);
     setHint(null);
-    setPhase('idle');
+    setPhase('connecting');
+    resetLevels();
     liveRef.current = true;
     liveGenRef.current += 1;
     const gen = liveGenRef.current;
@@ -528,7 +602,7 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
       current.setSuppressLocalTTS?.(true);
       void runCloudLiveLoop(gen);
     }
-  }, [runCloudLiveLoop, runLocalLiveLoop, stopVoice, supported]);
+  }, [resetLevels, runCloudLiveLoop, runLocalLiveLoop, stopVoice, supported]);
 
   useEffect(() => {
     return () => {
@@ -568,6 +642,7 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     supported,
     error,
     hint,
+    levelsRef,
     togglePushToTalk,
     toggleLiveMode,
     stopVoice,

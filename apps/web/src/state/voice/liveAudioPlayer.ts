@@ -18,7 +18,7 @@ export class PcmStreamPlayer {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
-    const startAt = Math.max(ctx.currentTime + 0.02, this.nextPlayTime);
+    const startAt = Math.max(ctx.currentTime + 0.01, this.nextPlayTime);
     source.start(startAt);
     this.nextPlayTime = startAt + buffer.duration;
     this.sources.add(source);
@@ -27,7 +27,20 @@ export class PcmStreamPlayer {
     };
   }
 
+  /** Estimated buffered audio left to play in milliseconds. */
+  remainingMs(): number {
+    if (!this.audioContext) return 0;
+    return Math.max(0, (this.nextPlayTime - this.audioContext.currentTime) * 1000);
+  }
+
+  /** Creates/resumes the AudioContext during the user's toggle gesture. */
+  prime(): void {
+    this.ensureContext();
+  }
+
   /** Immediately stops queued playback (used for barge-in/interruption). */
+
+
   clear(): void {
     for (const source of this.sources) {
       try {

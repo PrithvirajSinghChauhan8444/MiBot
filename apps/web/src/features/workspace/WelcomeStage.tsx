@@ -6,6 +6,7 @@ import { HELPER_MAP } from '../../data/helpers';
 import { WELCOME_STARTERS, type StarterActionConfig } from '../../data/mockRoutines';
 import { resolveUserFirstName } from '../../lib/userName';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import { AsciiAvatarRing } from './AsciiAvatarRing';
 import { getBotAccent } from './composerBots';
 import { StarterCard } from './StarterCard';
 
@@ -42,6 +43,7 @@ export const WelcomeStage: React.FC = () => {
             title={`${activeHelper.name} · Customize mascots in Mascot Lab`}
             className="me2-welcome-mascot me2-pressable relative block rounded-3xl hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
           >
+            <AsciiAvatarRing className="absolute -inset-[34px]" />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -inset-4 rounded-full blur-2xl transition-[background] duration-300 ease-out"

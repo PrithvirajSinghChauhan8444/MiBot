@@ -177,6 +177,12 @@
   z-index: 1;
 }
 
+.me2-floating-chat__avatar > .me2-ascii-ring {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .me2-floating-chat__heading {
   margin-top: 18px;
   font-family: "Figtree", -apple-system, BlinkMacSystemFont, sans-serif;
