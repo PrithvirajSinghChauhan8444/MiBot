@@ -1,18 +1,14 @@
 import React, { useMemo } from 'react';
-import { CalendarDays, Clock, MapPin, Plus, Repeat } from 'lucide-react';
-import { Button } from '../../components/ui/Button';
-import { CALENDAR_COLORS } from '../../lib/calendarColors';
+import { Clock, MapPin, Plus, Repeat } from 'lucide-react';
+import { formatTimeOfDay, isSameDay } from '../../lib/datetime';
 import {
-  formatMonthDayYear,
-  formatTimeOfDay,
-  isSameDay,
-  splitTimeRange,
-} from '../../lib/datetime';
-import type { PositionedEvent } from '../daily/calendarModel';
+  layoutDayEvents,
+  type PositionedEvent,
+  type WeekDay,
+} from '../daily/calendarModel';
 import {
-  findDayFreeGaps,
-  formatDecimalHour,
-  formatDurationShort,
+  computeVisibleHourRange,
+  formatHourLabel,
 } from './scheduleHelpers';
 
 interface ScheduleDayCanvasProps {
@@ -24,15 +20,11 @@ interface ScheduleDayCanvasProps {
   onCreateAtSlot: (date: Date, startHour?: number) => void;
 }
 
-type DayCanvasItem =
-  | { kind: 'event'; event: PositionedEvent }
-  | {
-      kind: 'gap';
-      id: string;
-      startHour: number;
-      endHour: number;
-      durationHours: number;
-    };
+function eventTimeLabel(event: PositionedEvent): string {
+  if (event.allDay) return 'All day';
+  const [start, end] = event.timeRange.split(/[–—-]/).map((part) => part.trim());
+  return start ? `${start}${end ? ` – ${end}` : ''}` : formatTimeOfDay(event.occurrenceStart);
+}
 
 export const ScheduleDayCanvas: React.FC<ScheduleDayCanvasProps> = ({
   date,
@@ -45,216 +37,221 @@ export const ScheduleDayCanvas: React.FC<ScheduleDayCanvasProps> = ({
   const isToday = isSameDay(date, now);
   const allDay = entries.filter((entry) => entry.allDay);
   const timed = entries.filter((entry) => !entry.allDay);
+  const nowHour = now.getHours() + now.getMinutes() / 60;
 
-  const canvasItems = useMemo<DayCanvasItem[]>(() => {
-    const gaps = findDayFreeGaps(timed);
-    const merged: DayCanvasItem[] = [];
-    let gapIdx = 0;
+  const hourRange = useMemo(() => {
+    const day: WeekDay = {
+      date,
+      inMonth: true,
+      isToday,
+      isSelected: true,
+      events: timed,
+    };
+    return computeVisibleHourRange([day], nowHour);
+  }, [date, isToday, nowHour, timed]);
 
-    for (const ev of timed) {
-      while (
-        gapIdx < gaps.length &&
-        gaps[gapIdx].endHour <= ev.startHour + 0.05
-      ) {
-        const g = gaps[gapIdx];
-        merged.push({
-          kind: 'gap',
-          id: `gap-${g.startHour}-${g.endHour}`,
-          ...g,
-        });
-        gapIdx += 1;
-      }
-      merged.push({ kind: 'event', event: ev });
-    }
+  const laidOut = useMemo(() => layoutDayEvents(timed), [timed]);
+  const hours = useMemo(
+    () =>
+      Array.from(
+        { length: hourRange.endHour - hourRange.startHour },
+        (_, idx) => hourRange.startHour + idx
+      ),
+    [hourRange]
+  );
 
-    while (gapIdx < gaps.length) {
-      const g = gaps[gapIdx];
-      merged.push({
-        kind: 'gap',
-        id: `gap-${g.startHour}-${g.endHour}`,
-        ...g,
-      });
-      gapIdx += 1;
-    }
-
-    return merged;
-  }, [timed]);
+  const handleCanvasClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientY - bounds.top) / bounds.height;
+    const clickedHour = hourRange.startHour + ratio * hourRange.totalHours;
+    onCreateAtSlot(date, Math.floor(Math.max(hourRange.startHour, Math.min(23, clickedHour))));
+  };
 
   return (
-    <div className="me2-surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-[16px] font-bold tracking-tight text-ink">
-              {date.toLocaleDateString(undefined, {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </h2>
-            {isToday && (
-              <span className="rounded-full bg-[var(--route-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--route-accent-ink)]">
-                Today
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 text-[12px] tabular-nums text-ink-muted">
-            {entries.length} {entries.length === 1 ? 'item' : 'items'} scheduled
-          </p>
+    <section
+      aria-label="Day timeline"
+      className="me2-sched-card me2-sched-card--day flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.03em] text-ink">
+            {date.toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+          </h2>
+          {isToday && (
+            <span className="text-[12px] font-semibold text-ink-muted">
+              Today
+            </span>
+          )}
+          <span className="text-[12px] font-medium tabular-nums text-ink-muted">
+            {entries.length}
+          </span>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
           onClick={() => onCreateAtSlot(date)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f2f2f2] px-3.5 text-[12px] font-semibold text-[#111111] transition-opacity hover:opacity-90 cursor-pointer light:bg-[#111111] light:text-white"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Add event
-        </Button>
+          <span className="hidden sm:inline">Add event</span>
+        </button>
       </div>
 
-      <div className="me2-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-10">
-        {allDay.length > 0 && (
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            {allDay.map((event) => {
-              const token = CALENDAR_COLORS[event.color];
-              return (
-                <button
-                  key={event.id}
-                  type="button"
-                  onClick={() => onSelectEvent(event)}
-                  className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer ${token.surface} ${token.ink} ${
-                    selectedEventId === event.id
-                      ? 'ring-1 ring-[var(--route-accent)]'
-                      : ''
-                  }`}
-                >
+      {allDay.length > 0 && (
+        <div className="flex shrink-0 flex-wrap gap-1.5 px-5 pb-2">
+          {allDay.map((event) => {
+            return (
+              <button
+                key={event.id}
+                type="button"
+                onClick={() => onSelectEvent(event)}
+                data-event-color={event.color}
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer ${
+                  selectedEventId === event.id
+                    ? 'ring-1 ring-[var(--route-accent)]'
+                    : ''
+                }`}
+              >
+                <span
+                  className="me2-sched-dot h-1.5 w-1.5 shrink-0 rounded-full"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{event.title}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {entries.length === 0 && (
+        <button
+          type="button"
+          onClick={() => onCreateAtSlot(date, 9)}
+          className="mx-5 mb-3 rounded-2xl bg-[var(--sched-item)] px-4 py-8 text-center text-[13px] text-ink-muted transition-colors hover:bg-[var(--sched-item-hover)] cursor-pointer"
+        >
+          Open day · nothing scheduled yet
+        </button>
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative w-14 shrink-0 text-right">
+          {hours.map((hour, idx) => (
+            <div
+              key={hour}
+              style={{
+                top: `${((idx + 0.5) / hourRange.totalHours) * 100}%`,
+              }}
+              className="absolute right-2 -translate-y-1/2 text-[11px] font-medium tabular-nums text-ink-muted"
+            >
+              {formatHourLabel(hour)}
+            </div>
+          ))}
+        </div>
+
+        <div
+          onClick={handleCanvasClick}
+          className="relative min-h-0 flex-1 cursor-crosshair"
+        >
+          {hours.map((hour, idx) => (
+            <div
+              key={hour}
+              style={{
+                top: `${(idx / hourRange.totalHours) * 100}%`,
+                height: `${(1 / hourRange.totalHours) * 100}%`,
+              }}
+              className="pointer-events-none absolute right-0 left-0 border-t border-line-subtle"
+            />
+          ))}
+
+          {isToday &&
+            nowHour >= hourRange.startHour &&
+            nowHour <= hourRange.endHour && (
+              <div
+                className="pointer-events-none absolute right-0 left-0 z-20 flex items-center"
+                style={{
+                  top: `${((nowHour - hourRange.startHour) / hourRange.totalHours) * 100}%`,
+                }}
+                aria-hidden="true"
+              >
+                <span className="me2-schedule-laser-dot -ml-[3.5px] h-[7px] w-[7px] rounded-full bg-[var(--route-accent)]" />
+                <div className="h-[1.5px] flex-1 bg-[var(--route-accent)]/75" />
+              </div>
+            )}
+
+          {laidOut.map(({ event, lane, lanes }) => {
+            const evStart = Math.max(
+              hourRange.startHour,
+              Math.min(hourRange.endHour - 0.25, event.startHour)
+            );
+            const evEnd = Math.min(
+              hourRange.endHour,
+              Math.max(evStart + 0.25, event.startHour + event.durationHours)
+            );
+            const topPct =
+              ((evStart - hourRange.startHour) / hourRange.totalHours) * 100;
+            const heightPct =
+              ((evEnd - evStart) / hourRange.totalHours) * 100;
+            const widthShare = 100 / lanes;
+            const isCompact = heightPct < 8;
+
+            return (
+              <button
+                key={event.id}
+                type="button"
+                onClick={() => onSelectEvent(event)}
+                data-event-color={event.color}
+                title={`${event.title} · ${eventTimeLabel(event)}`}
+                style={{
+                  top: `calc(${topPct}% + 1px)`,
+                  height: `calc(${Math.max(heightPct, 2)}% - 2px)`,
+                  left: `calc(${lane * widthShare}% + 2px)`,
+                  width: `calc(${widthShare}% - 4px)`,
+                }}
+                className={`absolute z-10 flex flex-col overflow-hidden rounded-xl px-2 py-1.5 text-left cursor-pointer ${
+                  selectedEventId === event.id
+                    ? 'ring-1 ring-[var(--route-accent)]'
+                    : ''
+                }`}
+              >
+                <div className="flex items-center gap-1.5 truncate text-[11px] font-semibold opacity-80">
                   <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${token.dot}`}
+                    className="me2-sched-dot h-1.5 w-1.5 shrink-0 rounded-full"
                     aria-hidden="true"
                   />
-                  <span className="truncate">{event.title}</span>
-                  <span className="opacity-70">· All day</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {entries.length === 0 ? (
-          <div className="flex h-full min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-subtle px-4 py-8 text-center">
-            <CalendarDays className="h-6 w-6 text-ink-muted" aria-hidden="true" />
-            <p className="mt-2 text-[14px] font-semibold text-ink">Open day</p>
-            <p className="mt-0.5 text-[12px] text-ink-muted">
-              Nothing scheduled yet. Block deep work or add an event.
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-3"
-              onClick={() => onCreateAtSlot(date, 9)}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Schedule 9:00 AM block
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {canvasItems.map((item) => {
-              if (item.kind === 'gap') {
-                const mins = Math.round(item.durationHours * 60);
-                return (
-                  <div
-                    key={item.id}
-                    className="grid grid-cols-[64px_1fr] items-center gap-3"
-                  >
-                    <span className="text-right text-[11px] font-medium tabular-nums text-ink-faint">
-                      {formatDecimalHour(item.startHour)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onCreateAtSlot(date, item.startHour)}
-                      className="me2-schedule-hover-cell group flex items-center justify-between rounded-xl border border-dashed border-line bg-transparent px-3 py-1.5 text-left hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-wash-strong)] cursor-pointer"
-                    >
-                      <span className="text-[12px] font-medium text-ink-muted transition-colors duration-200 group-hover:text-ink">
-                        {formatDurationShort(mins)} free ·{' '}
-                        {formatDecimalHour(item.startHour)} –{' '}
-                        {formatDecimalHour(item.endHour)}
-                      </span>
-                      <span className="inline-flex translate-x-1 items-center gap-1 text-[11px] font-semibold text-[var(--route-accent)] opacity-0 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0 group-hover:opacity-100">
-                        <Plus className="h-3 w-3" />
-                        Book
-                      </span>
-                    </button>
-                  </div>
-                );
-              }
-
-              const { event } = item;
-              const token = CALENDAR_COLORS[event.color];
-              const [start, end] = splitTimeRange(event.timeRange);
-
-              return (
-                <div
-                  key={event.id}
-                  className="grid grid-cols-[64px_1fr] items-start gap-3"
-                >
-                  <div className="pt-2 text-right">
-                    <div className="text-[12px] font-semibold tabular-nums text-ink-secondary">
-                      {start || formatTimeOfDay(event.occurrenceStart)}
-                    </div>
-                    {end && (
-                      <div className="text-[11px] tabular-nums text-ink-muted">
-                        {end}
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectEvent(event)}
-                    className={`group relative rounded-xl border border-line-subtle px-3.5 py-2.5 text-left transition-all hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] cursor-pointer ${token.surface} ${token.ink} ${
-                      selectedEventId === event.id
-                        ? 'ring-1 ring-[var(--route-accent)] border-[var(--route-accent)]'
-                        : ''
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-2.5 bottom-2.5 left-1.5 w-[3px] rounded-full ${token.dot}`}
-                      aria-hidden="true"
-                    />
-                    <div className="pl-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-semibold leading-snug">
-                          {event.title}
-                        </span>
-                        {event.recurrence && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-surface/60 px-2 py-0.5 text-[11px] font-semibold">
-                            <Repeat className="h-2.5 w-2.5" />
-                            Repeats
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] opacity-80">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          {event.calendarName} · {formatMonthDayYear(date, now)}
-                        </span>
-                        {event.location && (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3 w-3" aria-hidden="true" />
-                            <span className="truncate">{event.location}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+                  <span className="truncate">{eventTimeLabel(event)}</span>
+                  {event.recurrence && (
+                    <Repeat className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <span
+                  className={`mt-0.5 block font-semibold leading-tight ${
+                    isCompact ? 'truncate text-[12px]' : 'line-clamp-3 text-[13px]'
+                  }`}
+                >
+                  {event.title}
+                </span>
+                {!isCompact && heightPct >= 12 && event.location && (
+                  <span className="mt-1 flex items-center gap-1 truncate text-[11px] opacity-75">
+                    <MapPin className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{event.location}</span>
+                  </span>
+                )}
+                {!isCompact && heightPct >= 12 && (
+                  <span className="mt-auto flex items-center gap-1 truncate text-[10.5px] opacity-65">
+                    <Clock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{event.calendarName}</span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };

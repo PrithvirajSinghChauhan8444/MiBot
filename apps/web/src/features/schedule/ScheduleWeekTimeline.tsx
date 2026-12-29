@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Plus, Repeat } from 'lucide-react';
-import { CALENDAR_COLORS } from '../../lib/calendarColors';
 import { formatTimeOfDay } from '../../lib/datetime';
 import {
   layoutDayEvents,
@@ -102,7 +101,7 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
   };
 
   return (
-    <div className="me2-surface-card relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line">
+    <div className="me2-sched-card me2-sched-card--calendar relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="me2-scroll flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden">
         <div className="flex min-h-0 min-w-[560px] flex-1 flex-col">
           {/* Week day header row */}
@@ -160,12 +159,12 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                       })}
                     </span>
                     <span
-                      className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[13px] font-bold tabular-nums transition-all ${
+                      className={`flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[15px] font-bold tabular-nums transition-all ${
                         day.isToday
-                          ? 'bg-[var(--route-accent)] text-white shadow-[0_2px_8px_rgba(var(--route-accent-rgb),0.38)]'
+                          ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
                           : day.isSelected
-                            ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)] ring-1 ring-[var(--route-accent-border)]'
-                            : 'text-ink group-hover:bg-surface-muted'
+                            ? 'bg-[var(--sched-item-hover)] text-ink'
+                            : 'text-ink group-hover:bg-[var(--sched-item)]'
                       }`}
                     >
                       {day.date.getDate()}
@@ -195,14 +194,14 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                       className="min-h-[26px] space-y-0.5 border-r border-line-subtle p-0.5 last:border-r-0"
                     >
                       {allDay.slice(0, 2).map((event) => {
-                        const token = CALENDAR_COLORS[event.color];
                         return (
                           <button
                             key={event.id}
                             type="button"
                             onClick={() => onSelectEvent(event)}
                             title={`${event.title} · All day`}
-                            className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[12px] font-semibold cursor-pointer ${token.surface} ${token.ink}`}
+                            data-event-color={event.color}
+                            className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[12px] font-semibold cursor-pointer"
                           >
                             {event.title}
                           </button>
@@ -387,7 +386,6 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                       const heightPct =
                         ((evEnd - evStart) / hourRange.totalHours) * 100;
                       const widthShare = 100 / lanes;
-                      const token = CALENDAR_COLORS[event.color];
                       const isSelected = selectedEventId === event.id;
                       const isCompact = heightPct < 8;
 
@@ -396,6 +394,7 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                           key={event.id}
                           type="button"
                           data-event-card="true"
+                          data-event-color={event.color}
                           onClick={(e) => {
                             e.stopPropagation();
                             setHoveredEvent(null);
@@ -435,21 +434,18 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                             setHoveredEvent({ event, ...position });
                           }}
                           onBlur={() => setHoveredEvent(null)}
-                          className={`group absolute z-10 flex flex-col overflow-hidden rounded-lg border border-line-subtle px-1.5 py-1 text-left transition-all duration-150 hover:z-30 hover:-translate-y-[1px] hover:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.4)] focus-visible:z-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] cursor-pointer ${token.surface} ${token.ink} ${
+                          className={`group absolute z-10 flex flex-col overflow-hidden rounded-lg px-1.5 py-1 text-left transition-all duration-150 hover:z-30 hover:-translate-y-[1px] focus-visible:z-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] cursor-pointer ${
                             isSelected
-                              ? 'ring-1 ring-[var(--route-accent)] border-[var(--route-accent)]'
+                              ? 'ring-1 ring-[var(--route-accent)]'
                               : ''
                           }`}
                         >
-                          <span
-                            className={`absolute top-1 bottom-1 left-0.5 w-[2.5px] rounded-full ${token.dot}`}
-                            aria-hidden="true"
-                          />
-                          <div className="min-w-0 pl-1.5">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="truncate text-[11px] font-semibold tabular-nums leading-tight opacity-85">
+                          {isCompact ? (
+                            <div className="flex min-w-0 items-center gap-1 text-[11px] font-semibold leading-tight">
+                              <span className="truncate opacity-80">
                                 {compactTime(event)}
                               </span>
+                              <span className="truncate">· {event.title}</span>
                               {event.recurrence && (
                                 <Repeat
                                   className="h-2.5 w-2.5 shrink-0 opacity-70"
@@ -457,23 +453,35 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
                                 />
                               )}
                             </div>
-                            <div
-                              className={`mt-0.5 text-[12px] font-semibold leading-tight ${
-                                isCompact
-                                  ? 'truncate'
-                                  : heightPct >= 18
+                          ) : (
+                            <div className="min-w-0">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="truncate text-[11px] font-semibold tabular-nums leading-tight opacity-80">
+                                  {compactTime(event)}
+                                </span>
+                                {event.recurrence && (
+                                  <Repeat
+                                    className="h-2.5 w-2.5 shrink-0 opacity-70"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </div>
+                              <div
+                                className={`mt-0.5 text-[12px] font-semibold leading-tight ${
+                                  heightPct >= 18
                                     ? 'line-clamp-4'
                                     : 'line-clamp-2'
-                              }`}
-                            >
-                              {event.title}
-                            </div>
-                            {!isCompact && heightPct >= 12 && event.location && (
-                              <div className="mt-0.5 truncate text-[11px] font-medium opacity-75">
-                                {event.location}
+                                }`}
+                              >
+                                {event.title}
                               </div>
-                            )}
-                          </div>
+                              {heightPct >= 12 && event.location && (
+                                <div className="mt-0.5 truncate text-[11px] font-medium opacity-75">
+                                  {event.location}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </button>
                       );
                     })}
@@ -497,9 +505,8 @@ export const ScheduleWeekTimeline: React.FC<ScheduleWeekTimelineProps> = ({
         >
           <div className="flex items-center gap-1.5">
             <span
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                CALENDAR_COLORS[hoveredEvent.event.color].dot
-              }`}
+              data-event-color={hoveredEvent.event.color}
+              className="h-2 w-2 shrink-0 rounded-full"
               aria-hidden="true"
             />
             <p className="truncate text-xs font-semibold text-ink">

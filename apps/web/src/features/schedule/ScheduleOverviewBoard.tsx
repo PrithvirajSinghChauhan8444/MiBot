@@ -1,29 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
-  CalendarDays,
   Check,
-  CheckCircle2,
+  ChevronDown,
   Clock,
   MapPin,
   Plus,
   Repeat,
-  RotateCcw,
   X,
 } from 'lucide-react';
-import { Button } from '../../components/ui/Button';
 import { ConfirmIconButton } from '../../components/ui/ConfirmIconButton';
 import { DueBadge } from '../../components/ui/DueBadge';
-import { CALENDAR_COLORS } from '../../lib/calendarColors';
 import {
   combineDateAndTime,
   dueUrgency,
   formatMonthDayYear,
-  formatTimeOfDay,
   isSameDay,
   parseDue,
   startOfDay,
-  toDateInputValue,
 } from '../../lib/datetime';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { CourseAssignment, TodoTask } from '../../types/memory';
@@ -44,7 +38,6 @@ import {
   MIN_EXPANDED_RIGHT_RATIO,
   resetScheduleLayout,
   saveScheduleLayout,
-  transposeScheduleLayout,
   type ScheduleBoxId,
   type ScheduleLayoutState,
 } from './scheduleLayoutStorage';
@@ -111,6 +104,7 @@ interface ScheduleOverviewBoardProps {
   onShiftMonth: (delta: number) => void;
   onSelectEvent: (event: PositionedEvent) => void;
   onCreateEvent: (date: Date, startHour?: number) => void;
+  onLayoutResetReady: (reset: () => void, customized: boolean) => void;
 }
 
 function relativeEventTag(eventDate: Date, now: Date): string {
@@ -124,65 +118,6 @@ function relativeEventTag(eventDate: Date, now: Date): string {
   return formatMonthDayYear(eventDate, now);
 }
 
-const LoadMoreBar: React.FC<{
-  visibleCount: number;
-  initialCount: number;
-  batchSize: number;
-  totalItems: number;
-  onLoadMore: () => void;
-  onShowLess: () => void;
-  avoidFloatingAction?: boolean;
-}> = ({
-  visibleCount,
-  initialCount,
-  batchSize,
-  totalItems,
-  onLoadMore,
-  onShowLess,
-  avoidFloatingAction = false,
-}) => {
-  if (totalItems === 0 || totalItems <= initialCount) return null;
-  const clampedVisible = Math.min(visibleCount, totalItems);
-  const remaining = Math.max(0, totalItems - clampedVisible);
-  const nextBatch = Math.min(batchSize, remaining);
-  const canCollapse = clampedVisible > initialCount;
-
-  return (
-    <div
-      className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-line-subtle bg-surface-subtle/50 px-3.5 py-2 ${
-        avoidFloatingAction ? 'justify-start lg:pr-36' : 'justify-between'
-      }`}
-    >
-      <div className="flex items-center gap-1.5">
-        {remaining > 0 && (
-          <button
-            type="button"
-            onClick={onLoadMore}
-            className="inline-flex h-6 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[11px] font-semibold text-ink transition-colors hover:border-[var(--route-accent)] hover:text-[var(--route-accent-ink)] cursor-pointer"
-          >
-            <span>Load {nextBatch} more</span>
-            <span className="font-mono text-[10px] font-medium text-ink-muted">
-              ({remaining} left)
-            </span>
-          </button>
-        )}
-        {canCollapse && (
-          <button
-            type="button"
-            onClick={onShowLess}
-            className="inline-flex h-6 items-center rounded-lg px-2 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
-          >
-            Show less
-          </button>
-        )}
-      </div>
-      <span className="font-mono text-[10px] tabular-nums text-ink-muted">
-        {clampedVisible}/{totalItems}
-      </span>
-    </div>
-  );
-};
-
 export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   now,
   anchorDate,
@@ -194,6 +129,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   onShiftMonth,
   onSelectEvent,
   onCreateEvent,
+  onLayoutResetReady,
 }) => {
   const {
     tasks,
@@ -232,6 +168,13 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     () => !isDefaultScheduleLayout(layout),
     [layout]
   );
+
+  useEffect(() => {
+    onLayoutResetReady(
+      () => setLayout(resetScheduleLayout()),
+      layoutCustomized
+    );
+  }, [layoutCustomized, onLayoutResetReady]);
 
   const isResizingAny = activeSplitter !== null || activeCorner !== null;
 
@@ -493,28 +436,12 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     );
   };
 
-  const setBoardOrientation = (next: 'horizontal' | 'vertical') => {
-    setLayout((prev) =>
-      prev.orientation === next ? prev : transposeScheduleLayout(prev)
-    );
-  };
-
-  const dayInitialCount = calendarExpanded ? 2 : 3;
-  const tasksInitialCount = calendarExpanded ? 6 : 10;
-  const coursesInitialCount = calendarExpanded ? 6 : 10;
-  const upcomingInitialCount = 6;
-
-  const [dayExtraCount, setDayExtraCount] = useState(0);
-  const [upcomingExtraCount, setUpcomingExtraCount] = useState(0);
-
   const [taskFilter, setTaskFilter] = useState<TaskFilter>('open');
-  const [tasksExtraCount, setTasksExtraCount] = useState(0);
   const [showQuickTask, setShowQuickTask] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
   const [quickDue, setQuickDue] = useState('');
 
   const [courseTab, setCourseTab] = useState<CourseTab>('active');
-  const [coursesExtraCount, setCoursesExtraCount] = useState(0);
 
   const tasksScrollRef = useRef<HTMLDivElement | null>(null);
   const coursesScrollRef = useRef<HTMLDivElement | null>(null);
@@ -550,14 +477,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
 
   const handleSelectDay = (date: Date) => {
     onSelectDay(date);
-    setDayExtraCount(0);
   };
-
-  const dayVisibleLimit = dayInitialCount + dayExtraCount;
-  const visibleDayEvents = selectedDayEvents.slice(0, dayVisibleLimit);
-
-  const upcomingVisibleLimit = upcomingInitialCount + upcomingExtraCount;
-  const visibleUpcoming = upcomingEvents.slice(0, upcomingVisibleLimit);
 
   const filteredTasks = useMemo(() => {
     if (taskFilter === 'done') return tasks.filter((t) => t.completed);
@@ -571,9 +491,6 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     return open;
   }, [tasks, taskFilter, now]);
 
-  const tasksVisibleLimit = tasksInitialCount + tasksExtraCount;
-  const visibleTasks = filteredTasks.slice(0, tasksVisibleLimit);
-
   const activeCoursePool =
     courseTab === 'active'
       ? buckets.active
@@ -582,23 +499,14 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         : courseTab === 'archived'
           ? buckets.archived
           : buckets.submitted;
-  const coursesVisibleLimit = coursesInitialCount + coursesExtraCount;
-  const visibleCourses = activeCoursePool.slice(0, coursesVisibleLimit);
 
   const resetTaskFeed = () => {
-    setTasksExtraCount(0);
     if (tasksScrollRef.current) tasksScrollRef.current.scrollTop = 0;
   };
 
   const resetCourseFeed = () => {
-    setCoursesExtraCount(0);
     if (coursesScrollRef.current) coursesScrollRef.current.scrollTop = 0;
   };
-
-  const todayStr = toDateInputValue(now);
-  const tomorrowStr = toDateInputValue(
-    new Date(now.getTime() + 24 * 60 * 60 * 1000)
-  );
 
   const handleCreateQuickTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -614,16 +522,12 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     resetTaskFeed();
   };
 
-  const dueCount = tasks.filter(
-    (t) => !t.completed && parseDue(t.due ?? t.dueLabel, now) !== null
-  ).length;
   const overdueTaskCount = tasks.filter((t) => {
     if (t.completed) return false;
     const parsed = parseDue(t.due ?? t.dueLabel, now);
     return parsed ? dueUrgency(parsed, now) === 'overdue' : false;
   }).length;
 
-  const isSelectedToday = isSameDay(anchorDate, now);
   const selectedDayTitle = anchorDate.toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
@@ -633,7 +537,7 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   const renderTaskRow = (task: TodoTask) => (
     <div
       key={task.id}
-      className="me2-schedule-hover-cell group flex items-center gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle px-3 py-2 hover:border-line-strong hover:bg-surface-hover"
+      className="me2-schedule-hover-cell group flex items-center gap-2.5 rounded-xl bg-[var(--sched-item)] px-3 py-2 hover:bg-[var(--sched-item-hover)]"
     >
       <button
         type="button"
@@ -648,8 +552,8 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
         onClick={() => toggleTask(task.id)}
         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
           task.completed
-            ? 'border-[var(--route-accent)] bg-[var(--route-accent)] text-white'
-            : 'border-line-strong bg-surface hover:border-[var(--route-accent)]'
+            ? 'border-[#1fd17a] bg-[#1fd17a] text-[#0a0a0a] light:border-[#059669] light:bg-[#059669] light:text-white'
+            : 'border-ink-faint bg-transparent hover:border-[var(--route-accent)]'
         } ${task.readOnly ? 'cursor-not-allowed opacity-60' : ''}`}
       >
         {task.completed && (
@@ -687,10 +591,10 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
   const renderAssignmentRow = (item: CourseAssignment) => (
     <div
       key={item.id}
-      className="me2-schedule-hover-cell flex items-center gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle px-3 py-2 hover:border-line-strong hover:bg-surface-hover"
+      className="me2-schedule-hover-cell flex items-center gap-2.5 rounded-xl bg-[var(--sched-item)] px-3 py-2 hover:bg-[var(--sched-item-hover)]"
     >
       <span
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--sched-item-hover)] text-ink-secondary"
         aria-hidden="true"
       >
         <BookOpen className="h-3.5 w-3.5" />
@@ -719,260 +623,192 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
     </div>
   );
 
-  const renderSelectedDayCard = (extraClass = '') => (
-    <section
-      aria-label="Selected day agenda"
-      className={`me2-surface-card flex flex-col overflow-hidden rounded-2xl border border-line ${extraClass}`}
-    >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line-subtle px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="truncate font-display text-[15px] font-bold tracking-tight text-ink">
+  const renderSelectedDayCard = (extraClass = '') => {
+    const markerTaskCount = selectedDayMarkers?.tasks.length ?? 0;
+    const markerCourseCount = selectedDayMarkers?.assignments.length ?? 0;
+    const markerSummary = [
+      markerTaskCount > 0
+        ? `${markerTaskCount} ${markerTaskCount === 1 ? 'task' : 'tasks'} due`
+        : null,
+      markerCourseCount > 0
+        ? `${markerCourseCount} Classroom due`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    return (
+      <section
+        aria-label="Selected day agenda"
+        className={`me2-sched-card me2-sched-card--day flex flex-col overflow-hidden ${extraClass}`}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2">
+          <h2 className="truncate font-display text-[18px] font-bold tracking-[-0.03em] text-ink">
             {selectedDayTitle}
           </h2>
-          {isSelectedToday && (
-            <span className="rounded-full bg-[var(--route-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--route-accent-ink)]">
-              Today
-            </span>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          {selectedDayEvents.length > dayInitialCount && (
-            <button
-              type="button"
-              onClick={() =>
-                setDayExtraCount((prev) =>
-                  dayVisibleLimit < selectedDayEvents.length ? prev + 3 : 0
-                )
-              }
-              className="inline-flex h-6 items-center rounded-lg border border-line bg-surface-subtle px-2 text-[10.5px] font-semibold text-ink-secondary transition-colors hover:border-line-strong hover:text-ink cursor-pointer"
-            >
-              {dayVisibleLimit < selectedDayEvents.length
-                ? `Load ${Math.min(3, selectedDayEvents.length - dayVisibleLimit)} more`
-                : 'Show less'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onCreateEvent(anchorDate)}
-            title={`Add event on ${selectedDayTitle}`}
-            aria-label="Add event on selected date"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-secondary transition-colors hover:border-line-strong hover:text-ink cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col justify-between p-3">
-        {visibleDayEvents.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface-subtle px-3 py-4 text-center">
-            <p className="text-[12.5px] font-medium text-ink">
-              No events on {selectedDayTitle}
-            </p>
-            {selectedDayMarkers?.tasks.length ||
-            selectedDayMarkers?.assignments.length ? (
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                {selectedDayMarkers.tasks.length} tasks ·{' '}
-                {selectedDayMarkers.assignments.length} Classroom due
-              </p>
-            ) : (
-              <p className="mt-0.5 text-[11px] text-ink-muted">
-                Select another date or add a block.
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => onCreateEvent(anchorDate)}
-              className="mt-2 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-secondary transition-colors hover:border-line-strong hover:text-ink cursor-pointer"
-            >
-              + Schedule event
-            </button>
-          </div>
-        ) : (
-          <div className="me2-scroll max-h-[168px] space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
-            {visibleDayEvents.map((ev) => {
-              const token = CALENDAR_COLORS[ev.color];
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => onSelectEvent(ev)}
-                  className={`me2-schedule-hover-cell flex w-full items-center gap-2.5 rounded-xl border border-line-subtle bg-surface-subtle px-2.5 py-2 text-left hover:border-line-strong hover:bg-surface-hover hover:-translate-y-[0.5px] cursor-pointer ${
-                    selectedEventId === ev.id
-                      ? 'ring-1 ring-[var(--route-accent)]'
-                      : ''
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${token.dot}`}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12.5px] font-semibold text-ink">
-                      {ev.title}
-                    </p>
-                    <p className="truncate font-mono text-[10.5px] text-ink-muted">
-                      {ev.allDay ? 'All day' : ev.timeRange}
-                      {ev.location ? ` · ${ev.location}` : ''}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="mt-2 flex items-center justify-between gap-2 pt-1 font-mono text-[10.5px] text-ink-faint">
-          <span>
-            {formatTimeOfDay(now).replace(/\s+/g, '').toLowerCase()}
-          </span>
-          <span className="mx-1 flex-1 border-t border-dotted border-line" />
           <button
             type="button"
             onClick={() => onOpenDayView(anchorDate)}
-            className="font-sans text-[11px] font-medium text-ink-muted transition-colors hover:text-ink cursor-pointer"
+            className="shrink-0 text-[12px] font-semibold text-ink-muted transition-colors hover:text-ink cursor-pointer"
           >
-            Day timeline →
+            Open day →
           </button>
         </div>
-      </div>
-    </section>
-  );
+
+        <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4">
+          {selectedDayEvents.length === 0 ? (
+            <p className="py-6 text-center text-[13px] leading-relaxed text-ink-muted">
+              No events scheduled
+              {markerSummary ? ` · ${markerSummary}` : ''}
+            </p>
+          ) : (
+            <div className="me2-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-0.5">
+              {selectedDayEvents.map((ev) => {
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => onSelectEvent(ev)}
+                    data-event-color={ev.color}
+                    className={`me2-schedule-hover-cell flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:-translate-y-[0.5px] cursor-pointer ${
+                      selectedEventId === ev.id
+                        ? 'ring-2 ring-[var(--route-accent)]'
+                        : ''
+                    }`}
+                  >
+                    <span
+                      className="me2-sched-dot h-2 w-2 shrink-0 rounded-full"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-semibold">
+                        {ev.title}
+                      </p>
+                      <p className="truncate text-[11px] opacity-70">
+                        {ev.allDay ? 'All day' : ev.timeRange}
+                        {ev.location ? ` · ${ev.location}` : ''}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {selectedDayEvents.length > 0 &&
+            (markerTaskCount > 0 || markerCourseCount > 0) && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {markerTaskCount > 0 && (
+                  <span className="rounded-full bg-[var(--sched-item)] px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
+                    {markerTaskCount}{' '}
+                    {markerTaskCount === 1 ? 'task' : 'tasks'} due
+                  </span>
+                )}
+                {markerCourseCount > 0 && (
+                  <span className="rounded-full bg-[var(--sched-item)] px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
+                    {markerCourseCount} Classroom due
+                  </span>
+                )}
+              </div>
+            )}
+        </div>
+      </section>
+    );
+  };
 
   const renderTasksCard = (extraClass = '') => (
     <section
       aria-label="Tasks"
-      className={`me2-surface-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line ${extraClass}`}
+      className={`me2-sched-card me2-sched-card--tasks flex min-h-0 flex-col overflow-hidden ${extraClass}`}
     >
-      <div className="shrink-0 border-b border-line-subtle px-3.5 pt-3 pb-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <h2 className="font-display text-[15px] font-bold tracking-tight text-ink">
-              Tasks
-            </h2>
-            <span className="font-mono text-[11px] font-medium tabular-nums text-ink-muted">
-              {stats.openTasks} open
-              {overdueTaskCount > 0 ? ` · ${overdueTaskCount} late` : ''}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowQuickTask((prev) => !prev)}
-              aria-expanded={showQuickTask}
-              aria-label={showQuickTask ? 'Close quick task' : 'Add task'}
-              className={`inline-flex h-6 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors cursor-pointer ${
-                showQuickTask
-                  ? 'border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                  : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong hover:text-ink'
-              }`}
-            >
-              {showQuickTask ? (
-                <X className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <Plus className="h-3 w-3" aria-hidden="true" />
-              )}
-              <span>{showQuickTask ? 'Close' : 'Add'}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-2 flex items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className="me2-progress-fill h-full rounded-full bg-[var(--route-accent)]"
-              style={{ width: `${stats.completionPercent}%` }}
-            />
-          </div>
-          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
-            {stats.completedTasks}/{stats.totalTasks}
+      <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="font-display text-[18px] font-bold tracking-[-0.03em] text-ink">
+            Tasks
+          </h2>
+          <span className="truncate text-[12px] font-medium tabular-nums text-ink-muted">
+            {stats.openTasks} open
+            {overdueTaskCount > 0 ? ` · ${overdueTaskCount} late` : ''}
           </span>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-1">
-          {(
-            [
-              { id: 'open', label: `Open (${stats.openTasks})` },
-              { id: 'due', label: `Dated (${dueCount})` },
-              { id: 'done', label: `Done (${stats.completedTasks})` },
-              { id: 'google', label: 'Google' },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => {
-                setTaskFilter(f.id);
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="relative">
+            <select
+              value={taskFilter}
+              onChange={(event) => {
+                setTaskFilter(event.target.value as TaskFilter);
                 resetTaskFeed();
               }}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                taskFilter === f.id
-                  ? 'bg-surface-muted text-ink'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
+              aria-label="Filter tasks"
+              className="me2-sched-select h-7 rounded-full pr-6 pl-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
             >
-              {f.label}
-            </button>
-          ))}
-        </div>
+              <option value="open">Open</option>
+              <option value="due">Dated</option>
+              <option value="done">Done</option>
+              <option value="google">Google</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+          </div>
 
-        {showQuickTask && (
-          <form
-            onSubmit={handleCreateQuickTask}
-            className="me2-animate-popover mt-2 space-y-1.5 rounded-xl border border-line bg-surface-subtle p-2"
+          <button
+            type="button"
+            onClick={() => setShowQuickTask((prev) => !prev)}
+            aria-expanded={showQuickTask}
+            aria-label={showQuickTask ? 'Close quick task' : 'Add task'}
+            title={showQuickTask ? 'Close quick task' : 'Add task'}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+              showQuickTask
+                ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
+                : 'bg-[var(--sched-item)] text-ink-secondary hover:bg-[var(--sched-item-hover)] hover:text-ink'
+            }`}
           >
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                placeholder="New task… (Enter to add)"
-                aria-label="New task title"
-                autoFocus
-                className="h-7 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-[12px] text-ink placeholder:text-ink-faint focus:border-[var(--route-accent)] focus:outline-none"
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                className="h-7 px-2.5 text-[11px]"
-                disabled={!quickTitle.trim()}
-              >
-                Add
-              </Button>
-            </div>
-            <div className="flex items-center gap-1">
-              <input
-                type="date"
-                value={quickDue}
-                onChange={(e) => setQuickDue(e.target.value)}
-                aria-label="Task due date"
-                className="h-6 rounded-md border border-line bg-surface px-1.5 text-[11px] text-ink-secondary focus:border-[var(--route-accent)] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setQuickDue(todayStr)}
-                className="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium text-ink-muted hover:bg-surface-hover cursor-pointer"
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => setQuickDue(tomorrowStr)}
-                className="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium text-ink-muted hover:bg-surface-hover cursor-pointer"
-              >
-                Tmrw
-              </button>
-            </div>
-          </form>
-        )}
+            {showQuickTask ? (
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
+
+      {showQuickTask && (
+        <form
+          onSubmit={handleCreateQuickTask}
+          className="me2-animate-popover mx-4 mb-2 flex flex-wrap items-center gap-1.5 rounded-2xl bg-[var(--sched-item)] p-2"
+        >
+          <input
+            type="text"
+            value={quickTitle}
+            onChange={(e) => setQuickTitle(e.target.value)}
+            placeholder="New task…"
+            aria-label="New task title"
+            autoFocus
+            className="h-7 min-w-0 flex-1 rounded-xl bg-[var(--sched-item-hover)] px-2.5 text-[12px] text-ink placeholder:text-ink-faint focus:outline-none"
+          />
+          <input
+            type="date"
+            value={quickDue}
+            onChange={(e) => setQuickDue(e.target.value)}
+            aria-label="Task due date"
+            className="h-7 rounded-xl bg-[var(--sched-item-hover)] px-2 text-[11px] text-ink-secondary focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!quickTitle.trim()}
+            className="inline-flex h-7 items-center rounded-xl bg-[#f2f2f2] px-3 text-[11.5px] font-semibold text-[#111111] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer light:bg-[#111111] light:text-white"
+          >
+            Add
+          </button>
+        </form>
+      )}
 
       <div
         ref={tasksScrollRef}
-        className="me2-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-3"
+        className="me2-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-4 pt-2"
       >
         {isGoogleSyncing && tasks.length === 0 ? (
           <div className="space-y-1.5">
@@ -980,106 +816,61 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
               <div key={idx} className="me2-skeleton h-10 rounded-xl" />
             ))}
           </div>
-        ) : visibleTasks.length === 0 ? (
-          <div className="flex h-full min-h-[120px] flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface-subtle px-3 text-center">
-            <CheckCircle2
-              className="h-5 w-5 text-ink-muted"
-              aria-hidden="true"
-            />
-            <p className="mt-1.5 font-display text-[13px] font-semibold text-ink">
-              {taskFilter === 'due'
-                ? 'No dated tasks open'
-                : taskFilter === 'done'
-                  ? 'No completed tasks yet'
-                  : 'All tasks clear'}
-            </p>
-          </div>
+        ) : filteredTasks.length === 0 ? (
+          <p className="flex h-full min-h-[96px] items-center justify-center px-3 text-center text-[13px] text-ink-muted">
+            {taskFilter === 'due'
+              ? 'No dated tasks open'
+              : taskFilter === 'done'
+                ? 'No completed tasks yet'
+                : 'All tasks clear'}
+          </p>
         ) : (
-          visibleTasks.map(renderTaskRow)
+          filteredTasks.map(renderTaskRow)
         )}
       </div>
-
-      <LoadMoreBar
-        visibleCount={visibleTasks.length}
-        initialCount={tasksInitialCount}
-        batchSize={tasksInitialCount}
-        totalItems={filteredTasks.length}
-        onLoadMore={() => setTasksExtraCount((prev) => prev + tasksInitialCount)}
-        onShowLess={resetTaskFeed}
-        avoidFloatingAction={calendarExpanded}
-      />
     </section>
   );
-
-  const totalCourseCount = assignments.length;
-  const completedCourseRatio =
-    totalCourseCount > 0
-      ? Math.round((buckets.submitted.length / totalCourseCount) * 100)
-      : 0;
 
   const renderClassroomCard = (extraClass = '') => (
     <section
       aria-label="Classroom deadlines"
-      className={`me2-surface-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line ${extraClass}`}
+      className={`me2-sched-card me2-sched-card--courses flex min-h-0 flex-col overflow-hidden ${extraClass}`}
     >
-      <div className="shrink-0 border-b border-line-subtle px-3.5 pt-3 pb-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <h2 className="font-display text-[15px] font-bold tracking-tight text-ink">
-              Classroom
-            </h2>
-            <span className="font-mono text-[11px] font-medium tabular-nums text-ink-muted">
-              {buckets.active.length} active
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-2 flex items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className="me2-progress-fill h-full rounded-full bg-[var(--route-accent)]"
-              style={{ width: `${completedCourseRatio}%` }}
-            />
-          </div>
-          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-ink-muted">
-            {buckets.submitted.length}/{totalCourseCount}
+      <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="font-display text-[18px] font-bold tracking-[-0.03em] text-ink">
+            Classroom
+          </h2>
+          <span className="truncate text-[12px] font-medium tabular-nums text-ink-muted">
+            {buckets.active.length} active
           </span>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-1">
-          {(
-            [
-              { id: 'active', label: `Active (${buckets.active.length})` },
-              {
-                id: 'undated',
-                label: `No date (${buckets.undated.length})`,
-              },
-              { id: 'archived', label: `Past (${buckets.archived.length})` },
-              { id: 'done', label: `Done (${buckets.submitted.length})` },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setCourseTab(item.id);
-                resetCourseFeed();
-              }}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                courseTab === item.id
-                  ? 'bg-surface-muted text-ink'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="relative shrink-0">
+          <select
+            value={courseTab}
+            onChange={(event) => {
+              setCourseTab(event.target.value as CourseTab);
+              resetCourseFeed();
+            }}
+            aria-label="Filter Classroom work"
+            className="me2-sched-select h-7 rounded-full pr-6 pl-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+          >
+            <option value="active">Active</option>
+            <option value="undated">No date</option>
+            <option value="archived">Past</option>
+            <option value="done">Done</option>
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute top-1/2 right-2 h-3 w-3 -translate-y-1/2 text-ink-muted"
+            aria-hidden="true"
+          />
         </div>
       </div>
 
       <div
         ref={coursesScrollRef}
-        className="me2-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-3"
+        className="me2-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-4 pt-2"
       >
         {isGoogleSyncing && assignments.length === 0 ? (
           <div className="space-y-1.5">
@@ -1087,121 +878,65 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
               <div key={idx} className="me2-skeleton h-10 rounded-xl" />
             ))}
           </div>
-        ) : visibleCourses.length === 0 ? (
-          <div className="flex h-full min-h-[110px] flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface-subtle px-3 text-center">
-            <CheckCircle2
-              className="h-5 w-5 text-ink-muted"
-              aria-hidden="true"
-            />
-            <p className="mt-1.5 font-display text-[13px] font-semibold text-ink">
-              {courseTab === 'active'
-                ? 'No active deadlines'
-                : courseTab === 'undated'
-                  ? 'No undated work'
-                  : courseTab === 'archived'
-                    ? 'No past-due archive'
-                    : 'No turned-in work yet'}
-            </p>
-          </div>
+        ) : activeCoursePool.length === 0 ? (
+          <p className="flex h-full min-h-[96px] items-center justify-center px-3 text-center text-[13px] text-ink-muted">
+            {courseTab === 'active'
+              ? 'No active deadlines'
+              : courseTab === 'undated'
+                ? 'No undated work'
+                : courseTab === 'archived'
+                  ? 'No past-due archive'
+                  : 'No turned-in work yet'}
+          </p>
         ) : (
-          visibleCourses.map(renderAssignmentRow)
+          activeCoursePool.map(renderAssignmentRow)
         )}
       </div>
-
-      <LoadMoreBar
-        visibleCount={visibleCourses.length}
-        initialCount={coursesInitialCount}
-        batchSize={coursesInitialCount}
-        totalItems={activeCoursePool.length}
-        onLoadMore={() =>
-          setCoursesExtraCount((prev) => prev + coursesInitialCount)
-        }
-        onShowLess={resetCourseFeed}
-        avoidFloatingAction
-      />
     </section>
   );
 
   const renderUpcomingCard = (extraClass = '') => (
     <section
       aria-label="Upcoming events"
-      className={`me2-surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line px-4 py-3 ${extraClass}`}
+      className={`me2-sched-card me2-sched-card--events flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4 ${extraClass}`}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <CalendarDays
-            className="h-4 w-4 text-[var(--route-accent)]"
-            aria-hidden="true"
-          />
-          <h2 className="font-display text-[15.5px] font-bold tracking-tight text-ink">
-            Upcoming Events
-          </h2>
-          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-            {upcomingEvents.length} scheduled
-          </span>
-        </div>
-
-        {upcomingEvents.length > upcomingInitialCount && (
-          <div className="flex items-center gap-1.5">
-            {upcomingVisibleLimit < upcomingEvents.length && (
-              <button
-                type="button"
-                onClick={() => setUpcomingExtraCount((prev) => prev + 6)}
-                className="inline-flex h-6 items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2.5 text-[11px] font-semibold text-ink transition-colors hover:border-[var(--route-accent)] hover:text-[var(--route-accent-ink)] cursor-pointer"
-              >
-                <span>
-                  Load{' '}
-                  {Math.min(6, upcomingEvents.length - upcomingVisibleLimit)}{' '}
-                  more
-                </span>
-                <span className="font-mono text-[10px] font-medium text-ink-muted">
-                  ({upcomingEvents.length - upcomingVisibleLimit} left)
-                </span>
-              </button>
-            )}
-            {upcomingExtraCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setUpcomingExtraCount(0)}
-                className="inline-flex h-6 items-center rounded-lg px-2 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
-              >
-                Show less
-              </button>
-            )}
-          </div>
-        )}
+      <div className="flex shrink-0 items-baseline gap-2">
+        <h2 className="font-display text-[18px] font-bold tracking-[-0.03em] text-[var(--sched-heading)]">
+          Upcoming
+        </h2>
+        <span className="text-[12px] font-medium tabular-nums text-[var(--sched-muted)]">
+          {upcomingEvents.length}
+        </span>
       </div>
 
-      {visibleUpcoming.length === 0 ? (
-        <p className="py-8 text-center text-[12.5px] text-ink-muted">
-          No upcoming calendar events.
+      {upcomingEvents.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-[var(--sched-muted)]">
+          No upcoming events.
         </p>
       ) : (
-        <div className="me2-scroll mt-2.5 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(185px,1fr))] content-start gap-2.5 overflow-y-auto overscroll-contain pr-0.5">
-          {visibleUpcoming.map((ev) => {
-            const token = CALENDAR_COLORS[ev.color];
+        <div className="me2-scroll mt-3 grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] content-start gap-2.5 overflow-y-auto overscroll-contain pr-0.5">
+          {upcomingEvents.map((ev) => {
             return (
               <button
                 key={ev.id}
                 type="button"
                 onClick={() => onSelectEvent(ev)}
-                className={`me2-schedule-hover-cell flex min-h-[92px] min-w-0 flex-col justify-between rounded-xl border border-line-subtle bg-surface-subtle px-3.5 py-2.5 text-left hover:border-line-strong hover:bg-surface-hover hover:-translate-y-[1px] hover:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.25)] cursor-pointer ${
+                data-event-color={ev.color}
+                className={`me2-schedule-hover-cell flex min-h-[98px] min-w-0 flex-col justify-between rounded-2xl px-3.5 py-3 text-left hover:-translate-y-[1px] cursor-pointer ${
                   selectedEventId === ev.id
-                    ? 'ring-1 ring-[var(--route-accent)]'
+                    ? 'ring-2 ring-[var(--route-accent)]'
                     : ''
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 truncate font-mono text-[10.5px] font-semibold text-ink-muted">
+                <div className="flex items-center justify-between gap-1.5 text-[10.5px] font-semibold opacity-75">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${token.dot}`}
+                      className="me2-sched-dot h-1.5 w-1.5 shrink-0 rounded-full"
                       aria-hidden="true"
                     />
-                    <span className="text-ink-secondary">
-                      {relativeEventTag(ev.date, now)}
-                    </span>
-                    <span className="text-ink-faint">·</span>
-                    <span>
+                    <span>{relativeEventTag(ev.date, now)}</span>
+                    <span>·</span>
+                    <span className="truncate">
                       {ev.date.toLocaleDateString(undefined, {
                         weekday: 'short',
                         month: 'short',
@@ -1210,21 +945,21 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
                     </span>
                   </span>
                   {ev.recurrence && (
-                    <Repeat className="h-3 w-3 shrink-0 text-ink-faint" />
+                    <Repeat className="h-3 w-3 shrink-0" aria-hidden="true" />
                   )}
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug text-ink">
+                <p className="mt-2 shrink-0 line-clamp-2 text-[14px] font-semibold leading-snug">
                   {ev.title}
                 </p>
-                <p className="mt-2 flex items-center gap-1.5 truncate font-mono text-[10.5px] text-ink-muted">
-                  <Clock className="h-3 w-3 shrink-0" />
+                <p className="mt-2 flex shrink-0 items-center gap-1.5 truncate text-[11px] font-medium opacity-70">
+                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">
                     {ev.allDay ? 'All day' : ev.timeRange}
                   </span>
                   {ev.location && (
                     <>
                       <span>·</span>
-                      <MapPin className="h-3 w-3 shrink-0" />
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span className="truncate">{ev.location}</span>
                     </>
                   )}
@@ -1403,160 +1138,23 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
       style={boardCssVars}
       className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
     >
-      {/* Mobile / narrow viewport tab switch + Layout orientation & Reset controls */}
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="inline-flex rounded-[10px] border border-line bg-surface-subtle p-0.5 lg:hidden">
-          {(
-            [
-              { id: 'calendar', label: `Calendar (${upcomingEvents.length})` },
-              { id: 'tasks', label: `Tasks (${stats.openTasks})` },
-              { id: 'courses', label: `Classroom (${buckets.active.length})` },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setNarrowSection(item.id)}
-              className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold cursor-pointer ${
-                narrowSection === item.id
-                  ? 'bg-[var(--route-accent)] text-white'
-                  : 'text-ink-muted'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="ml-auto hidden items-center gap-1.5 lg:flex">
-          {!calendarExpanded && (
-            <div
-              role="group"
-              aria-label="Tile layout orientation"
-              className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface-subtle p-1"
-            >
-              <button
-                type="button"
-                onClick={() => setBoardOrientation('horizontal')}
-                aria-label="Horizontal tiling"
-                aria-pressed={layout.orientation === 'horizontal'}
-                title="Horizontal tiling (transpose layout)"
-                className={`me2-schedule-hover-cell group/prev flex h-6 w-9 items-stretch gap-[2px] rounded-lg border p-[3px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
-                  layout.orientation === 'horizontal'
-                    ? 'border-[var(--route-accent)] bg-[var(--route-accent-wash-strong)] shadow-xs'
-                    : 'border-transparent bg-surface/60 hover:border-line-strong hover:bg-surface-hover'
-                }`}
-              >
-                <span className="flex w-[34%] flex-col gap-[2px]">
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'horizontal'
-                        ? 'bg-[var(--route-accent)]/75'
-                        : 'bg-ink-faint/45 group-hover/prev:bg-ink-muted/70'
-                    }`}
-                  />
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'horizontal'
-                        ? 'bg-[var(--route-accent)]/45'
-                        : 'bg-ink-faint/30 group-hover/prev:bg-ink-muted/50'
-                    }`}
-                  />
-                </span>
-                <span className="flex flex-1 flex-col gap-[2px]">
-                  <span
-                    className={`h-[44%] rounded-[2px] transition-colors ${
-                      layout.orientation === 'horizontal'
-                        ? 'bg-[var(--route-accent)]/60'
-                        : 'bg-ink-faint/35 group-hover/prev:bg-ink-muted/60'
-                    }`}
-                  />
-                  <span className="flex flex-1 gap-[2px]">
-                    <span
-                      className={`flex-1 rounded-[2px] transition-colors ${
-                        layout.orientation === 'horizontal'
-                          ? 'bg-[var(--route-accent)]/40'
-                          : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
-                      }`}
-                    />
-                    <span
-                      className={`flex-1 rounded-[2px] transition-colors ${
-                        layout.orientation === 'horizontal'
-                          ? 'bg-[var(--route-accent)]/40'
-                          : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
-                      }`}
-                    />
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setBoardOrientation('vertical')}
-                aria-label="Vertical tiling"
-                aria-pressed={layout.orientation === 'vertical'}
-                title="Vertical tiling (transpose layout)"
-                className={`me2-schedule-hover-cell group/prev flex h-6 w-9 flex-col items-stretch gap-[2px] rounded-lg border p-[3px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
-                  layout.orientation === 'vertical'
-                    ? 'border-[var(--route-accent)] bg-[var(--route-accent-wash-strong)] shadow-xs'
-                    : 'border-transparent bg-surface/60 hover:border-line-strong hover:bg-surface-hover'
-                }`}
-              >
-                <span className="flex h-[46%] gap-[2px]">
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'vertical'
-                        ? 'bg-[var(--route-accent)]/75'
-                        : 'bg-ink-faint/45 group-hover/prev:bg-ink-muted/70'
-                    }`}
-                  />
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'vertical'
-                        ? 'bg-[var(--route-accent)]/50'
-                        : 'bg-ink-faint/35 group-hover/prev:bg-ink-muted/55'
-                    }`}
-                  />
-                </span>
-                <span className="flex flex-1 gap-[2px]">
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'vertical'
-                        ? 'bg-[var(--route-accent)]/55'
-                        : 'bg-ink-faint/35 group-hover/prev:bg-ink-muted/55'
-                    }`}
-                  />
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'vertical'
-                        ? 'bg-[var(--route-accent)]/40'
-                        : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
-                    }`}
-                  />
-                  <span
-                    className={`flex-1 rounded-[2px] transition-colors ${
-                      layout.orientation === 'vertical'
-                        ? 'bg-[var(--route-accent)]/40'
-                        : 'bg-ink-faint/25 group-hover/prev:bg-ink-muted/45'
-                    }`}
-                  />
-                </span>
-              </button>
-            </div>
-          )}
-
-          {layoutCustomized && (
-            <button
-              type="button"
-              onClick={() => setLayout(resetScheduleLayout())}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-2.5 text-[11.5px] font-semibold text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink cursor-pointer"
-              title="Reset box arrangement and sizes to default"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Reset layout</span>
-            </button>
-          )}
-        </div>
+      <div className="flex shrink-0 items-center lg:hidden">
+        <select
+          value={narrowSection}
+          onChange={(event) =>
+            setNarrowSection(event.target.value as NarrowSection)
+          }
+          aria-label="Schedule section"
+          className="h-8 rounded-full border border-line bg-surface-subtle px-3 text-[12px] font-semibold text-ink cursor-pointer"
+        >
+          <option value="calendar">
+            Calendar ({upcomingEvents.length})
+          </option>
+          <option value="tasks">Tasks ({stats.openTasks})</option>
+          <option value="courses">
+            Classroom ({buckets.active.length})
+          </option>
+        </select>
       </div>
 
       {/* EXPANDED CALENDAR LAYOUT vs COMPACT TILING LAYOUT */}
@@ -1616,31 +1214,24 @@ export const ScheduleOverviewBoard: React.FC<ScheduleOverviewBoardProps> = ({
                 {renderSelectedDayCard('shrink-0 hidden lg:flex')}
 
                 <div className="flex min-h-0 flex-1 flex-col gap-2">
-                  <div className="hidden shrink-0 items-center justify-between lg:flex">
-                    <div className="inline-flex rounded-lg border border-line bg-surface-subtle p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setCompactRightTab('tasks')}
-                        className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                          compactRightTab === 'tasks'
-                            ? 'bg-surface text-ink shadow-xs'
-                            : 'text-ink-muted hover:text-ink'
-                        }`}
-                      >
+                  <div className="hidden shrink-0 items-center lg:flex">
+                    <select
+                      value={compactRightTab}
+                      onChange={(event) =>
+                        setCompactRightTab(
+                          event.target.value as 'tasks' | 'courses'
+                        )
+                      }
+                      aria-label="Right rail panel"
+                      className="me2-sched-select h-7 rounded-full px-2.5 text-[11.5px] font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+                    >
+                      <option value="tasks">
                         Tasks ({stats.openTasks})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCompactRightTab('courses')}
-                        className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                          compactRightTab === 'courses'
-                            ? 'bg-surface text-ink shadow-xs'
-                            : 'text-ink-muted hover:text-ink'
-                        }`}
-                      >
+                      </option>
+                      <option value="courses">
                         Classroom ({buckets.active.length})
-                      </button>
-                    </div>
+                      </option>
+                    </select>
                   </div>
 
                   {narrowSection === 'courses'

@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
   RefreshCw,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -13,11 +14,11 @@ import {
   addDays,
   endOfDay,
   formatMonthDayYear,
-  isSameDay,
   startOfDay,
 } from '../../lib/datetime';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import { CalendarMonthGrid } from '../daily/CalendarMonthGrid';
+import './scheduleTheme.css';
+import { ScheduleMonthGrid } from './ScheduleMonthGrid';
 import {
   buildCalendarEntries,
   dayViewEntries,
@@ -36,7 +37,7 @@ import { ScheduleOverviewBoard } from './ScheduleOverviewBoard';
 import { ScheduleWeekTimeline } from './ScheduleWeekTimeline';
 import {
   computeWorkloadStats,
-  findNextUpStatus,
+  expandScheduleEntrySpans,
 } from './scheduleHelpers';
 
 type CalendarViewMode = 'overview' | 'week' | 'day' | 'month';
@@ -76,8 +77,16 @@ export const ScheduleView: React.FC = () => {
     startHour?: number;
     key: string;
   } | null>(null);
-  const [showAccountsPopover, setShowAccountsPopover] = useState(false);
-  const accountsRef = useRef<HTMLDivElement | null>(null);
+  const [overviewReset, setOverviewReset] = useState<{
+    run: () => void;
+  } | null>(null);
+
+  const handleOverviewResetReady = useCallback(
+    (run: () => void, customized: boolean) => {
+      setOverviewReset(customized ? { run } : null);
+    },
+    []
+  );
 
   const range = useMemo(() => {
     const start = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
@@ -90,7 +99,11 @@ export const ScheduleView: React.FC = () => {
   }, [anchorDate]);
 
   const entries = useMemo(
-    () => buildCalendarEntries(scheduleEvents, range.start, range.end),
+    () =>
+      expandScheduleEntrySpans(
+        buildCalendarEntries(scheduleEvents, range.start, range.end),
+        scheduleEvents
+      ),
     [scheduleEvents, range]
   );
   const weekDays = useMemo(
@@ -106,36 +119,10 @@ export const ScheduleView: React.FC = () => {
     [entries, anchorDate]
   );
 
-  const nextUp = useMemo(() => findNextUpStatus(entries, now), [entries, now]);
   const workload = useMemo(
     () => computeWorkloadStats(tasks, assignments, now),
     [tasks, assignments, now]
   );
-
-  const monthName = anchorDate.toLocaleDateString(undefined, { month: 'long' });
-  const weekStart = weekDays[0]?.date ?? anchorDate;
-  const weekEnd = weekDays[6]?.date ?? anchorDate;
-  const periodLabel =
-    viewMode === 'day'
-      ? `${isSameDay(anchorDate, today) ? 'Today · ' : ''}${dayEntries.length} ${
-          dayEntries.length === 1 ? 'item' : 'items'
-        }`
-      : viewMode === 'month'
-        ? `${monthCells
-            .filter((c) => c.inMonth)
-            .reduce((sum, c) => sum + c.events.length, 0)} events this month`
-        : `${formatMonthDayYear(weekStart, now)} – ${formatMonthDayYear(
-            weekEnd,
-            now
-          )}`;
-
-  const isViewingToday =
-    viewMode === 'week' || viewMode === 'overview'
-      ? weekDays.some((d) => d.isToday)
-      : viewMode === 'day'
-        ? isSameDay(anchorDate, today)
-        : anchorDate.getFullYear() === today.getFullYear() &&
-          anchorDate.getMonth() === today.getMonth();
 
   const shiftPeriod = (delta: number) => {
     setAnchorDate((prev) => {
@@ -186,9 +173,6 @@ export const ScheduleView: React.FC = () => {
           setSelectedEvent(null);
           return;
         }
-        if (showAccountsPopover) {
-          setShowAccountsPopover(false);
-        }
         return;
       }
 
@@ -221,59 +205,26 @@ export const ScheduleView: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
 
-  useEffect(() => {
-    if (!showAccountsPopover) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (
-        accountsRef.current &&
-        !accountsRef.current.contains(event.target as Node)
-      ) {
-        setShowAccountsPopover(false);
-      }
-    };
-    window.addEventListener('mousedown', handleOutside);
-    return () => window.removeEventListener('mousedown', handleOutside);
-  }, [showAccountsPopover]);
-
-  const activeModeIndex = VIEW_MODES.findIndex((m) => m.id === viewMode);
   const allAccountsHealthy =
     workspaceSyncAccounts.length > 0 &&
     workspaceSyncAccounts.every((a) => a.calendar_ok && a.tasks_ok);
 
-  const todayDatePill = now.toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-
   return (
-    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-4">
-      <div className="mx-auto flex h-full min-h-0 w-full flex-col gap-3">
-        {/* Clean monochrome header with singular accent */}
-        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <div className="min-w-0">
-              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-                {todayDatePill}
-              </p>
-              <div className="flex items-baseline gap-2">
-                <h1 className="font-display truncate text-2xl font-bold tracking-[-0.03em] text-ink sm:text-[26px]">
-                  {monthName} {anchorDate.getFullYear()}
-                </h1>
-                <span className="hidden font-mono text-[11.5px] font-medium tabular-nums text-ink-muted sm:inline">
-                  · {periodLabel}
-                </span>
-              </div>
-            </div>
+    <section className="me2-schedule-page flex h-full min-h-0 flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-4">
+      <div className="mx-auto flex h-full min-h-0 w-full flex-col gap-4">
+        <header className="me2-animate-stagger flex shrink-0 flex-nowrap items-center justify-between gap-3 overflow-x-auto">
+          <div className="flex min-w-0 flex-nowrap items-center gap-3">
+            <h1 className="font-display truncate text-[30px] font-bold leading-none tracking-[-0.045em] text-ink sm:text-[38px]">
+              Schedule
+            </h1>
 
-            {/* Compact < Today > stepper */}
-            <div className="flex items-center rounded-lg border border-line bg-surface p-0.5">
+            <div className="flex items-center gap-0.5 rounded-full border border-line bg-surface/75 p-1">
               <button
                 type="button"
                 onClick={() => shiftPeriod(-1)}
                 aria-label="Previous period"
                 title="Previous ([)"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -281,14 +232,8 @@ export const ScheduleView: React.FC = () => {
                 type="button"
                 onClick={() => setAnchorDate(new Date(now))}
                 title="Jump to today (T)"
-                className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-surface-hover cursor-pointer"
+                className="inline-flex h-7 items-center rounded-full px-2.5 text-[12px] font-semibold text-ink transition-colors hover:bg-surface-hover cursor-pointer"
               >
-                {!isViewingToday && (
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-[var(--route-accent)]"
-                    aria-hidden="true"
-                  />
-                )}
                 Today
               </button>
               <button
@@ -296,166 +241,88 @@ export const ScheduleView: React.FC = () => {
                 onClick={() => shiftPeriod(1)}
                 aria-label="Next period"
                 title="Next (])"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
               >
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
-
-            {/* Ambient Live / Up Next pill */}
-            {nextUp.event ? (
-              <button
-                type="button"
-                onClick={() => setSelectedEvent(nextUp.event ?? null)}
-                className="hidden max-w-[250px] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink xl:inline-flex cursor-pointer"
-                title="Click to inspect event"
-              >
-                <span
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    nextUp.state === 'live'
-                      ? 'bg-emerald-dot'
-                      : 'bg-[var(--route-accent)]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span className="truncate tabular-nums">{nextUp.label}</span>
-              </button>
-            ) : (
-              <span className="hidden items-center gap-1.5 rounded-full border border-line-subtle bg-surface-subtle px-2.5 py-1 text-[12px] text-ink-muted xl:inline-flex">
-                <CheckCircle2
-                  className="h-3 w-3 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <span>{nextUp.label}</span>
-              </span>
-            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Sliding-pill segmented view switch */}
-            <div
-              role="group"
-              aria-label="Calendar view mode"
-              className="relative grid grid-cols-4 rounded-[10px] border border-line bg-surface-subtle p-0.5"
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  transform: `translateX(${activeModeIndex * 100}%)`,
-                }}
-                className="me2-tab-pill pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/4)] rounded-lg bg-[var(--route-accent)]"
-              />
-              {VIEW_MODES.map((mode) => {
-                const active = viewMode === mode.id;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setViewMode(mode.id)}
-                    aria-pressed={active}
-                    title={`${mode.label} view (${mode.id[0].toUpperCase()})`}
-                    className={`relative z-10 h-7 w-[66px] rounded-lg text-[12px] font-semibold transition-colors cursor-pointer ${
-                      active ? 'text-white' : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
+          <div className="flex shrink-0 flex-nowrap items-center gap-2">
+            {viewMode === 'overview' && overviewReset && (
+              <button
+                type="button"
+                onClick={overviewReset.run}
+                title="Reset layout"
+                aria-label="Reset layout"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/80 text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <div className="relative">
+              <select
+                value={viewMode}
+                onChange={(event) =>
+                  setViewMode(event.target.value as CalendarViewMode)
+                }
+                aria-label="Calendar view"
+                title="Calendar view (O/W/D/M)"
+                className="h-8 appearance-none rounded-full border border-line bg-surface/80 pr-7 pl-3 text-[12px] font-semibold text-ink cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
+              >
+                {VIEW_MODES.map((mode) => (
+                  <option key={mode.id} value={mode.id}>
                     {mode.label}
-                  </button>
-                );
-              })}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                aria-hidden="true"
+              />
             </div>
 
-            {/* Compact Google Sync popover + trigger */}
-            <div ref={accountsRef} className="relative flex items-center gap-1">
+            <button
+              type="button"
+              onClick={syncGoogleWorkspace}
+              disabled={isGoogleSyncing}
+              aria-label="Sync Google Workspace"
+              title={
+                lastGoogleSyncLabel
+                  ? `Sync Google Workspace · ${lastGoogleSyncLabel}`
+                  : 'Sync Google Workspace'
+              }
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/80 text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  isGoogleSyncing ? 'animate-spin' : ''
+                }`}
+                aria-hidden="true"
+              />
               {workspaceSyncAccounts.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAccountsPopover((prev) => !prev)}
-                  aria-expanded={showAccountsPopover}
-                  title="Connected Google accounts"
-                  className="hidden h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink sm:inline-flex cursor-pointer"
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      allAccountsHealthy ? 'bg-emerald-dot' : 'bg-amber-dot'
-                    }`}
-                  />
-                  <span className="tabular-nums">{lastGoogleSyncLabel}</span>
-                </button>
-              )}
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={syncGoogleWorkspace}
-                disabled={isGoogleSyncing}
-                aria-label="Sync Google Workspace"
-                title="Sync Google Workspace"
-                className="h-8 w-8 px-0"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 text-[var(--route-accent)] ${
-                    isGoogleSyncing ? 'animate-spin' : ''
+                <span
+                  className={`absolute right-1 bottom-1 h-1.5 w-1.5 rounded-full ${
+                    allAccountsHealthy ? 'bg-emerald-dot' : 'bg-amber-dot'
                   }`}
                   aria-hidden="true"
                 />
-              </Button>
-
-              {showAccountsPopover && (
-                <div className="me2-surface-popover me2-animate-popover absolute top-10 right-0 z-40 w-64 rounded-xl border p-2.5">
-                  <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    Synced Accounts
-                  </p>
-                  <ul className="mt-1.5 space-y-1">
-                    {workspaceSyncAccounts.map((acct) => (
-                      <li
-                        key={acct.email}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle px-2 py-1.5 text-[12px]"
-                      >
-                        <span className="truncate font-medium text-ink">
-                          {acct.email}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-1">
-                          <span
-                            title={
-                              acct.calendar_ok
-                                ? 'Calendar synced'
-                                : 'Calendar issue'
-                            }
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              acct.calendar_ok
-                                ? 'bg-emerald-dot'
-                                : 'bg-amber-dot'
-                            }`}
-                          />
-                          <span
-                            title={
-                              acct.tasks_ok ? 'Tasks synced' : 'Tasks issue'
-                            }
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              acct.tasks_ok ? 'bg-emerald-dot' : 'bg-amber-dot'
-                            }`}
-                          />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               )}
-            </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openComposer(anchorDate)}
+              title="New event (N)"
+              className="inline-flex h-8 max-sm:h-11 max-sm:min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-[#f2f2f2] px-3.5 max-sm:px-3 text-[12px] font-semibold text-[#111111] transition-opacity hover:opacity-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface light:bg-[#111111] light:text-white"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Add event</span>
+              <span className="sr-only sm:hidden">Add event</span>
+            </button>
 
             <Button
               variant="secondary"
-              size="sm"
-              onClick={() => openComposer(anchorDate)}
-              title="New event (N)"
-              className="h-8"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Event</span>
-            </Button>
-
-            <Button
-              variant="primary"
               size="sm"
               onClick={() =>
                 submitPrompt(
@@ -463,10 +330,11 @@ export const ScheduleView: React.FC = () => {
                   'productivity'
                 )
               }
-              className="h-8"
+              className="h-8 max-sm:h-11 max-sm:min-w-[44px] max-sm:px-3 rounded-full px-3.5"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Plan week</span>
+              <span className="sr-only sm:hidden">Plan week</span>
             </Button>
           </div>
         </header>
@@ -491,37 +359,27 @@ export const ScheduleView: React.FC = () => {
               onShiftMonth={shiftMonth}
               onSelectEvent={(ev) => setSelectedEvent(ev)}
               onCreateEvent={(date, hour) => openComposer(date, hour)}
+              onLayoutResetReady={handleOverviewResetReady}
             />
           </div>
         ) : (
           <>
             {/* Mobile pane switcher for Week/Day/Month modes */}
-            <div className="flex shrink-0 items-center justify-between gap-2 lg:hidden">
-              <div className="inline-flex rounded-[10px] border border-line bg-surface-subtle p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setMobilePane('calendar')}
-                  className={`rounded-lg px-3 py-1 text-[12px] font-semibold cursor-pointer ${
-                    mobilePane === 'calendar'
-                      ? 'bg-[var(--route-accent)] text-white'
-                      : 'text-ink-muted'
-                  }`}
-                >
-                  Calendar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobilePane('queue')}
-                  className={`rounded-lg px-3 py-1 text-[12px] font-semibold cursor-pointer ${
-                    mobilePane === 'queue'
-                      ? 'bg-[var(--route-accent)] text-white'
-                      : 'text-ink-muted'
-                  }`}
-                >
-                  Tasks & Courses (
+            <div className="flex shrink-0 items-center lg:hidden">
+              <select
+                value={mobilePane}
+                onChange={(event) =>
+                  setMobilePane(event.target.value as MobilePane)
+                }
+                aria-label="Schedule pane"
+                className="h-8 rounded-full border border-line bg-surface-subtle px-3 text-[12px] font-semibold text-ink cursor-pointer"
+              >
+                <option value="calendar">Calendar</option>
+                <option value="queue">
+                  Tasks &amp; Courses (
                   {workload.openTasks + workload.openAssignments})
-                </button>
-              </div>
+                </option>
+              </select>
             </div>
 
             <div
@@ -559,17 +417,15 @@ export const ScheduleView: React.FC = () => {
                 )}
 
                 {viewMode === 'month' && (
-                  <div className="me2-surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border">
-                    <CalendarMonthGrid
-                      cells={monthCells}
-                      selectedEventId={selectedEvent?.id}
-                      onSelectDay={(date) => {
-                        setAnchorDate(date);
-                        setViewMode('day');
-                      }}
-                      onSelectEvent={(ev) => setSelectedEvent(ev)}
-                    />
-                  </div>
+                  <ScheduleMonthGrid
+                    cells={monthCells}
+                    selectedEventId={selectedEvent?.id}
+                    onSelectDay={(date) => {
+                      setAnchorDate(date);
+                      setViewMode('day');
+                    }}
+                    onSelectEvent={(ev) => setSelectedEvent(ev)}
+                  />
                 )}
               </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Maximize2, MessageSquare, Plus, X } from 'lucide-react';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
 import { MascotCharacter } from '../../components/mascot/MascotCharacter';
@@ -17,10 +17,10 @@ export const RightChatPanel: React.FC = () => {
     historyMode,
     submitPrompt,
     clearActiveSession,
+    floatingChatOpen: open,
+    setFloatingChatOpen: setOpen,
   } = useWorkspace();
   const plannerMascot = resolveAgentMascotDesign(config.agentAppearance, 'manager');
-
-  const [open, setOpen] = useState(false);
 
   const handleOpenFullChat = () => {
     if (historyMode === 'expanded') {

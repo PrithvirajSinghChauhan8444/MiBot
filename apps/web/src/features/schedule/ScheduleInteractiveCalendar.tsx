@@ -7,7 +7,6 @@ import {
   Minimize2,
   Plus,
 } from 'lucide-react';
-import { CALENDAR_COLORS } from '../../lib/calendarColors';
 import { formatWeekdayShort, isSameDay, startOfWeek } from '../../lib/datetime';
 import type { MonthCell, PositionedEvent } from '../daily/calendarModel';
 import type { DayItemMarkers } from './scheduleHelpers';
@@ -88,37 +87,25 @@ export const ScheduleInteractiveCalendar: React.FC<
     month: expanded ? 'long' : 'short',
     year: 'numeric',
   });
-  const monthEventTotal = useMemo(
-    () =>
-      cells
-        .filter((c) => c.inMonth)
-        .reduce((sum, c) => sum + c.events.length, 0),
-    [cells]
-  );
 
   return (
     <section
       aria-label="Interactive calendar"
-      className="me2-surface-card relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line"
+      className="me2-sched-card me2-sched-card--calendar relative flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      {/* Minimal monochrome header with Expand/Compact toggle */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line-subtle px-3.5 py-2.5">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate font-display text-[15px] font-bold tracking-tight text-ink">
-            {monthLabel}
-          </h2>
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
-            {monthEventTotal} {monthEventTotal === 1 ? 'event' : 'events'}
-          </span>
-        </div>
+      {/* Minimal header with month navigation and expand toggle */}
+      <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-2">
+        <h2 className="truncate font-display text-[18px] font-bold tracking-[-0.03em] text-ink">
+          {monthLabel}
+        </h2>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div className="flex items-center rounded-lg border border-line bg-surface-subtle p-0.5">
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="flex items-center rounded-full bg-[var(--sched-item)] p-0.5">
             <button
               type="button"
               onClick={() => onShiftMonth(-1)}
               aria-label="Previous month"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-[var(--sched-item-hover)] hover:text-ink cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -126,7 +113,7 @@ export const ScheduleInteractiveCalendar: React.FC<
               type="button"
               onClick={() => onShiftMonth(1)}
               aria-label="Next month"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-[var(--sched-item-hover)] hover:text-ink cursor-pointer"
             >
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -136,52 +123,42 @@ export const ScheduleInteractiveCalendar: React.FC<
             type="button"
             onClick={onToggleExpand}
             aria-expanded={expanded}
+            aria-label={expanded ? 'Compact calendar' : 'Expand calendar'}
             title={
               expanded
                 ? 'Collapse calendar for more space (C)'
                 : 'Expand calendar to view marked events (C)'
             }
-            className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-subtle px-2 text-[11.5px] font-semibold text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--sched-item)] text-ink-secondary transition-colors hover:bg-[var(--sched-item-hover)] hover:text-ink cursor-pointer"
           >
             {expanded ? (
-              <>
-                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Compact</span>
-              </>
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <>
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Expand</span>
-              </>
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
       {/* Weekday headers */}
-      <div
-        className={`grid shrink-0 grid-cols-[repeat(7,minmax(0,1fr))_26px] gap-1 px-2.5 pt-2 pb-1 text-center ${
-          expanded ? 'border-b border-line-subtle bg-surface-subtle' : ''
-        }`}
-      >
+      <div className="grid shrink-0 grid-cols-7 gap-1 px-3 pt-1 pb-1 text-center">
         {weekdays.map((date) => (
           <span
             key={date.toISOString()}
-            className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted"
+            className="text-[12px] font-semibold text-ink-muted"
           >
             {expanded
               ? formatWeekdayShort(date)
               : formatWeekdayShort(date).slice(0, 2)}
           </span>
         ))}
-        <span className="sr-only">Week</span>
       </div>
 
-      {/* COMPACT MODE: Clean space-saving dot calendar */}
+      {/* COMPACT MODE: Month grid with colored event previews */}
       {!expanded ? (
         <div
           key="compact-grid"
-          className="me2-schedule-calendar-compact flex min-h-0 flex-1 flex-col justify-between gap-0.5 px-2.5 pt-0.5 pb-2.5"
+          className="me2-schedule-calendar-compact flex min-h-0 flex-1 flex-col gap-1 px-3 pt-0.5 pb-3"
         >
           {rows.map((row) => {
             const isActiveWeek = row.days.some((c) =>
@@ -190,10 +167,8 @@ export const ScheduleInteractiveCalendar: React.FC<
             return (
               <div
                 key={row.days[0]?.date.toISOString()}
-                className={`grid grid-cols-[repeat(7,minmax(0,1fr))_26px] items-center gap-0.5 rounded-lg transition-[background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  isActiveWeek
-                    ? 'bg-surface-muted/75'
-                    : 'hover:bg-surface-muted/40'
+                className={`grid min-h-0 flex-1 grid-cols-7 gap-1 rounded-2xl ${
+                  isActiveWeek ? 'bg-[var(--sched-item)]' : ''
                 }`}
               >
                 {row.days.map((cell) => {
@@ -221,49 +196,43 @@ export const ScheduleInteractiveCalendar: React.FC<
                           ? ` · ${cell.events.map((e) => e.title).join(', ')}`
                           : ''
                       }`}
-                      className={`me2-schedule-hover-cell flex h-7 flex-col items-center justify-center rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] active:scale-[0.97] ${
+                      className={`me2-schedule-hover-cell flex min-h-0 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                         cell.isToday
-                          ? 'bg-[var(--route-accent)] text-white font-bold hover:brightness-110'
+                          ? 'bg-[var(--sched-item-hover)] ring-1 ring-[var(--route-accent)]'
                           : cell.isSelected
-                            ? 'bg-surface text-ink font-bold ring-1 ring-line-strong hover:bg-surface-hover'
-                            : cell.inMonth
-                              ? 'text-ink hover:bg-surface-hover hover:scale-[1.06]'
-                              : 'text-ink-faint hover:bg-surface-hover hover:text-ink-secondary hover:scale-[1.06]'
-                      }`}
+                            ? 'bg-[var(--sched-item-hover)] ring-1 ring-[var(--route-accent)]/50'
+                            : 'hover:bg-[var(--sched-item)]'
+                      } ${cell.inMonth ? '' : 'opacity-40'}`}
                     >
-                      <span className="text-[11.5px] leading-none tabular-nums">
+                      <span
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[15px] font-bold tabular-nums ${
+                          cell.isToday
+                            ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
+                            : 'text-ink'
+                        }`}
+                      >
                         {cell.date.getDate()}
                       </span>
                       {(eventDots.length > 0 || hasDue) && (
                         <span
-                          className="mt-[2px] flex items-center gap-[2px]"
+                          className="flex items-center gap-[2px]"
                           aria-hidden="true"
                         >
                           {eventDots.map((color) => (
                             <span
                               key={color}
-                              className={`h-[3.5px] w-[3.5px] rounded-full ${
-                                cell.isToday
-                                  ? 'bg-white/90'
-                                  : CALENDAR_COLORS[color].dot
-                              }`}
+                              data-event-color={color}
+                              className="h-1.5 w-1.5 rounded-full"
                             />
                           ))}
                           {eventDots.length === 0 && hasDue && (
-                            <span
-                              className={`h-[3.5px] w-[3.5px] rounded-full ${
-                                cell.isToday ? 'bg-white/80' : 'bg-ink-muted'
-                              }`}
-                            />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#a259ff]" />
                           )}
                         </span>
                       )}
                     </button>
                   );
                 })}
-                <span className="text-center font-mono text-[9.5px] font-medium tabular-nums text-ink-faint">
-                  W{String(row.weekNum).padStart(2, '0')}
-                </span>
               </div>
             );
           })}
@@ -272,26 +241,26 @@ export const ScheduleInteractiveCalendar: React.FC<
         /* EXPANDED MODE: Spacious 7x6 Interactive Calendar with readable marked events */
         <div
           key="expanded-grid"
-          className="me2-schedule-calendar-expand flex min-h-0 flex-1 flex-col gap-1 p-2.5"
+          className="me2-schedule-calendar-expand flex min-h-0 flex-1 flex-col gap-1 p-3 pt-2"
         >
           {rows.map((row) => (
             <div
               key={row.days[0]?.date.toISOString()}
-              className="grid min-h-0 flex-1 grid-cols-[repeat(7,minmax(0,1fr))_26px] gap-1"
+              className="grid min-h-0 flex-1 grid-cols-7 gap-1"
             >
               {row.days.map((cell) => {
                 const markers = getDayMarkersForDate(markersMap, cell.date);
                 const taskCount = markers?.tasks.length ?? 0;
                 const courseCount = markers?.assignments.length ?? 0;
                 const maxEventChips =
-                  courseCount > 0 && cell.events.length <= 1 ? 1 : 2;
+                  courseCount > 0 && cell.events.length <= 1 ? 1 : 3;
                 const shownEvents = cell.events.slice(0, maxEventChips);
                 const hiddenEventCount = Math.max(
                   0,
                   cell.events.length - shownEvents.length
                 );
                 const shownAssignment =
-                  shownEvents.length < 2 && courseCount > 0
+                  shownEvents.length < maxEventChips && courseCount > 0
                     ? markers?.assignments[0]
                     : undefined;
 
@@ -312,21 +281,21 @@ export const ScheduleInteractiveCalendar: React.FC<
                     aria-pressed={cell.isSelected}
                     className={`me2-schedule-hover-cell group relative flex min-h-0 flex-col overflow-hidden rounded-xl border p-1.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] ${
                       cell.isToday
-                        ? 'border-[var(--route-accent)] bg-[var(--route-accent-wash-strong)] hover:shadow-[0_4px_14px_-6px_rgba(var(--route-accent-rgb),0.35)]'
+                        ? 'border-[var(--route-accent)] bg-[var(--sched-item-hover)]'
                         : cell.isSelected
-                          ? 'border-line-strong bg-surface-muted/60 ring-1 ring-line-strong hover:bg-surface-hover'
+                          ? 'border-[var(--route-accent)]/45 bg-[var(--sched-item-hover)]'
                           : cell.inMonth
-                            ? 'border-line-subtle bg-surface-subtle hover:border-line-strong hover:bg-surface-hover hover:shadow-[0_4px_14px_-6px_rgba(0,0,0,0.22)]'
-                            : 'border-transparent bg-surface-inset/45 opacity-45 hover:border-line-subtle hover:bg-surface-hover/50 hover:opacity-80'
+                            ? 'border-transparent bg-[var(--sched-item)] hover:bg-[var(--sched-item-hover)]'
+                            : 'border-transparent bg-transparent opacity-40 hover:bg-[var(--sched-item)] hover:opacity-70'
                     }`}
                   >
                     <div className="flex shrink-0 items-center justify-between gap-1">
                       <span
-                        className={`font-display inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[12px] font-bold tabular-nums ${
+                        className={`font-display inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[16px] font-bold tabular-nums ${
                           cell.isToday
-                            ? 'bg-[var(--route-accent)] text-white'
+                            ? 'bg-[#f2f2f2] text-[#111111] light:bg-[#111111] light:text-white'
                             : cell.isSelected
-                              ? 'bg-surface-muted text-ink'
+                              ? 'bg-[var(--sched-item-hover)] text-ink'
                               : cell.inMonth
                                 ? 'text-ink'
                                 : 'text-ink-faint'
@@ -367,7 +336,6 @@ export const ScheduleInteractiveCalendar: React.FC<
 
                     <div className="mt-1 min-h-0 flex-1 space-y-0.5 overflow-hidden">
                       {shownEvents.map((ev) => {
-                        const token = CALENDAR_COLORS[ev.color];
                         const isSelected = selectedEventId === ev.id;
                         return (
                           <button
@@ -396,12 +364,15 @@ export const ScheduleInteractiveCalendar: React.FC<
                                 100
                               );
                             }}
-                            className={`me2-schedule-hover-cell flex w-full items-center gap-1.5 truncate rounded-md border border-line bg-surface px-1.5 py-[3px] text-left text-[11px] font-medium text-ink hover:border-line-strong hover:bg-surface-hover hover:-translate-y-[0.5px] hover:shadow-xs cursor-pointer ${
-                              isSelected ? 'ring-1 ring-[var(--route-accent)]' : ''
+                            data-event-color={ev.color}
+                            className={`me2-schedule-hover-cell flex w-full items-center gap-1.5 truncate rounded-md px-1.5 py-[3px] text-left text-[11px] font-semibold hover:-translate-y-[0.5px] cursor-pointer ${
+                              isSelected
+                                ? 'ring-1 ring-[var(--route-accent)]'
+                                : ''
                             }`}
                           >
                             <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${token.dot}`}
+                              className="me2-sched-dot h-1.5 w-1.5 shrink-0 rounded-full"
                               aria-hidden="true"
                             />
                             <span className="truncate">{ev.title}</span>
@@ -412,7 +383,7 @@ export const ScheduleInteractiveCalendar: React.FC<
                       {shownAssignment && (
                         <div
                           title={`${shownAssignment.courseName}: ${shownAssignment.title}`}
-                          className="flex items-center gap-1 truncate rounded-md border border-line bg-surface-subtle px-1.5 py-[3px] text-[10.5px] font-medium text-ink-secondary"
+                          className="flex items-center gap-1 truncate rounded-md bg-[var(--sched-item-hover)] px-1.5 py-[3px] text-[10.5px] font-medium text-ink-secondary"
                         >
                           <BookOpen
                             className="h-2.5 w-2.5 shrink-0 text-amber-dot"
@@ -425,7 +396,7 @@ export const ScheduleInteractiveCalendar: React.FC<
                       )}
 
                       {hiddenEventCount > 0 && (
-                        <span className="block pl-1 font-mono text-[10px] font-semibold text-ink-muted">
+                        <span className="block pl-1 text-[10px] font-medium text-ink-muted">
                           +{hiddenEventCount} more
                         </span>
                       )}
@@ -433,12 +404,6 @@ export const ScheduleInteractiveCalendar: React.FC<
                   </div>
                 );
               })}
-
-              <div className="flex items-center justify-center">
-                <span className="font-mono text-[9.5px] font-medium tabular-nums text-ink-faint">
-                  W{String(row.weekNum).padStart(2, '0')}
-                </span>
-              </div>
             </div>
           ))}
         </div>
@@ -455,9 +420,8 @@ export const ScheduleInteractiveCalendar: React.FC<
         >
           <div className="flex items-center gap-1.5">
             <span
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                CALENDAR_COLORS[hoveredEvent.event.color].dot
-              }`}
+              data-event-color={hoveredEvent.event.color}
+              className="h-2 w-2 shrink-0 rounded-full"
               aria-hidden="true"
             />
             <p className="truncate font-display text-xs font-bold text-ink">

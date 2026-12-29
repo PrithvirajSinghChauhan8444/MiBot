@@ -1,10 +1,13 @@
-import type { CourseAssignment, TodoTask } from '../../types/memory';
+import type { CourseAssignment, ScheduleEvent, TodoTask } from '../../types/memory';
 import {
+  addDays,
   compareDue,
   dueUrgency,
   formatTimeOfDay,
   isSameDay,
+  parseClockTime,
   parseDue,
+  splitTimeRange,
   startOfDay,
   type DueUrgency,
 } from '../../lib/datetime.ts';
@@ -533,4 +536,66 @@ export function getDayMarkersForDate(
   date: Date
 ): DayItemMarkers | undefined {
   return map.get(dayKey(date));
+}
+
+/**
+ * Restores full timed event spans (the shared model caps a single segment at
+ * 12h) and splits events crossing midnight so each day's timeline draws the
+ * exact portion of the event that falls on it.
+ */
+export function expandScheduleEntrySpans(
+  entries: PositionedEvent[],
+  events: ScheduleEvent[]
+): PositionedEvent[] {
+  const eventById = new Map(events.map((event) => [event.id, event]));
+  const expanded: PositionedEvent[] = [];
+
+  for (const entry of entries) {
+    if (entry.allDay) {
+      expanded.push(entry);
+      continue;
+    }
+
+    const raw = eventById.get(entry.eventId);
+    let durationHours = 0;
+    if (raw?.startIso && raw.endIso) {
+      const startMs = new Date(raw.startIso).getTime();
+      const endMs = new Date(raw.endIso).getTime();
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs) {
+        durationHours = (endMs - startMs) / 3_600_000;
+      }
+    }
+    if (durationHours === 0) {
+      const [startLabel, endLabel] = splitTimeRange(entry.timeRange);
+      const start = parseClockTime(startLabel);
+      const end = parseClockTime(endLabel);
+      if (start !== null && end !== null) {
+        const clampedStart = Math.min(start, entry.startHour);
+        durationHours = end <= clampedStart ? end + 24 - clampedStart : end - clampedStart;
+      }
+    }
+    if (durationHours <= 0) {
+      expanded.push(entry);
+      continue;
+    }
+
+    const startHour = Math.min(23.75, Math.max(0, entry.startHour));
+    const clampedDuration = Math.min(24 - startHour, Math.max(0.25, durationHours));
+    expanded.push({ ...entry, startHour, durationHours: clampedDuration });
+
+    const overflow = durationHours - clampedDuration;
+    if (overflow > 0.01) {
+      expanded.push({
+        ...entry,
+        id: `${entry.id}@midnight`,
+        date: startOfDay(addDays(entry.date, 1)),
+        startHour: 0,
+        durationHours: Math.min(24, overflow),
+        continuesBefore: true,
+        continuesAfter: false,
+      });
+    }
+  }
+
+  return expanded;
 }

@@ -1,0 +1,179 @@
+/* ==========================================================================
+   Schedule dashboard — solid tonal color-blocked surfaces, no blue tint.
+   Scope: schedule page only (imported by ScheduleView).
+   ========================================================================== */
+
+/* Neutralize the Periwinkle route accent on the schedule route only. */
+.me2-route-root[data-route-theme="schedule"] {
+  --route-accent: #6e6e6e !important;
+  --route-accent-base: #6e6e6e !important;
+  --route-accent-ink: #f5f5f5 !important;
+  --route-accent-rgb: 110, 110, 110 !important;
+  --route-accent-soft: rgba(255, 255, 255, 0.08) !important;
+  --route-accent-soft-strong: rgba(255, 255, 255, 0.14) !important;
+  --route-accent-border: rgba(255, 255, 255, 0.2) !important;
+  --route-accent-border-soft: rgba(255, 255, 255, 0.12) !important;
+  --route-accent-border-strong: rgba(255, 255, 255, 0.32) !important;
+  --route-accent-wash: rgba(255, 255, 255, 0.04) !important;
+  --route-accent-wash-strong: rgba(255, 255, 255, 0.07) !important;
+  --route-accent-mid: #9a9a9a !important;
+  --route-accent-ring: rgba(255, 255, 255, 0.24) !important;
+  --route-shell-from: #000000 !important;
+  --route-shell-via: #000000 !important;
+  --route-shell-to: #000000 !important;
+  --route-glow-a: #000000 !important;
+  --route-glow-b: #000000 !important;
+  --route-glow-c: #000000 !important;
+  --me2-canvas: #000000 !important;
+  --me2-window: #000000 !important;
+}
+
+.me2-route-root[data-route-theme="schedule"] .me2-main-window {
+  background: #000000;
+}
+
+:root[data-theme="light"] .me2-route-root[data-route-theme="schedule"] .me2-main-window {
+  background: var(--me2-light-mesh);
+}
+
+:root[data-theme="light"] .me2-route-root[data-route-theme="schedule"] {
+  --route-accent: #191919 !important;
+  --route-accent-base: #191919 !important;
+  --route-accent-ink: #ffffff !important;
+  --route-accent-rgb: 25, 25, 25 !important;
+  --route-accent-soft: rgba(25, 25, 25, 0.08) !important;
+  --route-accent-soft-strong: rgba(25, 25, 25, 0.14) !important;
+  --route-accent-border: rgba(25, 25, 25, 0.2) !important;
+  --route-accent-border-soft: rgba(25, 25, 25, 0.12) !important;
+  --route-accent-border-strong: rgba(25, 25, 25, 0.32) !important;
+  --route-accent-wash: rgba(25, 25, 25, 0.04) !important;
+  --route-accent-wash-strong: rgba(25, 25, 25, 0.07) !important;
+  --route-accent-mid: #7a7a7a !important;
+  --route-accent-ring: rgba(25, 25, 25, 0.24) !important;
+  --route-shell-from: #ece7df !important;
+  --route-shell-via: #f2eee7 !important;
+  --route-shell-to: #e8e3da !important;
+  --route-glow-a: #f4f0e8 !important;
+  --route-glow-b: #faf8f4 !important;
+  --route-glow-c: #ece7de !important;
+  --me2-light-mesh: linear-gradient(180deg, #f7f7f8 0%, #fbfbfc 50%, #f3f3f5 100%) !important;
+}
+
+.me2-sched-card {
+  --sched-bg: #121212;
+  --sched-border: #333333;
+  --sched-item: #1d1d1d;
+  --sched-item-hover: #292929;
+  --sched-heading: #f5f5f5;
+  --sched-muted: #a8a8a8;
+  border-radius: 20px;
+  border: 1px solid var(--sched-border);
+  background: var(--sched-bg);
+  box-shadow: 0 22px 46px -34px rgba(0, 0, 0, 0.95);
+  color: var(--sched-heading);
+}
+
+.me2-sched-card--events,
+.me2-sched-card--calendar,
+.me2-sched-card--day,
+.me2-sched-card--tasks,
+.me2-sched-card--courses {
+  --sched-bg: #121212;
+  --sched-border: #333333;
+}
+
+:root[data-theme="light"] .me2-sched-card {
+  --sched-bg: #ffffff;
+  --sched-border: #c8c8c8;
+  --sched-item: #f0f0f0;
+  --sched-item-hover: #e4e4e4;
+  --sched-heading: #000000;
+  --sched-muted: #454545;
+  box-shadow: 0 14px 30px -26px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="light"] .me2-sched-card--events,
+:root[data-theme="light"] .me2-sched-card--calendar,
+:root[data-theme="light"] .me2-sched-card--day,
+:root[data-theme="light"] .me2-sched-card--tasks,
+:root[data-theme="light"] .me2-sched-card--courses {
+  --sched-bg: #ffffff;
+  --sched-border: #c8c8c8;
+}
+
+.me2-sched-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--sched-item);
+  color: var(--sched-heading);
+}
+
+.me2-sched-select:hover {
+  background-color: var(--sched-item-hover);
+}
+
+.me2-sched-select option {
+  background-color: var(--me2-surface-solid);
+  color: var(--me2-ink);
+}
+
+/* Vivid semantic accents on the schedule page: no muted shades, no yellow/orange. */
+.me2-schedule-page {
+  --me2-amber-dot: #a259ff;
+  --me2-amber-ink: #c9a3ff;
+  --me2-amber-bg: #251a38;
+  --me2-amber-bg-strong: #302148;
+  --me2-amber-border: #573a80;
+  --me2-emerald-dot: #1fd17a;
+  --me2-emerald-ink: #45e896;
+  --me2-emerald-bg: #0f2a1e;
+  --me2-emerald-border: #1e5a3d;
+}
+
+:root[data-theme="light"] .me2-schedule-page {
+  --me2-amber-dot: #7c3aed;
+  --me2-amber-ink: #5b21b6;
+  --me2-amber-bg: #ede9fe;
+  --me2-amber-bg-strong: #ddd6fe;
+  --me2-amber-border: #a78bfa;
+  --me2-emerald-dot: #059669;
+  --me2-emerald-ink: #047857;
+  --me2-emerald-bg: #d1fae5;
+  --me2-emerald-border: #34d399;
+}
+
+/* Vivid solid event blocks (no pastels, no yellow, no orange). */
+.me2-schedule-page [data-event-color] {
+  color: #ffffff;
+}
+
+.me2-schedule-page [data-event-color="blue"] {
+  background-color: #2f62e6;
+}
+.me2-schedule-page [data-event-color="green"] {
+  background-color: #15996a;
+}
+.me2-schedule-page [data-event-color="teal"] {
+  background-color: #0f8a8a;
+}
+.me2-schedule-page [data-event-color="purple"] {
+  background-color: #7c4fd1;
+}
+.me2-schedule-page [data-event-color="pink"] {
+  background-color: #c94b8c;
+}
+.me2-schedule-page [data-event-color="red"] {
+  background-color: #d94848;
+}
+.me2-schedule-page [data-event-color="orange"] {
+  background-color: #5c5ce0;
+}
+
+.me2-schedule-page [data-event-color] .me2-sched-dot {
+  background-color: rgba(255, 255, 255, 0.9);
+}
+
+.me2-schedule-page input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.55;
+}

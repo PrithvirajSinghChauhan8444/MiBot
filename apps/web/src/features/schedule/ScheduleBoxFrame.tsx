@@ -45,28 +45,32 @@ const CORNER_META: {
     id: 'nw',
     posClass: 'top-0 left-0',
     cursorClass: 'cursor-nwse-resize',
-    borderClass: 'top-1 left-1 border-t-2 border-l-2',
+    borderClass:
+      'top-2.5 left-2.5 rounded-tl-[10px] border-t-2 border-l-2',
     requires: (e) => Boolean(e.top || e.left),
   },
   {
     id: 'ne',
     posClass: 'top-0 right-0',
     cursorClass: 'cursor-nesw-resize',
-    borderClass: 'top-1 right-1 border-t-2 border-r-2',
+    borderClass:
+      'top-2.5 right-2.5 rounded-tr-[10px] border-t-2 border-r-2',
     requires: (e) => Boolean(e.top || e.right),
   },
   {
     id: 'sw',
     posClass: 'bottom-0 left-0',
     cursorClass: 'cursor-nesw-resize',
-    borderClass: 'bottom-1 left-1 border-b-2 border-l-2',
+    borderClass:
+      'bottom-2.5 left-2.5 rounded-bl-[10px] border-b-2 border-l-2',
     requires: (e) => Boolean(e.bottom || e.left),
   },
   {
     id: 'se',
     posClass: 'bottom-0 right-0',
     cursorClass: 'cursor-nwse-resize',
-    borderClass: 'bottom-1 right-1 border-b-2 border-r-2',
+    borderClass:
+      'bottom-2.5 right-2.5 rounded-br-[10px] border-b-2 border-r-2',
     requires: (e) => Boolean(e.bottom || e.right),
   },
 ];
@@ -121,7 +125,7 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
         minHeight: `${minHeightPx}px`,
         minWidth: `min(100%, ${minWidthPx}px)`,
       }}
-      className={`group/box relative flex flex-col rounded-2xl ${
+      className={`group/box relative flex flex-col overflow-hidden rounded-[20px] ${
         isResizing ? 'select-none' : 'me2-schedule-pane-elastic'
       } ${isDragging ? 'opacity-50 scale-[0.985]' : ''} ${
         isDropTarget
@@ -145,7 +149,7 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
       {dropZone && (
         <div
           aria-hidden="true"
-          className="me2-schedule-drop-overlay pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-2xl"
+          className="me2-schedule-drop-overlay pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-[20px]"
         >
           <span
             className={`me2-schedule-drop-preview me2-schedule-drop-preview--${dropZone}`}
@@ -182,7 +186,7 @@ export const ScheduleBoxFrame: React.FC<ScheduleBoxFrameProps> = ({
               className={`group/corner absolute z-30 hidden h-4 w-4 select-none lg:block ${corner.posClass} ${corner.cursorClass}`}
             >
               <span
-                className={`me2-schedule-splitter-pill pointer-events-none absolute h-2.5 w-2.5 ${corner.borderClass} ${
+                className={`me2-schedule-splitter-pill pointer-events-none absolute h-3 w-3 ${corner.borderClass} ${
                   isActive
                     ? 'scale-125 border-[var(--route-accent)] opacity-100'
                     : 'border-line-strong/70 opacity-0 group-hover/box:opacity-80 group-hover/corner:scale-125 group-hover/corner:border-[var(--route-accent)] group-hover/corner:opacity-100'
@@ -237,7 +241,7 @@ export const ScheduleTilingSplitter: React.FC<ScheduleTilingSplitterProps> = ({
         } ${
           active
             ? atLimit
-              ? 'bg-amber-dot opacity-100 shadow-[0_0_10px_rgba(245,158,11,0.5)] ' +
+              ? 'bg-amber-dot opacity-100 shadow-[0_0_10px_rgba(169,127,214,0.5)] ' +
                 (isVertical
                   ? 'scale-y-110 scale-x-125'
                   : 'scale-x-110 scale-y-125')

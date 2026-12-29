@@ -207,6 +207,8 @@ interface WorkspaceContextValue {
   setMobileNavOpen: (open: boolean) => void;
   mobileHistoryOpen: boolean;
   setMobileHistoryOpen: (open: boolean) => void;
+  floatingChatOpen: boolean;
+  setFloatingChatOpen: (open: boolean) => void;
 
   sessions: ChatSession[];
   activeSessionId: string | null;
@@ -329,6 +331,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [historyMode, setHistoryMode] = useState<HistoryPanelMode>('compact');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+  const [floatingChatOpen, setFloatingChatOpen] = useState(false);
 
   const [sessions, setSessions] = useState<ChatSession[]>(
     USE_MOCKS ? INITIAL_SESSIONS : []
@@ -341,6 +344,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const streamReadyWaitersRef = useRef<Array<() => void>>([]);
   const [backendError, setBackendError] = useState<string | null>(null);
   const clearBackendError = useCallback(() => setBackendError(null), []);
+  const lastPromptSubmitAtRef = useRef(0);
   const reportBackendError = useCallback((fallback: string, err: unknown) => {
     setBackendError(err instanceof Error && err.message ? err.message : fallback);
   }, []);
@@ -917,7 +921,14 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     const hasAttachments = (attachments?.length ?? 0) > 0;
     if (!trimmed && !hasAttachments) return;
 
+    const now = Date.now();
+    if (now - lastPromptSubmitAtRef.current < 800) return;
+    lastPromptSubmitAtRef.current = now;
+
     const chosenHelper = helperOverride ?? selectedHelper;
+    if (activeRoute !== 'home' || historyMode === 'expanded') {
+      setFloatingChatOpen(true);
+    }
     if (USE_MOCKS) {
       submitSimulatedPrompt(trimmed || 'Analyze the attached media.', chosenHelper, attachments);
       return;
@@ -1907,6 +1918,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setMobileNavOpen,
         mobileHistoryOpen,
         setMobileHistoryOpen,
+        floatingChatOpen,
+        setFloatingChatOpen,
         sessions,
         activeSessionId,
         activeSession,

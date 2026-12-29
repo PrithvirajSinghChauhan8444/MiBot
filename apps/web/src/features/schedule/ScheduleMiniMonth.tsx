@@ -123,17 +123,17 @@ export const ScheduleMiniMonth: React.FC<ScheduleMiniMonthProps> = ({
                       month: 'long',
                       day: 'numeric',
                     })}
-                    className={`me2-schedule-hover-cell group relative flex h-7 flex-col items-center justify-center rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] active:scale-[0.97] ${
+                    className={`me2-schedule-hover-cell group relative flex h-9 flex-col items-center justify-center rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)] active:scale-[0.97] ${
                       cell.isToday
-                        ? 'bg-[var(--route-accent)] text-white font-bold shadow-[0_1px_6px_rgba(var(--route-accent-rgb),0.4)] hover:brightness-110'
+                        ? 'bg-[#f2f2f2] text-[#111111] font-bold light:bg-[#111111] light:text-white'
                         : cell.isSelected
-                          ? 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)] font-semibold hover:brightness-105'
+                          ? 'bg-[var(--sched-item-hover)] text-ink font-semibold'
                           : cell.inMonth
-                            ? 'text-ink hover:bg-surface-muted hover:scale-[1.06]'
-                            : 'text-ink-faint hover:bg-surface-hover hover:scale-[1.06]'
+                            ? 'text-ink hover:bg-[var(--sched-item)]'
+                            : 'text-ink-faint hover:bg-surface-hover'
                     }`}
                   >
-                    <span className="text-[11px] leading-none tabular-nums">
+                    <span className="text-[13px] leading-none font-semibold tabular-nums">
                       {cell.date.getDate()}
                     </span>
 
