@@ -187,3 +187,22 @@ The workspace supports three user-selectable theme preferences (`light`, `dark`,
   - **Cards, Composer & Popovers:** Layered frosted glass (`rgba(255, 255, 255, 0.78–0.88)`), slate-obsidian ink (`#0f172a` primary, `#475569` secondary, `#64748b` muted), WCAG AA+ route accents, and light-mode palettes for Mermaid diagrams, syntax-highlighted code blocks, and calendar events.
 - **Obsidian Dark (`[data-theme="dark"]`):** Preserves the flat near-black (`#000000` / `#0a0a0a` / `#161616`) palette and dark-mixed route tokens.
 - **Theme Switcher:** Accessible from both the Sidebar Account flyout (`Light` / `Dark` / `Auto`) and **Configuration -> Profile & Setup -> Appearance & Theme** (plus a quick toggle in Mascot Lab).
+
+## Schedule Route — Independent Theme Exception
+
+The Schedule route (`/schedule`, `.me2-schedule-page` in `apps/web/src/features/schedule/`) intentionally has its own theme rules in `scheduleTheme.css`, documented in `docs/DESIGN.md`. Do not assume the shared porcelain/obsidian tokens or `workspaceToolsTheme.css` mappings apply to it equally in both themes.
+
+- **Light mode (porcelain tools palette):** ground `#f8f9fb`, cards `#ffffff` with `#e5e8ee` borders, ink `#14171f` / `#646b78`, accent `#5b4ae6`, selected date solid `#14171f` with white text, today outlined with the accent. Event content uses vivid solid event colors, not pastels.
+- **Dark mode (independent black/charcoal restoration):** pure black `#000000` canvas (route + main window + page), neutral `#121212` cards with `#333333` borders, `#1d1d1d` items / `#292929` hover, ink `#f5f5f5` / `#a8a8a8`, accent `#6b93ff`, vivid event blocks, no purple iris chrome, no blue-gray tools surfaces (`#0b0d12` / `#12151c`), no pastels or yellow.
+- **Theme override rule:** `workspaceToolsTheme.css` force-maps `.me2-route-root[data-route-theme="schedule"]` and `.me2-schedule-page` with `!important` blue-gray tokens. The final `:root:not([data-theme="light"])` block in `scheduleTheme.css` restores dark mode and must stay after all base/shared rules. Any change to tools/route/sidebar tokens must be re-verified against schedule dark mode.
+- **Never** scope dark overrides without `:not([data-theme="light"])`, and never let light porcelain changes alter dark schedule colors (or vice versa). Keep schedule styles inside `apps/web/src/features/schedule/`; leave other routes, nav chrome, and shared calendar/color libraries untouched.
+- Calendar interaction specifics (dots-vs-event-chip density threshold, today vs selected states, portal popups, delays, spring resize/blur) are specified in `docs/DESIGN.md` sections 4–5 and must be followed for any schedule UI change.
+
+## Workspace Tools Family — Dark Mode Alignment
+
+The tools-family pages (Artifacts, Daemons, Evals, Helpers, Integrations, Memory, Schedule, Notifications/Approvals, and the floating chat) share a neutral dark restoration in addition to their light porcelain surfaces:
+
+- **Dark surfaces:** page ground `#000000`, cards/surfaces `#121212`, items `#1d1d1d`, hover/inset `#292929`, borders `#333333` / `#4a4a4a`, ink `#f5f5f5` / `#c8c8c8` / `#a8a8a8`. Never use the old blue-gray porcelain dark palette (`#0b0d12`, `#12151c`, `#171b24`, `#1b202b`, `#252b37`, `#37404f`) or purple iris `#8b7cf6` in dark mode.
+- **Dark actions/accents:** obsidian inverse actions are white (`#f2f2f2` / `#111111` text); focus/iris accent is vivid blue `#6b93ff`; semantic colors stay vivid (`#1fd17a` emerald, `#a259ff` violet replacing amber/yellow, `#ff6b6b` rose).
+- **Light mode** remains porcelain: `#f8f9fb` ground, `#ffffff` surfaces, `#e5e8ee` borders, `#14171f` ink, `#5b4ae6` accent. Keep dark and light changes isolated: dark edits go in the default/dark rules, light overrides under `:root[data-theme="light"]` only.
+- **Where the tokens live:** `workspaceToolsTheme.css` (tools pages), `notificationsTheme.css` (Approvals/Notifications), `floatingChatTheme.css` (Me2 chat), `scheduleTheme.css` (Schedule restoration). Changing any shared route/tools token requires re-screenshotting dark and light across these pages.

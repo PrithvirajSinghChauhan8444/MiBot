@@ -94,12 +94,18 @@ Configure paths, limits, and runtime settings:
 
 ---
 
-## 5. Speech & Neural TTS (`config/speech.json`)
+## 5. Speech & Neural TTS/STT (`config/speech.json`)
 
 - `engine`: Primary TTS engine (`kokoro` or `piper`).
 - `voice_kokoro`: Default Kokoro neural voice (e.g. `am_michael`).
 - `voice_piper`: Default Piper ONNX voice file (`en_US-lessac-medium.onnx`).
 - `sample_rate_hz`: `24000` (Kokoro) or `22050` (Piper).
+- `stt_enabled`: Enable local faster-whisper speech-to-text for TUI/Web voice input (default `true`).
+- `stt_model`: Local faster-whisper model size: `tiny`, `base`, `small`, `medium`, or `large-v3` (default `tiny`).
+- `live_enabled`: Enable cloud audio-to-audio live voice mode for TUI/Web (default `true`).
+- `live_provider`: `google` for Gemini Live (default) or `local` to use local STT → turn → TTS fallback.
+- `live_model`: Gemini Live audio model (`gemini-2.5-flash-native-audio-preview-12-2025` by default; `gemini-2.5-flash-native-audio-preview-09-2025` and `gemini-3.1-flash-live-preview` are also available on the configured key).
+- `live_voice`: Gemini Live prebuilt voice name (e.g. `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, `Leda`, `Orus`, `Zephyr`).
 
 ---
 
@@ -154,4 +160,25 @@ Set `search_provider` on the `research` entry in `config/agents.json`:
 | `net_only` | `net_search`/`net_fetch` only; Exa tools are hidden from the agent. |
 
 Aliases such as `exa`, `net`, and `native` are normalized; unknown values fall back to `exa_first`. The setting applies to the ResearchAgent and its extra-deep swarm subagents.
+
+---
+
+## 8. Mobile MCP for Phones (`config/mcp_servers.json`)
+
+The `computer_use` agent can also drive Android and iOS phones, emulators, and simulators through the [`mobile-mcp`](https://github.com/mobile-next/mobile-mcp) MCP server, configured under the server key `mobile` so its tools are exposed as `mobile__mobile_*`:
+
+```json
+"mobile": {
+  "command": "npx",
+  "args": ["-y", "@mobilenext/mobile-mcp@latest"],
+  "env": { "MOBILEMCP_DISABLE_TELEMETRY": "1" },
+  "enabled": true
+}
+```
+
+- Requires Node.js 20+ and either Android Platform Tools (`adb`) with a running emulator/USB-debugging device, or Xcode command line tools (`xcrun simctl`) for iOS simulators/real devices.
+- **Seamless wireless pairing**: the `computer_use` agent also has Go-native helpers `mobile_wireless_status`, `mobile_connect_wireless`, and `mobile_pair_wireless`. They discover Android Wireless debugging endpoints automatically via `adb mdns services` (with `avahi-browse` fallback), so the user only needs to give the 6-digit pairing code shown under **Developer options → Wireless debugging → Pair device with pairing code**. `mobile_pair_wireless` then pairs, discovers the connect endpoint, connects, and verifies the device in one call.
+- Read tools (`mobile_list_available_devices`, `mobile_list_elements_on_screen`, `mobile_take_screenshot`, logs, crash reports, etc.) and safe interaction tools (tap, swipe, type, launch app, open URL, clipboard, orientation) are enabled in `config/tools.json`.
+- Destructive or billable operations (app install/uninstall/clear-data/terminate, screen recording, command batching, and Mobile Next Cloud login/allocation) are disabled by default in `config/tools.json` and omitted from the agent manifest.
+- Tool safety policies in `config/safety_policies.json` mark read tools `LOW` and input actions `MEDIUM` (`requires_interactive: true` in autonomous mode); all require the `mcp:mobile` capability.
 

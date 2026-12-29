@@ -278,6 +278,26 @@ Access the dashboard at `http://localhost:8080` to inspect live events, test app
 
 ---
 
+### Browser Automation (`@browser`)
+
+BrowserAgent drives the official `@playwright/mcp` server over stdio using a persistent browser profile (logins and cookies survive across turns). It prefers compact visible-text extraction (`browser_read_content`) for reading pages, accessibility snapshots (`browser_snapshot` / `browser_find`) for element refs, and supports forms, dropdowns, scrolling, dialogs, uploads, tabs, JavaScript evaluation, and visual screenshots returned as image attachments.
+
+**Sign in to sites once** (creates `~/.config/{BROWSER_TYPE}-{BROWSER_PROFILE_NAME}`):
+
+```bash
+scripts/launch_browser_profile.sh --url https://accounts.google.com
+```
+
+Browser settings live in `config/.env` (`BROWSER_TYPE`, `BROWSER_HEADLESS`, `BROWSER_VIEWPORT`, `BROWSER_ISOLATED`, `BROWSER_ATTACH_CDP`) and `src/agents/browser/browser_config.json` (`action_timeout_ms`, `navigation_timeout_ms`, `output_max_size_bytes`). Screenshots and browser artifacts are written under `{workspace_dir}/artifacts/browser` (override with `BROWSER_OUTPUT_DIR`). To attach to an already-running browser over CDP, launch it with `scripts/launch_browser_profile.sh --cdp-port 9222` and set `BROWSER_ATTACH_CDP=true`.
+
+Optional live smoke test (requires `npx` and an installed browser):
+
+```bash
+cd backend && BROWSER_LIVE_TEST=1 go test ./src/tools/browser -v
+```
+
+---
+
 ## Testing
 
 MiBot includes test suites across Go and Python components:
