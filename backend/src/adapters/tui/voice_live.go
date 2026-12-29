@@ -16,11 +16,6 @@ func (a *TUIAdapter) startLiveVoice(ctx context.Context) {
 		a.state.AppendMessage(RoleError, "Gateway not attached.")
 		return
 	}
-	if err := a.ensureSTTReady(); err != nil {
-		a.state.AppendMessage(RoleError, err.Error())
-		a.state.AppendLog("VOICE-ERR", err.Error(), true)
-		return
-	}
 	if _, err := voiceaudio.NewSystemRecorder(voiceaudio.DefaultSampleRate); err != nil {
 		a.state.AppendMessage(RoleError, fmt.Sprintf("Voice capture unavailable: %v", err))
 		a.state.AppendLog("VOICE-ERR", err.Error(), true)
@@ -72,6 +67,12 @@ func (a *TUIAdapter) dispatchLiveVoiceLoop(ctx context.Context, gen uint64) {
 	}
 	if useGoogleLive && apiKey == "" {
 		a.state.AppendLog("VOICE", "GEMINI_API_KEY missing; falling back to local live loop", false)
+	}
+	if err := a.ensureSTTReady(); err != nil {
+		a.state.AppendLog("VOICE-ERR", err.Error(), true)
+		a.state.AppendMessage(RoleError, "Live voice unavailable: "+err.Error())
+		a.finishLiveLoop(gen)
+		return
 	}
 	a.turnMu.Lock()
 	a.voiceEnabled = true

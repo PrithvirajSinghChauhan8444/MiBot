@@ -70,7 +70,8 @@ export function buildApiWebSocketUrl(
       ? new URL(API_BASE_URL, window.location.href)
       : new URL(window.location.href);
   const protocol = httpBase.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = new URL(`${protocol}//${httpBase.host}${normalized}`);
+  const basePath = httpBase.pathname.replace(/\/+$/, '');
+  const url = new URL(`${protocol}//${httpBase.host}${basePath}${normalized}`);
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value) url.searchParams.set(key, value);

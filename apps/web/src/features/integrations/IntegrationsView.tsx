@@ -73,8 +73,8 @@ export const IntegrationsView: React.FC = () => {
                     Local Neural Voice
                   </h2>
                   <p className="me2-tools-panel__desc">
-                    Kokoro / Piper · Speak summaries aloud offline without
-                    sending audio to cloud APIs.
+                    Local Kokoro / Piper for replies; live mode uses Gemini Live
+                    audio-to-audio when enabled.
                   </p>
                 </div>
               </div>

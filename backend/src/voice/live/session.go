@@ -94,9 +94,9 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 	}
 	silenceMs := cfg.ActivitySilenceMs
 	if silenceMs <= 0 {
-		silenceMs = 500
+		silenceMs = 350
 	}
-	prefixMs := int32(200)
+	prefixMs := int32(120)
 
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		APIKey:  apiKey,

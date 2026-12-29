@@ -148,7 +148,9 @@ func (a *TUIAdapter) renderVoiceStatus() {
 			if cfg.Engine == "piper" {
 				voice = cfg.VoicePiper
 			}
-			cfgLine = fmt.Sprintf("TTS `%s` · `%s` · %.1fx · STT `%s` (%t)", cfg.Engine, voice, cfg.Speed, cfg.STTModel, cfg.STTEnabled)
+			cfgLine = fmt.Sprintf("TTS `%s` · `%s` · %.1fx · STT `%s` (%t) · Live %s `%s`/`%s` (%t)",
+				cfg.Engine, voice, cfg.Speed, cfg.STTModel, cfg.STTEnabled,
+				cfg.LiveProvider, cfg.LiveModel, cfg.LiveVoice, cfg.LiveEnabled)
 		}
 	}
 	status := fmt.Sprintf("**Voice**\n- %s\n- Auto-speak: **%t**\n- Live conversation: **%t**\n- Microphone: %s",

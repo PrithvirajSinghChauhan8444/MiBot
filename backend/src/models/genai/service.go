@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -54,36 +55,37 @@ func resolveAPIKey() string {
 		return key
 	}
 
-	// Try reading config/.env or .env across directory candidates
-	candidates := []string{
-		"config/.env",
-		".env",
-		"../config/.env",
-		"../.env",
-		"../../config/.env",
-		"../../.env",
-		"../../../config/.env",
-		"../../../.env",
+	// Walk upward from the current directory looking for config/.env or .env.
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
 	}
-
-	for _, envPath := range candidates {
-		if f, err := os.Open(envPath); err == nil {
-			scanner := bufio.NewScanner(f)
-			for scanner.Scan() {
-				line := strings.TrimSpace(scanner.Text())
-				if strings.HasPrefix(line, "#") || !strings.Contains(line, "=") {
-					continue
+	for {
+		for _, rel := range []string{filepath.Join("config", ".env"), ".env"} {
+			envPath := filepath.Join(dir, rel)
+			if f, openErr := os.Open(envPath); openErr == nil {
+				scanner := bufio.NewScanner(f)
+				for scanner.Scan() {
+					line := strings.TrimSpace(scanner.Text())
+					if strings.HasPrefix(line, "#") || !strings.Contains(line, "=") {
+						continue
+					}
+					parts := strings.SplitN(line, "=", 2)
+					k := strings.TrimSpace(parts[0])
+					v := strings.Trim(strings.TrimSpace(parts[1]), "\"'")
+					if (k == "GEMINI_API_KEY" || k == "GOOGLE_API_KEY") && v != "" {
+						_ = f.Close()
+						return v
+					}
 				}
-				parts := strings.SplitN(line, "=", 2)
-				k := strings.TrimSpace(parts[0])
-				v := strings.Trim(strings.TrimSpace(parts[1]), "\"'")
-				if (k == "GEMINI_API_KEY" || k == "GOOGLE_API_KEY") && v != "" {
-					_ = f.Close()
-					return v
-				}
+				_ = f.Close()
 			}
-			_ = f.Close()
 		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
 	}
 	return ""
 }

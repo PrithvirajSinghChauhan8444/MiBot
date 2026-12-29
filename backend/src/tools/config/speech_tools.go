@@ -71,8 +71,8 @@ func (t *ConfigSetSpeechTool) Metadata() tools.ToolMetadata {
 	return tools.ToolMetadata{
 		Name:               "config_set_speech",
 		Category:           "config",
-		Description:        "Safely updates speech settings in config/speech.json (TTS engine, speed, voices, sample_rate_hz, speaker_id, stt_enabled, stt_model). Takes effect immediately.",
-		ParameterSchema:    `{"type":"object","properties":{"engine":{"type":"string","enum":["kokoro","piper"],"description":"Primary local TTS engine"},"speed":{"type":"number","description":"Playback speed multiplier between 0.5 and 2.0"},"voice_kokoro":{"type":"string","description":"Kokoro voice preset (e.g. am_michael, af_bella)"},"voice_piper":{"type":"string","description":"Default Piper ONNX voice filename"},"voice_piper_hi":{"type":"string","description":"Piper ONNX voice filename for Hindi text"},"voice_piper_en":{"type":"string","description":"Piper ONNX voice filename for English text"},"sample_rate_hz":{"type":"integer","description":"Sample rate in Hz (e.g. 24000 for Kokoro, 22050 for Piper)"},"speaker_id":{"type":"integer","description":"Optional multi-speaker Piper ID (>= 0)"},"clear_speaker_id":{"type":"boolean","description":"Set true to reset speaker_id to null"},"stt_enabled":{"type":"boolean","description":"Enable local faster-whisper speech-to-text"},"stt_model":{"type":"string","enum":["tiny","base","small","medium","large-v3"],"description":"Local faster-whisper model size"}}}`,
+		Description:        "Safely updates speech settings in config/speech.json (TTS engine, speed, voices, sample_rate_hz, speaker_id, stt_enabled, stt_model, live_enabled, live_provider, live_model, live_voice). Takes effect immediately.",
+		ParameterSchema:    `{"type":"object","properties":{"engine":{"type":"string","enum":["kokoro","piper"],"description":"Primary local TTS engine"},"speed":{"type":"number","description":"Playback speed multiplier between 0.5 and 2.0"},"voice_kokoro":{"type":"string","description":"Kokoro voice preset (e.g. am_michael, af_bella)"},"voice_piper":{"type":"string","description":"Default Piper ONNX voice filename"},"voice_piper_hi":{"type":"string","description":"Piper ONNX voice filename for Hindi text"},"voice_piper_en":{"type":"string","description":"Piper ONNX voice filename for English text"},"sample_rate_hz":{"type":"integer","description":"Sample rate in Hz (e.g. 24000 for Kokoro, 22050 for Piper)"},"speaker_id":{"type":"integer","description":"Optional multi-speaker Piper ID (>= 0)"},"clear_speaker_id":{"type":"boolean","description":"Set true to reset speaker_id to null"},"stt_enabled":{"type":"boolean","description":"Enable local faster-whisper speech-to-text"},"stt_model":{"type":"string","enum":["tiny","base","small","medium","large-v3"],"description":"Local faster-whisper model size"},"live_enabled":{"type":"boolean","description":"Enable cloud audio-to-audio live voice mode"},"live_provider":{"type":"string","enum":["google","local"],"description":"Live voice provider: google (Gemini Live) or local"},"live_model":{"type":"string","description":"Gemini Live audio model name"},"live_voice":{"type":"string","description":"Gemini Live prebuilt voice (Puck, Charon, Kore, Fenrir, Aoede, Leda, Orus, Zephyr)"}}}`,
 		PromptUsageTip:     "Use config_get_speech first to inspect current values. Changes apply immediately on the next TTS synthesis without restart.",
 		Risk:               tools.RiskMedium,
 		RequiredCapability: "config",
@@ -92,6 +92,10 @@ func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tool
 		ClearSpeakerID bool     `json:"clear_speaker_id"`
 		STTEnabled     *bool    `json:"stt_enabled"`
 		STTModel       *string  `json:"stt_model"`
+		LiveEnabled    *bool    `json:"live_enabled"`
+		LiveProvider   *string  `json:"live_provider"`
+		LiveModel      *string  `json:"live_model"`
+		LiveVoice      *string  `json:"live_voice"`
 	}
 	if errRes := decodeArgs(argsJSON, &args); errRes != nil {
 		return errRes, nil
@@ -176,6 +180,34 @@ func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tool
 		cfg["stt_model"] = model
 		updated = append(updated, "stt_model")
 	}
+	if args.LiveEnabled != nil {
+		cfg["live_enabled"] = *args.LiveEnabled
+		updated = append(updated, "live_enabled")
+	}
+	if args.LiveProvider != nil {
+		provider := strings.ToLower(strings.TrimSpace(*args.LiveProvider))
+		if provider != "google" && provider != "local" {
+			return toolError("live_provider must be one of: google, local"), nil
+		}
+		cfg["live_provider"] = provider
+		updated = append(updated, "live_provider")
+	}
+	if args.LiveModel != nil {
+		model := strings.TrimSpace(*args.LiveModel)
+		if model == "" {
+			return toolError("live_model cannot be empty"), nil
+		}
+		cfg["live_model"] = model
+		updated = append(updated, "live_model")
+	}
+	if args.LiveVoice != nil {
+		voiceName := strings.TrimSpace(*args.LiveVoice)
+		if voiceName == "" {
+			return toolError("live_voice cannot be empty"), nil
+		}
+		cfg["live_voice"] = voiceName
+		updated = append(updated, "live_voice")
+	}
 
 	if len(updated) == 0 {
 		return toolError("no supported speech settings fields provided to update"), nil
@@ -206,5 +238,9 @@ func defaultSpeechConfigMap() map[string]interface{} {
 		"speaker_id":     nil,
 		"stt_enabled":    true,
 		"stt_model":      "tiny",
+		"live_enabled":   true,
+		"live_provider":  "google",
+		"live_model":     "gemini-2.5-flash-native-audio-preview-12-2025",
+		"live_voice":     "Puck",
 	}
 }

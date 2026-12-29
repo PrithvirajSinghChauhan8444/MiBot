@@ -223,6 +223,9 @@ func extractRequestToken(r *http.Request) string {
 	if isArtifactDownloadRequest(r) {
 		return strings.TrimSpace(r.URL.Query().Get("token"))
 	}
+	if r.URL.Path == "/api/voice/live" {
+		return strings.TrimSpace(r.URL.Query().Get("token"))
+	}
 	return ""
 }
 
