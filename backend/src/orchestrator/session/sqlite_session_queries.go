@@ -139,6 +139,28 @@ func buildSessionFilterClause(filter SessionFilter) (string, []any) {
 	return " WHERE " + strings.Join(clauses, " AND "), args
 }
 
+// ListSessionTitles returns every non-empty session title except excludeSessionID.
+func (s *SQLiteStore) ListSessionTitles(ctx context.Context, excludeSessionID string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT title FROM sessions WHERE session_id != ? AND TRIM(title) != '';`, excludeSessionID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list session titles: %w", err)
+	}
+	defer rows.Close()
+
+	var titles []string
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			return nil, fmt.Errorf("failed to scan session title: %w", err)
+		}
+		titles = append(titles, title)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("session title rows iteration error: %w", err)
+	}
+	return titles, nil
+}
+
 // UpdateSession applies partial updates to an existing session and returns the updated record.
 func (s *SQLiteStore) UpdateSession(ctx context.Context, sessionID string, patch SessionPatch) (*Session, error) {
 	if strings.TrimSpace(sessionID) == "" {

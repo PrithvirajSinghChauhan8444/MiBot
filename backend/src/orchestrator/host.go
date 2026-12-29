@@ -15,6 +15,7 @@ import (
 	"assistant/src/orchestrator/controller"
 	"assistant/src/orchestrator/safety"
 	"assistant/src/orchestrator/session"
+	"assistant/src/sessiontitle"
 
 	"github.com/google/uuid"
 )
@@ -24,6 +25,8 @@ type HITLDecisionRequester interface {
 	controller.HITLRequester
 	RequestHITLDecision(ctx context.Context, req controller.HITLRequest) (gateway.HITLResponse, error)
 }
+
+const postTurnPersistenceTimeout = 3 * time.Second
 
 // Host coordinates session lifecycle, SQLite persistence, and forwards turns to the Controller.
 type Host struct {
@@ -35,6 +38,9 @@ type Host struct {
 	ctxStore appctx.SessionStore
 	ctxSvc   *appctx.Service
 	ctxCfg   appctx.Config
+
+	// Session title rules (src/sessiontitle): instant unique naming + background refinement.
+	titles *sessiontitle.Service
 }
 
 // HostConfig holds parameters for constructing the Host.
@@ -71,12 +77,32 @@ func NewHost(cfg HostConfig) (*Host, error) {
 		ctxSvc:     appctx.NewService(ctxStore, ctxCfg),
 		ctxCfg:     ctxCfg,
 	}
+	h.titles = sessiontitle.NewService(
+		newSessionTitleRepository(cfg.Store),
+		controllerTitleGenerator{controller: cfg.Controller},
+		sessiontitle.Config{
+			MaxTitleRunes: ctxCfg.Session.MaxTitleRunes,
+			OnError: func(err error) {
+				_, _ = fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
+			},
+		},
+	)
 
 	if h.controller != nil {
 		h.controller.SetHITLRequester(h)
 	}
 
 	return h, nil
+}
+
+// Close stops pending background session-title refinements.
+func (h *Host) Close() {
+	if h == nil {
+		return
+	}
+	if h.titles != nil {
+		h.titles.Close()
+	}
 }
 
 // ReloadRouter refreshes fast-path agent routing aliases on the underlying controller.
@@ -95,12 +121,23 @@ func (h *Host) ExecuteTurn(
 ) error {
 	turnID := fmt.Sprintf("turn_%d_%s", time.Now().UnixMilli(), uuid.New().String()[:6])
 
-	// 1. Resolve or create persistent session (context layer derives the title)
+	// 1. Resolve or create persistent session and assign its instant unique title.
 	sessCtx, err := h.ctxSvc.CreateContext(ctx, req.SessionID, req.UserID, string(req.Channel), req.Prompt)
 	if err != nil {
 		return fmt.Errorf("session store failed: %w", err)
 	}
 	sess := toSessionSession(sessCtx)
+	firstTurn := sess.MessageCount == 0
+	initialTitle := sessiontitle.InitialTitle{
+		Title: sess.Title,
+		Auto:  sess.Title == sessiontitle.DeriveTitle(req.Prompt, h.ctxCfg.Session.MaxTitleRunes),
+	}
+	if assigned, titleErr := h.titles.AssignInitialTitle(ctx, sess.SessionID, req.Prompt); titleErr != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to assign initial session title: %v\n", titleErr)
+	} else {
+		initialTitle = assigned
+		sess.Title = assigned.Title
+	}
 	sess = h.prepareSessionForTurn(ctx, sess, turnID, req.Prompt)
 
 	// 2. Persist user message to SQLite
@@ -178,44 +215,21 @@ func (h *Host) ExecuteTurn(
 		assistantReply = strings.TrimSpace(assistantReply) + "\n\n[Turn interrupted before completion]"
 	}
 
-	persistCtx, persistCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-	defer persistCancel()
-
-	// 6. Persist assistant response and update preserved working context
-	if err := h.persistAssistantResponse(persistCtx, sess.SessionID, turnID, assistantReply); err != nil {
+	// 6. Persist assistant response and update preserved working context.
+	if err := h.persistAssistantResponse(ctx, sess.SessionID, turnID, assistantReply); err != nil {
 		return err
 	}
-	h.refineSessionTitle(persistCtx, sess, req.Prompt)
-	if err := appctx.CapturePostTurnState(persistCtx, h.ctxStore, toContextSession(sess), turnID, req.Prompt, assistantReply, h.ctxCfg); err != nil {
+	captureCtx, captureCancel := context.WithTimeout(context.WithoutCancel(ctx), postTurnPersistenceTimeout)
+	if err := appctx.CapturePostTurnState(captureCtx, h.ctxStore, toContextSession(sess), turnID, req.Prompt, assistantReply, h.ctxCfg); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to capture post-turn context state: %v\n", err)
 	}
+	captureCancel()
+	if firstTurn && initialTitle.Auto && strings.TrimSpace(req.Prompt) != "" {
+		if err := h.titles.ScheduleRefinement(context.WithoutCancel(ctx), sess.SessionID, req.Prompt); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to schedule session title refinement: %v\n", err)
+		}
+	}
 	return nil
-}
-
-func (h *Host) refineSessionTitle(ctx context.Context, sess *session.Session, prompt string) {
-	if sess == nil || h.controller == nil || strings.TrimSpace(prompt) == "" {
-		return
-	}
-	derived := appctx.DeriveTitleWithLimit(prompt, h.ctxCfg.Session.MaxTitleRunes)
-	if sess.Title != derived {
-		return
-	}
-	title, err := h.controller.GenerateSessionTitle(ctx, prompt)
-	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to refine session title: %v\n", err)
-		return
-	}
-	if title == "" {
-		return
-	}
-	title = appctx.DeriveTitleWithLimit(title, h.ctxCfg.Session.MaxTitleRunes)
-	current, err := h.ctxSvc.FindContext(ctx, appctx.FindContextQuery{SessionID: sess.SessionID})
-	if err != nil || current == nil || current.Session == nil || current.Session.Title != derived {
-		return
-	}
-	if _, err := h.ctxSvc.PatchContext(ctx, sess.SessionID, appctx.ContextPatch{Title: &title}); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to save refined session title: %v\n", err)
-	}
 }
 
 // summarizeSession runs rolling compaction via the context layer, keeping
@@ -484,7 +498,7 @@ func (h *Host) persistAssistantResponse(ctx context.Context, sessionID, turnID, 
 	if content == "" {
 		return nil
 	}
-	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), postTurnPersistenceTimeout)
 	defer cancel()
 	return h.ctxSvc.AppendTurn(persistCtx, sessionID, appctx.ChatMessage{
 		SessionID: sessionID,

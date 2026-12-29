@@ -17,6 +17,9 @@ type Store interface {
 	// ListSessions returns sessions matching the given filter ordered by most recently updated.
 	ListSessions(ctx context.Context, filter SessionFilter) ([]Session, error)
 
+	// ListSessionTitles returns every non-empty session title except excludeSessionID.
+	ListSessionTitles(ctx context.Context, excludeSessionID string) ([]string, error)
+
 	// UpdateSession applies a partial metadata/context patch to an existing session.
 	UpdateSession(ctx context.Context, sessionID string, patch SessionPatch) (*Session, error)
 

@@ -9,9 +9,13 @@ import (
 	appctx "assistant/src/context"
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/session"
+	"assistant/src/sessiontitle"
 )
 
-var _ gateway.SessionProvider = (*Host)(nil)
+var (
+	_ gateway.SessionProvider      = (*Host)(nil)
+	_ gateway.SessionTitleProvider = (*Host)(nil)
+)
 
 // CreateSession initializes a persistent session with optional title, agent target, and initial working state.
 func (h *Host) CreateSession(ctx context.Context, req gateway.CreateSessionRequest) (*gateway.SessionInfo, error) {
@@ -27,6 +31,13 @@ func (h *Host) CreateSession(ctx context.Context, req gateway.CreateSessionReque
 			return nil, translateSessionErr(updErr)
 		}
 		sess = updated
+	}
+	if strings.TrimSpace(req.Title) != "" {
+		title, titleErr := h.titles.SetUniqueTitle(ctx, sess.SessionID, req.Title)
+		if titleErr != nil {
+			return nil, translateSessionErr(titleErr)
+		}
+		sess.Title = title
 	}
 
 	info := toGatewaySessionInfo(sess, 0)
@@ -198,19 +209,45 @@ func (h *Host) buildSessionDetail(ctx context.Context, sess *session.Session, hi
 	}, nil
 }
 
-// RenameSession updates a session's human-readable title.
+// RenameSession updates a session's human-readable title with global uniqueness.
 func (h *Host) RenameSession(ctx context.Context, sessionID, title string) (*gateway.SessionInfo, error) {
 	clean := strings.TrimSpace(title)
 	if clean == "" {
 		return nil, gateway.ErrInvalidSessionTitle
 	}
-	updated, err := h.store.UpdateSession(ctx, sessionID, session.SessionPatch{Title: &clean})
+	if _, err := h.titles.SetUniqueTitle(ctx, sessionID, clean); err != nil {
+		return nil, translateSessionErr(err)
+	}
+	updated, err := h.store.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, translateSessionErr(err)
 	}
 	cps, _ := h.store.GetPendingCheckpointsBySession(ctx, updated.SessionID)
 	info := toGatewaySessionInfo(updated, len(cps))
 	return &info, nil
+}
+
+// AssignSessionTitle derives and persists an instant unique title from the prompt.
+func (h *Host) AssignSessionTitle(ctx context.Context, sessionID, prompt string) (string, error) {
+	assigned, err := h.titles.AssignInitialTitle(ctx, sessionID, prompt)
+	if err != nil {
+		return "", translateSessionErr(err)
+	}
+	return assigned.Title, nil
+}
+
+// RefineSessionTitle synchronously regenerates a unique title from the prompt.
+func (h *Host) RefineSessionTitle(ctx context.Context, sessionID, prompt string) (string, error) {
+	title, err := h.titles.RefineNow(ctx, sessionID, prompt)
+	if err != nil {
+		return "", translateSessionErr(err)
+	}
+	return title, nil
+}
+
+// ScheduleSessionTitleRefinement queues delayed background title renaming.
+func (h *Host) ScheduleSessionTitleRefinement(ctx context.Context, sessionID, prompt string) error {
+	return translateSessionErr(h.titles.ScheduleRefinement(ctx, sessionID, prompt))
 }
 
 // ArchiveSession marks a session as archived while preserving all stored history and state.
@@ -231,7 +268,17 @@ func (h *Host) ForkSession(ctx context.Context, req gateway.ForkSessionRequest) 
 	if err != nil {
 		return nil, translateSessionErr(err)
 	}
-	info := toGatewaySessionInfo(toSessionSession(forkedCtx), 0)
+	forked := toSessionSession(forkedCtx)
+	baseTitle := strings.TrimSpace(forked.Title)
+	if baseTitle == "" {
+		baseTitle = "Forked Session"
+	}
+	title, err := h.titles.SetUniqueTitle(ctx, forked.SessionID, baseTitle)
+	if err != nil {
+		return nil, translateSessionErr(err)
+	}
+	forked.Title = title
+	info := toGatewaySessionInfo(forked, 0)
 	return &info, nil
 }
 
@@ -240,6 +287,15 @@ func (h *Host) SaveSessionState(ctx context.Context, sessionID string, update ga
 	existing, err := h.store.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, translateSessionErr(err)
+	}
+	if update.Title != nil {
+		clean := strings.TrimSpace(*update.Title)
+		if clean == "" {
+			return nil, gateway.ErrInvalidSessionTitle
+		}
+		if _, titleErr := h.titles.SetUniqueTitle(ctx, sessionID, clean); titleErr != nil {
+			return nil, translateSessionErr(titleErr)
+		}
 	}
 
 	patch := h.buildStateUpdatePatch(existing, update)
@@ -254,10 +310,6 @@ func (h *Host) SaveSessionState(ctx context.Context, sessionID string, update ga
 
 func (h *Host) buildStateUpdatePatch(existing *session.Session, update gateway.SessionStateUpdate) session.SessionPatch {
 	var patch session.SessionPatch
-	if update.Title != nil {
-		clean := strings.TrimSpace(*update.Title)
-		patch.Title = &clean
-	}
 	if update.Status != nil {
 		status := session.SessionStatus(*update.Status)
 		patch.Status = &status
@@ -396,8 +448,10 @@ func translateSessionErr(err error) error {
 		return fmt.Errorf("%w: %v", gateway.ErrSessionNotFound, err)
 	case errors.Is(err, session.ErrEmptySessionID):
 		return fmt.Errorf("%w: %v", gateway.ErrEmptySessionID, err)
-	case errors.Is(err, session.ErrInvalidSessionTitle):
+	case errors.Is(err, session.ErrInvalidSessionTitle), errors.Is(err, sessiontitle.ErrEmptyTitle):
 		return fmt.Errorf("%w: %v", gateway.ErrInvalidSessionTitle, err)
+	case errors.Is(err, sessiontitle.ErrEmptySessionID):
+		return fmt.Errorf("%w: %v", gateway.ErrEmptySessionID, err)
 	default:
 		return err
 	}

@@ -12,6 +12,8 @@ var (
 	ErrSessionNotFound = errors.New("session not found")
 	// ErrSessionManagementUnavailable indicates the downstream TurnHandler does not support session management.
 	ErrSessionManagementUnavailable = errors.New("session management is not supported by the attached turn handler")
+	// ErrSessionTitleUnavailable indicates the downstream TurnHandler does not expose title generation.
+	ErrSessionTitleUnavailable = errors.New("session title generation is not supported by the attached turn handler")
 	// ErrInvalidSessionTitle indicates an empty or whitespace-only session title was provided.
 	ErrInvalidSessionTitle = errors.New("session title cannot be empty")
 	// ErrEmptySessionID indicates a required session identifier was omitted.
@@ -171,12 +173,63 @@ type SessionProvider interface {
 	ResumeCheckpoint(ctx context.Context, requestID string, approved bool, feedback string, eventCh chan<- OutboundEvent) error
 }
 
+// SessionTitleProvider is an optional Layer 2 capability for shared session-title APIs.
+type SessionTitleProvider interface {
+	AssignSessionTitle(ctx context.Context, sessionID, prompt string) (string, error)
+	RefineSessionTitle(ctx context.Context, sessionID, prompt string) (string, error)
+	ScheduleSessionTitleRefinement(ctx context.Context, sessionID, prompt string) error
+}
+
 func (g *Gateway) sessionProvider() (SessionProvider, bool) {
 	if g.handler == nil {
 		return nil, false
 	}
 	sp, ok := g.handler.(SessionProvider)
 	return sp, ok
+}
+
+func (g *Gateway) sessionTitleProvider() (SessionTitleProvider, bool) {
+	if g.handler == nil {
+		return nil, false
+	}
+	tp, ok := g.handler.(SessionTitleProvider)
+	return tp, ok
+}
+
+// AssignSessionTitle immediately derives and persists a globally unique title from the prompt.
+func (g *Gateway) AssignSessionTitle(ctx context.Context, sessionID, prompt string) (string, error) {
+	if strings.TrimSpace(sessionID) == "" {
+		return "", ErrEmptySessionID
+	}
+	tp, ok := g.sessionTitleProvider()
+	if !ok {
+		return "", ErrSessionTitleUnavailable
+	}
+	return tp.AssignSessionTitle(ctx, sessionID, prompt)
+}
+
+// RefineSessionTitle synchronously generates and persists a globally unique title.
+func (g *Gateway) RefineSessionTitle(ctx context.Context, sessionID, prompt string) (string, error) {
+	if strings.TrimSpace(sessionID) == "" {
+		return "", ErrEmptySessionID
+	}
+	tp, ok := g.sessionTitleProvider()
+	if !ok {
+		return "", ErrSessionTitleUnavailable
+	}
+	return tp.RefineSessionTitle(ctx, sessionID, prompt)
+}
+
+// ScheduleSessionTitleRefinement queues delayed background title renaming.
+func (g *Gateway) ScheduleSessionTitleRefinement(ctx context.Context, sessionID, prompt string) error {
+	if strings.TrimSpace(sessionID) == "" {
+		return ErrEmptySessionID
+	}
+	tp, ok := g.sessionTitleProvider()
+	if !ok {
+		return ErrSessionTitleUnavailable
+	}
+	return tp.ScheduleSessionTitleRefinement(ctx, sessionID, prompt)
 }
 
 // RegisterSessionSwitchHook registers a callback invoked when the foreground session switches.

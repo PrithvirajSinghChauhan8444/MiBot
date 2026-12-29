@@ -68,10 +68,17 @@ func (p *PythonManagerBridge) Generate(ctx context.Context, systemPrompt, userPr
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("python manager process error: %w (stderr: %s)", err, strings.TrimSpace(stderr.String()))
+		return "", managerProcessError("python manager process error", err, ctx.Err(), stderr.String())
 	}
 
 	return stdout.String(), nil
+}
+
+func managerProcessError(action string, runErr, ctxErr error, stderr string) error {
+	if ctxErr != nil {
+		return fmt.Errorf("%s: %w (process error: %v, stderr: %s)", action, ctxErr, runErr, strings.TrimSpace(stderr))
+	}
+	return fmt.Errorf("%s: %w (stderr: %s)", action, runErr, strings.TrimSpace(stderr))
 }
 
 // Plan invokes the Python Manager directly to decompose the goal into an actionable TaskPlan DAG.
@@ -123,7 +130,7 @@ func (p *PythonManagerBridge) Plan(ctx context.Context, goal string, contextData
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("python manager execution failed: %w (stderr: %s)", err, strings.TrimSpace(stderr.String()))
+		return nil, managerProcessError("python manager execution failed", err, ctx.Err(), stderr.String())
 	}
 
 	cleanJSON := extractJSON(stdout.String())
