@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, FileText, Folder, Globe, Mail } from 'lucide-react';
+import { Calendar, FileText, Folder, Globe, Mail, RotateCcw } from 'lucide-react';
 import { MarkdownContent } from '../../components/markdown/MarkdownContent';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
@@ -17,6 +17,9 @@ interface MessageBubbleProps {
   onApprove: (approvalId: string, secret?: string) => void;
   onDecline: (approvalId: string) => void;
   onFollowUp: (prompt: string) => void;
+  showRetry?: boolean;
+  retryLabel?: string;
+  onRetry?: () => void;
 }
 
 const ATTACHMENT_ICONS: Record<
@@ -43,6 +46,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   onApprove,
   onDecline,
   onFollowUp,
+  showRetry = false,
+  retryLabel = 'Retry',
+  onRetry,
 }) => {
   if (message.role === 'user') {
     return (
@@ -158,6 +164,19 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
  {suggestion}
               </button>
             ))}
+          </div>
+        )}
+
+        {showRetry && onRetry && (
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-soft)] hover:text-[var(--route-accent-ink)] cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {retryLabel}
+            </button>
           </div>
         )}
       </div>

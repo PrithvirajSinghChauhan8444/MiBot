@@ -5,6 +5,7 @@ import {
   Mic,
   Paperclip,
   Sparkles,
+  Square,
   X,
 } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
@@ -104,6 +105,8 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
 }) => {
   const {
     submitPrompt,
+    cancelTurn,
+    activeSession,
     helpers,
     selectedHelper,
     setSelectedHelper,
@@ -270,7 +273,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
       }
     >
       <div
-        className={`me2-bot-arena relative mx-auto ${compact ? 'w-full' : 'max-w-[840px]'}`}
+        className={`me2-bot-arena relative mx-auto ${compact ? 'w-full' : 'max-w-[880px]'}`}
         style={{ '--bot-accent': activeAccent } as React.CSSProperties}
       >
  {/* Popover Menus (anchored above composer so never clipped) */}
@@ -608,16 +611,18 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
           )}
 
           <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'attach' ? null : 'attach'))
                 }
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 sm:px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
+                aria-label="Attach files"
+                title="Attach files"
+                className="me2-composer-tool inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 sm:w-auto sm:px-3 text-xs font-medium cursor-pointer"
               >
                 <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                Attach
+                <span className="hidden sm:inline">Attach</span>
               </button>
 
               <button
@@ -625,7 +630,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'helpers' ? null : 'helpers'))
                 }
-                className="me2-bot-composer__chip group inline-flex h-10 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-all hover:brightness-110 active:scale-95 cursor-pointer"
+                className="me2-bot-composer__chip group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-all hover:brightness-110 active:scale-95 cursor-pointer"
               >
                 <MascotCharacter
                   variant={activeMascot.shape}
@@ -642,33 +647,48 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'options' ? null : 'options'))
                 }
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface-card px-2.5 sm:px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
+                className="me2-composer-tool inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-medium cursor-pointer"
               >
                 <MascotCharacter variant="hex" color="#D98218" className="h-4 w-4" />
                 <span>{SAFETY_LABELS[config.safetyMode]}</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 disabled
                 aria-label="Voice dictation unavailable in browser"
                 title="Voice dictation unavailable in this browser"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface-card text-ink-faint opacity-60 cursor-not-allowed"
+                className="me2-composer-tool hidden h-10 w-10 items-center justify-center rounded-full border sm:inline-flex"
               >
                 <Mic className="h-4 w-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={handleSend}
-                disabled={!value.trim() && attachments.length === 0}
-                aria-label="Send message"
-                className="me2-bot-composer__send inline-flex h-10 w-10 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </button>
+              {activeSession?.inFlight ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    cancelTurn(activeSession.id);
+                  }}
+                  aria-label="Cancel turn"
+                  title="Cancel the running turn"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 transition-colors hover:border-red-300 hover:bg-red-100 cursor-pointer"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={!value.trim() && attachments.length === 0}
+                  aria-label="Send message"
+                  className="me2-bot-composer__send inline-flex h-10 w-10 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
         </div>

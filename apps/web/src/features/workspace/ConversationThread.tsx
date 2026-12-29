@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ArrowLeft, Loader2, RotateCcw, ShieldCheck, Square } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { useWorkspace } from '../../state/WorkspaceContext';
@@ -19,7 +19,6 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
     createNewChat,
     resolveApproval,
     submitPrompt,
-    cancelTurn,
     retryTurn,
     config,
   } = useWorkspace();
@@ -65,42 +64,6 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {session.inFlight && (
-            <button
-              type="button"
-              onClick={() => cancelTurn(session.id)}
-              title="Cancel the running turn"
-              aria-label="Cancel turn"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-600 cursor-pointer"
-            >
-              <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-              Cancel
-            </button>
-          )}
-          {!session.inFlight && session.retryable && (
-            <button
-              type="button"
-              onClick={() => retryTurn(session.id)}
-              title={
-                session.failedCalls && session.failedCalls.length > 0
-                  ? `Retry ${session.failedCalls.length} failed step${
-                      session.failedCalls.length > 1 ? 's' : ''
-                    }`
-                  : 'Retry failed calls'
-              }
-              aria-label="Retry failed calls"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-[var(--route-accent-border)] hover:bg-[var(--route-accent-soft)] hover:text-[var(--route-accent-ink)] cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </button>
-          )}
-          {session.inFlight && (
-            <span className="hidden items-center gap-1 text-[11px] font-medium text-ink-muted md:inline-flex">
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-              Working
-            </span>
-          )}
           <Badge
             tone={config.safetyMode === 'supervised' ? 'emerald' : 'neutral'}
             className="hidden sm:inline-flex"
@@ -121,19 +84,34 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
         }`}
       >
         <div className={compact ? 'space-y-4' : 'mx-auto max-w-2xl space-y-6'}>
- {session.messages.map((message) => (
-            <MessageBubble
-              key={message.id}
-              message={message}
-              onApprove={(approvalId, secret) =>
-                resolveApproval(session.id, approvalId, 'approved', secret)
-              }
-              onDecline={(approvalId) =>
-                resolveApproval(session.id, approvalId, 'declined')
-              }
-              onFollowUp={(prompt) => submitPrompt(prompt)}
-            />
-          ))}
+ {session.messages.map((message, index) => {
+            const isLastAssistant =
+              message.role === 'assistant' &&
+              index === session.messages.length - 1;
+            const canRetry = Boolean(isLastAssistant && !session.inFlight && session.retryable);
+            return (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                onApprove={(approvalId, secret) =>
+                  resolveApproval(session.id, approvalId, 'approved', secret)
+                }
+                onDecline={(approvalId) =>
+                  resolveApproval(session.id, approvalId, 'declined')
+                }
+                onFollowUp={(prompt) => submitPrompt(prompt)}
+                showRetry={canRetry}
+                retryLabel={
+                  session.failedCalls && session.failedCalls.length > 0
+                    ? `Retry ${session.failedCalls.length} failed step${
+                        session.failedCalls.length > 1 ? 's' : ''
+                      }`
+                    : 'Retry'
+                }
+                onRetry={() => retryTurn(session.id)}
+              />
+            );
+          })}
           <div ref={bottomRef} />
         </div>
       </div>
