@@ -1,0 +1,18 @@
+{
+  "count_star": 4,
+  "fixed_retry_sleep": 2,
+  "go_goroutine_spawn": 81,
+  "go_loop_db_calls": 7,
+  "go_loop_remote_calls": 4,
+  "go_regex_compile_in_function": 6,
+  "go_sql_literal_without_limit": 5,
+  "go_sync_file_write": 14,
+  "leading_wildcard_like": 1,
+  "offset_pagination": 2,
+  "py_heavy_top_level_import": 1,
+  "py_http_client_per_call": 2,
+  "py_loop_db_calls": 1,
+  "py_regex_compile_in_function": 3,
+  "py_sqlite_connect": 1,
+  "py_unbounded_fetchall": 2
+}
