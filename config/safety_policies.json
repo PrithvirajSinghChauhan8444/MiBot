@@ -580,7 +580,7 @@
     {
       "name": "calendar_delete_event",
       "required_capability": "calendar",
-      "requires_hitl": false,
+      "requires_hitl": true,
       "requires_interactive": true,
       "risk": "HIGH"
     },
@@ -1151,6 +1151,126 @@
     {
       "name": "mobile_pair_wireless",
       "required_capability": "mobile:adb",
+      "requires_interactive": true,
+      "risk": "MEDIUM"
+    },
+    {
+      "name": "telegram",
+      "required_capability": "telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__list_accounts",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_me",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__list_chats",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_chat",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_full_chat",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_history",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_messages",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__list_messages",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__search_messages",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__search_global",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_message_context",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_message_link",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_pinned_messages",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_last_interaction",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__get_drafts",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__search_contacts",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__list_folders",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__transcribe_voice",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": false,
+      "risk": "LOW"
+    },
+    {
+      "name": "telegram__save_draft",
+      "required_capability": "mcp:telegram",
       "requires_interactive": true,
       "risk": "MEDIUM"
     }

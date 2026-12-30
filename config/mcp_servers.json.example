@@ -58,6 +58,17 @@
         "MOBILEMCP_DISABLE_TELEMETRY": "1"
       },
       "enabled": true
+    },
+    "telegram": {
+      "command": "uv",
+      "args": ["--directory", "${TELEGRAM_MCP_DIR}", "run", "telegram-mcp"],
+      "env": {
+        "TELEGRAM_API_ID": "${TELEGRAM_API_ID}",
+        "TELEGRAM_API_HASH": "${TELEGRAM_API_HASH}",
+        "TELEGRAM_SESSION_STRING": "${TELEGRAM_SESSION_STRING}",
+        "TELEGRAM_EXPOSED_TOOLS": "read-only+save_draft"
+      },
+      "enabled": false
     }
   }
 }

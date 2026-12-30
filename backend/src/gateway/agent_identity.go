@@ -22,6 +22,7 @@ var baseValidAgents = []string{
 	"config",
 	"github",
 	"computer_use",
+	"telegram",
 	"manager",
 	"summarizer",
 }

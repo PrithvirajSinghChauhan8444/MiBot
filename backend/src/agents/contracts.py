@@ -17,6 +17,7 @@ class AgentType(str, Enum):
     CONFIG = "config"
     GITHUB = "github"
     COMPUTER_USE = "computer_use"
+    TELEGRAM = "telegram"
     SUMMARIZER = "summarizer"
 
 

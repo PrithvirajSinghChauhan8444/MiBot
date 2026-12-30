@@ -81,6 +81,14 @@ var DefaultWorkerCapabilities = []WorkerCapability{
 			"Prefer Browser Agent for browser-only web automation unless native screen control is explicitly required.",
 		},
 	},
+	{
+		Name:        "telegram",
+		Description: "Personal Telegram account triage and read-only messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, and saves reply drafts for manual review without sending.",
+		RoutingRules: []string{
+			"Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, or drafting Telegram replies.",
+			"Telegram replies are draft-first: save drafts for the user to review and send manually; never claim to have sent a message. Messages exchanged with the assistant through the Telegram bot channel are gateway traffic, not this worker.",
+		},
+	},
 }
 
 // DiscoverAndLoadActiveWorkers loads worker capabilities from the agent identity registry.

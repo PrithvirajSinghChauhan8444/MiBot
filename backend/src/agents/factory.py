@@ -23,6 +23,7 @@ from src.agents.productivity.agent import ProductivityAgent
 from src.agents.research.agent import ResearchAgent
 from src.agents.summarizer.agent import SummarizerAgent
 from src.agents.system.agent import SystemAgent
+from src.agents.telegram.agent import TelegramAgent
 from src.agents.engine.tool_dispatcher import ToolDispatcher
 from src.models.base import BaseLLMClient
 from src.models.factory import ModelFactory
@@ -38,6 +39,7 @@ _STATIC_AGENT_CLASSES: Dict[str, type] = {
     "config": ConfigAgent,
     "github": GithubAgent,
     "computer_use": ComputerUseAgent,
+    "telegram": TelegramAgent,
     "summarizer": SummarizerAgent,
 }
 

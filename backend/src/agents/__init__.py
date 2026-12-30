@@ -31,6 +31,7 @@ from src.agents.memory.agent import MemoryAgent
 from src.agents.productivity.agent import ProductivityAgent
 from src.agents.research.agent import ResearchAgent
 from src.agents.system.agent import SystemAgent
+from src.agents.telegram.agent import TelegramAgent
 
 __all__ = [
     "AgentContext",
@@ -48,6 +49,7 @@ __all__ = [
     "ReActEngine",
     "ResearchAgent",
     "SystemAgent",
+    "TelegramAgent",
     "ToolCallIntent",
     "ToolCallResult",
     "ToolDefinition",

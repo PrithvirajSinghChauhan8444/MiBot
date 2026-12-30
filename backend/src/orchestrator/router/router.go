@@ -61,6 +61,12 @@ var KnownAgentAliases = map[string]string{
 	"cua":           "computer_use",
 	"agent-desktop": "computer_use",
 	"agent_desktop": "computer_use",
+	"telegram":      "telegram",
+	"tg":            "telegram",
+	"telegram-mcp":  "telegram",
+	"telegram_mcp":  "telegram",
+	"chats":         "telegram",
+	"messenger":     "telegram",
 }
 
 // TaskRouter determines whether an inbound request follows the direct fast-path or manager coordination.

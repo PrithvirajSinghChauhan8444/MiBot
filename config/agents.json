@@ -4,46 +4,46 @@
     "enabled": true,
     "include_thoughts": false,
     "max_iterations": 25,
-    "thinking_budget": 512,
-    "model_override": "google:gemini-3.5-flash-lite",
+    "model_override": "google:gemini-3.1-flash-lite",
     "name": "Tabby",
-    "temperature": 0.2
+    "temperature": 0.2,
+    "thinking_budget": 512
   },
   "computer_use": {
     "config_path": "src/agents/computer_use/computer_use_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 512,
-    "model_override": "google:gemini-3.5-flash-lite",
+    "model_override": "google:gemini-3.1-flash-lite",
     "name": "Clicky",
-    "temperature": 0.2
+    "temperature": 0.2,
+    "thinking_budget": 512
   },
   "config": {
     "config_path": "src/agents/config/config_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 256,
-    "model_override": "google:gemini-3.5-flash-lite",
+    "model_override": "google:gemini-3.1-flash-lite",
     "name": "Tweak",
-    "temperature": 0.1
+    "temperature": 0.1,
+    "thinking_budget": 256
   },
   "curiosity": {
     "config_path": "src/agents/curiosity/curiosity_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 256,
-    "model_override": "google:gemini-3.5-flash-lite",
+    "model_override": "google:gemini-3.1-flash-lite",
     "name": "Nosy",
-    "temperature": 0.2
+    "temperature": 0.2,
+    "thinking_budget": 256
   },
   "github": {
     "config_path": "src/agents/github/github_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 256,
-    "model_override": "google:gemini-3.5-flash-lite",
+    "model_override": "google:gemini-3.1-flash-lite",
     "name": "Hubby",
-    "temperature": 0.1
+    "temperature": 0.1,
+    "thinking_budget": 256
   },
   "manager": {
     "auto_heal_deadlocks": true,
@@ -51,7 +51,7 @@
     "enabled": true,
     "include_thoughts": false,
     "max_parallel_workers": 4,
-    "model": "google:gemini-3.5-flash-lite",
+    "model": "google:gemini-3.1-flash-lite",
     "name": "Boss",
     "temperature": 0.1,
     "thinking_budget": 128
@@ -60,41 +60,50 @@
     "config_path": "src/agents/memory/memory_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 128,
-    "model_override": "google:gemini-3.5-flash-lite",
-    "name": "Brain"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Brain",
+    "thinking_budget": 128
   },
   "productivity": {
     "config_path": "src/agents/productivity/productivity_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 256,
-    "model_override": "google:gemini-3.5-flash-lite",
-    "name": "Busy"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Busy",
+    "thinking_budget": 256
   },
   "research": {
     "config_path": "src/agents/research/research_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 512,
-    "model_override": "google:gemini-3.5-flash-lite",
+    "model_override": "google:gemini-3.1-flash-lite",
     "name": "Sniff",
-    "search_provider": "exa_first"
+    "search_provider": "exa_first",
+    "thinking_budget": 512
   },
   "summarizer": {
     "config_path": "src/agents/summarizer/summarizer_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 128,
-    "model_override": "google:gemini-3.5-flash-lite",
-    "name": "Shorty"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Shorty",
+    "thinking_budget": 128
   },
   "system": {
     "config_path": "src/agents/system/system_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "thinking_budget": 256,
-    "model_override": "google:gemini-3.5-flash-lite",
-    "name": "Gremlin"
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Gremlin",
+    "thinking_budget": 256
+  },
+  "telegram": {
+    "config_path": "src/agents/telegram/telegram_config.json",
+    "enabled": true,
+    "include_thoughts": false,
+    "model_override": "google:gemini-3.1-flash-lite",
+    "name": "Chatty",
+    "temperature": 0.2,
+    "thinking_budget": 256
   }
 }

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://assistant.local/schemas/agent_manifest_v1.json",
+  "agent_identifier": "telegram",
+  "display_name": "Telegram Agent",
+  "version": "1.0.0",
+  "agent_aliases": [
+    "telegram",
+    "tg",
+    "telegram-mcp",
+    "telegram_mcp",
+    "chats",
+    "messenger"
+  ],
+  "fallback_capability": "system",
+  "model": {
+    "default": "google:gemini-3.5-flash-lite",
+    "temperature": 0.2
+  },
+  "description": "Personal Telegram account triage and read-only messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, and saves reply drafts for manual review without sending.",
+  "routing_rules": [
+    "Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, or drafting Telegram replies.",
+    "Telegram replies are draft-first: save drafts for the user to review and send manually; never claim to have sent a message. Messages exchanged with the assistant through the Telegram bot channel are gateway traffic, not this worker."
+  ],
+  "tools": [
+    {
+      "name": "telegram__list_accounts",
+      "description": "Lists configured Telegram accounts with profile info so you know which account labels are available.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_me",
+      "description": "Gets the signed-in Telegram account's own user profile.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__list_chats",
+      "description": "Lists available Telegram chats with metadata, including unread-only, unmuted-only, archived, and chat-type filters.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_chat",
+      "description": "Gets detailed information about one Telegram chat, group, or channel.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_full_chat",
+      "description": "Gets full info for a channel or group including its description/about text.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_history",
+      "description": "Gets recent/full message history of a chat up to a limit, optionally scoped to a forum topic or since a timestamp/date.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_messages",
+      "description": "Gets paginated messages from a chat, or exact messages by message ID list.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__list_messages",
+      "description": "Lists messages in a chat with optional text search, date range, and forum-topic filters.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__search_messages",
+      "description": "Searches messages inside one chat by text query.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__search_global",
+      "description": "Searches messages across all chats of the account by text content, with cursor pagination.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_message_context",
+      "description": "Retrieves messages surrounding a specific message in a chat.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_message_link",
+      "description": "Exports a t.me message link for a message in a channel or supergroup.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_pinned_messages",
+      "description": "Gets all pinned messages in a chat.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_last_interaction",
+      "description": "Gets the most recent message exchanged with a contact.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__get_drafts",
+      "description": "Gets saved draft messages across all chats.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__search_contacts",
+      "description": "Searches Telegram contacts by name, username, or phone number and returns saved favorite aliases.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__list_folders",
+      "description": "Lists dialog folders (filters) with their IDs, names, and emoji.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__transcribe_voice",
+      "description": "Transcribes a Telegram voice message or video note to text.",
+      "risk": "LOW",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__save_draft",
+      "description": "Saves a draft message into a Telegram chat's input field without sending it, so the user can review and send manually.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    }
+  ]
+}

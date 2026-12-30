@@ -1,14 +1,11 @@
 {
   "mcpServers": {
-    "excalidraw": {
+    "desktop": {
       "args": [
-        "mcp_servers/excalidraw_server.py"
+        "mcp"
       ],
-      "command": ".venv/bin/python",
-      "enabled": true,
-      "env": {
-        "PYTHONPATH": "mcp_servers"
-      }
+      "command": "agent-desktop",
+      "enabled": true
     },
     "exa": {
       "args": [
@@ -22,6 +19,16 @@
         "EXA_API_KEY": "${EXA_API_KEY}"
       }
     },
+    "excalidraw": {
+      "args": [
+        "mcp_servers/excalidraw_server.py"
+      ],
+      "command": ".venv/bin/python",
+      "enabled": true,
+      "env": {
+        "PYTHONPATH": "mcp_servers"
+      }
+    },
     "fetch": {
       "args": [
         "mcp-server-fetch"
@@ -29,12 +36,16 @@
       "command": "uvx",
       "enabled": true
     },
-    "desktop": {
+    "github": {
       "args": [
-        "mcp"
+        "-y",
+        "@modelcontextprotocol/server-github"
       ],
-      "command": "agent-desktop",
-      "enabled": true
+      "command": "npx",
+      "enabled": false,
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+      }
     },
     "mobile": {
       "args": [
@@ -47,26 +58,31 @@
         "MOBILEMCP_DISABLE_TELEMETRY": "1"
       }
     },
-    "github": {
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-github"
-      ],
-      "command": "npx",
-      "enabled": true,
-      "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
-      }
-    },
     "playwright": {
       "args": [
         "-y",
         "@executeautomation/playwright-mcp-server"
       ],
       "command": "npx",
-      "enabled": false,
+      "enabled": true,
       "env": {
         "BROWSER_HEADLESS": "true"
+      }
+    },
+    "telegram": {
+      "args": [
+        "--directory",
+        "${TELEGRAM_MCP_DIR}",
+        "run",
+        "telegram-mcp"
+      ],
+      "command": "uv",
+      "enabled": false,
+      "env": {
+        "TELEGRAM_API_HASH": "${TELEGRAM_API_HASH}",
+        "TELEGRAM_API_ID": "${TELEGRAM_API_ID}",
+        "TELEGRAM_EXPOSED_TOOLS": "read-only+save_draft",
+        "TELEGRAM_SESSION_STRING": "${TELEGRAM_SESSION_STRING}"
       }
     },
     "tmux": {
