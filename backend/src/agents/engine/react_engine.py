@@ -22,6 +22,7 @@ from src.agents.contracts import (
 )
 from src.agents.engine.loop_guard import LoopFailureTracker, resolve_max_iterations
 from src.agents.engine.tool_dispatcher import ToolDispatcher
+from src.agents.engine.tool_selector import select_tools_for_task
 from src.agents.manager_tools import ASK_MANAGER_TOOL
 from src.context.context_config import load_context_config
 from src.context.context_trimmer import (
@@ -64,6 +65,8 @@ STEPWISE_REACT_POLICY = (
     "- For non-trivial tasks, first outline 2–5 short outcome-focused steps and work through them one at a time, rather than attempting everything in one pass.\n"
     "- Use a think → act → observe → verify loop: pick the single most informative next action, run it, inspect the result, and decide whether to continue, adjust, or stop. Do not batch uncertain actions or assume a step succeeded without observing evidence.\n"
     "- Start with the cheapest probe that reduces uncertainty. Prefer the simplest, most direct tool or approach that can reach the outcome. Observe before mutating; verify after mutating.\n"
+    "- For inspection or file work, cover the ground with one broad probe first, then batch independent reads/searches into one step (pass a batch when the tool supports it, or use one script/shell command for many tiny files) instead of one call per tiny file. Do not re-read data you already observed.\n"
+    "- Before the final answer, verify every created or modified artifact with one targeted check after mutating it (read it back or confirm its status/exit result) instead of repeating full discovery; never claim completion without verification.\n"
     "- Checkpoint progress for the user at meaningful milestones (finishing a step, starting a new phase, or changing approach): write one brief plain-language status line such as `Step 2/3: …` before continuing. Keep it concise; do not narrate every tiny tool call.\n"
     "- If an action fails twice or the result contradicts your expectation, stop repeating it: diagnose the cause, try a genuinely different approach, re-plan the remaining steps, or call `ask_manager`. Never claim completion without verifying the requested outcome actually happened.\n"
     "- Finish with a concise summary of what was done and what was verified."
@@ -190,7 +193,7 @@ class ReActEngine:
             prompt_additions, preloaded_names = self._inject_preloaded_skills(ctx, loader)
             if loader.list_skills(agent_name=worker_filter) and loader.config.get("inject_into_workers", True):
                 if "### Available Skills" not in (ctx.system_prompt or ""):
-                    idx_prompt = build_skill_index_prompt(agent_name=worker_filter)
+                    idx_prompt = build_skill_index_prompt(agent_name=worker_filter, compact=True)
                     if idx_prompt:
                         prompt_additions.append(idx_prompt)
                 self._attach_skill_tools(ctx, effective_tools)
@@ -262,6 +265,16 @@ class ReActEngine:
         return dataclasses.replace(ctx, system_prompt=merged)
 
     @staticmethod
+    def _tool_selection_text(ctx: AgentContext) -> str:
+        """Builds selection text from the task plus recent history for tool shortlisting."""
+        parts = [ctx.user_prompt or ""]
+        for item in (ctx.conversation_history or [])[-4:]:
+            content = item.get("content", "") if isinstance(item, dict) else getattr(item, "content", "")
+            if content:
+                parts.append(str(content)[:600])
+        return "\n".join(part for part in parts if part)
+
+    @staticmethod
     def _apply_stepwise_policy(ctx: AgentContext, worker_id: str) -> AgentContext:
         """Injects the shared stepwise ReAct and progress-checkpoint policy."""
         if worker_id == "summarizer":
@@ -279,6 +292,11 @@ class ReActEngine:
         ctx = self._apply_stepwise_policy(ctx, worker_id)
         ctx, effective_tools, skills_used = self._prepare_skills(ctx, worker_id)
         self._attach_manager_tool(effective_tools, worker_id)
+        model_tools = select_tools_for_task(
+            worker_id,
+            self._tool_selection_text(ctx),
+            effective_tools,
+        )
         if skills_used and hasattr(self.pipe_emitter, "emit_thought"):
             try:
                 await self.pipe_emitter.emit_thought(
@@ -311,7 +329,7 @@ class ReActEngine:
             config=context_config,
         )
 
-        tool_schemas = [t.to_dict() for t in effective_tools] if effective_tools else None
+        tool_schemas = [t.to_dict() for t in model_tools] if model_tools else None
         tracker = LoopFailureTracker()
         iterations = 0
         total_tool_calls = 0

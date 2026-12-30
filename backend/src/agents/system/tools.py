@@ -304,19 +304,23 @@ SYSTEM_TOOLS: List[ToolDefinition] = _SYSTEM_READONLY_MEMORY_TOOLS + [
     ToolDefinition(
         name="fs_read",
         category="filesystem",
-        description="Reads UTF-8 text from disk with line and byte slicing options.",
+        description="Reads UTF-8 text from one or more files with line and byte slicing options.",
         risk="LOW",
-        prompt_usage_tip="Use start_line and end_line for targeted inspection of large files.",
+        prompt_usage_tip="Pass paths to inspect multiple files in one batched call; use start_line/end_line for targeted slicing of large files.",
         parameters={
             "type": "object",
             "properties": {
-                "path": {"type": "string", "description": "File path to read"},
+                "path": {"type": "string", "description": "Single file path to read"},
+                "paths": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional list of file paths to read together in one batched call",
+                },
                 "start_line": {"type": "integer", "description": "1-based starting line number (inclusive)"},
                 "end_line": {"type": "integer", "description": "1-based ending line number (inclusive)"},
                 "byte_offset": {"type": "integer", "description": "Byte offset into the file"},
                 "length_bytes": {"type": "integer", "description": "Maximum bytes to read"},
             },
-            "required": ["path"],
         },
     ),
     ToolDefinition(

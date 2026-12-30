@@ -320,6 +320,7 @@ def get_skill_loader(refresh: bool = False) -> SkillLoader:
 def build_skill_index_prompt(
     agent_name: Optional[Union[str, Iterable[str]]] = None,
     max_skills: Optional[int] = None,
+    compact: bool = False,
 ) -> str:
     """Builds a compact progressive-disclosure skill index for system prompts."""
     loader = get_skill_loader()
@@ -329,6 +330,14 @@ def build_skill_index_prompt(
 
     limit = max_skills or int(loader.config.get("max_index_skills", 40))
     shown = skills[:limit]
+    if compact:
+        names = ", ".join(f"`{meta.name}`" for meta in shown)
+        extra = f" (+{len(skills) - limit} more; use `skill_list(query)`)" if len(skills) > limit else ""
+        return (
+            "### Available Skills (Progressive Disclosure):\n"
+            "Use `skill_list(query)` to find a relevant skill and `skill_load(name)` to load its full instructions before executing.\n"
+            f"Skills: {names}{extra}"
+        )
     lines = [
         "### Available Skills (Progressive Disclosure):",
         "Use `skill_load(name)` to load full instructions, scripts, and references for any relevant skill before executing.",

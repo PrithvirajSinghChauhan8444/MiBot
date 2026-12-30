@@ -26,6 +26,7 @@ from src.agents.system.agent import SystemAgent
 from src.agents.engine.tool_dispatcher import ToolDispatcher
 from src.models.base import BaseLLMClient
 from src.models.factory import ModelFactory
+from src.models.runtime_config import load_models_settings
 
 _STATIC_AGENT_CLASSES: Dict[str, type] = {
     "system": SystemAgent,
@@ -91,15 +92,42 @@ def _resolve_agent_name(agent_type: Union[AgentType, str]) -> str:
     return str(agent_type).lower().strip()
 
 
+def _worker_thinking_defaults() -> Dict[str, Any]:
+    """Reads optional worker-role thinking defaults from system.json models.thinking.worker."""
+    try:
+        models_cfg = load_models_settings()
+    except Exception:
+        return {}
+    thinking = models_cfg.get("thinking") if isinstance(models_cfg, dict) else None
+    worker = thinking.get("worker") if isinstance(thinking, dict) else None
+    if not isinstance(worker, dict):
+        return {}
+    defaults: Dict[str, Any] = {}
+    for source_key, target_key in (
+        ("enabled", "thinking_enabled"),
+        ("budget", "thinking_budget"),
+        ("level", "thinking_level"),
+        ("include_thoughts", "include_thoughts"),
+    ):
+        if worker.get(source_key) is not None:
+            defaults[target_key] = worker[source_key]
+    return defaults
+
+
 def _extract_thinking_kwargs(agent_cfg: Dict[str, Any], override_dict: Dict[str, Any]) -> Dict[str, Any]:
-    """Collects optional thinking overrides from agent or model_override config."""
-    thinking_kwargs: Dict[str, Any] = {}
-    for key in ("thinking", "thinking_budget", "thinking_level", "include_thoughts"):
-        if key in override_dict:
-            thinking_kwargs[key] = override_dict[key]
-        elif key in agent_cfg:
-            thinking_kwargs[key] = agent_cfg[key]
-    return thinking_kwargs
+    """Collects explicit per-agent thinking overrides over the worker-role defaults."""
+    keys = ("thinking", "thinking_budget", "thinking_level", "thinking_enabled", "include_thoughts")
+    explicit: Dict[str, Any] = {}
+    for source in (override_dict, agent_cfg):
+        found = {key: source[key] for key in keys if key in source}
+        if found:
+            explicit = found
+            break
+    if "thinking" in explicit:
+        return explicit
+    merged = _worker_thinking_defaults()
+    merged.update(explicit)
+    return merged
 
 
 def _resolve_model_client(

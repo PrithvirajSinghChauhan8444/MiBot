@@ -23,10 +23,10 @@ MAX_KEY_DECISIONS = 12
 MAX_RECENT_ARTIFACTS = 10
 MAX_SESSION_TITLE_RUNES = 60
 PLANNER_WINDOW_SIZE = 10
-WORKER_HISTORY_TURNS = 6
-REACT_MESSAGE_WINDOW = 20
+WORKER_HISTORY_TURNS = 4
+REACT_MESSAGE_WINDOW = 16
 REACT_MIN_MESSAGE_WINDOW = 6
-MAX_TOOL_OUTPUT_CHARS = 12_000
+MAX_TOOL_OUTPUT_CHARS = 8_000
 SPILLOVER_THRESHOLD_BYTES = 102_400
 SPILLOVER_PREVIEW_LINES = 50
 FETCH_UNCOMPACTED_LIMIT = 200
@@ -80,8 +80,8 @@ class WorkerConfig:
 
     history_turns: int = WORKER_HISTORY_TURNS
     recent_turn_count: int = 2
-    recent_turn_max_chars: int = 1500
-    older_turn_max_chars: int = 600
+    recent_turn_max_chars: int = 800
+    older_turn_max_chars: int = 300
     react_message_window: int = REACT_MESSAGE_WINDOW
     react_min_message_window: int = REACT_MIN_MESSAGE_WINDOW
     max_tool_output_chars: int = MAX_TOOL_OUTPUT_CHARS

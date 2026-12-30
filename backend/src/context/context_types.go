@@ -26,10 +26,10 @@ const (
 	MaxRecentArtifacts      = 10
 	MaxSessionTitleRunes    = 60
 	PlannerWindowSize       = 10
-	WorkerHistoryTurns      = 6
-	ReActMessageWindow      = 20
+	WorkerHistoryTurns      = 4
+	ReActMessageWindow      = 16
 	ReActMinMessageWindow   = 6
-	MaxToolOutputChars      = 12000
+	MaxToolOutputChars      = 8000
 	SpilloverThresholdBytes = 102400
 	SpilloverPreviewLines   = 50
 	DefaultFetchUncompacted = 200

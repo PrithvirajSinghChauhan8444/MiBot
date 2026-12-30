@@ -44,8 +44,8 @@ func DefaultConfig() Config {
 		Worker: WorkerConfig{
 			HistoryTurns:          WorkerHistoryTurns,
 			RecentTurnCount:       2,
-			RecentTurnMaxChars:    1500,
-			OlderTurnMaxChars:     600,
+			RecentTurnMaxChars:    800,
+			OlderTurnMaxChars:     300,
 			ReactMessageWindow:    ReActMessageWindow,
 			ReactMinMessageWindow: ReActMinMessageWindow,
 			MaxToolOutputChars:    MaxToolOutputChars,

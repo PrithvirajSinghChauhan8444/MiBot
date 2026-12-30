@@ -26,13 +26,13 @@
     "inject_runtime_environment": true
   },
   "worker": {
-    "history_turns": 6,
+    "history_turns": 4,
     "recent_turn_count": 2,
-    "recent_turn_max_chars": 1500,
-    "older_turn_max_chars": 600,
-    "react_message_window": 20,
+    "recent_turn_max_chars": 800,
+    "older_turn_max_chars": 300,
+    "react_message_window": 16,
     "react_min_message_window": 6,
-    "max_tool_output_chars": 12000
+    "max_tool_output_chars": 8000
   },
   "profile_grounding": {
     "memory_search_paths": [
