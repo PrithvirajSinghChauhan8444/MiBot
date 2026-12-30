@@ -4,10 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -22,6 +27,7 @@ type gmailPerfServer struct {
 	requests    atomic.Int64
 	detailReqs  atomic.Int64
 	listReqs    atomic.Int64
+	batchReqs   atomic.Int64
 	inflight    atomic.Int64
 	maxInflight atomic.Int64
 	lastMaxRes  atomic.Int64
@@ -45,6 +51,54 @@ func newGmailPerfServer(t *testing.T, detailDelay time.Duration) *gmailPerfServe
 			ids = append(ids, map[string]string{"id": fmt.Sprintf("msg_%02d", i)})
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"messages": ids, "resultSizeEstimate": len(ids)})
+	})
+	mux.HandleFunc("/batch/gmail/v1", func(w http.ResponseWriter, r *http.Request) {
+		gs.requests.Add(1)
+		gs.batchReqs.Add(1)
+		cur := gs.inflight.Add(1)
+		for {
+			prev := gs.maxInflight.Load()
+			if cur <= prev || gs.maxInflight.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		defer gs.inflight.Add(-1)
+		if gs.detailDelay > 0 {
+			time.Sleep(gs.detailDelay)
+		}
+		_, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || params["boundary"] == "" {
+			http.Error(w, "missing multipart boundary", http.StatusBadRequest)
+			return
+		}
+		ids := parseBatchIDs(r, params["boundary"])
+		w.Header().Set("Content-Type", "multipart/mixed; boundary=batch_resp")
+		writer := multipart.NewWriter(w)
+		if err := writer.SetBoundary("batch_resp"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for i, id := range ids {
+			partHeader := make(textproto.MIMEHeader)
+			partHeader.Set("Content-Type", "application/http")
+			partHeader.Set("Content-ID", fmt.Sprintf("<item%d>", i))
+			part, err := writer.CreatePart(partHeader)
+			if err != nil {
+				return
+			}
+			detail, _ := json.Marshal(map[string]any{
+				"id":       id,
+				"snippet":  "snippet",
+				"labelIds": []string{"INBOX"},
+				"payload": map[string]any{"headers": []map[string]string{
+					{"name": "Subject", "value": "Hello"},
+					{"name": "From", "value": "a@example.com"},
+					{"name": "Date", "value": "Mon, 1 Jan 2026 00:00:00 +0000"},
+				}},
+			})
+			fmt.Fprintf(part, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s", len(detail), detail)
+		}
+		_ = writer.Close()
 	})
 	mux.HandleFunc("/gmail/v1/users/me/messages/", func(w http.ResponseWriter, r *http.Request) {
 		gs.requests.Add(1)
@@ -97,6 +151,26 @@ func newGmailPerfService(t *testing.T, serverURL string) *Service {
 	return New(client)
 }
 
+var batchMessagePathRe = regexp.MustCompile(`/users/me/messages/([^?\s]+)`)
+
+func parseBatchIDs(r *http.Request, boundary string) []string {
+	reader := multipart.NewReader(r.Body, boundary)
+	var ids []string
+	for {
+		part, err := reader.NextPart()
+		if err != nil {
+			break
+		}
+		raw, _ := io.ReadAll(part)
+		_ = part.Close()
+		match := batchMessagePathRe.FindSubmatch(raw)
+		if len(match) > 1 {
+			ids = append(ids, string(match[1]))
+		}
+	}
+	return ids
+}
+
 func TestPerfGmailListRemoteCallCount(t *testing.T) {
 	const requested = 50
 	gs := newGmailPerfServer(t, 500*time.Microsecond)
@@ -117,6 +191,7 @@ func TestPerfGmailListRemoteCallCount(t *testing.T) {
 	}
 
 	totalRequests := gs.requests.Load()
+	batchUsed := gs.batchReqs.Load() > 0
 	status := "PASS"
 	if totalRequests > 2 {
 		status = "WARN"
@@ -124,20 +199,27 @@ func TestPerfGmailListRemoteCallCount(t *testing.T) {
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gmail-connector", Check: "list_messages_remote_requests", Items: []string{"11"},
 		Status: status, Value: float64(totalRequests), Unit: "http_requests",
-		Detail: fmt.Sprintf("items=%d list_requests=%d detail_requests=%d requests_per_item=%.2f", len(items), gs.listReqs.Load(), gs.detailReqs.Load(), float64(totalRequests)/float64(len(items))),
+		Detail: fmt.Sprintf("items=%d list_requests=%d batch_requests=%d fallback_detail_requests=%d", len(items), gs.listReqs.Load(), gs.batchReqs.Load(), gs.detailReqs.Load()),
 	})
+	inflightStatus := "PASS"
+	if !batchUsed && gs.maxInflight.Load() <= 1 {
+		inflightStatus = "WARN"
+	}
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gmail-connector", Check: "list_messages_max_inflight", Items: []string{"12"},
-		Status: "WARN", Value: float64(gs.maxInflight.Load()), Unit: "concurrent_http_requests",
-		Detail: "detail fetches executed in a sequential loop; expected >1 when parallelized",
+		Status: inflightStatus, Value: float64(gs.maxInflight.Load()), Unit: "concurrent_http_requests",
+		Detail: fmt.Sprintf("batch_used=%v fallback_parallel_pool=%d", batchUsed, maxGmailMetadataConcurrency),
 	})
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gmail-connector", Check: "list_messages_elapsed", Items: []string{"11", "12"},
 		Status: "INFO", Value: float64(elapsed.Microseconds()) / 1000.0, Unit: "ms",
-		Detail: "500us simulated latency per detail fetch",
+		Detail: "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request",
 	})
-	if gs.maxInflight.Load() <= 1 {
-		t.Logf("observed sequential detail fetches (max inflight = %d)", gs.maxInflight.Load())
+	if !batchUsed && gs.maxInflight.Load() <= 1 {
+		t.Errorf("metadata detail fetches were sequential (max inflight=%d)", gs.maxInflight.Load())
+	}
+	if totalRequests > 2 {
+		t.Errorf("remote requests = %d, want <= 2 with batch endpoint", totalRequests)
 	}
 }
 

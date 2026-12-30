@@ -3,18 +3,26 @@ package gmail
 import (
 	"assistant/src/connectors/google_connector"
 	"assistant/src/connectors/google_connector/internal/shared"
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
+	"sync"
 )
 
 const (
-	defaultUnreadLimit = 5
-	maxUnreadLimit     = 25
+	defaultUnreadLimit          = 5
+	maxUnreadLimit              = 25
+	maxGmailMetadataConcurrency = 8
 )
 
 // GmailReplyArgs defines parameters to reply to an email thread.
@@ -214,6 +222,25 @@ func buildReplyRFC822(orig *originalEmailMeta, args GmailReplyArgs) ([]byte, err
 	})
 }
 
+func (d gmailMessageDetail) summary() *GmailMessageItem {
+	item := &GmailMessageItem{
+		ID:       d.ID,
+		Snippet:  d.Snippet,
+		LabelIDs: d.LabelIDs,
+	}
+	for _, h := range d.Payload.Headers {
+		switch strings.ToLower(h.Name) {
+		case "subject":
+			item.Subject = h.Value
+		case "from":
+			item.From = h.Value
+		case "date":
+			item.Date = h.Value
+		}
+	}
+	return item
+}
+
 func fetchGmailMetadataSummaries(
 	ctx context.Context,
 	client *googleconnector.GoogleClient,
@@ -222,48 +249,189 @@ func fetchGmailMetadataSummaries(
 		ID string `json:"id"`
 	},
 ) []GmailMessageItem {
-	summaries := make([]GmailMessageItem, 0, len(msgs))
-	for _, m := range msgs {
-		msgURL := fmt.Sprintf(
-			"%s/users/me/messages/%s?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",
-			client.GmailBaseURL(),
-			url.PathEscape(m.ID),
-		)
-		resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, msgURL, nil)
-		if err != nil {
-			continue
+	if len(msgs) == 0 {
+		return nil
+	}
+	ids := make([]string, len(msgs))
+	for i, m := range msgs {
+		ids[i] = m.ID
+	}
+	if summaries, ok := fetchGmailMetadataBatch(ctx, client, account, ids); ok {
+		return summaries
+	}
+	results := make([]*GmailMessageItem, len(msgs))
+	workerCount := maxGmailMetadataConcurrency
+	if len(msgs) < workerCount {
+		workerCount = len(msgs)
+	}
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for i := 0; i < workerCount; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				results[idx] = fetchGmailMetadataSummary(ctx, client, account, msgs[idx].ID)
+			}
+		}()
+	}
+	for i := range msgs {
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			close(jobs)
+			wg.Wait()
+			return collectGmailSummaries(results)
 		}
+	}
+	close(jobs)
+	wg.Wait()
+	return collectGmailSummaries(results)
+}
 
-		var detail struct {
-			ID       string   `json:"id"`
-			Snippet  string   `json:"snippet"`
-			LabelIDs []string `json:"labelIds"`
-			Payload  struct {
-				Headers []struct {
-					Name  string `json:"name"`
-					Value string `json:"value"`
-				} `json:"headers"`
-			} `json:"payload"`
+func collectGmailSummaries(results []*GmailMessageItem) []GmailMessageItem {
+	summaries := make([]GmailMessageItem, 0, len(results))
+	for _, item := range results {
+		if item != nil {
+			summaries = append(summaries, *item)
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&detail); err == nil {
-			item := GmailMessageItem{
-				ID:       detail.ID,
-				Snippet:  detail.Snippet,
-				LabelIDs: detail.LabelIDs,
-			}
-			for _, h := range detail.Payload.Headers {
-				switch strings.ToLower(h.Name) {
-				case "subject":
-					item.Subject = h.Value
-				case "from":
-					item.From = h.Value
-				case "date":
-					item.Date = h.Value
-				}
-			}
-			summaries = append(summaries, item)
-		}
-		resp.Body.Close()
 	}
 	return summaries
+}
+
+func fetchGmailMetadataSummary(
+	ctx context.Context,
+	client *googleconnector.GoogleClient,
+	account, messageID string,
+) *GmailMessageItem {
+	msgURL := fmt.Sprintf(
+		"%s/users/me/messages/%s?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",
+		client.GmailBaseURL(),
+		url.PathEscape(messageID),
+	)
+	resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, msgURL, nil)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	var detail gmailMessageDetail
+	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+		return nil
+	}
+	return detail.summary()
+}
+
+func gmailBatchURL(gmailBase string) string {
+	base := strings.TrimRight(gmailBase, "/")
+	if strings.HasSuffix(base, "/gmail/v1") {
+		return strings.TrimSuffix(base, "/gmail/v1") + "/batch/gmail/v1"
+	}
+	return base + "/batch"
+}
+
+// fetchGmailMetadataBatch uses Gmail's multipart batch endpoint to fetch all
+// metadata in one HTTP request, avoiding N+1 remote calls.
+func fetchGmailMetadataBatch(
+	ctx context.Context,
+	client *googleconnector.GoogleClient,
+	account string,
+	ids []string,
+) ([]GmailMessageItem, bool) {
+	parsedBase, err := url.Parse(client.GmailBaseURL())
+	if err != nil || parsedBase.Path == "" {
+		return nil, false
+	}
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for idx, id := range ids {
+		header := make(textproto.MIMEHeader)
+		header.Set("Content-Type", "application/http")
+		header.Set("Content-ID", fmt.Sprintf("<item%d>", idx))
+		part, err := writer.CreatePart(header)
+		if err != nil {
+			return nil, false
+		}
+		path := fmt.Sprintf(
+			"%s/users/me/messages/%s?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date",
+			strings.TrimRight(parsedBase.Path, "/"),
+			url.PathEscape(id),
+		)
+		if _, err := fmt.Fprintf(part, "GET %s HTTP/1.1\r\nAccept: application/json\r\n\r\n", path); err != nil {
+			return nil, false
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, false
+	}
+	resp, err := client.DoAuthorizedRawRequest(ctx, account, http.MethodPost, gmailBatchURL(client.GmailBaseURL()), googleconnector.AuthorizedRequestOptions{
+		Headers: map[string]string{
+			"Content-Type": "multipart/mixed; boundary=" + writer.Boundary(),
+			"Accept":       "multipart/mixed",
+		},
+		Body: bytes.NewReader(body.Bytes()),
+	})
+	if err != nil {
+		return nil, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, false
+	}
+	mediaType, params, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || !strings.HasPrefix(mediaType, "multipart/") || params["boundary"] == "" {
+		return nil, false
+	}
+	reader := multipart.NewReader(resp.Body, params["boundary"])
+	byID := make(map[string]GmailMessageItem, len(ids))
+	partIndex := 0
+	for {
+		part, err := reader.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, false
+		}
+		partBytes, readErr := io.ReadAll(part)
+		_ = part.Close()
+		currentID := ""
+		if partIndex < len(ids) {
+			currentID = ids[partIndex]
+		}
+		partIndex++
+		if readErr != nil {
+			continue
+		}
+		innerResp, parseErr := http.ReadResponse(bufio.NewReader(bytes.NewReader(partBytes)), nil)
+		if parseErr != nil {
+			continue
+		}
+		if innerResp.StatusCode == http.StatusOK {
+			var detail gmailMessageDetail
+			if decodeErr := json.NewDecoder(innerResp.Body).Decode(&detail); decodeErr == nil {
+				if detail.ID == "" {
+					detail.ID = currentID
+				}
+				byID[detail.ID] = *detail.summary()
+			}
+		}
+		_ = innerResp.Body.Close()
+	}
+	if len(byID) == 0 {
+		return nil, false
+	}
+	summaries := make([]GmailMessageItem, 0, len(ids))
+	for _, id := range ids {
+		if item, ok := byID[id]; ok {
+			summaries = append(summaries, item)
+		}
+	}
+	if len(summaries) == 0 {
+		return nil, false
+	}
+	return summaries, true
 }

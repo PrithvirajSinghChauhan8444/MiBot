@@ -59,6 +59,7 @@ type gmailMessageDetail struct {
 	ID       string           `json:"id"`
 	ThreadID string           `json:"threadId"`
 	LabelIDs []string         `json:"labelIds"`
+	Snippet  string           `json:"snippet"`
 	Payload  gmailMessagePart `json:"payload"`
 }
 
