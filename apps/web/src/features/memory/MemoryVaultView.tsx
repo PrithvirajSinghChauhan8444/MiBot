@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Brain, Plus } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { MemoryTier } from '../../types/memory';
@@ -39,6 +41,7 @@ export const MemoryVaultView: React.FC = () => {
   const [tierFilter, setTierFilter] = useState<'all' | MemoryTier>('all');
   const [search, setSearch] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
 
   const [newTier, setNewTier] = useState<MemoryTier>('preference');
   const [newTitle, setNewTitle] = useState('');
@@ -111,19 +114,37 @@ export const MemoryVaultView: React.FC = () => {
           aria-label="Memory vault sections"
           className="me2-tools-tabs"
         >
-          {MEMORY_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              data-active={memoryTab === tab.id}
-              aria-pressed={memoryTab === tab.id}
-              onClick={() => setMemoryTab(tab.id)}
-              className="me2-tools-tab"
-            >
-              {tab.label}
-              <span className="me2-tools-tab__count">{tabCounts[tab.id]}</span>
-            </button>
-          ))}
+          {MEMORY_TABS.map((tab) => {
+            const active = memoryTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-active={active}
+                aria-pressed={active}
+                onClick={() => setMemoryTab(tab.id)}
+                className="me2-tools-tab"
+              >
+                {active && (
+                  <motion.span
+                    layoutId="me2-memory-tab-pill"
+                    aria-hidden="true"
+                    className="me2-tools-tab__pill"
+                    transition={springOrInstant(
+                      prefersReducedMotion,
+                      SPRING_LAYOUT
+                    )}
+                  />
+                )}
+                <span className="me2-tools-tab__label">
+                  {tab.label}
+                  <span className="me2-tools-tab__count">
+                    {tabCounts[tab.id]}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </nav>
 
         {memoryTab === 'entries' && (
@@ -206,21 +227,37 @@ export const MemoryVaultView: React.FC = () => {
                 role="group"
                 aria-label="Filter memories by category"
               >
-                {TIER_FILTERS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    data-active={tierFilter === tab.id}
-                    aria-pressed={tierFilter === tab.id}
-                    onClick={() => setTierFilter(tab.id)}
-                    className="me2-tools-tab"
-                  >
-                    {tab.label}
-                    <span className="me2-tools-tab__count">
-                      {tierCount(tab.id)}
-                    </span>
-                  </button>
-                ))}
+                {TIER_FILTERS.map((tab) => {
+                  const active = tierFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      data-active={active}
+                      aria-pressed={active}
+                      onClick={() => setTierFilter(tab.id)}
+                      className="me2-tools-tab"
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="me2-memory-filter-pill"
+                          aria-hidden="true"
+                          className="me2-tools-tab__pill"
+                          transition={springOrInstant(
+                            prefersReducedMotion,
+                            SPRING_LAYOUT
+                          )}
+                        />
+                      )}
+                      <span className="me2-tools-tab__label">
+                        {tab.label}
+                        <span className="me2-tools-tab__count">
+                          {tierCount(tab.id)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
               <SearchInput
                 value={search}

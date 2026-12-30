@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Inbox, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { ApprovalQueueItem } from './ApprovalQueueItem';
 import { NotificationFeedItem } from './NotificationFeedItem';
 import { NotificationFilterTabs } from './NotificationFilterTabs';
@@ -24,7 +24,6 @@ export const DigestNotificationsLayout: React.FC<NotificationsLayoutProps> = ({
       value: pendingItems.length,
       detail: pendingItems.length > 0 ? 'Need your OK' : 'All clear',
       tone: pendingItems.length > 0 ? 'review' : 'safe',
-      Icon: pendingItems.length > 0 ? ShieldAlert : ShieldCheck,
     },
     {
       id: 'unread',
@@ -32,7 +31,6 @@ export const DigestNotificationsLayout: React.FC<NotificationsLayoutProps> = ({
       value: filterCounts.unread,
       detail: filterCounts.unread > 0 ? 'New since last check' : 'All read',
       tone: 'unread',
-      Icon: Bell,
     },
     {
       id: 'inbox',
@@ -40,7 +38,6 @@ export const DigestNotificationsLayout: React.FC<NotificationsLayoutProps> = ({
       value: filterCounts.inbox,
       detail: 'Mail watcher updates',
       tone: 'neutral',
-      Icon: Inbox,
     },
     {
       id: 'all',
@@ -48,30 +45,31 @@ export const DigestNotificationsLayout: React.FC<NotificationsLayoutProps> = ({
       value: filterCounts.all,
       detail: 'In the activity feed',
       tone: 'neutral',
-      Icon: Bell,
     },
   ];
 
   return (
     <div className="me2-animate-stagger flex min-h-0 flex-1 flex-col gap-4">
-      <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ id, label, value, detail, tone, Icon }) => (
-          <div key={id} className="me2-notif-stat">
-            <span
-              className={`me2-notif-stat__icon me2-notif-stat__icon--${tone}`}
-              aria-hidden="true"
-            >
-              <Icon className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <div className="me2-notif-stat__label">{label}</div>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                <span className="me2-notif-stat__value">{value}</span>
-                <span className="text-[11px] text-[var(--notif-ink-muted)]">
-                  {detail}
-                </span>
-              </div>
+      <div className="me2-notif-metrics shrink-0">
+        {stats.map(({ id, label, value, detail, tone }) => (
+          <div key={id} className="me2-notif-metric">
+            <div className="me2-notif-metric__label">
+              {tone === 'review' && value > 0 && (
+                <span
+                  className="me2-notif-metric__dot me2-notif-metric__dot--review"
+                  aria-hidden="true"
+                />
+              )}
+              {tone === 'unread' && value > 0 && (
+                <span
+                  className="me2-notif-metric__dot me2-notif-metric__dot--unread"
+                  aria-hidden="true"
+                />
+              )}
+              {label}
             </div>
+            <div className="me2-notif-metric__value">{value}</div>
+            <div className="me2-notif-metric__detail">{detail}</div>
           </div>
         ))}
       </div>
@@ -98,7 +96,7 @@ export const DigestNotificationsLayout: React.FC<NotificationsLayoutProps> = ({
               </span>
             </div>
             <p className="me2-notif-panel__description">
-              Dense review cards; open details only when you need them.
+              Paused actions wait here until you approve or decline.
             </p>
           </div>
           <div className="me2-notif-panel__body me2-scroll space-y-2.5">
@@ -156,7 +154,7 @@ export const DigestNotificationsLayout: React.FC<NotificationsLayoutProps> = ({
               />
             </div>
             <p className="me2-notif-panel__description">
-              One-line summaries for fast scanning; open or handle when needed.
+              Recent alerts from your helpers.
             </p>
           </div>
           <div className="me2-notif-panel__body me2-scroll space-y-2.5">

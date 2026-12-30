@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowUpRight,
-  CalendarClock,
   History,
   ListChecks,
   LoaderCircle,
@@ -288,43 +287,22 @@ export const SchedulerDaemonPanel: React.FC = () => {
       )}
 
       <div className="me2-daemons-kpis">
-        <div className="me2-tools-panel me2-daemons-kpi">
-          <span
-            className="me2-daemons-kpi__icon me2-daemons-kpi__icon--accent"
-            aria-hidden="true"
-          >
-            <ListChecks className="h-4 w-4" />
-          </span>
-          <div className="me2-daemons-kpi__body">
-            <div className="me2-daemons-kpi__label">Scheduled items</div>
-            <div className="me2-daemons-kpi__value">
-              {loading ? '—' : items.length}
-            </div>
+        <div className="me2-daemons-kpi">
+          <div className="me2-daemons-kpi__label">Scheduled items</div>
+          <div className="me2-daemons-kpi__value">
+            {loading ? '—' : items.length}
           </div>
         </div>
-        <div className="me2-tools-panel me2-daemons-kpi">
-          <span
-            className="me2-daemons-kpi__icon me2-daemons-kpi__icon--safe"
-            aria-hidden="true"
-          >
-            <CalendarClock className="h-4 w-4" />
-          </span>
-          <div className="me2-daemons-kpi__body">
-            <div className="me2-daemons-kpi__label">Active</div>
-            <div className="me2-daemons-kpi__value">
-              {loading ? '—' : activeItems}
-            </div>
+        <div className="me2-daemons-kpi">
+          <div className="me2-daemons-kpi__label">Active</div>
+          <div className="me2-daemons-kpi__value">
+            {loading ? '—' : activeItems}
           </div>
         </div>
-        <div className="me2-tools-panel me2-daemons-kpi">
-          <span className="me2-daemons-kpi__icon" aria-hidden="true">
-            <History className="h-4 w-4" />
-          </span>
-          <div className="me2-daemons-kpi__body">
-            <div className="me2-daemons-kpi__label">Total runs</div>
-            <div className="me2-daemons-kpi__value">
-              {loading ? '—' : totalRuns}
-            </div>
+        <div className="me2-daemons-kpi">
+          <div className="me2-daemons-kpi__label">Total runs</div>
+          <div className="me2-daemons-kpi__value">
+            {loading ? '—' : totalRuns}
           </div>
         </div>
       </div>

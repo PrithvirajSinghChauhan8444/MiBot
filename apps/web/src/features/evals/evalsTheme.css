@@ -2064,3 +2064,187 @@
     max-height: 420px;
   }
 }
+
+/* ==========================================================================
+   Flat refinement — borderless panels, filled wells, unified pill tabs
+   ========================================================================== */
+
+.me2-evals-top-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.me2-evals-top-tab {
+  position: relative;
+  isolation: isolate;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--tools-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.me2-evals-top-tab:hover {
+  background: var(--flat-well);
+  color: var(--tools-ink);
+}
+
+.me2-evals-top-tab[data-active="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--tools-on-obsidian);
+  font-weight: 600;
+}
+
+.me2-evals-top-tab__pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: var(--tools-obsidian);
+}
+
+.me2-evals-top-tab__label {
+  position: relative;
+  z-index: 1;
+}
+
+.me2-evals-metrics {
+  border: 0;
+  background: var(--flat-line);
+}
+
+:root[data-theme="light"] .me2-evals-metrics {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.me2-evals-select {
+  border-color: transparent;
+  background: var(--flat-well);
+}
+
+.me2-evals-select:hover {
+  border-color: transparent;
+  background: var(--flat-well-hover);
+}
+
+.me2-evals-select:focus {
+  border-color: var(--tools-iris);
+  background: var(--tools-surface);
+}
+
+.me2-evals-seg {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-suites-panel__head,
+.me2-evals-traces .me2-tools-panel__header {
+  border-bottom: 1px solid var(--flat-line);
+}
+
+.me2-evals-suite-row {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-suite-row:hover {
+  border-color: transparent;
+  background: var(--flat-well-hover);
+}
+
+.me2-evals-suite-row[data-selected="true"] {
+  border-color: transparent;
+  background: var(--tools-iris-soft);
+  box-shadow: inset 2px 0 0 var(--tools-iris);
+}
+
+.me2-evals-suite-row__run {
+  border: 0;
+  background: transparent;
+}
+
+.me2-evals-suite-row__run:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--flat-well-hover);
+  color: var(--tools-ink);
+}
+
+.me2-evals-case {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-case:hover {
+  border-color: transparent;
+  background: var(--flat-well-hover);
+}
+
+.me2-evals-case__toggle:hover {
+  background: transparent;
+}
+
+.me2-evals-case__cell {
+  border: 0;
+  background: var(--tools-surface);
+}
+
+.me2-evals-chart__empty {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-model-row {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-telemetry__stat {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-telemetry__stat-icon {
+  border: 0;
+  background: var(--tools-surface);
+}
+
+.me2-evals-telemetry__live-turn {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-telemetry__model-row {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-telemetry__recent {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-evals-telemetry__recent-head {
+  border-bottom: 1px solid var(--flat-line);
+  background: var(--tools-surface);
+}
+
+.me2-evals-telemetry__recent-row {
+  border-top: 1px solid var(--flat-line);
+}
+
+.me2-evals-telemetry__error {
+  border: 0;
+}

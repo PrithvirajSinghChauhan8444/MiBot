@@ -96,17 +96,17 @@ export const ApprovalsView: React.FC = () => {
 
   return (
     <section className="me2-notifications-page me2-scroll flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-4 lg:overflow-hidden lg:px-5 lg:py-4">
-      <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col gap-4 lg:h-full lg:min-h-0">
-        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-start justify-between gap-3">
+      <div className="flex min-h-full w-full flex-col gap-4 lg:h-full lg:min-h-0">
+        <header className="me2-animate-stagger flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="me2-notif-mark" aria-hidden="true">
               <Bell className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="font-display text-[30px] font-semibold leading-none tracking-[-0.03em] text-[var(--notif-ink)] sm:text-[32px]">
+              <h1 className="font-display text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--notif-ink)] sm:text-[24px]">
                 Notifications
               </h1>
-              <p className="mt-1.5 max-w-[68ch] text-[13px] leading-relaxed text-[var(--notif-ink-secondary)]">
+              <p className="mt-1 max-w-[60ch] text-[13px] leading-[1.5] text-[var(--notif-ink-secondary)]">
                 Review paused actions before Me2 makes changes, plus proactive
                 inbox and calendar alerts from your helpers.
               </p>

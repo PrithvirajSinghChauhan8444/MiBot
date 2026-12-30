@@ -427,3 +427,202 @@
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Flat refinement — memory list as one panel, borderless wells & tags
+   ========================================================================== */
+
+.me2-memory-form {
+  padding: 18px 20px;
+}
+
+.me2-memory-form__head .me2-tools-panel__desc {
+  font-size: 12.5px;
+}
+
+.me2-memory-toolbar__search {
+  flex: 0 1 260px;
+  max-width: 260px;
+}
+
+.me2-memory-list-meta {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.me2-memory-list {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--tools-surface);
+}
+
+:root[data-theme="light"] .me2-memory-list {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.me2-memory-row {
+  align-items: flex-start;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.me2-memory-row + .me2-memory-row {
+  border-top: 1px solid var(--flat-line);
+}
+
+.me2-memory-row:hover {
+  border-color: transparent;
+  background: var(--tools-surface-muted);
+  box-shadow: none;
+}
+
+.me2-memory-row__icon {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--flat-well);
+}
+
+.me2-memory-row__icon--preference {
+  border: 0;
+  background: var(--tools-iris-soft);
+  color: var(--tools-iris);
+}
+
+.me2-memory-row__icon--account {
+  border: 0;
+  color: var(--tools-ink-secondary);
+}
+
+.me2-memory-row__title {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.me2-memory-row__detail {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.me2-memory-row__meta {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+.me2-memory-row__delete:hover {
+  border-color: transparent;
+}
+
+/* Knowledge vault tab */
+.me2-memory-vault {
+  gap: 14px;
+}
+
+.me2-memory-doc {
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.me2-memory-doc:hover {
+  border-color: transparent;
+  background: var(--flat-well);
+}
+
+.me2-memory-doc[data-active="true"] {
+  border-color: transparent;
+  background: var(--tools-iris-soft);
+  box-shadow: none;
+}
+
+.me2-memory-doc__icon {
+  border: 0;
+  border-radius: 10px;
+  background: var(--flat-well);
+}
+
+.me2-memory-doc[data-active="true"] .me2-memory-doc__icon {
+  border: 0;
+  background: var(--tools-surface);
+  color: var(--tools-iris);
+}
+
+.me2-memory-editor__head {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--flat-line);
+}
+
+.me2-memory-editor__body {
+  padding: 16px 20px 20px;
+}
+
+.me2-memory-editor__textarea {
+  min-height: 320px;
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-memory-editor__textarea:focus {
+  border-color: var(--tools-iris);
+  background: var(--tools-surface);
+}
+
+/* Curiosity Q&A tab */
+.me2-curiosity-card {
+  padding: 16px 18px;
+}
+
+.me2-curiosity-card__mascot {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-curiosity-card__question {
+  font-size: 14px;
+}
+
+.me2-curiosity-card__context {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.me2-curiosity-option {
+  border: 0;
+  background: var(--flat-well);
+  font-weight: 500;
+}
+
+.me2-curiosity-option:hover {
+  border-color: transparent;
+  background: var(--flat-well-hover);
+}
+
+.me2-curiosity-option[data-active="true"] {
+  border-color: transparent;
+  background: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+}
+
+@media (max-width: 640px) {
+  .me2-memory-form {
+    padding: 14px 16px;
+  }
+
+  .me2-memory-row {
+    padding: 12px;
+  }
+
+  .me2-memory-editor__head,
+  .me2-memory-editor__body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

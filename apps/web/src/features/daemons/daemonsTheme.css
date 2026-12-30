@@ -17,7 +17,7 @@
 .me2-daemons-page__inner {
   flex: 1;
   min-height: 0;
-  max-width: 1180px;
+  max-width: none;
   overflow: hidden;
 }
 
@@ -990,5 +990,285 @@
 
   .me2-daemon-row:hover .me2-daemon-row__chevron {
     transform: none;
+  }
+}
+
+/* ==========================================================================
+   Flat refinement — borderless panels, filled wells, sentence-case labels
+   ========================================================================== */
+
+.me2-daemons-page__inner {
+  gap: 14px;
+}
+
+.me2-daemons-alert {
+  border: 0;
+}
+
+.me2-daemons-alert__retry {
+  border-color: transparent;
+  background: var(--tools-surface);
+}
+
+.me2-daemons-alert__retry:hover {
+  background: var(--tools-surface-muted);
+}
+
+.me2-daemons-empty--page {
+  border: 0;
+  background: var(--tools-surface);
+}
+
+:root[data-theme="light"] .me2-daemons-empty--page {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.me2-daemons-empty__icon {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-daemons-toolbar {
+  padding: 0;
+}
+
+.me2-daemons-toolbar__summary {
+  font-size: 12.5px;
+}
+
+/* Service list as one flat panel with hairline row dividers */
+.me2-daemons-list {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--tools-surface);
+}
+
+:root[data-theme="light"] .me2-daemons-list {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.me2-daemons-list > li + li {
+  border-top: 1px solid var(--flat-line);
+}
+
+.me2-daemon-row {
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.me2-daemon-row:hover {
+  border-color: transparent;
+  background: var(--tools-surface-muted);
+  box-shadow: none;
+}
+
+.me2-daemon-row:active {
+  transform: none;
+  background: var(--flat-well);
+}
+
+.me2-daemon-row__icon {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--flat-well);
+}
+
+.me2-daemon-row:hover .me2-daemon-row__icon {
+  border-color: transparent;
+  background: var(--tools-iris-soft);
+}
+
+.me2-daemon-row__name {
+  font-size: 15px;
+}
+
+.me2-daemon-row__chevron {
+  border-radius: 10px;
+}
+
+.me2-daemon-row:hover .me2-daemon-row__chevron {
+  background: var(--flat-well);
+}
+
+/* Detail header & runtime subpage */
+.me2-daemons-back {
+  margin-left: -8px;
+}
+
+.me2-daemons-detail-icon {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tools-surface);
+  box-shadow: none;
+}
+
+.me2-daemons-detail-title {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.me2-daemons-detail-detail {
+  max-width: 68ch;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.me2-daemons-runtime {
+  padding: 18px 20px;
+}
+
+.me2-daemons-meta-tile {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-daemons-meta-tile__label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.me2-daemons-meta-tile__value {
+  font-size: 13.5px;
+}
+
+/* Scheduler subpage */
+.me2-daemons-panel-title {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.me2-daemons-panel-desc {
+  max-width: 64ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.me2-daemons-kpis {
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--flat-line);
+}
+
+:root[data-theme="light"] .me2-daemons-kpis {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.me2-daemons-page .me2-daemons-kpi {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 13px 18px 14px;
+  border-radius: 0;
+  background: var(--tools-surface);
+}
+
+.me2-daemons-kpi__label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.me2-daemons-kpi__value {
+  margin-top: 3px;
+  font-size: 25px;
+  letter-spacing: -0.025em;
+}
+
+.me2-daemons-panel__header {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--flat-line);
+}
+
+.me2-daemons-panel__title {
+  font-size: 16px;
+}
+
+.me2-daemons-panel__body {
+  padding: 12px;
+}
+
+.me2-daemons-item,
+.me2-daemons-run {
+  border: 0;
+  background: var(--flat-well);
+  transition: background-color 150ms ease;
+}
+
+.me2-daemons-item:hover,
+.me2-daemons-run:hover {
+  background: var(--flat-well-hover);
+}
+
+.me2-daemons-item__name {
+  font-size: 13.5px;
+}
+
+.me2-daemons-item__meta,
+.me2-daemons-run__meta {
+  font-size: 11.5px;
+}
+
+/* Gmail watcher subpage */
+.me2-daemons-chat {
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .me2-daemons-chat {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.me2-daemons-email-card {
+  border: 0;
+  background: var(--flat-well);
+  box-shadow: none;
+}
+
+.me2-daemons-email-card__icon {
+  border: 0;
+  background: var(--tools-surface);
+}
+
+.me2-daemons-email-card__eyebrow {
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.me2-daemons-composer {
+  border-top: 1px solid var(--flat-line);
+}
+
+.me2-daemons-composer__box {
+  border: 0;
+  background: var(--flat-well);
+}
+
+.me2-daemons-composer__box:focus-within {
+  border-color: transparent;
+  background: var(--tools-surface);
+  box-shadow: 0 0 0 3px var(--tools-iris-soft);
+}
+
+@media (max-width: 640px) {
+  .me2-daemon-row {
+    padding: 12px 14px;
+  }
+
+  .me2-daemons-runtime {
+    padding: 16px;
   }
 }

@@ -1073,6 +1073,8 @@
     .me2-evals-page
   )
   .me2-tools-tab {
+  position: relative;
+  isolation: isolate;
   height: 34px;
   padding: 0 13px;
   border: 0;
@@ -1081,6 +1083,36 @@
   color: var(--tools-ink-secondary);
   font-size: 13px;
   font-weight: 500;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tab__pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: var(--tools-obsidian);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tab__label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 :is(
@@ -1104,10 +1136,21 @@
   )
   .me2-tools-tab[data-active="true"] {
   border-color: transparent;
-  background: var(--tools-obsidian);
+  background: transparent;
   color: var(--tools-on-obsidian);
   box-shadow: none;
   font-weight: 600;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tab[data-active="true"]:hover {
+  background: transparent;
 }
 
 :is(

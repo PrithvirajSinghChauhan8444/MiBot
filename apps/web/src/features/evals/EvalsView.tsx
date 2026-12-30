@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Activity,
-  Play,
-  RefreshCw,
-} from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Activity, Play, RefreshCw } from 'lucide-react';
+import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
 import { USE_MOCKS } from '../../api/client';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import '../../styles/workspaceToolsTheme.css';
@@ -46,6 +44,7 @@ export const EvalsView: React.FC = () => {
   const [selectedSuiteId, setSelectedSuiteId] = useState<string>(
     evalSuites[0]?.id ?? ''
   );
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (USE_MOCKS || tab !== 'telemetry') return;
@@ -175,7 +174,7 @@ export const EvalsView: React.FC = () => {
               disabled={USE_MOCKS || refreshing}
               aria-label="Refresh evals and telemetry"
               title="Refresh evals and telemetry"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/80 text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-surface text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -203,18 +202,32 @@ export const EvalsView: React.FC = () => {
           aria-label="Evals sections"
           className="me2-evals-top-tabs shrink-0"
         >
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              data-active={tab === item.id}
-              aria-pressed={tab === item.id}
-              onClick={() => setTab(item.id)}
-              className="me2-evals-top-tab"
-            >
-              {item.label}
-            </button>
-          ))}
+          {TABS.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-active={active}
+                aria-pressed={active}
+                onClick={() => setTab(item.id)}
+                className="me2-evals-top-tab"
+              >
+                {active && (
+                  <motion.span
+                    layoutId="me2-evals-tab-pill"
+                    aria-hidden="true"
+                    className="me2-evals-top-tab__pill"
+                    transition={springOrInstant(
+                      prefersReducedMotion,
+                      SPRING_LAYOUT
+                    )}
+                  />
+                )}
+                <span className="me2-evals-top-tab__label">{item.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="flex min-h-0 flex-1 flex-col">
