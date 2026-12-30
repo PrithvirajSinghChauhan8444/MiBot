@@ -13,9 +13,22 @@ import (
 
 const assistantProfileDefault = "assistant-profile"
 
+// normalizeViewportSize returns an empty string for auto/native modes so Playwright
+// follows the real window size instead of emulating a fixed viewport.
+func normalizeViewportSize(raw string) string {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	switch value {
+	case "", "auto", "native", "none", "window":
+		return ""
+	default:
+		return strings.TrimSpace(raw)
+	}
+}
+
 // browserConfigFile mirrors optional runtime settings in browser_config.json.
 type browserConfigFile struct {
 	Headless            *bool  `json:"headless"`
+	ViewportSize        string `json:"viewport_size"`
 	CDPURL              string `json:"cdp_url"`
 	SlowMoMS            int    `json:"slow_mo_ms"`
 	ActionTimeoutMS     int    `json:"action_timeout_ms"`

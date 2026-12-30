@@ -83,8 +83,9 @@ func GetDefaultClient() *PlaywrightMCPClient {
 
 		viewport := strings.TrimSpace(os.Getenv("BROWSER_VIEWPORT"))
 		if viewport == "" {
-			viewport = "1280x720"
+			viewport = strings.TrimSpace(cfg.ViewportSize)
 		}
+		viewport = normalizeViewportSize(viewport)
 
 		headless := parseBoolEnv("BROWSER_HEADLESS", false)
 		if _, explicit := os.LookupEnv("BROWSER_HEADLESS"); !explicit && cfg.Headless != nil {

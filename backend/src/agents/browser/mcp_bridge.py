@@ -23,6 +23,7 @@ from src.agents.browser.bridge_config import (
     env_bool,
     is_cdp_open,
     load_browser_config,
+    normalize_viewport_size,
     resolve_browser,
     resolve_browser_output_dir,
     resolve_output_filename,
@@ -65,7 +66,10 @@ class PlaywrightMCPBridge(PipeReaderProtocol):
             self.profile_name,
             user_data_dir or os.getenv("BROWSER_USER_DATA_DIR"),
         )
-        self.viewport_size = viewport_size or os.getenv("BROWSER_VIEWPORT", "1280x720")
+        configured_viewport = os.getenv("BROWSER_VIEWPORT")
+        if configured_viewport is None:
+            configured_viewport = str(cfg.get("viewport_size") or "")
+        self.viewport_size = normalize_viewport_size(viewport_size or configured_viewport)
         self.isolated = (
             bool(isolated)
             if isolated is not None

@@ -60,6 +60,14 @@ def load_browser_config() -> Dict[str, Any]:
     return {}
 
 
+def normalize_viewport_size(raw: Optional[str]) -> str:
+    """Returns an empty string for auto/native modes so Playwright follows the window."""
+    value = (raw or "").strip()
+    if value.lower() in ("", "auto", "native", "none", "window"):
+        return ""
+    return value
+
+
 def env_bool(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
     if raw is None or not raw.strip():
