@@ -10,6 +10,7 @@ import httpx
 
 from ..base import BaseLLMClient, iter_stream_with_timeout
 from ..multimodal import build_ollama_message_fields
+from ..runtime_config import ThinkingOptions, parse_thinking_kwargs, resolve_thinking_options
 from ..types import (
     ModelEngineError,
     ModelNotFoundError,
@@ -35,9 +36,10 @@ class OllamaClient(BaseLLMClient):
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("timeout_seconds", self.DEFAULT_TIMEOUT_SECONDS)
+        thinking = resolve_thinking_options(parse_thinking_kwargs(kwargs))
         super().__init__(model_name=model_name, temperature=temperature, **kwargs)
         self.host = (host or os.environ.get("OLLAMA_HOST") or self.DEFAULT_HOST).rstrip("/")
-        self.think = self._resolve_think(think)
+        self.think = self._resolve_think(think, thinking)
         self.response_format = format
         self._http_client = httpx.AsyncClient(
             timeout=self.timeout_seconds,
@@ -49,7 +51,10 @@ class OllamaClient(BaseLLMClient):
         await self._http_client.aclose()
 
     @staticmethod
-    def _resolve_think(think: Optional[bool]) -> Optional[bool]:
+    def _resolve_think(
+        think: Optional[Any],
+        options: Optional[ThinkingOptions] = None,
+    ) -> Optional[Any]:
         if think is not None:
             return think
         env_val = os.environ.get("OLLAMA_THINK", "").strip().lower()
@@ -57,6 +62,19 @@ class OllamaClient(BaseLLMClient):
             return True
         if env_val in ("0", "false", "no"):
             return False
+        if env_val in ("low", "medium", "high"):
+            return env_val
+        if options is None:
+            return None
+        if options.enabled is False:
+            return False
+        if options.budget is not None and options.budget > 0:
+            return True
+        level = (options.level or "").strip().lower()
+        if level in ("low", "medium", "high"):
+            return level
+        if options.enabled is True:
+            return True
         return None
 
     async def stream_chat(

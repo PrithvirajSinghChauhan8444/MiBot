@@ -10,6 +10,11 @@ import httpx
 
 from ..base import BaseLLMClient, iter_stream_with_timeout
 from ..multimodal import build_anthropic_content
+from ..runtime_config import (
+    parse_thinking_kwargs,
+    resolve_anthropic_thinking_budget,
+    resolve_thinking_options,
+)
 from ..types import (
     AuthenticationError,
     ModelEngineError,
@@ -39,6 +44,8 @@ class AnthropicClient(BaseLLMClient):
         if not self.api_key:
             raise AuthenticationError("ANTHROPIC_API_KEY is not configured in environment or client.")
         self.max_tokens = max_tokens
+        thinking = resolve_thinking_options(parse_thinking_kwargs(kwargs))
+        self.thinking_budget = resolve_anthropic_thinking_budget(thinking)
         self._http_client = httpx.AsyncClient(
             timeout=self.timeout_seconds,
             limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
@@ -61,22 +68,22 @@ class AnthropicClient(BaseLLMClient):
             "content-type": "application/json",
         }
 
-        payload = self._build_payload(system_prompt, messages, tools)
+        payloads = [self._build_payload(system_prompt, messages, tools)]
+        if "thinking" in payloads[0]:
+            payloads.append(self._build_payload(system_prompt, messages, tools, include_thinking=False))
 
         try:
-            async with self._http_client.stream("POST", self.API_URL, headers=headers, json=payload) as response:
-                if response.status_code == 401 or response.status_code == 403:
-                    err_text = await response.aread()
-                    raise AuthenticationError(f"Anthropic authentication failed: {err_text.decode('utf-8', 'ignore')}")
-                if response.status_code == 429:
-                    err_text = await response.aread()
-                    raise QuotaExceededError(f"Anthropic rate limit/quota error: {err_text.decode('utf-8', 'ignore')}")
-                if response.status_code != 200:
-                    err_text = await response.aread()
-                    raise ProviderConnectionError(f"Anthropic API error (status {response.status_code}): {err_text.decode('utf-8', 'ignore')}")
-
-                async for chunk in iter_stream_with_timeout(self._parse_sse_stream(response), self.timeout_seconds):
-                    yield chunk
+            for idx, payload in enumerate(payloads):
+                emitted = False
+                try:
+                    async for chunk in self._stream_payload(headers, payload):
+                        emitted = True
+                        yield chunk
+                    return
+                except ProviderConnectionError as exc:
+                    if idx + 1 < len(payloads) and not emitted and self._is_thinking_rejected(exc):
+                        continue
+                    raise
         except ModelEngineError:
             raise
         except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as exc:
@@ -86,11 +93,32 @@ class AnthropicClient(BaseLLMClient):
         except Exception as exc:
             raise ProviderConnectionError(f"Anthropic connection failure: {exc}") from exc
 
+    async def _stream_payload(self, headers: Dict[str, str], payload: Dict[str, Any]) -> AsyncIterator[StreamChunk]:
+        async with self._http_client.stream("POST", self.API_URL, headers=headers, json=payload) as response:
+            if response.status_code in (401, 403):
+                err_text = await response.aread()
+                raise AuthenticationError(f"Anthropic authentication failed: {err_text.decode('utf-8', 'ignore')}")
+            if response.status_code == 429:
+                err_text = await response.aread()
+                raise QuotaExceededError(f"Anthropic rate limit/quota error: {err_text.decode('utf-8', 'ignore')}")
+            if response.status_code != 200:
+                err_text = await response.aread()
+                raise ProviderConnectionError(f"Anthropic API error (status {response.status_code}): {err_text.decode('utf-8', 'ignore')}")
+
+            async for chunk in iter_stream_with_timeout(self._parse_sse_stream(response), self.timeout_seconds):
+                yield chunk
+
+    @staticmethod
+    def _is_thinking_rejected(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return "400" in msg and ("thinking" in msg or "temperature" in msg)
+
     def _build_payload(
         self,
         system_prompt: str,
         messages: List[Dict[str, Any]],
         tools: Optional[List[Dict[str, Any]]],
+        include_thinking: bool = True,
     ) -> Dict[str, Any]:
         """Formats request body for Anthropic Messages API with multimodal support."""
         formatted_messages = [
@@ -98,21 +126,50 @@ class AnthropicClient(BaseLLMClient):
             for msg in messages
             if msg.get("role") != "system"
         ]
+        self._apply_prompt_cache(formatted_messages)
 
         payload: Dict[str, Any] = {
             "model": self.model_name,
             "max_tokens": self.max_tokens,
             "messages": formatted_messages,
-            "temperature": self.temperature,
         }
+        if include_thinking and self.thinking_budget is not None:
+            payload["max_tokens"] = max(self.max_tokens, self.thinking_budget + 1024)
+            payload["thinking"] = {"type": "enabled", "budget_tokens": self.thinking_budget}
+        else:
+            payload["temperature"] = self.temperature
 
         if system_prompt:
-            payload["system"] = system_prompt
+            payload["system"] = [{
+                "type": "text",
+                "text": system_prompt,
+                "cache_control": {"type": "ephemeral"},
+            }]
 
         if tools:
             payload["tools"] = tools
 
         return payload
+
+    @staticmethod
+    def _apply_prompt_cache(messages: List[Dict[str, Any]]) -> None:
+        """Adds an ephemeral cache breakpoint to the last message content block."""
+        if not messages:
+            return
+        last = messages[-1]
+        content = last.get("content")
+        if isinstance(content, str):
+            if content:
+                last["content"] = [{
+                    "type": "text",
+                    "text": content,
+                    "cache_control": {"type": "ephemeral"},
+                }]
+            return
+        if isinstance(content, list) and content:
+            block = content[-1]
+            if isinstance(block, dict) and block.get("type") in ("text", "image", "document"):
+                block["cache_control"] = {"type": "ephemeral"}
 
     @staticmethod
     def _format_message(msg: Dict[str, Any]) -> Dict[str, Any]:

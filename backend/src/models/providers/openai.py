@@ -1,21 +1,21 @@
 """OpenAI LLM provider using official AsyncOpenAI SDK with streaming."""
 
 import asyncio
-import json
 import os
 from typing import Any, AsyncIterator, Dict, List, Optional
 from uuid import uuid4
 
 from ..base import BaseLLMClient, iter_stream_with_timeout
-from ..multimodal import build_openai_content
+from ..runtime_config import parse_thinking_kwargs, resolve_reasoning_effort, resolve_thinking_options
 from ..types import (
     AuthenticationError,
     ModelEngineError,
     ProviderConnectionError,
     QuotaExceededError,
     StreamChunk,
-    ToolCallChunk,
 )
+from .openai_messages import build_chat_messages
+from .openai_tool_stream import ToolCallAccumulator
 
 
 class OpenAIClient(BaseLLMClient):
@@ -34,8 +34,22 @@ class OpenAIClient(BaseLLMClient):
         if not self.api_key:
             raise AuthenticationError("OPENAI_API_KEY is not configured in environment or client.")
 
+        thinking = resolve_thinking_options(parse_thinking_kwargs(kwargs))
+        explicit_effort = kwargs.get("reasoning_effort")
+        derived_effort = resolve_reasoning_effort(thinking) if self._supports_reasoning_effort() else None
+        self.reasoning_effort = explicit_effort or derived_effort
+        self.prompt_cache_key = kwargs.get("prompt_cache_key") or f"assistant-{uuid4()}"
+
         from openai import AsyncOpenAI
         self._client = AsyncOpenAI(api_key=self.api_key, base_url=base_url, timeout=self.timeout_seconds)
+
+    def _supports_reasoning_effort(self) -> bool:
+        name = self.model_name.lower()
+        return (
+            name.startswith(("o1", "o3", "o4"))
+            or "gpt-5" in name
+            or "gpt-6" in name
+        )
 
     async def stream_chat(
         self,
@@ -43,9 +57,10 @@ class OpenAIClient(BaseLLMClient):
         messages: List[Dict[str, Any]],
         tools: Optional[List[Dict[str, Any]]] = None,
     ) -> AsyncIterator[StreamChunk]:
-        """Streams text deltas, tool call chunks, and token usage from OpenAI."""
-        payload_messages = self._build_messages(system_prompt, messages)
+        """Streams text deltas, reasoning deltas, tool calls, and token usage from OpenAI."""
+        payload_messages = build_chat_messages(system_prompt, messages)
         stream_kwargs = self._build_kwargs(payload_messages, tools)
+        tool_calls = ToolCallAccumulator()
 
         try:
             stream = await asyncio.wait_for(
@@ -54,18 +69,8 @@ class OpenAIClient(BaseLLMClient):
             )
             async for chunk in iter_stream_with_timeout(stream, self.timeout_seconds):
                 if chunk.usage:
-                    usage = chunk.usage
-                    prompt_details = getattr(usage, "prompt_tokens_details", None)
-                    completion_details = getattr(usage, "completion_tokens_details", None)
-                    cached = getattr(prompt_details, "cached_tokens", None) if prompt_details else None
-                    reasoning = getattr(completion_details, "reasoning_tokens", None) if completion_details else None
-                    yield StreamChunk(
-                        prompt_tokens=usage.prompt_tokens,
-                        completion_tokens=usage.completion_tokens,
-                        thinking_tokens=reasoning,
-                        cached_tokens=cached,
-                        actual_model=self.model_name,
-                    )
+                    for emitted in self._usage_chunk(chunk.usage):
+                        yield emitted
 
                 if not chunk.choices:
                     continue
@@ -73,81 +78,43 @@ class OpenAIClient(BaseLLMClient):
                 choice = chunk.choices[0]
                 delta = choice.delta
 
+                reasoning = _delta_field(delta, "reasoning_content") or _delta_field(delta, "reasoning")
+                if reasoning:
+                    yield StreamChunk(thought=reasoning, actual_model=self.model_name)
+
                 if getattr(delta, "content", None):
                     yield StreamChunk(text_delta=delta.content, actual_model=self.model_name)
 
-                if getattr(delta, "tool_calls", None):
-                    for tc in delta.tool_calls:
-                        fn = tc.function
-                        if fn and fn.name:
-                            call_id = tc.id or f"call_{uuid4().hex[:12]}"
-                            yield StreamChunk(
-                                tool_calls=[
-                                    ToolCallChunk(
-                                        call_id=call_id,
-                                        tool_name=fn.name,
-                                        arguments_json=fn.arguments or "{}",
-                                    )
-                                ],
-                                actual_model=self.model_name,
-                            )
+                for tc in getattr(delta, "tool_calls", None) or []:
+                    fn = getattr(tc, "function", None)
+                    tool_calls.add(
+                        index=getattr(tc, "index", None),
+                        call_id=getattr(tc, "id", None),
+                        name=getattr(fn, "name", None) if fn else None,
+                        arguments=getattr(fn, "arguments", None) if fn else None,
+                    )
 
                 if choice.finish_reason:
+                    pending = tool_calls.flush()
+                    if pending:
+                        yield StreamChunk(tool_calls=pending, actual_model=self.model_name)
                     yield StreamChunk(finish_reason=choice.finish_reason, actual_model=self.model_name)
 
         except Exception as exc:
             self._handle_exception(exc)
 
-    def _build_messages(self, system_prompt: str, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Formats system prompt, chat messages, tool calls, and multimodal attachments for OpenAI."""
-        result: List[Dict[str, Any]] = []
-        if system_prompt:
-            result.append({"role": "system", "content": system_prompt})
-
-        for msg in messages:
-            role = msg.get("role", "user")
-            text = str(msg.get("content", ""))
-
-            if role == "tool":
-                result.append({
-                    "role": "tool",
-                    "tool_call_id": msg.get("tool_call_id") or msg.get("call_id") or "",
-                    "content": text,
-                })
-                if msg.get("attachments"):
-                    result.append({
-                        "role": "user",
-                        "content": build_openai_content("Media returned by tool:", msg.get("attachments")),
-                    })
-                continue
-
-            entry: Dict[str, Any] = {
-                "role": role,
-                "content": build_openai_content(text, msg.get("attachments")),
-            }
-            if msg.get("tool_calls"):
-                entry["tool_calls"] = self._format_tool_calls(msg["tool_calls"])
-            result.append(entry)
-
-        return result
-
-    @staticmethod
-    def _format_tool_calls(tool_calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """Normalizes tool call dictionaries into OpenAI chat completions schema."""
-        formatted: List[Dict[str, Any]] = []
-        for tc in tool_calls:
-            fn = tc.get("function", {})
-            args = fn.get("arguments", {})
-            args_str = args if isinstance(args, str) else json.dumps(args)
-            formatted.append({
-                "id": tc.get("id", ""),
-                "type": "function",
-                "function": {
-                    "name": fn.get("name", ""),
-                    "arguments": args_str,
-                },
-            })
-        return formatted
+    def _usage_chunk(self, usage: Any) -> List[StreamChunk]:
+        prompt_details = getattr(usage, "prompt_tokens_details", None)
+        completion_details = getattr(usage, "completion_tokens_details", None)
+        cached = getattr(prompt_details, "cached_tokens", None) if prompt_details else None
+        reasoning = getattr(completion_details, "reasoning_tokens", None) if completion_details else None
+        return [StreamChunk(
+            prompt_tokens=usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
+            thinking_tokens=reasoning,
+            cached_tokens=cached,
+            actual_model=self.model_name,
+        )]
 
     def _build_kwargs(self, messages: List[Dict[str, Any]], tools: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
         """Assembles arguments for create() call."""
@@ -156,14 +123,15 @@ class OpenAIClient(BaseLLMClient):
             "messages": messages,
             "stream": True,
             "stream_options": {"include_usage": True},
+            "prompt_cache_key": self.prompt_cache_key,
         }
         # Temperature is omitted or kept at 1 for o-series reasoning models
         if not self.model_name.startswith("o"):
             kwargs["temperature"] = self.temperature
-
+        if self.reasoning_effort:
+            kwargs["reasoning_effort"] = self.reasoning_effort
         if tools:
             kwargs["tools"] = tools
-
         return kwargs
 
     def _handle_exception(self, exc: Exception) -> None:
@@ -178,3 +146,13 @@ class OpenAIClient(BaseLLMClient):
         if "invalid_api_key" in err_msg or "401" in err_msg or "authentication" in err_msg:
             raise AuthenticationError(f"OpenAI authentication failed: {exc}") from exc
         raise ProviderConnectionError(f"OpenAI stream failure: {exc}") from exc
+
+
+def _delta_field(delta: Any, field: str) -> Any:
+    value = getattr(delta, field, None)
+    if value is not None:
+        return value
+    extra = getattr(delta, "model_extra", None) or {}
+    if isinstance(extra, dict):
+        return extra.get(field)
+    return None

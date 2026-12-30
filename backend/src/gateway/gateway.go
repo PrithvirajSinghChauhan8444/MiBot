@@ -9,8 +9,11 @@ import (
 	"time"
 
 	"assistant/src/auditlog"
+	"assistant/src/models/anthropic"
 	"assistant/src/models/genai"
 	"assistant/src/models/ollama"
+	"assistant/src/models/openai"
+	"assistant/src/models/opencode"
 	"assistant/src/telemetry"
 	"assistant/src/tools"
 	"assistant/src/tools/fs"
@@ -27,20 +30,23 @@ var (
 // It normalizes incoming client traffic, multiplexes outbound streaming events,
 // and coordinates the execution observer telemetry hub and prioritized turn queue.
 type Gateway struct {
-	mu            sync.RWMutex
-	handler       TurnHandler
-	hub           *ObserverHub
-	activeSession string
-	queue         *PriorityTurnQueue
-	activeAgents  map[string]string // sessionID -> activeAgent
-	switchHooks   map[string]SessionSwitchHook
-	modelService  *genai.ModelService
-	ollamaService *ollama.ModelService
-	speechMu      sync.Mutex
-	speechTool    tools.Tool
-	sttTool       tools.Tool
-	telemetry     telemetry.Recorder
-	audit         *auditlog.Logger
+	mu               sync.RWMutex
+	handler          TurnHandler
+	hub              *ObserverHub
+	activeSession    string
+	queue            *PriorityTurnQueue
+	activeAgents     map[string]string // sessionID -> activeAgent
+	switchHooks      map[string]SessionSwitchHook
+	modelService     *genai.ModelService
+	ollamaService    *ollama.ModelService
+	opencodeService  *opencode.ModelService
+	openaiService    *openai.ModelService
+	anthropicService *anthropic.ModelService
+	speechMu         sync.Mutex
+	speechTool       tools.Tool
+	sttTool          tools.Tool
+	telemetry        telemetry.Recorder
+	audit            *auditlog.Logger
 }
 
 // SetTelemetryRecorder injects the turn telemetry recorder at the composition root.
@@ -52,20 +58,28 @@ func (g *Gateway) SetTelemetryRecorder(recorder telemetry.Recorder) {
 
 // NewGateway creates a verified Gateway backed by a downstream TurnHandler and an ObserverHub.
 func NewGateway(handler TurnHandler) (*Gateway, error) {
+	return NewGatewayWithQueueConfig(handler, DefaultQueueConfig())
+}
+
+// NewGatewayWithQueueConfig creates a Gateway with explicit bounded queue settings.
+func NewGatewayWithQueueConfig(handler TurnHandler, queueCfg QueueConfig) (*Gateway, error) {
 	if handler == nil {
 		return nil, ErrNilHandler
 	}
 	gw := &Gateway{
-		handler:       handler,
-		hub:           NewObserverHub(),
-		activeAgents:  make(map[string]string),
-		switchHooks:   make(map[string]SessionSwitchHook),
-		modelService:  genai.NewModelService(""),
-		ollamaService: ollama.NewModelService(""),
-		speechTool:    fs.NewAudioSpeakTool(),
-		sttTool:       fs.NewAudioTranscribeTool(),
+		handler:          handler,
+		hub:              NewObserverHub(),
+		activeAgents:     make(map[string]string),
+		switchHooks:      make(map[string]SessionSwitchHook),
+		modelService:     genai.NewModelService(""),
+		ollamaService:    ollama.NewModelService(""),
+		opencodeService:  opencode.NewModelService(""),
+		openaiService:    openai.NewModelService(""),
+		anthropicService: anthropic.NewModelService(""),
+		speechTool:       fs.NewAudioSpeakTool(),
+		sttTool:          fs.NewAudioTranscribeTool(),
 	}
-	gw.queue = NewPriorityTurnQueue(gw.runTurnPipeline)
+	gw.queue = NewPriorityTurnQueueWithConfig(gw.runTurnPipeline, queueCfg)
 	gw.queue.Start(context.Background())
 	return gw, nil
 }
@@ -213,6 +227,27 @@ func (g *Gateway) GetOllamaService() *ollama.ModelService {
 	return g.ollamaService
 }
 
+// GetOpencodeService returns the attached OpenCode Go subscription model service.
+func (g *Gateway) GetOpencodeService() *opencode.ModelService {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.opencodeService
+}
+
+// GetOpenAIService returns the attached OpenAI model service.
+func (g *Gateway) GetOpenAIService() *openai.ModelService {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.openaiService
+}
+
+// GetAnthropicService returns the attached Anthropic model service.
+func (g *Gateway) GetAnthropicService() *anthropic.ModelService {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return g.anthropicService
+}
+
 // ListAvailableOllamaModels retrieves locally installed models from Ollama (/api/tags).
 func (g *Gateway) ListAvailableOllamaModels(ctx context.Context, forceRefresh bool) ([]ollama.ModelInfo, error) {
 	if g.ollamaService == nil {
@@ -229,6 +264,17 @@ var curatedProviderModels = []genai.ModelInfo{
 	{Name: "anthropic:claude-sonnet-4-20250514", DisplayName: "Claude Sonnet 4", Description: "Anthropic balanced reasoning model"},
 	{Name: "anthropic:claude-3-7-sonnet-20250219", DisplayName: "Claude 3.7 Sonnet", Description: "Anthropic prior Sonnet model"},
 	{Name: "anthropic:claude-3-5-haiku-20241022", DisplayName: "Claude 3.5 Haiku", Description: "Anthropic fast lightweight model"},
+}
+
+func curatedModelsForProvider(provider string) []genai.ModelInfo {
+	prefix := provider + ":"
+	models := make([]genai.ModelInfo, 0)
+	for _, model := range curatedProviderModels {
+		if strings.HasPrefix(model.Name, prefix) {
+			models = append(models, model)
+		}
+	}
+	return models
 }
 
 // ListAvailableModels retrieves provider-prefixed models from Google GenAI, curated cloud providers, and local Ollama.
@@ -252,7 +298,41 @@ func (g *Gateway) ListAvailableModels(ctx context.Context, forceRefresh bool) ([
 		}
 	}
 
-	combined = append(combined, curatedProviderModels...)
+	if g.openaiService != nil {
+		openaiModels, err := g.openaiService.ListModels(ctx, forceRefresh)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("openai: %w", err))
+			combined = append(combined, curatedModelsForProvider("openai")...)
+		} else {
+			for _, om := range openaiModels {
+				combined = append(combined, genai.ModelInfo{
+					Name:        "openai:" + om.Name,
+					DisplayName: om.DisplayName,
+					Description: om.Description,
+				})
+			}
+		}
+	} else {
+		combined = append(combined, curatedModelsForProvider("openai")...)
+	}
+
+	if g.anthropicService != nil {
+		anthropicModels, err := g.anthropicService.ListModels(ctx, forceRefresh)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("anthropic: %w", err))
+			combined = append(combined, curatedModelsForProvider("anthropic")...)
+		} else {
+			for _, am := range anthropicModels {
+				combined = append(combined, genai.ModelInfo{
+					Name:        "anthropic:" + am.Name,
+					DisplayName: am.DisplayName,
+					Description: am.Description,
+				})
+			}
+		}
+	} else {
+		combined = append(combined, curatedModelsForProvider("anthropic")...)
+	}
 
 	if g.ollamaService != nil {
 		ollamaModels, err := g.ollamaService.ListModels(ctx, forceRefresh)
@@ -264,6 +344,23 @@ func (g *Gateway) ListAvailableModels(ctx context.Context, forceRefresh bool) ([
 					Name:        "ollama:" + om.Name,
 					DisplayName: om.DisplayName,
 					Description: om.Description,
+				})
+			}
+		}
+	}
+
+	if g.opencodeService != nil {
+		opencodeModels, err := g.opencodeService.ListModels(ctx, forceRefresh)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("opencode: %w", err))
+		} else {
+			for _, om := range opencodeModels {
+				combined = append(combined, genai.ModelInfo{
+					Name:             "opencode:" + om.Name,
+					DisplayName:      om.DisplayName,
+					Description:      om.Description,
+					InputTokenLimit:  int32(om.InputTokenLimit),
+					OutputTokenLimit: int32(om.OutputTokenLimit),
 				})
 			}
 		}

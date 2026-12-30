@@ -11,6 +11,7 @@ class ModelProvider(str, Enum):
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     OLLAMA = "ollama"
+    OPENCODE = "opencode"
 
 
 class MediaType(str, Enum):

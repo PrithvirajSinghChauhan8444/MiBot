@@ -126,6 +126,39 @@ def _resolve_effort(exp: ThinkingOptions, cfg_map: Mapping[str, Any]) -> tuple[O
     return None, None
 
 
+def resolve_reasoning_effort(options: ThinkingOptions) -> Optional[str]:
+    """Maps normalized thinking options to an OpenAI-style reasoning effort level."""
+    if options.enabled is False:
+        return None
+    level = (options.level or "").strip().lower()
+    if level in ("minimal", "low", "medium", "high"):
+        return level
+    if options.budget is not None and options.budget > 0:
+        if options.budget <= 1024:
+            return "low"
+        if options.budget <= 4096:
+            return "medium"
+        return "high"
+    if options.enabled is True:
+        return "medium"
+    return None
+
+
+def resolve_anthropic_thinking_budget(options: ThinkingOptions) -> Optional[int]:
+    """Maps normalized thinking options to Anthropic extended-thinking budget tokens."""
+    if options.enabled is False:
+        return None
+    if options.budget is not None and options.budget > 0:
+        return max(int(options.budget), 1024)
+    level = (options.level or "").strip().lower()
+    level_budgets = {"minimal": 1024, "low": 1024, "medium": 4096, "high": 8192}
+    if level in level_budgets:
+        return level_budgets[level]
+    if options.enabled is True:
+        return 4096
+    return None
+
+
 def _first_non_none(*values: Any) -> Any:
     for value in values:
         if value is not None:
