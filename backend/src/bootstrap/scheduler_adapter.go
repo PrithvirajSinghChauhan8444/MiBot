@@ -39,7 +39,9 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	}
 	adapter.SetDaemonService(newWebDaemonService(NewDaemonProvider(stack)))
 	adapter.SetSkillCatalogService(newSkillCatalogAdapter(stack.Config.ConfigDir))
-	adapter.SetConfigService(newWebConfigService(stack))
+	configService := newWebConfigService(stack)
+	adapter.SetConfigService(configService)
+	adapter.SetTelegramSetupService(configService)
 	adapter.SetMascotService(newWebMascotsService(stack))
 	adapter.SetMemoryService(newWebMemoryService(stack))
 	adapter.SetArtifactsService(newWebArtifactsService(stack))

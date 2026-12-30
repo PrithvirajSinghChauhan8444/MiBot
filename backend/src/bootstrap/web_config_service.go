@@ -30,6 +30,12 @@ type webConfigService struct {
 	mcpHub       *mcp.Hub
 	mcpReload    func(ctx context.Context, registry *tools.ToolRegistry, configDir string) (*mcp.Hub, error)
 	audit        auditlog.Sink
+
+	telegramInstallMu sync.Mutex
+	telegramLoginMu   sync.Mutex
+	telegramLogins    map[string]*telegramLoginState
+	telegramRun       telegramCommandFunc
+	telegramLookPath  func(string) (string, error)
 }
 
 func newWebConfigService(stack *Stack) *webConfigService {

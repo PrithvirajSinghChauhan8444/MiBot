@@ -32,6 +32,7 @@ type WebAdapter struct {
 	daemonSvc        DaemonService
 	skillSvc         SkillCatalogService
 	configSvc        ConfigService
+	telegramSetupSvc TelegramSetupService
 	memorySvc        MemoryService
 	artifactsSvc     ArtifactsService
 	attachmentSvc    AttachmentService
@@ -104,6 +105,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerHelperRoutes()
 	adapter.registerNotificationRoutes()
 	adapter.registerConfigRoutes()
+	adapter.registerTelegramSetupRoutes()
 	adapter.registerMemoryRoutes()
 	adapter.registerArtifactRoutes()
 	adapter.registerAttachmentRoutes()
