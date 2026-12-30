@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"sync"
@@ -17,6 +18,8 @@ func TestPerfQueueEnqueueLatencyAndBacklogBound(t *testing.T) {
 	})
 
 	const backlog = 1000
+	accepted := 0
+	rejected := 0
 	start := time.Now()
 	for i := 0; i < backlog; i++ {
 		if _, err := pq.Enqueue(context.Background(), InboundTurnRequest{
@@ -24,26 +27,40 @@ func TestPerfQueueEnqueueLatencyAndBacklogBound(t *testing.T) {
 			TraceID:   fmt.Sprintf("trace_%d", i),
 			Prompt:    "queued",
 		}, PriorityAutonomous); err != nil {
-			t.Fatalf("enqueue %d: %v", i, err)
+			if !errors.Is(err, ErrQueueFull) {
+				t.Fatalf("enqueue %d unexpected error: %v", i, err)
+			}
+			rejected++
+			continue
 		}
+		accepted++
 	}
 	elapsed := time.Since(start)
-	pq.mu.Lock()
-	pending := len(pq.autonomous) + len(pq.interactive)
-	pq.mu.Unlock()
-
+	stats := pq.Stats()
+	cap := DefaultQueueConfig().MaxPendingAutonomous
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gateway-queue", Check: "enqueue_backlog_accepted", Items: []string{"22", "33"},
-		Status: "WARN", Value: float64(pending), Unit: "pending_turns",
-		Detail: "queue has no capacity bound; accepted 1000 queued turns before any worker started",
+		Status: "PASS", Value: float64(accepted), Unit: "pending_turns",
+		Detail: fmt.Sprintf("bounded autonomous lane capacity=%d; accepted=%d rejected=%d", cap, accepted, rejected),
+	})
+	perfutil.Emit(perfutil.Metric{
+		Suite: "go", Area: "gateway-queue", Check: "enqueue_backlog_rejected", Items: []string{"22", "33"},
+		Status: "PASS", Value: float64(rejected), Unit: "rejected_turns",
+		Detail: fmt.Sprintf("ErrQueueFull returned after capacity=%d; stats_rejected=%d", cap, stats.RejectedAutonomous),
 	})
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gateway-queue", Check: "enqueue_1000_ms", Items: []string{"22"},
 		Status: "INFO", Value: float64(elapsed.Microseconds()) / 1000.0, Unit: "ms",
-		Detail: fmt.Sprintf("avg_us_per_enqueue=%.2f", float64(elapsed.Microseconds())/float64(backlog)),
+		Detail: fmt.Sprintf("avg_us_per_attempt=%.2f", float64(elapsed.Microseconds())/float64(backlog)),
 	})
-	if pending != backlog {
-		t.Errorf("pending turns = %d, want %d", pending, backlog)
+	if accepted != cap {
+		t.Errorf("accepted turns = %d, want capacity %d", accepted, cap)
+	}
+	if rejected != backlog-cap {
+		t.Errorf("rejected turns = %d, want %d", rejected, backlog-cap)
+	}
+	if stats.PendingAutonomous != cap || stats.RejectedAutonomous != int64(rejected) {
+		t.Errorf("stats = %+v, want pending=%d rejected=%d", stats, cap, rejected)
 	}
 }
 
@@ -92,35 +109,43 @@ func TestPerfQueueInteractiveHeadOfLineBlocking(t *testing.T) {
 	for range autoCh {
 	}
 
-	time.Sleep(50 * time.Millisecond)
-	blocked := true
+	var fastWait time.Duration
+	completedWhileSlowActive := false
 	select {
-	case <-fastCh:
-		blocked = false
-	default:
+	case _, ok := <-fastCh:
+		if ok {
+			completedWhileSlowActive = true
+			fastWait = time.Since(fastStart)
+		}
+	case <-time.After(500 * time.Millisecond):
 	}
-
 	close(release)
 	select {
-	case <-fastCh:
+	case <-slowCh:
 	case <-time.After(2 * time.Second):
-		t.Fatal("fast interactive turn never completed after slow turn released")
+		t.Fatal("slow interactive turn never completed after release")
 	}
-	waited := time.Since(fastStart)
 	for range fastCh {
 	}
 	for range slowCh {
 	}
+	waited := fastWait
+	if !completedWhileSlowActive {
+		waited = time.Since(fastStart)
+	}
 
 	holStatus := "PASS"
-	if blocked && waited > 50*time.Millisecond {
+	if !completedWhileSlowActive || waited > 100*time.Millisecond {
 		holStatus = "WARN"
 	}
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gateway-queue", Check: "interactive_lane_hol_wait", Items: []string{"21"},
 		Status: holStatus, Value: float64(waited.Microseconds()) / 1000.0, Unit: "ms",
-		Detail: fmt.Sprintf("blocked_while_slow_active=%v (single interactive worker serializes turns)", blocked),
+		Detail: fmt.Sprintf("completed_while_slow_active=%v workers=%d", completedWhileSlowActive, DefaultQueueConfig().InteractiveWorkers),
 	})
+	if !completedWhileSlowActive {
+		t.Errorf("fast interactive turn for another session was blocked behind slow turn")
+	}
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: "gateway-queue", Check: "autonomous_lane_wait", Items: []string{"21"},
 		Status: "PASS", Value: float64(autoWait.Microseconds()) / 1000.0, Unit: "ms",

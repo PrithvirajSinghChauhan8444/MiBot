@@ -19,12 +19,16 @@ var (
 
 // SessionFileLogger automatically appends formatted chronological operational logs
 // for every active session into dedicated files on disk (e.g., <workspace_dir>/logs/sessions/<session_id>.log).
+const sessionLogSyncInterval = 2 * time.Second
+
 type SessionFileLogger struct {
 	mu            sync.Mutex
 	baseDir       string
 	files         map[string]*os.File
 	tokenBuffers  map[string]*strings.Builder
 	activeTurnIDs map[string]string
+	lastSync      map[string]time.Time
+	syncCount     int
 }
 
 // NewSessionFileLogger initializes a file session logger rooted in baseDir.
@@ -46,6 +50,7 @@ func NewSessionFileLogger(baseDir string) (*SessionFileLogger, error) {
 		files:         make(map[string]*os.File),
 		tokenBuffers:  make(map[string]*strings.Builder),
 		activeTurnIDs: make(map[string]string),
+		lastSync:      make(map[string]time.Time),
 	}, nil
 }
 
@@ -72,7 +77,17 @@ func (l *SessionFileLogger) OnEvent(_ context.Context, ev OutboundEvent) {
 	}
 
 	l.writeEventLocked(f, sessionID, isoTime, turnKey, ev)
+	l.syncIfDueLocked(f, sessionID, ev.Type == EventTurnComplete || ev.Type == EventTurnError)
+}
+
+func (l *SessionFileLogger) syncIfDueLocked(f *os.File, sessionID string, force bool) {
+	now := time.Now()
+	if !force && now.Sub(l.lastSync[sessionID]) < sessionLogSyncInterval {
+		return
+	}
 	_ = f.Sync()
+	l.syncCount++
+	l.lastSync[sessionID] = now
 }
 
 func formatEventTimestamp(ts time.Time) string {
@@ -105,7 +120,7 @@ func (l *SessionFileLogger) rotateTurnBufferIfNeededLocked(sessionID, turnKey, i
 		if buf, exists := l.tokenBuffers[sessionID]; exists && buf.Len() > 0 {
 			if f, err := l.getOrCreateFileLocked(sessionID); err == nil {
 				l.flushTokenBufferLocked(f, sessionID, isoTime, "[INTERRUPTED_RESPONSE]")
-				_ = f.Sync()
+				l.syncIfDueLocked(f, sessionID, true)
 			} else {
 				buf.Reset()
 			}
@@ -337,10 +352,12 @@ func (l *SessionFileLogger) Close() error {
 
 	var firstErr error
 	for id, f := range l.files {
+		l.syncIfDueLocked(f, id, true)
 		if err := f.Close(); err != nil && firstErr == nil {
 			firstErr = err
 		}
 		delete(l.files, id)
+		delete(l.lastSync, id)
 	}
 	return firstErr
 }

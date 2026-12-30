@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,34 @@ const (
 	// PriorityAutonomous is for background daemons (Gmail watcher, cron).
 	PriorityAutonomous TurnPriority = 2
 )
+
+const (
+	defaultMaxPendingInteractive = 64
+	defaultMaxPendingAutonomous  = 256
+	defaultInteractiveWorkers    = 4
+	defaultAutonomousWorkers     = 4
+)
+
+// ErrQueueFull is returned when a lane has reached its pending capacity bound.
+var ErrQueueFull = errors.New("turn queue is full")
+
+// QueueConfig bounds pending work and worker concurrency per lane.
+type QueueConfig struct {
+	MaxPendingInteractive int
+	MaxPendingAutonomous  int
+	InteractiveWorkers    int
+	AutonomousWorkers     int
+}
+
+// DefaultQueueConfig returns bounded queue and worker defaults.
+func DefaultQueueConfig() QueueConfig {
+	return QueueConfig{
+		MaxPendingInteractive: defaultMaxPendingInteractive,
+		MaxPendingAutonomous:  defaultMaxPendingAutonomous,
+		InteractiveWorkers:    defaultInteractiveWorkers,
+		AutonomousWorkers:     defaultAutonomousWorkers,
+	}
+}
 
 // QueuedTurn represents an inbound turn request awaiting or undergoing execution.
 type QueuedTurn struct {
@@ -49,17 +78,41 @@ type PriorityTurnQueue struct {
 	running      bool
 	closed       bool
 	turnExecutor func(ctx context.Context, req InboundTurnRequest, clientEventCh chan OutboundEvent)
+	config       QueueConfig
+	rejectedInt  atomic.Int64
+	rejectedAuto atomic.Int64
 
 	consumerMu sync.RWMutex
 	consumers  map[string]AutonomousConsumerFunc
 }
 
-// NewPriorityTurnQueue initializes a PriorityTurnQueue with a downstream turn executor.
+// NewPriorityTurnQueue initializes a PriorityTurnQueue with default bounds.
 func NewPriorityTurnQueue(executor func(ctx context.Context, req InboundTurnRequest, clientEventCh chan OutboundEvent)) *PriorityTurnQueue {
+	return NewPriorityTurnQueueWithConfig(executor, DefaultQueueConfig())
+}
+
+// NewPriorityTurnQueueWithConfig initializes a bounded PriorityTurnQueue.
+func NewPriorityTurnQueueWithConfig(
+	executor func(ctx context.Context, req InboundTurnRequest, clientEventCh chan OutboundEvent),
+	cfg QueueConfig,
+) *PriorityTurnQueue {
+	if cfg.MaxPendingInteractive <= 0 {
+		cfg.MaxPendingInteractive = defaultMaxPendingInteractive
+	}
+	if cfg.MaxPendingAutonomous <= 0 {
+		cfg.MaxPendingAutonomous = defaultMaxPendingAutonomous
+	}
+	if cfg.InteractiveWorkers <= 0 {
+		cfg.InteractiveWorkers = defaultInteractiveWorkers
+	}
+	if cfg.AutonomousWorkers <= 0 {
+		cfg.AutonomousWorkers = defaultAutonomousWorkers
+	}
 	pq := &PriorityTurnQueue{
 		turnExecutor: executor,
 		activeTurns:  make(map[*QueuedTurn]struct{}),
 		consumers:    make(map[string]AutonomousConsumerFunc),
+		config:       cfg,
 	}
 	pq.cond = sync.NewCond(&pq.mu)
 	return pq
@@ -76,8 +129,12 @@ func (pq *PriorityTurnQueue) Start(ctx context.Context) {
 	pq.closed = false
 	pq.mu.Unlock()
 
-	go pq.workerLoop(ctx, PriorityInteractive)
-	go pq.workerLoop(ctx, PriorityAutonomous)
+	for i := 0; i < pq.config.InteractiveWorkers; i++ {
+		go pq.workerLoop(ctx, PriorityInteractive)
+	}
+	for i := 0; i < pq.config.AutonomousWorkers; i++ {
+		go pq.workerLoop(ctx, PriorityAutonomous)
+	}
 }
 
 // Stop cleanly terminates the queue worker and cancels pending items.
@@ -119,6 +176,15 @@ func (pq *PriorityTurnQueue) enqueue(
 
 	if pq.closed {
 		return nil, fmt.Errorf("turn queue is closed")
+	}
+	if priority == PriorityInteractive {
+		if len(pq.interactive) >= pq.config.MaxPendingInteractive {
+			pq.rejectedInt.Add(1)
+			return nil, fmt.Errorf("%w: interactive lane limit %d reached", ErrQueueFull, pq.config.MaxPendingInteractive)
+		}
+	} else if len(pq.autonomous) >= pq.config.MaxPendingAutonomous {
+		pq.rejectedAuto.Add(1)
+		return nil, fmt.Errorf("%w: autonomous lane limit %d reached", ErrQueueFull, pq.config.MaxPendingAutonomous)
 	}
 
 	if ctx == nil {
@@ -286,6 +352,28 @@ func (pq *PriorityTurnQueue) PendingCount() (interactive int, autonomous int) {
 	return len(pq.interactive), len(pq.autonomous)
 }
 
+// QueueStats summarizes bounded queue pressure for observability.
+type QueueStats struct {
+	PendingInteractive  int
+	PendingAutonomous   int
+	Active              int
+	RejectedInteractive int64
+	RejectedAutonomous  int64
+}
+
+// Stats returns current queue depth, active turns, and rejection counters.
+func (pq *PriorityTurnQueue) Stats() QueueStats {
+	pq.mu.Lock()
+	defer pq.mu.Unlock()
+	return QueueStats{
+		PendingInteractive:  len(pq.interactive),
+		PendingAutonomous:   len(pq.autonomous),
+		Active:              len(pq.activeTurns),
+		RejectedInteractive: pq.rejectedInt.Load(),
+		RejectedAutonomous:  pq.rejectedAuto.Load(),
+	}
+}
+
 func (pq *PriorityTurnQueue) workerLoop(ctx context.Context, priority TurnPriority) {
 	for {
 		pq.mu.Lock()
@@ -295,9 +383,8 @@ func (pq *PriorityTurnQueue) workerLoop(ctx context.Context, priority TurnPriori
 				pq.mu.Unlock()
 				return
 			}
-			candidate := pq.peekLocked(priority)
-			if candidate != nil && !pq.sessionActiveLocked(candidate.Request.SessionID) {
-				next = pq.popLocked(priority)
+			if candidate := pq.popNextRunnableLocked(priority); candidate != nil {
+				next = candidate
 				pq.activeTurns[next] = struct{}{}
 				break
 			}
@@ -325,22 +412,17 @@ func (pq *PriorityTurnQueue) laneQueueLocked(priority TurnPriority) *[]*QueuedTu
 	return &pq.autonomous
 }
 
-func (pq *PriorityTurnQueue) peekLocked(priority TurnPriority) *QueuedTurn {
+func (pq *PriorityTurnQueue) popNextRunnableLocked(priority TurnPriority) *QueuedTurn {
 	queue := pq.laneQueueLocked(priority)
-	if len(*queue) == 0 {
-		return nil
+	for idx, candidate := range *queue {
+		if pq.sessionActiveLocked(candidate.Request.SessionID) {
+			continue
+		}
+		next := candidate
+		*queue = append((*queue)[:idx], (*queue)[idx+1:]...)
+		return next
 	}
-	return (*queue)[0]
-}
-
-func (pq *PriorityTurnQueue) popLocked(priority TurnPriority) *QueuedTurn {
-	queue := pq.laneQueueLocked(priority)
-	if len(*queue) == 0 {
-		return nil
-	}
-	next := (*queue)[0]
-	*queue = (*queue)[1:]
-	return next
+	return nil
 }
 
 func (pq *PriorityTurnQueue) sessionActiveLocked(sessionID string) bool {
