@@ -68,7 +68,7 @@ func NewSuggestionEngineWithAgents(agentEntries []AgentSuggestion) *SuggestionEn
 		{Token: "/standard", Title: "Standard Research", Description: "Balanced multi-source verification via @research", Kind: KindSlashCommand},
 		{Token: "/status", Title: "Status", Description: "Inspect memory, goroutines, and gateway health", Kind: KindSlashCommand},
 		{Token: "/switch", Title: "Switch Agent", Description: "Focus session on an agent (e.g. /switch browser, /switch auto)", Kind: KindSlashCommand},
-		{Token: "/voice", Title: "Voice", Description: "Voice TTS/STT/live: /voice on|off|kokoro|piper|listen|live|stt <model>", Kind: KindSlashCommand},
+		{Token: "/voice", Title: "Voice", Description: "Voice TTS/STT/live: /voice on|off|listen|live|stt on|off|<model>", Kind: KindSlashCommand},
 	}
 
 	var agentItems []SuggestionItem

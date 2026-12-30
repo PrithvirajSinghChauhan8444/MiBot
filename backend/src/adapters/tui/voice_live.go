@@ -58,6 +58,12 @@ func (a *TUIAdapter) dispatchLiveVoiceLoop(ctx context.Context, gen uint64) {
 		a.finishLiveLoop(gen)
 		return
 	}
+	if !cfg.STTEnabled {
+		a.state.AppendLog("VOICE-ERR", "Voice input (STT) is turned off", true)
+		a.state.AppendMessage(RoleError, "Live voice unavailable: voice input (STT) is off. Run `/voice stt on` to enable.")
+		a.finishLiveLoop(gen)
+		return
+	}
 	useGoogleLive := cfg.LiveEnabled && cfg.LiveProvider != "local"
 	apiKey := a.gw.ResolveGenAIAPIKey()
 	if useGoogleLive && apiKey != "" {

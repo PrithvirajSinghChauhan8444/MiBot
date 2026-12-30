@@ -57,6 +57,17 @@ func (a *TUIAdapter) startPushToTalk(ctx context.Context) {
 	a.state.AppendLog("VOICE", "Listening — press Ctrl+R or run /voice listen to stop", false)
 }
 
+func (a *TUIAdapter) cancelPushToTalk() {
+	a.voiceMu.Lock()
+	session := a.voicePTT
+	a.voicePTT = nil
+	a.voiceMu.Unlock()
+	if session != nil {
+		session.cancel()
+	}
+	a.resetVoiceStatus()
+}
+
 func (a *TUIAdapter) stopPushToTalk(ctx context.Context) {
 	a.voiceMu.Lock()
 	session := a.voicePTT

@@ -45,6 +45,15 @@ func (a *TUIAdapter) handleVoiceCommand(ctx context.Context, arg string) {
 	case clean == "stt" || clean == "stt status":
 		a.renderVoiceStatus()
 		return
+	case clean == "stt on" || clean == "stt enable":
+		a.handleVoiceSTTToggle(ctx, true)
+		return
+	case clean == "stt off" || clean == "stt disable":
+		a.handleVoiceSTTToggle(ctx, false)
+		return
+	case clean == "stt toggle":
+		a.handleVoiceSTTToggle(ctx, !a.isVoiceSTTEnabled())
+		return
 	case strings.HasPrefix(clean, "stt ") || strings.HasPrefix(clean, "model "):
 		model := strings.TrimSpace(clean[strings.Index(clean, " ")+1:])
 		a.handleVoiceSTTModel(model)
@@ -115,6 +124,45 @@ func (a *TUIAdapter) handleVoiceCommand(ctx context.Context, arg string) {
 	}
 	a.state.AppendMessage(RoleSystem, fmt.Sprintf("Auto-speak final responses: **%s**%s", status, cfgInfo))
 	a.state.AppendLog("VOICE", fmt.Sprintf("Auto-speak %s%s", status, cfgInfo), false)
+}
+
+func (a *TUIAdapter) isVoiceSTTEnabled() bool {
+	if a.gw == nil {
+		return false
+	}
+	cfg, err := a.gw.GetSpeechConfig()
+	if err != nil {
+		return false
+	}
+	return cfg.STTEnabled
+}
+
+func (a *TUIAdapter) handleVoiceSTTToggle(ctx context.Context, enabled bool) {
+	if a.gw == nil {
+		a.state.AppendMessage(RoleError, "Gateway not attached.")
+		return
+	}
+	updated, err := a.gw.UpdateSpeechConfig(gateway.SpeechConfigUpdate{STTEnabled: &enabled})
+	if err != nil {
+		a.state.AppendMessage(RoleError, fmt.Sprintf("Failed to update voice input (STT): %v", err))
+		return
+	}
+	if !updated.STTEnabled {
+		a.cancelPushToTalk()
+		a.stopLiveVoice()
+	}
+	stateLabel := "OFF"
+	if updated.STTEnabled {
+		stateLabel = "ON"
+	}
+	a.state.AppendMessage(RoleSystem, fmt.Sprintf("Voice input (STT): **%s**%s", stateLabel, func() string {
+		if updated.STTEnabled {
+			return " — microphone/live listening enabled."
+		}
+		return " — microphone/live listening disabled."
+	}()))
+	a.state.AppendLog("VOICE", "STT "+stateLabel, false)
+	_ = ctx
 }
 
 func (a *TUIAdapter) handleVoiceSTTModel(model string) {

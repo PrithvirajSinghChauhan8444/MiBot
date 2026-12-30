@@ -28,6 +28,7 @@ const (
 
 // DefaultInstruction instructs the live model when to answer directly vs delegate to Me2.
 const DefaultInstruction = `You are Me2, a warm, concise personal assistant speaking live by voice.
+- Speak only in response to clear user speech. Ignore background noise, side conversations, and your own voice; never respond proactively.
 - Default to short, natural spoken replies (1-3 sentences) unless the user asks for detail.
 - For casual conversation, quick explanations, or clarifications you may answer directly.
 - ALWAYS call run_assistant_task for requests that need the user's computer, files, apps, browser, messages, calendar, tasks, memory, current live data, or any multi-step action, or when you are not sure you can answer accurately. Pass a complete standalone request and resolve pronouns using the conversation context.
@@ -94,9 +95,10 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 	}
 	silenceMs := cfg.ActivitySilenceMs
 	if silenceMs <= 0 {
-		silenceMs = 350
+		silenceMs = 500
 	}
-	prefixMs := int32(120)
+	prefixMs := int32(150)
+	proactiveAudio := false
 
 	client, err := genai.NewClient(ctx, &genai.ClientConfig{
 		APIKey:  apiKey,
@@ -123,12 +125,15 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 		OutputAudioTranscription: &genai.AudioTranscriptionConfig{},
 		RealtimeInputConfig: &genai.RealtimeInputConfig{
 			AutomaticActivityDetection: &genai.AutomaticActivityDetection{
-				StartOfSpeechSensitivity: genai.StartSensitivityHigh,
+				StartOfSpeechSensitivity: genai.StartSensitivityLow,
 				EndOfSpeechSensitivity:   genai.EndSensitivityHigh,
 				PrefixPaddingMs:          &prefixMs,
 				SilenceDurationMs:        &silenceMs,
 			},
 			ActivityHandling: genai.ActivityHandlingStartOfActivityInterrupts,
+		},
+		Proactivity: &genai.ProactivityConfig{
+			ProactiveAudio: &proactiveAudio,
 		},
 		ContextWindowCompression: &genai.ContextWindowCompressionConfig{
 			SlidingWindow: &genai.SlidingWindow{},

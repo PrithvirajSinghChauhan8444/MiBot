@@ -13,6 +13,7 @@
 - `/voice [status|on|off|toggle|kokoro|piper]` — Voice status or toggle auto-speak for final responses
 - `/voice listen` (or `Ctrl+R`) — Push-to-talk: record, transcribe locally, submit prompt
 - `/voice live [on|off|toggle]` — Continuous live voice conversation (Gemini Live audio-to-audio; assistant tools via delegation)
+- `/voice stt [on|off|toggle]` — Enable or disable voice input (microphone/live listening)
 - `/voice stt [tiny|base|small|medium|large-v3]` — Set local faster-whisper STT model
 - `/voice stop` — Stop listening, live mode, and playback immediately
 - `/daemons` · `/daemon start|stop|restart <name>` — Manage daemons
