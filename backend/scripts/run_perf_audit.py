@@ -40,6 +40,7 @@ PY_PERF_FILES = [
     "tests/test_perf_static_patterns.py",
     "tests/test_perf_memory_sqlite.py",
     "tests/test_perf_startup.py",
+    "tests/test_perf_provider_clients.py",
 ]
 PY_EXISTING_FILES = [
     "tests/test_provider_timeouts.py",

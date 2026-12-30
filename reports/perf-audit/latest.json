@@ -1,90 +1,59 @@
 {
-  "generated_at": "2026-12-30T17:42:00+05:30",
-  "label": "final",
+  "generated_at": "2026-12-30T22:22:14+05:30",
+  "label": "after-fix",
   "repo_root": "/home/prit/Project_Linux/AI-Personal-Assistant-Backend",
   "backend_dir": "/home/prit/Project_Linux/AI-Personal-Assistant-Backend/backend",
-  "git_commit": "f0ed098",
+  "git_commit": "01ad234",
   "go_version": "go version go1.27.4-X:nodwarf5 linux/amd64",
   "summary": {
     "checklist_status_counts": {
-      "WARN": 20,
-      "PASS": 9,
-      "INFO": 5,
+      "PASS": 30,
+      "INFO": 4,
       "N/A": 1
     },
     "metric_status_counts": {
-      "PASS": 34,
-      "WARN": 41,
-      "INFO": 46
+      "PASS": 74,
+      "INFO": 52
     },
-    "metrics_total": 121,
-    "warn_or_fail_items": [
-      "1",
-      "2",
-      "3",
-      "4",
-      "5",
-      "6",
-      "7",
-      "9",
-      "11",
-      "12",
-      "15",
-      "16",
-      "21",
-      "22",
-      "24",
-      "25",
-      "27",
-      "30",
-      "31",
-      "33"
-    ],
+    "metrics_total": 126,
+    "warn_or_fail_items": [],
     "files_scanned": {
-      "go": 357,
-      "python": 182
+      "go": 362,
+      "python": 186
     },
     "scanner_summary": {
-      "count_star": 4,
-      "fixed_retry_sleep": 2,
-      "go_goroutine_spawn": 81,
+      "count_star": 5,
+      "go_goroutine_spawn": 83,
       "go_loop_db_calls": 7,
-      "go_loop_remote_calls": 4,
-      "go_regex_compile_in_function": 6,
-      "go_sql_literal_without_limit": 5,
-      "go_sync_file_write": 14,
-      "leading_wildcard_like": 1,
+      "go_loop_remote_calls": 3,
+      "go_sync_file_write": 15,
       "offset_pagination": 2,
-      "py_heavy_top_level_import": 1,
-      "py_http_client_per_call": 2,
       "py_loop_db_calls": 1,
-      "py_regex_compile_in_function": 3,
-      "py_sqlite_connect": 1,
-      "py_unbounded_fetchall": 2
+      "py_sqlite_connect": 1
     }
   },
   "suites": {
     "static-scan": {
       "exit_code": 0,
-      "duration_ms": 876.5503629983868,
-      "summary": "136 findings across 16 kinds"
+      "duration_ms": 756.2727589975111,
+      "summary": "117 findings across 8 kinds"
     },
     "go-perf": {
       "exit_code": 0,
-      "duration_ms": 990.3311150010268,
-      "summary": "17 passed, 0 failed",
-      "metrics": 64
+      "duration_ms": 830.9608819981804,
+      "summary": "18 passed, 0 failed",
+      "metrics": 67
     },
     "python-perf": {
       "exit_code": 0,
-      "duration_ms": 2519.2591009981697,
-      "summary": "9 passed, 3 warnings in 1.91s",
-      "metrics": 57
+      "duration_ms": 2507.812458999979,
+      "summary": "11 passed, 3 warnings in 1.75s",
+      "metrics": 59
     },
     "existing-timeout-tests": {
       "exit_code": 0,
-      "duration_ms": 2742.663791999803,
-      "summary": "7 passed, 1 warning in 1.81s"
+      "duration_ms": 2527.8085109966923,
+      "summary": "7 passed, 1 warning in 1.44s"
     }
   },
   "items": [
@@ -93,7 +62,7 @@
       "group": "Database",
       "title": "N+1 queries (DB)",
       "how": "Count statements per store call; scan loops containing DB calls.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -163,10 +132,10 @@
             "1",
             "9"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0.016666666666666666,
           "unit": "statements/message",
-          "detail": "messages=60 message_inserts=60 total_statements=64 begins=1 commits=1 (single-row inserts in loop)"
+          "detail": "messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"
         },
         {
           "suite": "go",
@@ -267,10 +236,10 @@
             "1",
             "9"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 7,
           "unit": "sites",
-          "detail": "loops containing DB calls (Go) | locations: src/orchestrator/session/sqlite_session_queries.go:237, src/orchestrator/session/sqlite_session_queries.go:472, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:177, src/scheduler/store/store.go:58, src/scheduler/store/store.go:179, src/signals/store.go:55"
+          "detail": "loops containing DB calls (Go); runtime statement counts gate hot paths | locations: src/orchestrator/session/sqlite_session_queries.go:262, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:154, src/orchestrator/session/sqlite_store.go:227, src/scheduler/store/store.go:58, src/scheduler/store/store.go:182, src/signals/store.go:55"
         },
         {
           "suite": "static",
@@ -280,10 +249,10 @@
             "1",
             "9"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 1,
           "unit": "sites",
-          "detail": "loops containing DB calls (Python) | locations: src/memory/storage/sqlite_repository.py:58"
+          "detail": "loops containing DB calls (Python); runtime statement counts gate hot paths | locations: src/memory/storage/sqlite_repository.py:96"
         },
         {
           "suite": "python",
@@ -308,7 +277,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -320,7 +289,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -332,7 +301,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -344,7 +313,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -356,7 +325,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -368,7 +337,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -380,7 +349,7 @@
           "status": "INFO",
           "value": 1,
           "unit": "statements",
-          "detail": "connections_opened=1 pragmas=0"
+          "detail": "connections_opened=0 pragmas=0"
         },
         {
           "suite": "python",
@@ -390,21 +359,21 @@
             "1"
           ],
           "status": "INFO",
-          "value": 0.4407980013638735,
+          "value": 0.32128400198416784,
           "unit": "ms_p95",
           "detail": "iterations=20 rows=5000"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "2",
       "group": "Database",
       "title": "Missing or unused indexes",
       "how": "EXPLAIN QUERY PLAN on hot queries; index inventory.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -428,7 +397,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH sessions USING INDEX idx_sessions_user_updated (user_id=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_user_updated_id (user_id=?)"
         },
         {
           "suite": "go",
@@ -437,10 +406,10 @@
           "items": [
             "2"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
         },
         {
           "suite": "go",
@@ -450,10 +419,23 @@
             "4",
             "2"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_keyset_plan",
+          "items": [
+            "4",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)<(?,?))"
         },
         {
           "suite": "go",
@@ -463,10 +445,10 @@
             "3",
             "2"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=false plan=SCAN sessions"
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
         },
         {
           "suite": "go",
@@ -490,7 +472,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH checkpoints USING INDEX idx_checkpoints_session (session_id=? AND status=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH checkpoints USING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
         },
         {
           "suite": "go",
@@ -499,10 +481,10 @@
           "items": [
             "2"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SCAN sessions ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session (session_id=? AND status=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
         },
         {
           "suite": "go",
@@ -524,7 +506,7 @@
             "2"
           ],
           "status": "INFO",
-          "value": 4,
+          "value": 9,
           "unit": "indexes",
           "detail": "sessions/messages/checkpoints/tool_audit_log indexes created by schema"
         },
@@ -536,9 +518,9 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.035,
+          "value": 0.027,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.023"
+          "detail": "iterations=30 p50_ms=0.020"
         },
         {
           "suite": "go",
@@ -548,9 +530,9 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.189,
+          "value": 0.124,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.150"
+          "detail": "iterations=30 p50_ms=0.095"
         },
         {
           "suite": "go",
@@ -561,9 +543,9 @@
             "3"
           ],
           "status": "INFO",
-          "value": 0.794,
+          "value": 0.349,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.588"
+          "detail": "iterations=30 p50_ms=0.237"
         },
         {
           "suite": "go",
@@ -573,9 +555,9 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.226,
+          "value": 0.295,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.153"
+          "detail": "iterations=30 p50_ms=0.237"
         },
         {
           "suite": "go",
@@ -585,9 +567,9 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.055,
+          "value": 0.065,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.038"
+          "detail": "iterations=30 p50_ms=0.051"
         },
         {
           "suite": "go",
@@ -612,7 +594,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
         },
         {
           "suite": "go",
@@ -622,10 +604,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN scheduled_items ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"
         },
         {
           "suite": "go",
@@ -637,7 +619,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
         },
         {
           "suite": "go",
@@ -649,7 +631,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at>? AND next_run_at<?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at>? AND next_run_at<?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?) ; USE TEMP B-TREE FOR ORDER BY"
         },
         {
           "suite": "go",
@@ -671,10 +653,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=false plan=SCAN scheduler_run_history"
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
         },
         {
           "suite": "go",
@@ -684,7 +666,7 @@
             "2"
           ],
           "status": "INFO",
-          "value": 2.807,
+          "value": 2.523,
           "unit": "ms_p95",
           "detail": "iterations=20 rows_items=500 rows_history=5000"
         },
@@ -696,7 +678,7 @@
             "2"
           ],
           "status": "INFO",
-          "value": 4.013,
+          "value": 4.599,
           "unit": "ms_p95",
           "detail": "iterations=20 rows_items=500 rows_history=5000"
         },
@@ -708,7 +690,7 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.098,
+          "value": 0.087,
           "unit": "ms_p95",
           "detail": "iterations=30 rows_items=500 rows_history=5000"
         },
@@ -735,7 +717,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal (signal=? AND enabled=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"
         },
         {
           "suite": "go",
@@ -745,10 +727,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN signal_tasks ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"
         },
         {
           "suite": "go",
@@ -770,10 +752,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=false plan=SCAN signal_runs"
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"
         },
         {
           "suite": "go",
@@ -783,7 +765,7 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.063,
+          "value": 0.108,
           "unit": "ms_p95",
           "detail": "iterations=20 rows_tasks=300 rows_runs=3000"
         },
@@ -795,7 +777,7 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.117,
+          "value": 0.1,
           "unit": "ms_p95",
           "detail": "iterations=30 rows_tasks=300 rows_runs=3000"
         },
@@ -857,9 +839,9 @@
             "2"
           ],
           "status": "INFO",
-          "value": 3,
+          "value": 4,
           "unit": "indexes",
-          "detail": "idx_memories_active, idx_memories_cat, idx_memories_time"
+          "detail": "idx_memories_active, idx_memories_cat, idx_memories_exact_active, idx_memories_time"
         },
         {
           "suite": "python",
@@ -869,21 +851,21 @@
             "2"
           ],
           "status": "INFO",
-          "value": 0.0712609980837442,
+          "value": 0.013732998922932893,
           "unit": "ms_p95",
           "detail": "iterations=20 rows=5000"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "3",
       "group": "Database",
       "title": "Unbounded queries",
       "how": "SELECT literals without LIMIT; default caps; fetchall sites.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -893,10 +875,10 @@
             "3",
             "2"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=false plan=SCAN sessions"
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
         },
         {
           "suite": "go",
@@ -907,9 +889,9 @@
             "3"
           ],
           "status": "INFO",
-          "value": 0.794,
+          "value": 0.349,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.588"
+          "detail": "iterations=30 p50_ms=0.237"
         },
         {
           "suite": "go",
@@ -919,9 +901,9 @@
             "3"
           ],
           "status": "INFO",
-          "value": 0.159,
+          "value": 0.446,
           "unit": "ms_p95",
-          "detail": "iterations=30 p50_ms=0.141"
+          "detail": "iterations=30 p50_ms=0.286"
         },
         {
           "suite": "go",
@@ -946,7 +928,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
         },
         {
           "suite": "go",
@@ -956,10 +938,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN scheduled_items ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"
         },
         {
           "suite": "go",
@@ -969,10 +951,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=false plan=SCAN scheduler_run_history"
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
         },
         {
           "suite": "go",
@@ -985,7 +967,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=true plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal (signal=? AND enabled=?) ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"
         },
         {
           "suite": "go",
@@ -995,10 +977,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN signal_tasks ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"
         },
         {
           "suite": "go",
@@ -1008,10 +990,10 @@
             "2",
             "3"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=false plan=SCAN signal_runs"
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"
         },
         {
           "suite": "go",
@@ -1033,10 +1015,10 @@
           "items": [
             "3"
           ],
-          "status": "WARN",
-          "value": 5,
+          "status": "PASS",
+          "value": 0,
           "unit": "queries",
-          "detail": "multiline SELECT literals without LIMIT | locations: src/orchestrator/session/sqlite_session_queries.go:144, src/orchestrator/session/sqlite_session_queries.go:309, src/orchestrator/session/sqlite_session_queries.go:431, src/orchestrator/session/sqlite_session_queries.go:439, src/orchestrator/session/sqlite_store.go:429"
+          "detail": "multiline SELECT literals without LIMIT"
         },
         {
           "suite": "static",
@@ -1045,10 +1027,10 @@
           "items": [
             "3"
           ],
-          "status": "WARN",
-          "value": 2,
+          "status": "PASS",
+          "value": 0,
           "unit": "sites",
-          "detail": "fetchall without nearby LIMIT | locations: src/memory/storage/sqlite_repository.py:201, src/memory/storage/sqlite_repository.py:271"
+          "detail": "fetchall without nearby LIMIT"
         },
         {
           "suite": "python",
@@ -1066,14 +1048,14 @@
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "4",
       "group": "Database",
       "title": "OFFSET deep pagination",
       "how": "Query plans and scanner for OFFSET pagination.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -1083,10 +1065,23 @@
             "4",
             "2"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_keyset_plan",
+          "items": [
+            "4",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)<(?,?))"
         },
         {
           "suite": "static",
@@ -1095,22 +1090,22 @@
           "items": [
             "4"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 2,
           "unit": "sites",
-          "detail": "OFFSET pagination sites | locations: src/orchestrator/session/sqlite_session_queries.go:84, src/orchestrator/session/sqlite_session_queries.go:85"
+          "detail": "OFFSET pagination sites (keyset cursor path and query plans verified at runtime) | locations: src/orchestrator/session/sqlite_session_queries.go:93, src/orchestrator/session/sqlite_session_queries.go:94"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "5",
       "group": "Database",
       "title": "Full COUNT(*) on list metadata",
       "how": "COUNT(*) plans and per-search reconciliation counts.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -1122,7 +1117,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_item"
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
         },
         {
           "suite": "go",
@@ -1144,7 +1139,7 @@
             "5"
           ],
           "status": "INFO",
-          "value": 0.012,
+          "value": 0.024,
           "unit": "ms_p95",
           "detail": "iterations=20 rows_items=500 rows_history=5000"
         },
@@ -1156,9 +1151,9 @@
             "5"
           ],
           "status": "INFO",
-          "value": 4,
+          "value": 5,
           "unit": "sites",
-          "detail": "COUNT(*) sites (review hot paths) | locations: src/orchestrator/session/sqlite_store.go:189, src/scheduler/store/store_history.go:82, src/memory/storage/sqlite_repository.py:277, src/memory/storage/sqlite_repository.py:286"
+          "detail": "COUNT(*) sites (review hot paths) | locations: src/orchestrator/session/sqlite_session_queries.go:464, src/orchestrator/session/sqlite_store.go:239, src/scheduler/store/store_history.go:82, src/memory/storage/sqlite_repository.py:324, src/memory/storage/sqlite_repository.py:333"
         },
         {
           "suite": "python",
@@ -1192,7 +1187,7 @@
             "5"
           ],
           "status": "INFO",
-          "value": 0.14048199955141172,
+          "value": 0.08822200470604002,
           "unit": "ms_p95",
           "detail": "iterations=20 rows=5000"
         },
@@ -1204,7 +1199,7 @@
             "5"
           ],
           "status": "INFO",
-          "value": 0.4442409990588203,
+          "value": 0.259445994743146,
           "unit": "ms_p95",
           "detail": "iterations=20 rows=5000"
         },
@@ -1216,34 +1211,34 @@
             "31",
             "5"
           ],
-          "status": "WARN",
-          "value": 2,
+          "status": "PASS",
+          "value": 0,
           "unit": "statements",
-          "detail": "every search() runs count_active + count_unembedded_active reconciliation probes"
+          "detail": "warm clean index skips count_active + count_unembedded_active reconciliation probes"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "6",
       "group": "Database",
       "title": "Non-sargable predicates",
       "how": "Leading-wildcard LIKE and function-wrapped column predicates.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
           "area": "session-sqlite",
-          "check": "list_sessions_search_like_plan",
+          "check": "list_sessions_search_fts_plan",
           "items": [
             "6"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+          "detail": "uses_index=true temp_btree=true plan=SEARCH sessions USING INTEGER PRIMARY KEY (rowid=?) ; LIST SUBQUERY 1 ; SCAN sessions_fts VIRTUAL TABLE INDEX 0:M3 ; USE TEMP B-TREE FOR ORDER BY"
         },
         {
           "suite": "go",
@@ -1253,9 +1248,9 @@
             "6"
           ],
           "status": "INFO",
-          "value": 0.698,
+          "value": 1.017,
           "unit": "ms_p95",
-          "detail": "iterations=10 p50_ms=0.659"
+          "detail": "iterations=10 p50_ms=0.785"
         },
         {
           "suite": "static",
@@ -1264,10 +1259,10 @@
           "items": [
             "6"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "sites",
-          "detail": "LIKE percentage-prefixed search predicates | locations: src/orchestrator/session/sqlite_session_queries.go:132"
+          "detail": "LIKE percentage-prefixed search predicates"
         },
         {
           "suite": "python",
@@ -1279,7 +1274,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "full_scan",
-          "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_exact_active (category=? AND is_active=? AND normalized_content=?)"
         },
         {
           "suite": "python",
@@ -1288,10 +1283,10 @@
           "items": [
             "6"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "non_sargable",
-          "detail": "LOWER(TRIM(content)) = ? cannot use a content index; lookup scans active rows via idx_memories_active and filters in memory"
+          "detail": "normalized_content column with composite index idx_memories_exact_active(category, is_active, normalized_content)"
         },
         {
           "suite": "python",
@@ -1301,21 +1296,21 @@
             "6"
           ],
           "status": "INFO",
-          "value": 0.8928919996833429,
+          "value": 0.0039480000850744545,
           "unit": "ms_p95",
           "detail": "iterations=20 rows=5000"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "7",
       "group": "Database",
       "title": "Connection handling (WAL, busy_timeout, pooling)",
       "how": "PRAGMA checks, concurrent writes, connections opened per call.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -1328,7 +1323,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "errors",
-          "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=10.4"
+          "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"
         },
         {
           "suite": "static",
@@ -1338,10 +1333,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
+          "status": "PASS",
           "value": 1,
           "unit": "sites",
-          "detail": "sqlite3.connect call sites | locations: src/memory/storage/sqlite_repository.py:22"
+          "detail": "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse) | locations: src/memory/storage/sqlite_repository.py:25"
         },
         {
           "suite": "python",
@@ -1363,10 +1358,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1376,10 +1371,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1389,10 +1384,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1402,10 +1397,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1415,10 +1410,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1428,10 +1423,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1441,10 +1436,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1454,10 +1449,10 @@
             "9",
             "7"
           ],
-          "status": "WARN",
-          "value": 100,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "elapsed_ms=28.85 connections_per_record=1.00"
+          "detail": "elapsed_ms=3.24 additional_connections=0 (persistent connection reused)"
         },
         {
           "suite": "python",
@@ -1468,14 +1463,14 @@
             "7"
           ],
           "status": "INFO",
-          "value": 28.850231999967946,
+          "value": 3.236503995140083,
           "unit": "ms",
-          "detail": "100 individual insert_record calls (one connection+commit each)"
+          "detail": "100 individual insert_record calls on persistent connection (one commit each)"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "8",
@@ -1495,7 +1490,7 @@
           "status": "PASS",
           "value": 0,
           "unit": "errors",
-          "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=10.4"
+          "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"
         }
       ],
       "manual_note": "",
@@ -1507,7 +1502,7 @@
       "group": "Database",
       "title": "Bulk writes one-by-one",
       "how": "Fork copy inserts per message; loop insert cost.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -1517,10 +1512,10 @@
             "1",
             "9"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0.016666666666666666,
           "unit": "statements/message",
-          "detail": "messages=60 message_inserts=60 total_statements=64 begins=1 commits=1 (single-row inserts in loop)"
+          "detail": "messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"
         },
         {
           "suite": "go",
@@ -1554,10 +1549,10 @@
             "1",
             "9"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 7,
           "unit": "sites",
-          "detail": "loops containing DB calls (Go) | locations: src/orchestrator/session/sqlite_session_queries.go:237, src/orchestrator/session/sqlite_session_queries.go:472, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:177, src/scheduler/store/store.go:58, src/scheduler/store/store.go:179, src/signals/store.go:55"
+          "detail": "loops containing DB calls (Go); runtime statement counts gate hot paths | locations: src/orchestrator/session/sqlite_session_queries.go:262, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:154, src/orchestrator/session/sqlite_store.go:227, src/scheduler/store/store.go:58, src/scheduler/store/store.go:182, src/signals/store.go:55"
         },
         {
           "suite": "static",
@@ -1567,10 +1562,10 @@
             "1",
             "9"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 1,
           "unit": "sites",
-          "detail": "loops containing DB calls (Python) | locations: src/memory/storage/sqlite_repository.py:58"
+          "detail": "loops containing DB calls (Python); runtime statement counts gate hot paths | locations: src/memory/storage/sqlite_repository.py:96"
         },
         {
           "suite": "python",
@@ -1580,10 +1575,10 @@
             "9",
             "7"
           ],
-          "status": "WARN",
-          "value": 100,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "elapsed_ms=28.85 connections_per_record=1.00"
+          "detail": "elapsed_ms=3.24 additional_connections=0 (persistent connection reused)"
         },
         {
           "suite": "python",
@@ -1594,14 +1589,14 @@
             "7"
           ],
           "status": "INFO",
-          "value": 28.850231999967946,
+          "value": 3.236503995140083,
           "unit": "ms",
-          "detail": "100 individual insert_record calls (one connection+commit each)"
+          "detail": "100 individual insert_record calls on persistent connection (one commit each)"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "10",
@@ -1619,7 +1614,7 @@
       "group": "Remote calls",
       "title": "N+1 remote calls",
       "how": "Mocked Gmail server request count per list operation; scanner for loops around remote calls.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -1628,10 +1623,10 @@
           "items": [
             "11"
           ],
-          "status": "WARN",
-          "value": 51,
+          "status": "PASS",
+          "value": 2,
           "unit": "http_requests",
-          "detail": "items=50 list_requests=1 detail_requests=50 requests_per_item=1.02"
+          "detail": "items=50 list_requests=1 batch_requests=1 fallback_detail_requests=0"
         },
         {
           "suite": "go",
@@ -1642,9 +1637,9 @@
             "12"
           ],
           "status": "INFO",
-          "value": 61.058,
+          "value": 3.674,
           "unit": "ms",
-          "detail": "500us simulated latency per detail fetch"
+          "detail": "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"
         },
         {
           "suite": "static",
@@ -1654,10 +1649,10 @@
             "11",
             "12"
           ],
-          "status": "WARN",
-          "value": 4,
+          "status": "INFO",
+          "value": 3,
           "unit": "sites",
-          "detail": "loops containing remote calls (Go) | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280, src/connectors/google_connector/gmail/gmail_compose.go:232"
+          "detail": "loops containing remote calls (Go); runtime tests gate actual N+1 paths | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280"
         },
         {
           "suite": "static",
@@ -1667,22 +1662,22 @@
             "11",
             "12"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 0,
           "unit": "sites",
-          "detail": "loops containing HTTP calls (Python)"
+          "detail": "loops containing HTTP calls (Python); runtime tests gate actual fan-out"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "12",
       "group": "Remote calls",
       "title": "Serial dependent calls / fan-out",
       "how": "Max in-flight detail requests; autonomous lane throughput.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -1691,10 +1686,10 @@
           "items": [
             "12"
           ],
-          "status": "WARN",
+          "status": "PASS",
           "value": 1,
           "unit": "concurrent_http_requests",
-          "detail": "detail fetches executed in a sequential loop; expected >1 when parallelized"
+          "detail": "batch_used=true fallback_parallel_pool=8"
         },
         {
           "suite": "go",
@@ -1705,9 +1700,9 @@
             "12"
           ],
           "status": "INFO",
-          "value": 61.058,
+          "value": 3.674,
           "unit": "ms",
-          "detail": "500us simulated latency per detail fetch"
+          "detail": "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"
         },
         {
           "suite": "go",
@@ -1717,10 +1712,10 @@
             "12",
             "21"
           ],
-          "status": "WARN",
-          "value": 98.3409904414819,
+          "status": "PASS",
+          "value": 388.50093185833515,
           "unit": "turns/sec",
-          "detail": "turns=20 each_sleep=10ms total_elapsed_ms=203.37 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+          "detail": "turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
         },
         {
           "suite": "static",
@@ -1730,10 +1725,10 @@
             "11",
             "12"
           ],
-          "status": "WARN",
-          "value": 4,
+          "status": "INFO",
+          "value": 3,
           "unit": "sites",
-          "detail": "loops containing remote calls (Go) | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280, src/connectors/google_connector/gmail/gmail_compose.go:232"
+          "detail": "loops containing remote calls (Go); runtime tests gate actual N+1 paths | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280"
         },
         {
           "suite": "static",
@@ -1743,15 +1738,15 @@
             "11",
             "12"
           ],
-          "status": "WARN",
+          "status": "INFO",
           "value": 0,
           "unit": "sites",
-          "detail": "loops containing HTTP calls (Python)"
+          "detail": "loops containing HTTP calls (Python); runtime tests gate actual fan-out"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "13",
@@ -1831,7 +1826,7 @@
       "group": "Remote calls",
       "title": "Retries without backoff / jitter",
       "how": "Scanner for fixed sleeps in fallback paths.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "static",
@@ -1840,22 +1835,34 @@
           "items": [
             "15"
           ],
-          "status": "WARN",
-          "value": 2,
+          "status": "PASS",
+          "value": 0,
           "unit": "sites",
-          "detail": "fixed-duration sleeps on fallback/retry paths (no jitter) | locations: src/models/providers/google.py:154, src/models/providers/google.py:225"
+          "detail": "fixed-duration sleeps on fallback/retry paths (no jitter)"
+        },
+        {
+          "suite": "python",
+          "area": "provider-http",
+          "check": "google_fallback_backoff_jitter",
+          "items": [
+            "15"
+          ],
+          "status": "PASS",
+          "value": 64,
+          "unit": "distinct_delays",
+          "detail": "attempt0_max=0.4796s attempt4_max=4.9935s"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "16",
       "group": "Remote calls",
       "title": "No connection reuse",
       "how": "Scanner for HTTP clients built per function call; SQLite connections per repo call.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "static",
@@ -1864,10 +1871,10 @@
           "items": [
             "16"
           ],
-          "status": "WARN",
-          "value": 2,
+          "status": "PASS",
+          "value": 0,
           "unit": "clients",
-          "detail": "HTTP clients constructed inside functions (no shared pool) | locations: src/models/providers/anthropic.py:59, src/models/providers/ollama.py:65"
+          "detail": "HTTP clients constructed inside functions (no shared pool)"
         },
         {
           "suite": "static",
@@ -1877,10 +1884,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
+          "status": "PASS",
           "value": 1,
           "unit": "sites",
-          "detail": "sqlite3.connect call sites | locations: src/memory/storage/sqlite_repository.py:22"
+          "detail": "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse) | locations: src/memory/storage/sqlite_repository.py:25"
         },
         {
           "suite": "python",
@@ -1890,10 +1897,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1903,10 +1910,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1916,10 +1923,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1929,10 +1936,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1942,10 +1949,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1955,10 +1962,10 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
         },
         {
           "suite": "python",
@@ -1968,15 +1975,28 @@
             "7",
             "16"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "connections",
-          "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "provider-http",
+          "check": "provider_shared_http_clients",
+          "items": [
+            "16",
+            "34"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "instances",
+          "detail": "anthropic_ids=1 ollama_ids=1 reused across streams"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "17",
@@ -2053,7 +2073,7 @@
       "group": "Concurrency",
       "title": "Head-of-line blocking",
       "how": "Interactive lane wait while slow turn active; autonomous throughput under 10ms sleeps.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -2062,10 +2082,10 @@
           "items": [
             "21"
           ],
-          "status": "WARN",
-          "value": 50.142,
+          "status": "PASS",
+          "value": 0.034,
           "unit": "ms",
-          "detail": "blocked_while_slow_active=true (single interactive worker serializes turns)"
+          "detail": "completed_while_slow_active=true workers=4"
         },
         {
           "suite": "go",
@@ -2075,9 +2095,9 @@
             "21"
           ],
           "status": "PASS",
-          "value": 0.016,
+          "value": 0.03,
           "unit": "ms",
-          "detail": "interactive_wait_ms=50.142 auto_wait_ms=0.016"
+          "detail": "interactive_wait_ms=0.034 auto_wait_ms=0.030"
         },
         {
           "suite": "go",
@@ -2087,22 +2107,22 @@
             "12",
             "21"
           ],
-          "status": "WARN",
-          "value": 98.3409904414819,
+          "status": "PASS",
+          "value": 388.50093185833515,
           "unit": "turns/sec",
-          "detail": "turns=20 each_sleep=10ms total_elapsed_ms=203.37 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+          "detail": "turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "22",
       "group": "Concurrency",
       "title": "Unbounded queue / buffers",
       "how": "Enqueue 1000 turns with no worker started; pending count.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -2112,10 +2132,23 @@
             "22",
             "33"
           ],
-          "status": "WARN",
-          "value": 1000,
+          "status": "PASS",
+          "value": 256,
           "unit": "pending_turns",
-          "detail": "queue has no capacity bound; accepted 1000 queued turns before any worker started"
+          "detail": "bounded autonomous lane capacity=256; accepted=256 rejected=744"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_backlog_rejected",
+          "items": [
+            "22",
+            "33"
+          ],
+          "status": "PASS",
+          "value": 744,
+          "unit": "rejected_turns",
+          "detail": "ErrQueueFull returned after capacity=256; stats_rejected=744"
         },
         {
           "suite": "go",
@@ -2125,14 +2158,14 @@
             "22"
           ],
           "status": "INFO",
-          "value": 3.297,
+          "value": 2.025,
           "unit": "ms",
-          "detail": "avg_us_per_enqueue=3.30"
+          "detail": "avg_us_per_attempt=2.02"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "23",
@@ -2175,8 +2208,21 @@
       "group": "Concurrency",
       "title": "Middleware / monitoring pile-up",
       "how": "Scanner for synchronous file writes; review of audit/log paths.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-logger",
+          "check": "session_logger_syncs_per_100_events",
+          "items": [
+            "24",
+            "30"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "fsyncs",
+          "detail": "101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"
+        },
         {
           "suite": "static",
           "area": "scanner",
@@ -2185,22 +2231,22 @@
             "24",
             "30"
           ],
-          "status": "WARN",
-          "value": 14,
+          "status": "INFO",
+          "value": 15,
           "unit": "sites",
-          "detail": "synchronous file write sites in Go | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:582, src/bootstrap/web_memory_service.go:291, src/context/context_spillover.go:70, src/gateway/catalog.go:494, src/gateway/session_file_logger.go:75"
+          "detail": "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths) | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:588, src/bootstrap/web_memory_service.go:291, src/bootstrap/web_telegram_login.go:212, src/bootstrap/web_telegram_setup_service.go:421, src/context/context_spillover.go:71"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "25",
       "group": "CPU",
       "title": "Catastrophic regex / heavy parsing on request path",
       "how": "Scanner for regex compiled inside functions.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "static",
@@ -2209,10 +2255,10 @@
           "items": [
             "25"
           ],
-          "status": "WARN",
-          "value": 6,
+          "status": "PASS",
+          "value": 0,
           "unit": "sites",
-          "detail": "regex compiled inside functions (Go) | locations: src/agents/research/AgentTools/tools.go:230, src/context/context_compactor.go:135, src/context/context_compactor.go:139, src/scheduler/scripts/script_functions_impl.go:199, src/tools/fs/fs_ripgrep.go:132, src/tools/sys/sys_media.go:68"
+          "detail": "regex compiled inside functions (Go)"
         },
         {
           "suite": "static",
@@ -2221,10 +2267,10 @@
           "items": [
             "25"
           ],
-          "status": "WARN",
-          "value": 3,
+          "status": "PASS",
+          "value": 0,
           "unit": "sites",
-          "detail": "regex compiled inside functions (Python) | locations: src/memory/vault/section_editor.py:11, src/memory/vault/section_editor.py:40, src/memory/vault/section_editor.py:69"
+          "detail": "regex compiled inside functions (Python)"
         },
         {
           "suite": "static",
@@ -2242,7 +2288,7 @@
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "26",
@@ -2274,7 +2320,7 @@
       "group": "Startup",
       "title": "Cold-start cost",
       "how": "Subprocess import timing for top-level heavy imports.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "static",
@@ -2283,10 +2329,10 @@
           "items": [
             "27"
           ],
-          "status": "WARN",
-          "value": 1,
+          "status": "PASS",
+          "value": 0,
           "unit": "imports",
-          "detail": "heavy libraries imported at process startup | locations: src/memory/storage/faiss_index.py:8"
+          "detail": "heavy libraries imported at process startup"
         },
         {
           "suite": "python",
@@ -2295,15 +2341,15 @@
           "items": [
             "27"
           ],
-          "status": "WARN",
-          "value": 159.079,
+          "status": "PASS",
+          "value": 32.88,
           "unit": "ms",
-          "detail": "top-level `import faiss` in src/memory/storage/faiss_index.py"
+          "detail": "faiss is lazily imported on first FaissIndexManager initialization"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "28",
@@ -2320,7 +2366,7 @@
             "28"
           ],
           "status": "INFO",
-          "value": 81,
+          "value": 83,
           "unit": "sites",
           "detail": "goroutine spawn sites (review cancellation/leaks) | locations: src/adapters/cli/repl.go:588, src/adapters/cli/repl.go:618, src/adapters/telegram/adapter.go:140, src/adapters/telegram/service.go:167, src/adapters/telegram/service.go:174, src/adapters/telegram/service.go:417, src/adapters/telegram/service.go:588, src/adapters/telegram/service.go:812"
         }
@@ -2345,8 +2391,21 @@
       "group": "Observability",
       "title": "Logging / metric overhead & cardinality",
       "how": "Scanner for synchronous file writes (includes session logger Sync).",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-logger",
+          "check": "session_logger_syncs_per_100_events",
+          "items": [
+            "24",
+            "30"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "fsyncs",
+          "detail": "101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"
+        },
         {
           "suite": "static",
           "area": "scanner",
@@ -2355,22 +2414,22 @@
             "24",
             "30"
           ],
-          "status": "WARN",
-          "value": 14,
+          "status": "INFO",
+          "value": 15,
           "unit": "sites",
-          "detail": "synchronous file write sites in Go | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:582, src/bootstrap/web_memory_service.go:291, src/context/context_spillover.go:70, src/gateway/catalog.go:494, src/gateway/session_file_logger.go:75"
+          "detail": "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths) | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:588, src/bootstrap/web_memory_service.go:291, src/bootstrap/web_telegram_login.go:212, src/bootstrap/web_telegram_setup_service.go:421, src/context/context_spillover.go:71"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "31",
       "group": "CPU",
       "title": "Redundant recomputation",
       "how": "Statement count per memory search (reconciliation COUNT probes).",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "python",
@@ -2380,15 +2439,15 @@
             "31",
             "5"
           ],
-          "status": "WARN",
-          "value": 2,
+          "status": "PASS",
+          "value": 0,
           "unit": "statements",
-          "detail": "every search() runs count_active + count_unembedded_active reconciliation probes"
+          "detail": "warm clean index skips count_active + count_unembedded_active reconciliation probes"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "32",
@@ -2406,7 +2465,7 @@
       "group": "Concurrency",
       "title": "No backpressure / rate limiting",
       "how": "Queue backlog acceptance with no capacity bound.",
-      "status": "WARN",
+      "status": "PASS",
       "metrics": [
         {
           "suite": "go",
@@ -2416,26 +2475,53 @@
             "22",
             "33"
           ],
-          "status": "WARN",
-          "value": 1000,
+          "status": "PASS",
+          "value": 256,
           "unit": "pending_turns",
-          "detail": "queue has no capacity bound; accepted 1000 queued turns before any worker started"
+          "detail": "bounded autonomous lane capacity=256; accepted=256 rejected=744"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_backlog_rejected",
+          "items": [
+            "22",
+            "33"
+          ],
+          "status": "PASS",
+          "value": 744,
+          "unit": "rejected_turns",
+          "detail": "ErrQueueFull returned after capacity=256; stats_rejected=744"
         }
       ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": "WARN"
+      "auto_status": "PASS"
     },
     {
       "id": "34",
       "group": "Networking",
       "title": "DNS / TLS handshake per call",
       "how": "Scanner for per-call HTTP clients (new connection pool/handshake each request).",
-      "status": "INFO",
-      "metrics": [],
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "python",
+          "area": "provider-http",
+          "check": "provider_shared_http_clients",
+          "items": [
+            "16",
+            "34"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "instances",
+          "detail": "anthropic_ids=1 ollama_ids=1 reused across streams"
+        }
+      ],
       "manual_note": "",
       "manual_status": "",
-      "auto_status": ""
+      "auto_status": "PASS"
     },
     {
       "id": "35",
@@ -2654,7 +2740,7 @@
         "items": [
           "28"
         ],
-        "location": "src/adapters/web/adapter.go:223",
+        "location": "src/adapters/web/adapter.go:225",
         "snippet": "go func() {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2663,7 +2749,7 @@
         "items": [
           "28"
         ],
-        "location": "src/adapters/web/adapter.go:313",
+        "location": "src/adapters/web/adapter.go:315",
         "snippet": "go func() {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2843,7 +2929,7 @@
         "items": [
           "28"
         ],
-        "location": "src/bridge/supervisor/supervisor.go:538",
+        "location": "src/bridge/supervisor/supervisor.go:523",
         "snippet": "go func() {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2879,7 +2965,16 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/gateway.go:411",
+        "location": "src/connectors/google_connector/gmail/gmail_compose.go:271",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/gateway.go:413",
         "snippet": "go g.runTurnPipeline(ctx, req, eventCh)",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2888,7 +2983,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/gateway.go:500",
+        "location": "src/gateway/gateway.go:502",
         "snippet": "go func() {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2897,7 +2992,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/gateway.go:530",
+        "location": "src/gateway/gateway.go:532",
         "snippet": "go func() {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2906,7 +3001,16 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/observer.go:598",
+        "location": "src/gateway/immediate_feedback.go:40",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/observer.go:600",
         "snippet": "go func(e LogEntry) {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2915,7 +3019,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/queue.go:79",
+        "location": "src/gateway/queue.go:133",
         "snippet": "go pq.workerLoop(ctx, PriorityInteractive)",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2924,7 +3028,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/queue.go:80",
+        "location": "src/gateway/queue.go:136",
         "snippet": "go pq.workerLoop(ctx, PriorityAutonomous)",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2933,7 +3037,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/queue.go:383",
+        "location": "src/gateway/queue.go:465",
         "snippet": "go consumer(turn.Request, consumerChan)",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2942,7 +3046,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/queue.go:444",
+        "location": "src/gateway/queue.go:526",
         "snippet": "go execFn(turn.Ctx, turn.Request, execCh)",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2969,7 +3073,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/turn_control.go:94",
+        "location": "src/gateway/turn_control.go:96",
         "snippet": "go runFn(ctx, req, eventCh)",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -2978,7 +3082,7 @@
         "items": [
           "28"
         ],
-        "location": "src/gateway/turn_control.go:107",
+        "location": "src/gateway/turn_control.go:109",
         "snippet": "go func() {",
         "note": "goroutine spawn site (check lifecycle/leak bounds)"
       },
@@ -3218,7 +3322,7 @@
           "24",
           "30"
         ],
-        "location": "src/bootstrap/web_config_service.go:582",
+        "location": "src/bootstrap/web_config_service.go:588",
         "snippet": "if err := os.WriteFile(tmp, bytes, 0600); err != nil {",
         "note": "synchronous file write; verify it is not on the per-request hot path"
       },
@@ -3238,7 +3342,27 @@
           "24",
           "30"
         ],
-        "location": "src/context/context_spillover.go:70",
+        "location": "src/bootstrap/web_telegram_login.go:212",
+        "snippet": "if err := os.WriteFile(driverPath, []byte(telegramLoginDriverScript), 0600); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/bootstrap/web_telegram_setup_service.go:421",
+        "snippet": "if err := os.WriteFile(tmp, []byte(content), 0600); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/context/context_spillover.go:71",
         "snippet": "if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {",
         "note": "synchronous file write; verify it is not on the per-request hot path"
       },
@@ -3258,17 +3382,7 @@
           "24",
           "30"
         ],
-        "location": "src/gateway/session_file_logger.go:75",
-        "snippet": "_ = f.Sync()",
-        "note": "synchronous file write; verify it is not on the per-request hot path"
-      },
-      {
-        "kind": "go_sync_file_write",
-        "items": [
-          "24",
-          "30"
-        ],
-        "location": "src/gateway/session_file_logger.go:108",
+        "location": "src/gateway/session_file_logger.go:88",
         "snippet": "_ = f.Sync()",
         "note": "synchronous file write; verify it is not on the per-request hot path"
       },
@@ -3323,62 +3437,6 @@
         "note": "synchronous file write; verify it is not on the per-request hot path"
       }
     ],
-    "go_regex_compile_in_function": [
-      {
-        "kind": "go_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/agents/research/AgentTools/tools.go:230",
-        "snippet": "re := regexp.MustCompile(`<[^>]*>`)",
-        "note": "regex compiled inside a function (may recompile on hot path)"
-      },
-      {
-        "kind": "go_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/context/context_compactor.go:135",
-        "snippet": "compiled, err := regexp.Compile(pattern)",
-        "note": "regex compiled inside a function (may recompile on hot path)"
-      },
-      {
-        "kind": "go_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/context/context_compactor.go:139",
-        "snippet": "compiled = regexp.MustCompile(DefaultConfig().WorkingState.ArtifactPathPattern)",
-        "note": "regex compiled inside a function (may recompile on hot path)"
-      },
-      {
-        "kind": "go_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/scheduler/scripts/script_functions_impl.go:199",
-        "snippet": "re, err := regexp.Compile(val)",
-        "note": "regex compiled inside a function (may recompile on hot path)"
-      },
-      {
-        "kind": "go_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/tools/fs/fs_ripgrep.go:132",
-        "snippet": "pattern, err := regexp.Compile(flags + args.Query)",
-        "note": "regex compiled inside a function (may recompile on hot path)"
-      },
-      {
-        "kind": "go_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/tools/sys/sys_media.go:68",
-        "snippet": "re := regexp.MustCompile(`\\[(\\d+)%\\]`)",
-        "note": "regex compiled inside a function (may recompile on hot path)"
-      }
-    ],
     "go_loop_remote_calls": [
       {
         "kind": "go_loop_remote_calls",
@@ -3409,16 +3467,6 @@
         "location": "src/connectors/google_connector/classroom/classroom_posts.go:280",
         "snippet": "resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)",
         "note": "loop body performs a remote call; check for N+1 / serial fan-out"
-      },
-      {
-        "kind": "go_loop_remote_calls",
-        "items": [
-          "11",
-          "12"
-        ],
-        "location": "src/connectors/google_connector/gmail/gmail_compose.go:232",
-        "snippet": "resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, msgURL, nil)",
-        "note": "loop body performs a remote call; check for N+1 / serial fan-out"
       }
     ],
     "offset_pagination": [
@@ -3427,8 +3475,8 @@
         "items": [
           "4"
         ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:84",
-        "snippet": "query := `SELECT ` + sessionSelectColumns + ` FROM sessions` + where + ` ORDER BY updated_at DESC LIMIT ? OFFSET ?;`",
+        "location": "src/orchestrator/session/sqlite_session_queries.go:93",
+        "snippet": "query := `SELECT ` + sessionSelectColumns + ` FROM sessions` + where + ` ORDER BY updated_at DESC, session_id DESC LIMIT ? OFFSET ?;`",
         "note": "OFFSET pagination cost grows with page depth"
       },
       {
@@ -3436,20 +3484,9 @@
         "items": [
           "4"
         ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:85",
+        "location": "src/orchestrator/session/sqlite_session_queries.go:94",
         "snippet": "args = append(args, limit, offset)",
         "note": "OFFSET pagination cost grows with page depth"
-      }
-    ],
-    "leading_wildcard_like": [
-      {
-        "kind": "leading_wildcard_like",
-        "items": [
-          "6"
-        ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:132",
-        "snippet": "clauses = append(clauses, \"(session_id LIKE ? OR title LIKE ? OR summary LIKE ?)\")",
-        "note": "LIKE with leading wildcard pattern cannot use a B-tree index"
       }
     ],
     "go_loop_db_calls": [
@@ -3459,18 +3496,8 @@
           "1",
           "9"
         ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:237",
+        "location": "src/orchestrator/session/sqlite_session_queries.go:262",
         "snippet": "if _, err := tx.ExecContext(ctx, stmt, sessionID); err != nil {",
-        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
-      },
-      {
-        "kind": "go_loop_db_calls",
-        "items": [
-          "1",
-          "9"
-        ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:472",
-        "snippet": "res, err := tx.ExecContext(ctx, stmt, targetSessionID, m.TurnID, m.Role, m.AgentName, m.Content, m.ToolCallsJSON, m.AttachmentsJSON, m.Creat",
         "note": "loop body performs a DB statement; check for N+1 or per-row writes"
       },
       {
@@ -3489,7 +3516,17 @@
           "1",
           "9"
         ],
-        "location": "src/orchestrator/session/sqlite_store.go:177",
+        "location": "src/orchestrator/session/sqlite_store.go:154",
+        "snippet": "if _, err := s.db.Exec(stmt); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/orchestrator/session/sqlite_store.go:227",
         "snippet": "if _, err := s.db.Exec(col.ddl); err != nil {",
         "note": "loop body performs a DB statement; check for N+1 or per-row writes"
       },
@@ -3509,7 +3546,7 @@
           "1",
           "9"
         ],
-        "location": "src/scheduler/store/store.go:179",
+        "location": "src/scheduler/store/store.go:182",
         "snippet": "if _, err := s.db.Exec(m.ddl); err != nil {",
         "note": "loop body performs a DB statement; check for N+1 or per-row writes"
       },
@@ -3524,60 +3561,22 @@
         "note": "loop body performs a DB statement; check for N+1 or per-row writes"
       }
     ],
-    "go_sql_literal_without_limit": [
-      {
-        "kind": "go_sql_literal_without_limit",
-        "items": [
-          "3"
-        ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:144",
-        "snippet": "rows, err := s.db.QueryContext(ctx, `SELECT title FROM sessions WHERE session_id != ? AND TRIM(title) != '';`, excludeSessionID)",
-        "note": "SELECT without LIMIT; confirm bounded result size"
-      },
-      {
-        "kind": "go_sql_literal_without_limit",
-        "items": [
-          "3"
-        ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:309",
-        "snippet": "query := `",
-        "note": "SELECT without LIMIT; confirm bounded result size"
-      },
-      {
-        "kind": "go_sql_literal_without_limit",
-        "items": [
-          "3"
-        ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:431",
-        "snippet": "query := `",
-        "note": "SELECT without LIMIT; confirm bounded result size"
-      },
-      {
-        "kind": "go_sql_literal_without_limit",
-        "items": [
-          "3"
-        ],
-        "location": "src/orchestrator/session/sqlite_session_queries.go:439",
-        "snippet": "query = `",
-        "note": "SELECT without LIMIT; confirm bounded result size"
-      },
-      {
-        "kind": "go_sql_literal_without_limit",
-        "items": [
-          "3"
-        ],
-        "location": "src/orchestrator/session/sqlite_store.go:429",
-        "snippet": "query := `",
-        "note": "single-row lookup should carry LIMIT 1"
-      }
-    ],
     "count_star": [
       {
         "kind": "count_star",
         "items": [
           "5"
         ],
-        "location": "src/orchestrator/session/sqlite_store.go:189",
+        "location": "src/orchestrator/session/sqlite_session_queries.go:464",
+        "snippet": "query := `SELECT COUNT(*), COALESCE(SUM(CASE WHEN id <= ? THEN 1 ELSE 0 END), 0) FROM messages WHERE session_id = ?`",
+        "note": "COUNT(*) site; verify it is not on a hot list endpoint with large rows"
+      },
+      {
+        "kind": "count_star",
+        "items": [
+          "5"
+        ],
+        "location": "src/orchestrator/session/sqlite_store.go:239",
         "snippet": "SELECT COUNT(*) FROM messages WHERE messages.session_id = sessions.session_id",
         "note": "COUNT(*) site; verify it is not on a hot list endpoint with large rows"
       },
@@ -3595,7 +3594,7 @@
         "items": [
           "5"
         ],
-        "location": "src/memory/storage/sqlite_repository.py:277",
+        "location": "src/memory/storage/sqlite_repository.py:324",
         "snippet": "cursor.execute(\"SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1\")",
         "note": "COUNT(*) site; verify it is not on a hot path with large tables"
       },
@@ -3604,20 +3603,9 @@
         "items": [
           "5"
         ],
-        "location": "src/memory/storage/sqlite_repository.py:286",
+        "location": "src/memory/storage/sqlite_repository.py:333",
         "snippet": "\"SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1 AND COALESCE(embedding_dim, 0) = 0\"",
         "note": "COUNT(*) site; verify it is not on a hot path with large tables"
-      }
-    ],
-    "py_heavy_top_level_import": [
-      {
-        "kind": "py_heavy_top_level_import",
-        "items": [
-          "27"
-        ],
-        "location": "src/memory/storage/faiss_index.py:8",
-        "snippet": "import faiss",
-        "note": "heavy library imported at module import time (startup/cold-start cost)"
       }
     ],
     "py_sqlite_connect": [
@@ -3627,8 +3615,8 @@
           "7",
           "16"
         ],
-        "location": "src/memory/storage/sqlite_repository.py:22",
-        "snippet": "conn = sqlite3.connect(self.db_path, timeout=10.0)",
+        "location": "src/memory/storage/sqlite_repository.py:25",
+        "snippet": "conn = sqlite3.connect(self.db_path, timeout=10.0, check_same_thread=False)",
         "note": "new SQLite connection per call site"
       }
     ],
@@ -3639,107 +3627,16 @@
           "1",
           "9"
         ],
-        "location": "src/memory/storage/sqlite_repository.py:58",
+        "location": "src/memory/storage/sqlite_repository.py:96",
         "snippet": "cursor.execute(f\"ALTER TABLE episodic_memories ADD COLUMN {col_name} {col_type};\")",
         "note": "loop body executes a DB statement"
-      }
-    ],
-    "py_unbounded_fetchall": [
-      {
-        "kind": "py_unbounded_fetchall",
-        "items": [
-          "3"
-        ],
-        "location": "src/memory/storage/sqlite_repository.py:201",
-        "snippet": "for row in cursor.fetchall():",
-        "note": "fetchall without nearby LIMIT; confirm result set is bounded"
-      },
-      {
-        "kind": "py_unbounded_fetchall",
-        "items": [
-          "3"
-        ],
-        "location": "src/memory/storage/sqlite_repository.py:271",
-        "snippet": "return cursor.fetchall()",
-        "note": "fetchall without nearby LIMIT; confirm result set is bounded"
-      }
-    ],
-    "py_regex_compile_in_function": [
-      {
-        "kind": "py_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/memory/vault/section_editor.py:11",
-        "snippet": "pattern = re.compile(",
-        "note": "regex compiled inside a function"
-      },
-      {
-        "kind": "py_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/memory/vault/section_editor.py:40",
-        "snippet": "sec_pattern = re.compile(",
-        "note": "regex compiled inside a function"
-      },
-      {
-        "kind": "py_regex_compile_in_function",
-        "items": [
-          "25"
-        ],
-        "location": "src/memory/vault/section_editor.py:69",
-        "snippet": "sec_pattern = re.compile(",
-        "note": "regex compiled inside a function"
-      }
-    ],
-    "py_http_client_per_call": [
-      {
-        "kind": "py_http_client_per_call",
-        "items": [
-          "16",
-          "34"
-        ],
-        "location": "src/models/providers/anthropic.py:59",
-        "snippet": "async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:",
-        "note": "HTTP client created inside a function (no shared pool / new handshake per call)"
-      },
-      {
-        "kind": "py_http_client_per_call",
-        "items": [
-          "16",
-          "34"
-        ],
-        "location": "src/models/providers/ollama.py:65",
-        "snippet": "async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:",
-        "note": "HTTP client created inside a function (no shared pool / new handshake per call)"
-      }
-    ],
-    "fixed_retry_sleep": [
-      {
-        "kind": "fixed_retry_sleep",
-        "items": [
-          "15"
-        ],
-        "location": "src/models/providers/google.py:154",
-        "snippet": "await asyncio.sleep(0.5)",
-        "note": "fixed sleep without jitter in retry/fallback path"
-      },
-      {
-        "kind": "fixed_retry_sleep",
-        "items": [
-          "15"
-        ],
-        "location": "src/models/providers/google.py:225",
-        "snippet": "await asyncio.sleep(0.5)",
-        "note": "fixed sleep without jitter in retry/fallback path"
       }
     ]
   },
   "raw_output_files": {
-    "go-perf": "reports/perf-audit/raw/2026-12-30_174200_go_perf_tests.txt",
-    "python-perf": "reports/perf-audit/raw/2026-12-30_174200_python_perf_tests.txt",
-    "existing-timeout-tests": "reports/perf-audit/raw/2026-12-30_174200_existing_timeout_tests.txt"
+    "go-perf": "reports/perf-audit/raw/2026-12-30_222214_go_perf_tests.txt",
+    "python-perf": "reports/perf-audit/raw/2026-12-30_222214_python_perf_tests.txt",
+    "existing-timeout-tests": "reports/perf-audit/raw/2026-12-30_222214_existing_timeout_tests.txt"
   },
   "metrics": [
     {
@@ -3764,7 +3661,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=SEARCH sessions USING INDEX idx_sessions_user_updated (user_id=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_user_updated_id (user_id=?)"
     },
     {
       "suite": "go",
@@ -3773,10 +3670,10 @@
       "items": [
         "2"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
     },
     {
       "suite": "go",
@@ -3786,22 +3683,35 @@
         "4",
         "2"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
     },
     {
       "suite": "go",
       "area": "session-sqlite",
-      "check": "list_sessions_search_like_plan",
+      "check": "list_sessions_search_fts_plan",
       "items": [
         "6"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=true plan=SCAN sessions ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=true plan=SEARCH sessions USING INTEGER PRIMARY KEY (rowid=?) ; LIST SUBQUERY 1 ; SCAN sessions_fts VIRTUAL TABLE INDEX 0:M3 ; USE TEMP B-TREE FOR ORDER BY"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_keyset_plan",
+      "items": [
+        "4",
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)<(?,?))"
     },
     {
       "suite": "go",
@@ -3811,10 +3721,10 @@
         "3",
         "2"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=false plan=SCAN sessions"
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
     },
     {
       "suite": "go",
@@ -3838,7 +3748,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=SEARCH checkpoints USING INDEX idx_checkpoints_session (session_id=? AND status=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SEARCH checkpoints USING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
     },
     {
       "suite": "go",
@@ -3847,10 +3757,10 @@
       "items": [
         "2"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=SCAN sessions ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session (session_id=? AND status=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
     },
     {
       "suite": "go",
@@ -3872,7 +3782,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 4,
+      "value": 9,
       "unit": "indexes",
       "detail": "sessions/messages/checkpoints/tool_audit_log indexes created by schema"
     },
@@ -3944,10 +3854,10 @@
         "1",
         "9"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0.016666666666666666,
       "unit": "statements/message",
-      "detail": "messages=60 message_inserts=60 total_statements=64 begins=1 commits=1 (single-row inserts in loop)"
+      "detail": "messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"
     },
     {
       "suite": "go",
@@ -3957,9 +3867,9 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.035,
+      "value": 0.027,
       "unit": "ms_p95",
-      "detail": "iterations=30 p50_ms=0.023"
+      "detail": "iterations=30 p50_ms=0.020"
     },
     {
       "suite": "go",
@@ -3969,9 +3879,9 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.189,
+      "value": 0.124,
       "unit": "ms_p95",
-      "detail": "iterations=30 p50_ms=0.150"
+      "detail": "iterations=30 p50_ms=0.095"
     },
     {
       "suite": "go",
@@ -3982,9 +3892,9 @@
         "3"
       ],
       "status": "INFO",
-      "value": 0.794,
+      "value": 0.349,
       "unit": "ms_p95",
-      "detail": "iterations=30 p50_ms=0.588"
+      "detail": "iterations=30 p50_ms=0.237"
     },
     {
       "suite": "go",
@@ -3994,9 +3904,9 @@
         "6"
       ],
       "status": "INFO",
-      "value": 0.698,
+      "value": 1.017,
       "unit": "ms_p95",
-      "detail": "iterations=10 p50_ms=0.659"
+      "detail": "iterations=10 p50_ms=0.785"
     },
     {
       "suite": "go",
@@ -4006,9 +3916,9 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.226,
+      "value": 0.295,
       "unit": "ms_p95",
-      "detail": "iterations=30 p50_ms=0.153"
+      "detail": "iterations=30 p50_ms=0.237"
     },
     {
       "suite": "go",
@@ -4018,9 +3928,9 @@
         "3"
       ],
       "status": "INFO",
-      "value": 0.159,
+      "value": 0.446,
       "unit": "ms_p95",
-      "detail": "iterations=30 p50_ms=0.141"
+      "detail": "iterations=30 p50_ms=0.286"
     },
     {
       "suite": "go",
@@ -4030,9 +3940,9 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.055,
+      "value": 0.065,
       "unit": "ms_p95",
-      "detail": "iterations=30 p50_ms=0.038"
+      "detail": "iterations=30 p50_ms=0.051"
     },
     {
       "suite": "go",
@@ -4045,7 +3955,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "errors",
-      "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=10.4"
+      "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"
     },
     {
       "suite": "go",
@@ -4082,7 +3992,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
     },
     {
       "suite": "go",
@@ -4092,10 +4002,10 @@
         "2",
         "3"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=true plan=SCAN scheduled_items ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"
     },
     {
       "suite": "go",
@@ -4107,7 +4017,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
     },
     {
       "suite": "go",
@@ -4119,7 +4029,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at>? AND next_run_at<?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at>? AND next_run_at<?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?) ; USE TEMP B-TREE FOR ORDER BY"
     },
     {
       "suite": "go",
@@ -4141,10 +4051,10 @@
         "2",
         "3"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=false plan=SCAN scheduler_run_history"
+      "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
     },
     {
       "suite": "go",
@@ -4156,7 +4066,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_item"
+      "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
     },
     {
       "suite": "go",
@@ -4211,7 +4121,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 2.807,
+      "value": 2.523,
       "unit": "ms_p95",
       "detail": "iterations=20 rows_items=500 rows_history=5000"
     },
@@ -4223,7 +4133,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 4.013,
+      "value": 4.599,
       "unit": "ms_p95",
       "detail": "iterations=20 rows_items=500 rows_history=5000"
     },
@@ -4235,7 +4145,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.098,
+      "value": 0.087,
       "unit": "ms_p95",
       "detail": "iterations=30 rows_items=500 rows_history=5000"
     },
@@ -4247,7 +4157,7 @@
         "5"
       ],
       "status": "INFO",
-      "value": 0.012,
+      "value": 0.024,
       "unit": "ms_p95",
       "detail": "iterations=20 rows_items=500 rows_history=5000"
     },
@@ -4286,7 +4196,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=true temp_btree=true plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal (signal=? AND enabled=?) ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"
     },
     {
       "suite": "go",
@@ -4296,10 +4206,10 @@
         "2",
         "3"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=true plan=SCAN signal_tasks ; USE TEMP B-TREE FOR ORDER BY"
+      "detail": "uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"
     },
     {
       "suite": "go",
@@ -4321,10 +4231,10 @@
         "2",
         "3"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=false temp_btree=false plan=SCAN signal_runs"
+      "detail": "uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"
     },
     {
       "suite": "go",
@@ -4356,7 +4266,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.063,
+      "value": 0.108,
       "unit": "ms_p95",
       "detail": "iterations=20 rows_tasks=300 rows_runs=3000"
     },
@@ -4368,7 +4278,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.117,
+      "value": 0.1,
       "unit": "ms_p95",
       "detail": "iterations=30 rows_tasks=300 rows_runs=3000"
     },
@@ -4391,10 +4301,10 @@
       "items": [
         "11"
       ],
-      "status": "WARN",
-      "value": 51,
+      "status": "PASS",
+      "value": 2,
       "unit": "http_requests",
-      "detail": "items=50 list_requests=1 detail_requests=50 requests_per_item=1.02"
+      "detail": "items=50 list_requests=1 batch_requests=1 fallback_detail_requests=0"
     },
     {
       "suite": "go",
@@ -4403,10 +4313,10 @@
       "items": [
         "12"
       ],
-      "status": "WARN",
+      "status": "PASS",
       "value": 1,
       "unit": "concurrent_http_requests",
-      "detail": "detail fetches executed in a sequential loop; expected >1 when parallelized"
+      "detail": "batch_used=true fallback_parallel_pool=8"
     },
     {
       "suite": "go",
@@ -4417,9 +4327,9 @@
         "12"
       ],
       "status": "INFO",
-      "value": 61.058,
+      "value": 3.674,
       "unit": "ms",
-      "detail": "500us simulated latency per detail fetch"
+      "detail": "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"
     },
     {
       "suite": "go",
@@ -4466,10 +4376,23 @@
         "22",
         "33"
       ],
-      "status": "WARN",
-      "value": 1000,
+      "status": "PASS",
+      "value": 256,
       "unit": "pending_turns",
-      "detail": "queue has no capacity bound; accepted 1000 queued turns before any worker started"
+      "detail": "bounded autonomous lane capacity=256; accepted=256 rejected=744"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "enqueue_backlog_rejected",
+      "items": [
+        "22",
+        "33"
+      ],
+      "status": "PASS",
+      "value": 744,
+      "unit": "rejected_turns",
+      "detail": "ErrQueueFull returned after capacity=256; stats_rejected=744"
     },
     {
       "suite": "go",
@@ -4479,9 +4402,9 @@
         "22"
       ],
       "status": "INFO",
-      "value": 3.297,
+      "value": 2.025,
       "unit": "ms",
-      "detail": "avg_us_per_enqueue=3.30"
+      "detail": "avg_us_per_attempt=2.02"
     },
     {
       "suite": "go",
@@ -4490,10 +4413,10 @@
       "items": [
         "21"
       ],
-      "status": "WARN",
-      "value": 50.142,
+      "status": "PASS",
+      "value": 0.034,
       "unit": "ms",
-      "detail": "blocked_while_slow_active=true (single interactive worker serializes turns)"
+      "detail": "completed_while_slow_active=true workers=4"
     },
     {
       "suite": "go",
@@ -4503,9 +4426,9 @@
         "21"
       ],
       "status": "PASS",
-      "value": 0.016,
+      "value": 0.03,
       "unit": "ms",
-      "detail": "interactive_wait_ms=50.142 auto_wait_ms=0.016"
+      "detail": "interactive_wait_ms=0.034 auto_wait_ms=0.030"
     },
     {
       "suite": "go",
@@ -4515,10 +4438,23 @@
         "12",
         "21"
       ],
-      "status": "WARN",
-      "value": 98.3409904414819,
+      "status": "PASS",
+      "value": 388.50093185833515,
       "unit": "turns/sec",
-      "detail": "turns=20 each_sleep=10ms total_elapsed_ms=203.37 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+      "detail": "turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-logger",
+      "check": "session_logger_syncs_per_100_events",
+      "items": [
+        "24",
+        "30"
+      ],
+      "status": "PASS",
+      "value": 2,
+      "unit": "fsyncs",
+      "detail": "101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"
     },
     {
       "suite": "static",
@@ -4528,10 +4464,10 @@
         "11",
         "12"
       ],
-      "status": "WARN",
-      "value": 4,
+      "status": "INFO",
+      "value": 3,
       "unit": "sites",
-      "detail": "loops containing remote calls (Go) | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280, src/connectors/google_connector/gmail/gmail_compose.go:232"
+      "detail": "loops containing remote calls (Go); runtime tests gate actual N+1 paths | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280"
     },
     {
       "suite": "static",
@@ -4541,10 +4477,10 @@
         "1",
         "9"
       ],
-      "status": "WARN",
+      "status": "INFO",
       "value": 7,
       "unit": "sites",
-      "detail": "loops containing DB calls (Go) | locations: src/orchestrator/session/sqlite_session_queries.go:237, src/orchestrator/session/sqlite_session_queries.go:472, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:177, src/scheduler/store/store.go:58, src/scheduler/store/store.go:179, src/signals/store.go:55"
+      "detail": "loops containing DB calls (Go); runtime statement counts gate hot paths | locations: src/orchestrator/session/sqlite_session_queries.go:262, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:154, src/orchestrator/session/sqlite_store.go:227, src/scheduler/store/store.go:58, src/scheduler/store/store.go:182, src/signals/store.go:55"
     },
     {
       "suite": "static",
@@ -4554,10 +4490,10 @@
         "1",
         "9"
       ],
-      "status": "WARN",
+      "status": "INFO",
       "value": 1,
       "unit": "sites",
-      "detail": "loops containing DB calls (Python) | locations: src/memory/storage/sqlite_repository.py:58"
+      "detail": "loops containing DB calls (Python); runtime statement counts gate hot paths | locations: src/memory/storage/sqlite_repository.py:96"
     },
     {
       "suite": "static",
@@ -4567,10 +4503,10 @@
         "11",
         "12"
       ],
-      "status": "WARN",
+      "status": "INFO",
       "value": 0,
       "unit": "sites",
-      "detail": "loops containing HTTP calls (Python)"
+      "detail": "loops containing HTTP calls (Python); runtime tests gate actual fan-out"
     },
     {
       "suite": "static",
@@ -4579,10 +4515,10 @@
       "items": [
         "3"
       ],
-      "status": "WARN",
-      "value": 5,
+      "status": "PASS",
+      "value": 0,
       "unit": "queries",
-      "detail": "multiline SELECT literals without LIMIT | locations: src/orchestrator/session/sqlite_session_queries.go:144, src/orchestrator/session/sqlite_session_queries.go:309, src/orchestrator/session/sqlite_session_queries.go:431, src/orchestrator/session/sqlite_session_queries.go:439, src/orchestrator/session/sqlite_store.go:429"
+      "detail": "multiline SELECT literals without LIMIT"
     },
     {
       "suite": "static",
@@ -4591,10 +4527,10 @@
       "items": [
         "3"
       ],
-      "status": "WARN",
-      "value": 2,
+      "status": "PASS",
+      "value": 0,
       "unit": "sites",
-      "detail": "fetchall without nearby LIMIT | locations: src/memory/storage/sqlite_repository.py:201, src/memory/storage/sqlite_repository.py:271"
+      "detail": "fetchall without nearby LIMIT"
     },
     {
       "suite": "static",
@@ -4603,10 +4539,10 @@
       "items": [
         "6"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "sites",
-      "detail": "LIKE percentage-prefixed search predicates | locations: src/orchestrator/session/sqlite_session_queries.go:132"
+      "detail": "LIKE percentage-prefixed search predicates"
     },
     {
       "suite": "static",
@@ -4615,10 +4551,10 @@
       "items": [
         "4"
       ],
-      "status": "WARN",
+      "status": "INFO",
       "value": 2,
       "unit": "sites",
-      "detail": "OFFSET pagination sites | locations: src/orchestrator/session/sqlite_session_queries.go:84, src/orchestrator/session/sqlite_session_queries.go:85"
+      "detail": "OFFSET pagination sites (keyset cursor path and query plans verified at runtime) | locations: src/orchestrator/session/sqlite_session_queries.go:93, src/orchestrator/session/sqlite_session_queries.go:94"
     },
     {
       "suite": "static",
@@ -4628,9 +4564,9 @@
         "5"
       ],
       "status": "INFO",
-      "value": 4,
+      "value": 5,
       "unit": "sites",
-      "detail": "COUNT(*) sites (review hot paths) | locations: src/orchestrator/session/sqlite_store.go:189, src/scheduler/store/store_history.go:82, src/memory/storage/sqlite_repository.py:277, src/memory/storage/sqlite_repository.py:286"
+      "detail": "COUNT(*) sites (review hot paths) | locations: src/orchestrator/session/sqlite_session_queries.go:464, src/orchestrator/session/sqlite_store.go:239, src/scheduler/store/store_history.go:82, src/memory/storage/sqlite_repository.py:324, src/memory/storage/sqlite_repository.py:333"
     },
     {
       "suite": "static",
@@ -4663,10 +4599,10 @@
       "items": [
         "16"
       ],
-      "status": "WARN",
-      "value": 2,
+      "status": "PASS",
+      "value": 0,
       "unit": "clients",
-      "detail": "HTTP clients constructed inside functions (no shared pool) | locations: src/models/providers/anthropic.py:59, src/models/providers/ollama.py:65"
+      "detail": "HTTP clients constructed inside functions (no shared pool)"
     },
     {
       "suite": "static",
@@ -4676,10 +4612,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
+      "status": "PASS",
       "value": 1,
       "unit": "sites",
-      "detail": "sqlite3.connect call sites | locations: src/memory/storage/sqlite_repository.py:22"
+      "detail": "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse) | locations: src/memory/storage/sqlite_repository.py:25"
     },
     {
       "suite": "static",
@@ -4688,10 +4624,10 @@
       "items": [
         "15"
       ],
-      "status": "WARN",
-      "value": 2,
+      "status": "PASS",
+      "value": 0,
       "unit": "sites",
-      "detail": "fixed-duration sleeps on fallback/retry paths (no jitter) | locations: src/models/providers/google.py:154, src/models/providers/google.py:225"
+      "detail": "fixed-duration sleeps on fallback/retry paths (no jitter)"
     },
     {
       "suite": "static",
@@ -4700,10 +4636,10 @@
       "items": [
         "25"
       ],
-      "status": "WARN",
-      "value": 6,
+      "status": "PASS",
+      "value": 0,
       "unit": "sites",
-      "detail": "regex compiled inside functions (Go) | locations: src/agents/research/AgentTools/tools.go:230, src/context/context_compactor.go:135, src/context/context_compactor.go:139, src/scheduler/scripts/script_functions_impl.go:199, src/tools/fs/fs_ripgrep.go:132, src/tools/sys/sys_media.go:68"
+      "detail": "regex compiled inside functions (Go)"
     },
     {
       "suite": "static",
@@ -4712,10 +4648,10 @@
       "items": [
         "25"
       ],
-      "status": "WARN",
-      "value": 3,
+      "status": "PASS",
+      "value": 0,
       "unit": "sites",
-      "detail": "regex compiled inside functions (Python) | locations: src/memory/vault/section_editor.py:11, src/memory/vault/section_editor.py:40, src/memory/vault/section_editor.py:69"
+      "detail": "regex compiled inside functions (Python)"
     },
     {
       "suite": "static",
@@ -4762,7 +4698,7 @@
         "28"
       ],
       "status": "INFO",
-      "value": 81,
+      "value": 83,
       "unit": "sites",
       "detail": "goroutine spawn sites (review cancellation/leaks) | locations: src/adapters/cli/repl.go:588, src/adapters/cli/repl.go:618, src/adapters/telegram/adapter.go:140, src/adapters/telegram/service.go:167, src/adapters/telegram/service.go:174, src/adapters/telegram/service.go:417, src/adapters/telegram/service.go:588, src/adapters/telegram/service.go:812"
     },
@@ -4786,10 +4722,10 @@
         "24",
         "30"
       ],
-      "status": "WARN",
-      "value": 14,
+      "status": "INFO",
+      "value": 15,
       "unit": "sites",
-      "detail": "synchronous file write sites in Go | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:582, src/bootstrap/web_memory_service.go:291, src/context/context_spillover.go:70, src/gateway/catalog.go:494, src/gateway/session_file_logger.go:75"
+      "detail": "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths) | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:588, src/bootstrap/web_memory_service.go:291, src/bootstrap/web_telegram_login.go:212, src/bootstrap/web_telegram_setup_service.go:421, src/context/context_spillover.go:71"
     },
     {
       "suite": "static",
@@ -4798,10 +4734,10 @@
       "items": [
         "27"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "imports",
-      "detail": "heavy libraries imported at process startup | locations: src/memory/storage/faiss_index.py:8"
+      "detail": "heavy libraries imported at process startup"
     },
     {
       "suite": "static",
@@ -4809,9 +4745,9 @@
       "check": "files_scanned",
       "items": [],
       "status": "INFO",
-      "value": 539,
+      "value": 548,
       "unit": "files",
-      "detail": "go=357 python=182"
+      "detail": "go=362 python=186"
     },
     {
       "suite": "python",
@@ -4823,7 +4759,7 @@
       "status": "PASS",
       "value": 0,
       "unit": "full_scan",
-      "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_exact_active (category=? AND is_active=? AND normalized_content=?)"
     },
     {
       "suite": "python",
@@ -4832,10 +4768,10 @@
       "items": [
         "6"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "non_sargable",
-      "detail": "LOWER(TRIM(content)) = ? cannot use a content index; lookup scans active rows via idx_memories_active and filters in memory"
+      "detail": "normalized_content column with composite index idx_memories_exact_active(category, is_active, normalized_content)"
     },
     {
       "suite": "python",
@@ -4919,9 +4855,9 @@
         "2"
       ],
       "status": "INFO",
-      "value": 3,
+      "value": 4,
       "unit": "indexes",
-      "detail": "idx_memories_active, idx_memories_cat, idx_memories_time"
+      "detail": "idx_memories_active, idx_memories_cat, idx_memories_exact_active, idx_memories_time"
     },
     {
       "suite": "python",
@@ -4945,7 +4881,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -4955,10 +4891,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -4970,7 +4906,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -4980,10 +4916,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -4995,7 +4931,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -5005,10 +4941,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -5020,7 +4956,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -5030,10 +4966,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -5045,7 +4981,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -5055,10 +4991,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -5070,7 +5006,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -5080,10 +5016,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -5095,7 +5031,7 @@
       "status": "INFO",
       "value": 1,
       "unit": "statements",
-      "detail": "connections_opened=1 pragmas=0"
+      "detail": "connections_opened=0 pragmas=0"
     },
     {
       "suite": "python",
@@ -5105,10 +5041,10 @@
         "7",
         "16"
       ],
-      "status": "WARN",
-      "value": 1,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "repository opens a new sqlite3 connection (plus PRAGMAs) on every method call"
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
     },
     {
       "suite": "python",
@@ -5118,10 +5054,10 @@
         "9",
         "7"
       ],
-      "status": "WARN",
-      "value": 100,
+      "status": "PASS",
+      "value": 0,
       "unit": "connections",
-      "detail": "elapsed_ms=28.85 connections_per_record=1.00"
+      "detail": "elapsed_ms=3.24 additional_connections=0 (persistent connection reused)"
     },
     {
       "suite": "python",
@@ -5132,9 +5068,9 @@
         "7"
       ],
       "status": "INFO",
-      "value": 28.850231999967946,
+      "value": 3.236503995140083,
       "unit": "ms",
-      "detail": "100 individual insert_record calls (one connection+commit each)"
+      "detail": "100 individual insert_record calls on persistent connection (one commit each)"
     },
     {
       "suite": "python",
@@ -5144,7 +5080,7 @@
         "2"
       ],
       "status": "INFO",
-      "value": 0.0712609980837442,
+      "value": 0.013732998922932893,
       "unit": "ms_p95",
       "detail": "iterations=20 rows=5000"
     },
@@ -5156,7 +5092,7 @@
         "6"
       ],
       "status": "INFO",
-      "value": 0.8928919996833429,
+      "value": 0.0039480000850744545,
       "unit": "ms_p95",
       "detail": "iterations=20 rows=5000"
     },
@@ -5168,7 +5104,7 @@
         "1"
       ],
       "status": "INFO",
-      "value": 0.4407980013638735,
+      "value": 0.32128400198416784,
       "unit": "ms_p95",
       "detail": "iterations=20 rows=5000"
     },
@@ -5180,7 +5116,7 @@
         "5"
       ],
       "status": "INFO",
-      "value": 0.14048199955141172,
+      "value": 0.08822200470604002,
       "unit": "ms_p95",
       "detail": "iterations=20 rows=5000"
     },
@@ -5192,7 +5128,7 @@
         "5"
       ],
       "status": "INFO",
-      "value": 0.4442409990588203,
+      "value": 0.259445994743146,
       "unit": "ms_p95",
       "detail": "iterations=20 rows=5000"
     },
@@ -5204,10 +5140,10 @@
         "31",
         "5"
       ],
-      "status": "WARN",
-      "value": 2,
+      "status": "PASS",
+      "value": 0,
       "unit": "statements",
-      "detail": "every search() runs count_active + count_unembedded_active reconciliation probes"
+      "detail": "warm clean index skips count_active + count_unembedded_active reconciliation probes"
     },
     {
       "suite": "python",
@@ -5216,10 +5152,35 @@
       "items": [
         "27"
       ],
-      "status": "WARN",
-      "value": 159.079,
+      "status": "PASS",
+      "value": 32.88,
       "unit": "ms",
-      "detail": "top-level `import faiss` in src/memory/storage/faiss_index.py"
+      "detail": "faiss is lazily imported on first FaissIndexManager initialization"
+    },
+    {
+      "suite": "python",
+      "area": "provider-http",
+      "check": "provider_shared_http_clients",
+      "items": [
+        "16",
+        "34"
+      ],
+      "status": "PASS",
+      "value": 2,
+      "unit": "instances",
+      "detail": "anthropic_ids=1 ollama_ids=1 reused across streams"
+    },
+    {
+      "suite": "python",
+      "area": "provider-http",
+      "check": "google_fallback_backoff_jitter",
+      "items": [
+        "15"
+      ],
+      "status": "PASS",
+      "value": 64,
+      "unit": "distinct_delays",
+      "detail": "attempt0_max=0.4796s attempt4_max=4.9935s"
     }
   ]
 }

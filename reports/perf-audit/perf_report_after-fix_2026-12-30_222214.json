@@ -1,0 +1,5186 @@
+{
+  "generated_at": "2026-12-30T22:22:14+05:30",
+  "label": "after-fix",
+  "repo_root": "/home/prit/Project_Linux/AI-Personal-Assistant-Backend",
+  "backend_dir": "/home/prit/Project_Linux/AI-Personal-Assistant-Backend/backend",
+  "git_commit": "01ad234",
+  "go_version": "go version go1.27.4-X:nodwarf5 linux/amd64",
+  "summary": {
+    "checklist_status_counts": {
+      "PASS": 30,
+      "INFO": 4,
+      "N/A": 1
+    },
+    "metric_status_counts": {
+      "PASS": 74,
+      "INFO": 52
+    },
+    "metrics_total": 126,
+    "warn_or_fail_items": [],
+    "files_scanned": {
+      "go": 362,
+      "python": 186
+    },
+    "scanner_summary": {
+      "count_star": 5,
+      "go_goroutine_spawn": 83,
+      "go_loop_db_calls": 7,
+      "go_loop_remote_calls": 3,
+      "go_sync_file_write": 15,
+      "offset_pagination": 2,
+      "py_loop_db_calls": 1,
+      "py_sqlite_connect": 1
+    }
+  },
+  "suites": {
+    "static-scan": {
+      "exit_code": 0,
+      "duration_ms": 756.2727589975111,
+      "summary": "117 findings across 8 kinds"
+    },
+    "go-perf": {
+      "exit_code": 0,
+      "duration_ms": 830.9608819981804,
+      "summary": "18 passed, 0 failed",
+      "metrics": 67
+    },
+    "python-perf": {
+      "exit_code": 0,
+      "duration_ms": 2507.812458999979,
+      "summary": "11 passed, 3 warnings in 1.75s",
+      "metrics": 59
+    },
+    "existing-timeout-tests": {
+      "exit_code": 0,
+      "duration_ms": 2527.8085109966923,
+      "summary": "7 passed, 1 warning in 1.44s"
+    }
+  },
+  "items": [
+    {
+      "id": "1",
+      "group": "Database",
+      "title": "N+1 queries (DB)",
+      "how": "Count statements per store call; scan loops containing DB calls.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "get_session_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "queries=1 execs=0 begins=0 commits=0"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "queries=1 execs=0 begins=0 commits=0"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "history_after_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "queries=1 execs=0 begins=0 commits=0"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_titles_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "queries=1 execs=0 begins=0 commits=0"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "pending_checkpoints_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "queries=1 execs=0 begins=0 commits=0"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "fork_session_inserts_per_message",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "PASS",
+          "value": 0.016666666666666666,
+          "unit": "statements/message",
+          "detail": "messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_items_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_due_items_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_history_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "count_runs_statements",
+          "items": [
+            "1",
+            "5"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "record_run_statements",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_tasks_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_runs_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "record_run_statements",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_loop_db_calls",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 7,
+          "unit": "sites",
+          "detail": "loops containing DB calls (Go); runtime statement counts gate hot paths | locations: src/orchestrator/session/sqlite_session_queries.go:262, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:154, src/orchestrator/session/sqlite_store.go:227, src/scheduler/store/store.go:58, src/scheduler/store/store.go:182, src/signals/store.go:55"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_loop_db_calls",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "sites",
+          "detail": "loops containing DB calls (Python); runtime statement counts gate hot paths | locations: src/memory/storage/sqlite_repository.py:96"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "hydrate_100_plan",
+          "items": [
+            "1",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_active (is_active=? AND rowid=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "get_by_id_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "find_exact_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "hydrate_100_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_active_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_unembedded_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_record_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "update_embedding_50_statements",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements",
+          "detail": "connections_opened=0 pragmas=0"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "hydrate_100_ms_p95",
+          "items": [
+            "1"
+          ],
+          "status": "INFO",
+          "value": 0.32128400198416784,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows=5000"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "2",
+      "group": "Database",
+      "title": "Missing or unused indexes",
+      "how": "EXPLAIN QUERY PLAN on hot queries; index inventory.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "get_session_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX sqlite_autoindex_sessions_1 (session_id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_user_filter_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_user_updated_id (user_id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_no_filter_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_deep_offset_plan",
+          "items": [
+            "4",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_keyset_plan",
+          "items": [
+            "4",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)<(?,?))"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_session_titles_plan",
+          "items": [
+            "3",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "history_after_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH messages USING INDEX idx_messages_session (session_id=? AND id>?)"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "pending_checkpoints_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH checkpoints USING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "needs_approval_exists_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "fork_messages_scan_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH messages USING COVERING INDEX idx_messages_session (session_id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "index_count",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 9,
+          "unit": "indexes",
+          "detail": "sessions/messages/checkpoints/tool_audit_log indexes created by schema"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "get_session_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.027,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.020"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_50_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.124,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.095"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_no_filter_50_ms_p95",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "INFO",
+          "value": 0.349,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.237"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "history_200_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.295,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.237"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "pending_checkpoints_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.065,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.051"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "get_item_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX sqlite_autoindex_scheduled_items_1 (id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_items_status_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_items_no_filter_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_event_items_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_due_items_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at>? AND next_run_at<?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_history_item_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduler_run_history USING COVERING INDEX idx_sched_history_item (item_id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_history_all_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_items_status_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 2.523,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows_items=500 rows_history=5000"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_due_items_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 4.599,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows_items=500 rows_history=5000"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_history_item_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.087,
+          "unit": "ms_p95",
+          "detail": "iterations=30 rows_items=500 rows_history=5000"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "get_task_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX sqlite_autoindex_signal_tasks_1 (id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_tasks_by_signal_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_tasks_no_filter_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_runs_by_task_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH signal_runs USING COVERING INDEX idx_signal_runs_task (task_id=?)"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_runs_all_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_tasks_by_signal_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.108,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows_tasks=300 rows_runs=3000"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_runs_by_task_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.1,
+          "unit": "ms_p95",
+          "detail": "iterations=30 rows_tasks=300 rows_runs=3000"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "get_by_id_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX sqlite_autoindex_episodic_memories_1 (id=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "hydrate_100_plan",
+          "items": [
+            "1",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_active (is_active=? AND rowid=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "rebuild_list_plan",
+          "items": [
+            "3",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "update_embedding_in_plan",
+          "items": [
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING INTEGER PRIMARY KEY (rowid=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "index_count",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 4,
+          "unit": "indexes",
+          "detail": "idx_memories_active, idx_memories_cat, idx_memories_exact_active, idx_memories_time"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "get_by_id_ms_p95",
+          "items": [
+            "2"
+          ],
+          "status": "INFO",
+          "value": 0.013732998922932893,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows=5000"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "3",
+      "group": "Database",
+      "title": "Unbounded queries",
+      "how": "SELECT literals without LIMIT; default caps; fetchall sites.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_session_titles_plan",
+          "items": [
+            "3",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_no_filter_50_ms_p95",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "INFO",
+          "value": 0.349,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.237"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_session_titles_ms_p95",
+          "items": [
+            "3"
+          ],
+          "status": "INFO",
+          "value": 0.446,
+          "unit": "ms_p95",
+          "detail": "iterations=30 p50_ms=0.286"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "history_default_cap",
+          "items": [
+            "3"
+          ],
+          "status": "PASS",
+          "value": 50,
+          "unit": "rows",
+          "detail": "limit<=0 defaults to 200 rows; seeded 50 rows for this session"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_items_status_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_items_no_filter_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "list_history_all_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_tasks_by_signal_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_tasks_no_filter_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "list_runs_all_plan",
+          "items": [
+            "2",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"
+        },
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_limit_clamped",
+          "items": [
+            "13",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 50,
+          "unit": "maxResults",
+          "detail": "requested=1000 cap=50 list_requests=1"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_sql_literal_without_limit",
+          "items": [
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "queries",
+          "detail": "multiline SELECT literals without LIMIT"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_unbounded_fetchall",
+          "items": [
+            "3"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "fetchall without nearby LIMIT"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "rebuild_list_plan",
+          "items": [
+            "3",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "4",
+      "group": "Database",
+      "title": "OFFSET deep pagination",
+      "how": "Query plans and scanner for OFFSET pagination.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_deep_offset_plan",
+          "items": [
+            "4",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_keyset_plan",
+          "items": [
+            "4",
+            "2"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)<(?,?))"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "offset_pagination",
+          "items": [
+            "4"
+          ],
+          "status": "INFO",
+          "value": 2,
+          "unit": "sites",
+          "detail": "OFFSET pagination sites (keyset cursor path and query plans verified at runtime) | locations: src/orchestrator/session/sqlite_session_queries.go:93, src/orchestrator/session/sqlite_session_queries.go:94"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "5",
+      "group": "Database",
+      "title": "Full COUNT(*) on list metadata",
+      "how": "COUNT(*) plans and per-search reconciliation counts.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "count_runs_plan",
+          "items": [
+            "5"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "count_runs_statements",
+          "items": [
+            "1",
+            "5"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "count_runs_ms_p95",
+          "items": [
+            "5"
+          ],
+          "status": "INFO",
+          "value": 0.024,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows_items=500 rows_history=5000"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "count_star",
+          "items": [
+            "5"
+          ],
+          "status": "INFO",
+          "value": 5,
+          "unit": "sites",
+          "detail": "COUNT(*) sites (review hot paths) | locations: src/orchestrator/session/sqlite_session_queries.go:464, src/orchestrator/session/sqlite_store.go:239, src/scheduler/store/store_history.go:82, src/memory/storage/sqlite_repository.py:324, src/memory/storage/sqlite_repository.py:333"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_active_plan",
+          "items": [
+            "5"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_active (is_active=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_unembedded_plan",
+          "items": [
+            "5"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_active_ms_p95",
+          "items": [
+            "5"
+          ],
+          "status": "INFO",
+          "value": 0.08822200470604002,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows=5000"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_unembedded_ms_p95",
+          "items": [
+            "5"
+          ],
+          "status": "INFO",
+          "value": 0.259445994743146,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows=5000"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "search_empty_store_statements",
+          "items": [
+            "31",
+            "5"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "statements",
+          "detail": "warm clean index skips count_active + count_unembedded_active reconciliation probes"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "6",
+      "group": "Database",
+      "title": "Non-sargable predicates",
+      "how": "Leading-wildcard LIKE and function-wrapped column predicates.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_search_fts_plan",
+          "items": [
+            "6"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=true temp_btree=true plan=SEARCH sessions USING INTEGER PRIMARY KEY (rowid=?) ; LIST SUBQUERY 1 ; SCAN sessions_fts VIRTUAL TABLE INDEX 0:M3 ; USE TEMP B-TREE FOR ORDER BY"
+        },
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "list_sessions_search_ms_p95",
+          "items": [
+            "6"
+          ],
+          "status": "INFO",
+          "value": 1.017,
+          "unit": "ms_p95",
+          "detail": "iterations=10 p50_ms=0.785"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "leading_wildcard_like",
+          "items": [
+            "6"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "LIKE percentage-prefixed search predicates"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "find_exact_active_fact_plan",
+          "items": [
+            "6"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "full_scan",
+          "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_exact_active (category=? AND is_active=? AND normalized_content=?)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "find_exact_non_sargable_predicate",
+          "items": [
+            "6"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "non_sargable",
+          "detail": "normalized_content column with composite index idx_memories_exact_active(category, is_active, normalized_content)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "find_exact_ms_p95",
+          "items": [
+            "6"
+          ],
+          "status": "INFO",
+          "value": 0.0039480000850744545,
+          "unit": "ms_p95",
+          "detail": "iterations=20 rows=5000"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "7",
+      "group": "Database",
+      "title": "Connection handling (WAL, busy_timeout, pooling)",
+      "how": "PRAGMA checks, concurrent writes, connections opened per call.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "concurrent_append_writes",
+          "items": [
+            "8",
+            "7"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "errors",
+          "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_sqlite_connect_sites",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 1,
+          "unit": "sites",
+          "detail": "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse) | locations: src/memory/storage/sqlite_repository.py:25"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "sqlite_pragmas",
+          "items": [
+            "7"
+          ],
+          "status": "PASS",
+          "value": 1,
+          "unit": "configured",
+          "detail": "journal_mode=wal busy_timeout=5000"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "get_by_id_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "find_exact_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "hydrate_100_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_active_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_unembedded_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_record_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "update_embedding_50_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_100_records_connections",
+          "items": [
+            "9",
+            "7"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "elapsed_ms=3.24 additional_connections=0 (persistent connection reused)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_100_records_ms",
+          "items": [
+            "9",
+            "7"
+          ],
+          "status": "INFO",
+          "value": 3.236503995140083,
+          "unit": "ms",
+          "detail": "100 individual insert_record calls on persistent connection (one commit each)"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "8",
+      "group": "Database",
+      "title": "Lock contention on concurrent writes",
+      "how": "Concurrent AppendMessage stress with error count and latency.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "concurrent_append_writes",
+          "items": [
+            "8",
+            "7"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "errors",
+          "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "9",
+      "group": "Database",
+      "title": "Bulk writes one-by-one",
+      "how": "Fork copy inserts per message; loop insert cost.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "session-sqlite",
+          "check": "fork_session_inserts_per_message",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "PASS",
+          "value": 0.016666666666666666,
+          "unit": "statements/message",
+          "detail": "messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"
+        },
+        {
+          "suite": "go",
+          "area": "scheduler-sqlite",
+          "check": "record_run_statements",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "go",
+          "area": "signals-sqlite",
+          "check": "record_run_statements",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "statements"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_loop_db_calls",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 7,
+          "unit": "sites",
+          "detail": "loops containing DB calls (Go); runtime statement counts gate hot paths | locations: src/orchestrator/session/sqlite_session_queries.go:262, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:154, src/orchestrator/session/sqlite_store.go:227, src/scheduler/store/store.go:58, src/scheduler/store/store.go:182, src/signals/store.go:55"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_loop_db_calls",
+          "items": [
+            "1",
+            "9"
+          ],
+          "status": "INFO",
+          "value": 1,
+          "unit": "sites",
+          "detail": "loops containing DB calls (Python); runtime statement counts gate hot paths | locations: src/memory/storage/sqlite_repository.py:96"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_100_records_connections",
+          "items": [
+            "9",
+            "7"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "elapsed_ms=3.24 additional_connections=0 (persistent connection reused)"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_100_records_ms",
+          "items": [
+            "9",
+            "7"
+          ],
+          "status": "INFO",
+          "value": 3.236503995140083,
+          "unit": "ms",
+          "detail": "100 individual insert_record calls on persistent connection (one commit each)"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "10",
+      "group": "Database",
+      "title": "ORM / repository hook overhead",
+      "how": "Repository statement counts; manual review.",
+      "status": "PASS",
+      "metrics": [],
+      "manual_note": "No ORM is used; SQL is explicit in the Go stores and Python repository. Measured repository methods issue exactly 1 SQL statement each (see item 1 metrics). Per-call connection/commit overhead is tracked under items 7 and 9.",
+      "manual_status": "PASS",
+      "auto_status": ""
+    },
+    {
+      "id": "11",
+      "group": "Remote calls",
+      "title": "N+1 remote calls",
+      "how": "Mocked Gmail server request count per list operation; scanner for loops around remote calls.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_messages_remote_requests",
+          "items": [
+            "11"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "http_requests",
+          "detail": "items=50 list_requests=1 batch_requests=1 fallback_detail_requests=0"
+        },
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_messages_elapsed",
+          "items": [
+            "11",
+            "12"
+          ],
+          "status": "INFO",
+          "value": 3.674,
+          "unit": "ms",
+          "detail": "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_loop_remote_calls",
+          "items": [
+            "11",
+            "12"
+          ],
+          "status": "INFO",
+          "value": 3,
+          "unit": "sites",
+          "detail": "loops containing remote calls (Go); runtime tests gate actual N+1 paths | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_loop_http_calls",
+          "items": [
+            "11",
+            "12"
+          ],
+          "status": "INFO",
+          "value": 0,
+          "unit": "sites",
+          "detail": "loops containing HTTP calls (Python); runtime tests gate actual fan-out"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "12",
+      "group": "Remote calls",
+      "title": "Serial dependent calls / fan-out",
+      "how": "Max in-flight detail requests; autonomous lane throughput.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_messages_max_inflight",
+          "items": [
+            "12"
+          ],
+          "status": "PASS",
+          "value": 1,
+          "unit": "concurrent_http_requests",
+          "detail": "batch_used=true fallback_parallel_pool=8"
+        },
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_messages_elapsed",
+          "items": [
+            "11",
+            "12"
+          ],
+          "status": "INFO",
+          "value": 3.674,
+          "unit": "ms",
+          "detail": "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "autonomous_throughput",
+          "items": [
+            "12",
+            "21"
+          ],
+          "status": "PASS",
+          "value": 388.50093185833515,
+          "unit": "turns/sec",
+          "detail": "turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_loop_remote_calls",
+          "items": [
+            "11",
+            "12"
+          ],
+          "status": "INFO",
+          "value": 3,
+          "unit": "sites",
+          "detail": "loops containing remote calls (Go); runtime tests gate actual N+1 paths | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_loop_http_calls",
+          "items": [
+            "11",
+            "12"
+          ],
+          "status": "INFO",
+          "value": 0,
+          "unit": "sites",
+          "detail": "loops containing HTTP calls (Python); runtime tests gate actual fan-out"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "13",
+      "group": "Remote calls",
+      "title": "Chatty pagination",
+      "how": "List page request count and maxResults clamp.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_limit_clamped",
+          "items": [
+            "13",
+            "3"
+          ],
+          "status": "PASS",
+          "value": 50,
+          "unit": "maxResults",
+          "detail": "requested=1000 cap=50 list_requests=1"
+        },
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "list_page_requests",
+          "items": [
+            "13"
+          ],
+          "status": "PASS",
+          "value": 1,
+          "unit": "list_requests",
+          "detail": "single list page fetched (no unbounded nextPageToken loop)"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "14",
+      "group": "Remote calls",
+      "title": "Missing timeouts / cancellation",
+      "how": "Scanner for HTTP clients without Timeout; existing provider timeout tests.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_http_client_without_timeout",
+          "items": [
+            "14"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "clients",
+          "detail": "http.Client without Timeout"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_http_client_without_timeout",
+          "items": [
+            "14"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "clients",
+          "detail": "Python HTTP clients without explicit timeout"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "15",
+      "group": "Remote calls",
+      "title": "Retries without backoff / jitter",
+      "how": "Scanner for fixed sleeps in fallback paths.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "fixed_retry_sleep_sites",
+          "items": [
+            "15"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "fixed-duration sleeps on fallback/retry paths (no jitter)"
+        },
+        {
+          "suite": "python",
+          "area": "provider-http",
+          "check": "google_fallback_backoff_jitter",
+          "items": [
+            "15"
+          ],
+          "status": "PASS",
+          "value": 64,
+          "unit": "distinct_delays",
+          "detail": "attempt0_max=0.4796s attempt4_max=4.9935s"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "16",
+      "group": "Remote calls",
+      "title": "No connection reuse",
+      "how": "Scanner for HTTP clients built per function call; SQLite connections per repo call.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_http_client_in_function",
+          "items": [
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "clients",
+          "detail": "HTTP clients constructed inside functions (no shared pool)"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_sqlite_connect_sites",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 1,
+          "unit": "sites",
+          "detail": "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse) | locations: src/memory/storage/sqlite_repository.py:25"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "get_by_id_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "find_exact_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "hydrate_100_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_active_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "count_unembedded_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "insert_record_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "update_embedding_50_connections_opened",
+          "items": [
+            "7",
+            "16"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "connections",
+          "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+        },
+        {
+          "suite": "python",
+          "area": "provider-http",
+          "check": "provider_shared_http_clients",
+          "items": [
+            "16",
+            "34"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "instances",
+          "detail": "anthropic_ids=1 ollama_ids=1 reused across streams"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "17",
+      "group": "Remote calls",
+      "title": "Auth / token refresh on hot path",
+      "how": "Delete token file after first call; second call must succeed from in-memory cache.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gmail-connector",
+          "check": "token_cache_reused",
+          "items": [
+            "17"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "calls_served_from_cache",
+          "detail": "second call succeeded after token file deletion, proving in-memory token cache is used"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "18",
+      "group": "Caching",
+      "title": "Cache stampede / penetration",
+      "how": "Manual review of cache layers.",
+      "status": "INFO",
+      "metrics": [],
+      "manual_note": "No shared TTL cache sits on the HTTP request path; only the in-process Google token cache (validated by item 17) and static catalogs. No stampede exposure found in this pass. If a TTL cache is added, add jittered expiry + singleflight tests.",
+      "manual_status": "INFO",
+      "auto_status": ""
+    },
+    {
+      "id": "19",
+      "group": "Payload",
+      "title": "Serialization overhead",
+      "how": "Manual note.",
+      "status": "INFO",
+      "metrics": [],
+      "manual_note": "No JSON serialization micro-benchmark exists in this pass. Session histories are capped (default 200 rows) and tool outputs spill to artifacts, but encode time for the largest session/history payloads is not yet measured.",
+      "manual_status": "INFO",
+      "auto_status": ""
+    },
+    {
+      "id": "20",
+      "group": "Payload",
+      "title": "Oversized payloads / overfetching",
+      "how": "SELECT * scan and review of API field selection.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "select_star_sites",
+          "items": [
+            "20"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "SELECT * occurrences (Go + Python)"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "21",
+      "group": "Concurrency",
+      "title": "Head-of-line blocking",
+      "how": "Interactive lane wait while slow turn active; autonomous throughput under 10ms sleeps.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "interactive_lane_hol_wait",
+          "items": [
+            "21"
+          ],
+          "status": "PASS",
+          "value": 0.034,
+          "unit": "ms",
+          "detail": "completed_while_slow_active=true workers=4"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "autonomous_lane_wait",
+          "items": [
+            "21"
+          ],
+          "status": "PASS",
+          "value": 0.03,
+          "unit": "ms",
+          "detail": "interactive_wait_ms=0.034 auto_wait_ms=0.030"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "autonomous_throughput",
+          "items": [
+            "12",
+            "21"
+          ],
+          "status": "PASS",
+          "value": 388.50093185833515,
+          "unit": "turns/sec",
+          "detail": "turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "22",
+      "group": "Concurrency",
+      "title": "Unbounded queue / buffers",
+      "how": "Enqueue 1000 turns with no worker started; pending count.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_backlog_accepted",
+          "items": [
+            "22",
+            "33"
+          ],
+          "status": "PASS",
+          "value": 256,
+          "unit": "pending_turns",
+          "detail": "bounded autonomous lane capacity=256; accepted=256 rejected=744"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_backlog_rejected",
+          "items": [
+            "22",
+            "33"
+          ],
+          "status": "PASS",
+          "value": 744,
+          "unit": "rejected_turns",
+          "detail": "ErrQueueFull returned after capacity=256; stats_rejected=744"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_1000_ms",
+          "items": [
+            "22"
+          ],
+          "status": "INFO",
+          "value": 2.025,
+          "unit": "ms",
+          "detail": "avg_us_per_attempt=2.02"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "23",
+      "group": "Concurrency",
+      "title": "Blocking calls in async event loop",
+      "how": "AST scan for time.sleep/sync HTTP inside async functions.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_blocking_sleep_in_async",
+          "items": [
+            "23"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "blocking time.sleep inside async functions"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_blocking_http_in_async",
+          "items": [
+            "23"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "blocking requests calls inside async functions"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "24",
+      "group": "Concurrency",
+      "title": "Middleware / monitoring pile-up",
+      "how": "Scanner for synchronous file writes; review of audit/log paths.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-logger",
+          "check": "session_logger_syncs_per_100_events",
+          "items": [
+            "24",
+            "30"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "fsyncs",
+          "detail": "101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_sync_file_write_sites",
+          "items": [
+            "24",
+            "30"
+          ],
+          "status": "INFO",
+          "value": 15,
+          "unit": "sites",
+          "detail": "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths) | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:588, src/bootstrap/web_memory_service.go:291, src/bootstrap/web_telegram_login.go:212, src/bootstrap/web_telegram_setup_service.go:421, src/context/context_spillover.go:71"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "25",
+      "group": "CPU",
+      "title": "Catastrophic regex / heavy parsing on request path",
+      "how": "Scanner for regex compiled inside functions.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_regex_compile_in_function",
+          "items": [
+            "25"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "regex compiled inside functions (Go)"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_regex_compile_in_function",
+          "items": [
+            "25"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "regex compiled inside functions (Python)"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_heavy_cpu_in_async",
+          "items": [
+            "26",
+            "25"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "heavy parsing/embedding/audio libraries referenced inside async functions"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "26",
+      "group": "CPU",
+      "title": "CPU-heavy work inline (embeddings, TTS, audio)",
+      "how": "AST scan for heavy libraries inside async functions.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_heavy_cpu_in_async",
+          "items": [
+            "26",
+            "25"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "sites",
+          "detail": "heavy parsing/embedding/audio libraries referenced inside async functions"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "27",
+      "group": "Startup",
+      "title": "Cold-start cost",
+      "how": "Subprocess import timing for top-level heavy imports.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "py_heavy_top_level_imports",
+          "items": [
+            "27"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "imports",
+          "detail": "heavy libraries imported at process startup"
+        },
+        {
+          "suite": "python",
+          "area": "startup",
+          "check": "faiss_index_import_ms",
+          "items": [
+            "27"
+          ],
+          "status": "PASS",
+          "value": 32.88,
+          "unit": "ms",
+          "detail": "faiss is lazily imported on first FaissIndexManager initialization"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "28",
+      "group": "Resources",
+      "title": "Thread / goroutine leaks",
+      "how": "Goroutine spawn inventory; manual review.",
+      "status": "INFO",
+      "metrics": [
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_goroutine_spawn_sites",
+          "items": [
+            "28"
+          ],
+          "status": "INFO",
+          "value": 83,
+          "unit": "sites",
+          "detail": "goroutine spawn sites (review cancellation/leaks) | locations: src/adapters/cli/repl.go:588, src/adapters/cli/repl.go:618, src/adapters/telegram/adapter.go:140, src/adapters/telegram/service.go:167, src/adapters/telegram/service.go:174, src/adapters/telegram/service.go:417, src/adapters/telegram/service.go:588, src/adapters/telegram/service.go:812"
+        }
+      ],
+      "manual_note": "81 goroutine spawn sites detected (cancellation-aware in gateway tests). No soak/leak test exists yet; add a goroutine-count soak test around long-lived adapters/watchers if leak suspected.",
+      "manual_status": "INFO",
+      "auto_status": "INFO"
+    },
+    {
+      "id": "29",
+      "group": "Resources",
+      "title": "Memory leak / identity-map bloat",
+      "how": "Manual note.",
+      "status": "INFO",
+      "metrics": [],
+      "manual_note": "No heap soak test in this pass. The queue backlog test shows 1000 pending turns are retained until drained, which is a bounded-workload concern when combined with the unbounded queue (item 22).",
+      "manual_status": "INFO",
+      "auto_status": ""
+    },
+    {
+      "id": "30",
+      "group": "Observability",
+      "title": "Logging / metric overhead & cardinality",
+      "how": "Scanner for synchronous file writes (includes session logger Sync).",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-logger",
+          "check": "session_logger_syncs_per_100_events",
+          "items": [
+            "24",
+            "30"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "fsyncs",
+          "detail": "101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"
+        },
+        {
+          "suite": "static",
+          "area": "scanner",
+          "check": "go_sync_file_write_sites",
+          "items": [
+            "24",
+            "30"
+          ],
+          "status": "INFO",
+          "value": 15,
+          "unit": "sites",
+          "detail": "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths) | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:588, src/bootstrap/web_memory_service.go:291, src/bootstrap/web_telegram_login.go:212, src/bootstrap/web_telegram_setup_service.go:421, src/context/context_spillover.go:71"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "31",
+      "group": "CPU",
+      "title": "Redundant recomputation",
+      "how": "Statement count per memory search (reconciliation COUNT probes).",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "python",
+          "area": "memory-sqlite",
+          "check": "search_empty_store_statements",
+          "items": [
+            "31",
+            "5"
+          ],
+          "status": "PASS",
+          "value": 0,
+          "unit": "statements",
+          "detail": "warm clean index skips count_active + count_unembedded_active reconciliation probes"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "32",
+      "group": "CPU",
+      "title": "Algorithmic blowups (O(n^2))",
+      "how": "Manual review of ranking/merge paths.",
+      "status": "PASS",
+      "metrics": [],
+      "manual_note": "Review of temporal_ranker/context packing shows sorting over bounded candidate sets (probe_k capped, top_k small); no quadratic merge over unbounded rows found in this pass.",
+      "manual_status": "PASS",
+      "auto_status": ""
+    },
+    {
+      "id": "33",
+      "group": "Concurrency",
+      "title": "No backpressure / rate limiting",
+      "how": "Queue backlog acceptance with no capacity bound.",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_backlog_accepted",
+          "items": [
+            "22",
+            "33"
+          ],
+          "status": "PASS",
+          "value": 256,
+          "unit": "pending_turns",
+          "detail": "bounded autonomous lane capacity=256; accepted=256 rejected=744"
+        },
+        {
+          "suite": "go",
+          "area": "gateway-queue",
+          "check": "enqueue_backlog_rejected",
+          "items": [
+            "22",
+            "33"
+          ],
+          "status": "PASS",
+          "value": 744,
+          "unit": "rejected_turns",
+          "detail": "ErrQueueFull returned after capacity=256; stats_rejected=744"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "34",
+      "group": "Networking",
+      "title": "DNS / TLS handshake per call",
+      "how": "Scanner for per-call HTTP clients (new connection pool/handshake each request).",
+      "status": "PASS",
+      "metrics": [
+        {
+          "suite": "python",
+          "area": "provider-http",
+          "check": "provider_shared_http_clients",
+          "items": [
+            "16",
+            "34"
+          ],
+          "status": "PASS",
+          "value": 2,
+          "unit": "instances",
+          "detail": "anthropic_ids=1 ollama_ids=1 reused across streams"
+        }
+      ],
+      "manual_note": "",
+      "manual_status": "",
+      "auto_status": "PASS"
+    },
+    {
+      "id": "35",
+      "group": "Deployment",
+      "title": "Cross-region, read replicas, proxies, compression",
+      "how": "Architecture applicability check.",
+      "status": "N/A",
+      "metrics": [],
+      "manual_note": "Backend is local-first (single-process Go gateway + Python plane, local SQLite, local FAISS). Cross-region/read-replica/proxy-hop/compression items do not apply unless a hosted deployment is introduced.",
+      "manual_status": "N/A",
+      "auto_status": ""
+    }
+  ],
+  "static_findings": {
+    "go_goroutine_spawn": [
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/cli/repl.go:588",
+        "snippet": "go r.watchTurnInterrupt(turnCtx, sigCh, cancel)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/cli/repl.go:618",
+        "snippet": "go func(userPrompt, text string) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/adapter.go:140",
+        "snippet": "go func(batch []fs.ShareFileItem) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:167",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:174",
+        "snippet": "go s.pollLoop(pollCtx)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:417",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:588",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:812",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:969",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/service.go:1022",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/turn_runner.go:131",
+        "snippet": "go r.runTypingHeartbeat(ctx, heartbeatDone)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/telegram/turn_runner.go:276",
+        "snippet": "go func(batch []fs.ShareFileItem) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/adapter.go:207",
+        "snippet": "go a.redrawLoop(redrawCtx)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/adapter.go:241",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/admin_commands.go:190",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/input_handler.go:17",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/turn_runner.go:51",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/turn_runner.go:227",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/voice_audio.go:42",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/voice_audio.go:81",
+        "snippet": "go a.finishPushToTalk(ctx, session)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/voice_live.go:51",
+        "snippet": "go a.dispatchLiveVoiceLoop(liveCtx, gen)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/tui/voice_live_google.go:164",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/web/adapter.go:225",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/web/adapter.go:315",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/web/ws.go:199",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/adapters/web/ws.go:228",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/app/modes.go:125",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/app/runner.go:72",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/stack.go:353",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/stack.go:559",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/stack.go:578",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/web_evals_service.go:310",
+        "snippet": "go s.executeSpec(runID, spec)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/mail_classroom_sync.go:190",
+        "snippet": "go func(start int) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/service.go:85",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/service.go:124",
+        "snippet": "go func(i int, account googleconnector.AuthenticatedAccount) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/service.go:181",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/service.go:185",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/service.go:189",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bootstrap/workspacesync/service.go:193",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bridge/supervisor/multiplexer.go:75",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bridge/supervisor/process.go:129",
+        "snippet": "go func(c *exec.Cmd, ch chan error) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bridge/supervisor/supervisor.go:196",
+        "snippet": "go s.watchTurnCancellation(ctx, sessionID, turnID)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bridge/supervisor/supervisor.go:255",
+        "snippet": "go s.executeToolCallConcurrently(frame.SessionID, frame.TurnID, payload)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/bridge/supervisor/supervisor.go:523",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/connectors/google_connector/auth/auth_login.go:120",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/connectors/google_connector/auth/auth_login.go:186",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/connectors/google_connector/classroom/classroom_submissions.go:29",
+        "snippet": "go func(start int) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/connectors/google_connector/gmail/gmail_compose.go:271",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/gateway.go:413",
+        "snippet": "go g.runTurnPipeline(ctx, req, eventCh)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/gateway.go:502",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/gateway.go:532",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/immediate_feedback.go:40",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/observer.go:600",
+        "snippet": "go func(e LogEntry) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/queue.go:133",
+        "snippet": "go pq.workerLoop(ctx, PriorityInteractive)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/queue.go:136",
+        "snippet": "go pq.workerLoop(ctx, PriorityAutonomous)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/queue.go:465",
+        "snippet": "go consumer(turn.Request, consumerChan)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/queue.go:526",
+        "snippet": "go execFn(turn.Ctx, turn.Request, execCh)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/session_api.go:534",
+        "snippet": "go g.streamCheckpointResume(ctx, sp, requestID, approved, feedback, clientEventCh)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/session_api.go:549",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/turn_control.go:96",
+        "snippet": "go runFn(ctx, req, eventCh)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/turn_control.go:109",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/watchers/gmail/imap_stream.go:197",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/watchers/gmail/watcher.go:107",
+        "snippet": "go w.runSupervisor(watchCtx)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/gateway/watchers/gmail/watcher.go:389",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/mcp/hub.go:77",
+        "snippet": "go func(sName string, s Server) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/bridge_executor.go:120",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/bridge_executor.go:136",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/bridge_executor.go:149",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/bridge_executor.go:170",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/controller/dag_runner.go:134",
+        "snippet": "go func(t *planner.SubTask) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/controller/subtask_runner.go:253",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/host.go:470",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/orchestrator/resident_manager.go:84",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/scheduler/daemon.go:84",
+        "snippet": "go d.runLoop(loopCtx)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/scheduler/daemon.go:287",
+        "snippet": "go func(target ScheduledItem) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/signals/dispatcher.go:179",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/tools/browser/mcp_client.go:57",
+        "snippet": "go readLines(scanner, lines)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/tools/browser/mcp_client.go:202",
+        "snippet": "go func() {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/tools/sys/sudo_askpass.go:88",
+        "snippet": "go serveFifoOnce(fifoPath, secretBuf, &closed, deliveredCh, doneCh)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/tools/sys/sys_exec.go:164",
+        "snippet": "go cleanupAskpassAfterDelivery(askpass, 15*time.Second)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/tools/sys/sys_exec.go:172",
+        "snippet": "go func(p *os.Process, f *os.File, processPID int) {",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/voice/live/session.go:176",
+        "snippet": "go s.receiveLoop(runCtx, cfg)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      },
+      {
+        "kind": "go_goroutine_spawn",
+        "items": [
+          "28"
+        ],
+        "location": "src/voice/live/session.go:322",
+        "snippet": "go s.handleFunctionCall(ctx, cfg, functionCall)",
+        "note": "goroutine spawn site (check lifecycle/leak bounds)"
+      }
+    ],
+    "go_sync_file_write": [
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/adapters/telegram/restarter.go:366",
+        "snippet": "return os.WriteFile(stateAbs, data, 0644)",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/adapters/telegram/turn_runner.go:521",
+        "snippet": "if err := os.WriteFile(docPath, []byte(rawContent), 0644); err == nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/bootstrap/web_attachments_service.go:55",
+        "snippet": "if err := os.WriteFile(targetPath, data, 0644); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/bootstrap/web_config_service.go:588",
+        "snippet": "if err := os.WriteFile(tmp, bytes, 0600); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/bootstrap/web_memory_service.go:291",
+        "snippet": "if err := os.WriteFile(tmp, []byte(content), 0644); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/bootstrap/web_telegram_login.go:212",
+        "snippet": "if err := os.WriteFile(driverPath, []byte(telegramLoginDriverScript), 0600); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/bootstrap/web_telegram_setup_service.go:421",
+        "snippet": "if err := os.WriteFile(tmp, []byte(content), 0600); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/context/context_spillover.go:71",
+        "snippet": "if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/gateway/catalog.go:494",
+        "snippet": "if err := os.WriteFile(tmpPath, bytes, 0644); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/gateway/session_file_logger.go:88",
+        "snippet": "_ = f.Sync()",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/orchestrator/manifest/manifest.go:221",
+        "snippet": "if writeErr := os.WriteFile(configPath, updated, 0644); writeErr != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/tools/browser/mcp_media.go:138",
+        "snippet": "if err := os.WriteFile(path, raw, 0o644); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/tools/fs/fs_share_file.go:576",
+        "snippet": "outFile, err := os.Create(zipPath)",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/tools/sys/sudo_askpass.go:106",
+        "snippet": "if err := os.WriteFile(askpassPath, []byte(script), 0700); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      },
+      {
+        "kind": "go_sync_file_write",
+        "items": [
+          "24",
+          "30"
+        ],
+        "location": "src/tools/sys/sudo_askpass.go:124",
+        "snippet": "if err := os.WriteFile(shimPath, []byte(script), 0700); err != nil {",
+        "note": "synchronous file write; verify it is not on the per-request hot path"
+      }
+    ],
+    "go_loop_remote_calls": [
+      {
+        "kind": "go_loop_remote_calls",
+        "items": [
+          "11",
+          "12"
+        ],
+        "location": "src/connectors/google_connector/calendar/calendar_colors.go:148",
+        "snippet": "resp, err := s.client.DoAuthorizedRequest(ctx, args.Account, http.MethodPatch, endpoint, bytes.NewReader(bodyBytes))",
+        "note": "loop body performs a remote call; check for N+1 / serial fan-out"
+      },
+      {
+        "kind": "go_loop_remote_calls",
+        "items": [
+          "11",
+          "12"
+        ],
+        "location": "src/connectors/google_connector/classroom/classroom_courses.go:285",
+        "snippet": "if err := fetchClassroomJSON(ctx, client, account, endpoint, &raw); err != nil {",
+        "note": "loop body performs a remote call; check for N+1 / serial fan-out"
+      },
+      {
+        "kind": "go_loop_remote_calls",
+        "items": [
+          "11",
+          "12"
+        ],
+        "location": "src/connectors/google_connector/classroom/classroom_posts.go:280",
+        "snippet": "resp, err := client.DoAuthorizedRequest(ctx, account, http.MethodGet, endpoint, nil)",
+        "note": "loop body performs a remote call; check for N+1 / serial fan-out"
+      }
+    ],
+    "offset_pagination": [
+      {
+        "kind": "offset_pagination",
+        "items": [
+          "4"
+        ],
+        "location": "src/orchestrator/session/sqlite_session_queries.go:93",
+        "snippet": "query := `SELECT ` + sessionSelectColumns + ` FROM sessions` + where + ` ORDER BY updated_at DESC, session_id DESC LIMIT ? OFFSET ?;`",
+        "note": "OFFSET pagination cost grows with page depth"
+      },
+      {
+        "kind": "offset_pagination",
+        "items": [
+          "4"
+        ],
+        "location": "src/orchestrator/session/sqlite_session_queries.go:94",
+        "snippet": "args = append(args, limit, offset)",
+        "note": "OFFSET pagination cost grows with page depth"
+      }
+    ],
+    "go_loop_db_calls": [
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/orchestrator/session/sqlite_session_queries.go:262",
+        "snippet": "if _, err := tx.ExecContext(ctx, stmt, sessionID); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/orchestrator/session/sqlite_store.go:71",
+        "snippet": "if _, err := s.db.Exec(pragma); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/orchestrator/session/sqlite_store.go:154",
+        "snippet": "if _, err := s.db.Exec(stmt); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/orchestrator/session/sqlite_store.go:227",
+        "snippet": "if _, err := s.db.Exec(col.ddl); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/scheduler/store/store.go:58",
+        "snippet": "if _, err := db.Exec(pragma); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/scheduler/store/store.go:182",
+        "snippet": "if _, err := s.db.Exec(m.ddl); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      },
+      {
+        "kind": "go_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/signals/store.go:55",
+        "snippet": "if _, err := db.Exec(pragma); err != nil {",
+        "note": "loop body performs a DB statement; check for N+1 or per-row writes"
+      }
+    ],
+    "count_star": [
+      {
+        "kind": "count_star",
+        "items": [
+          "5"
+        ],
+        "location": "src/orchestrator/session/sqlite_session_queries.go:464",
+        "snippet": "query := `SELECT COUNT(*), COALESCE(SUM(CASE WHEN id <= ? THEN 1 ELSE 0 END), 0) FROM messages WHERE session_id = ?`",
+        "note": "COUNT(*) site; verify it is not on a hot list endpoint with large rows"
+      },
+      {
+        "kind": "count_star",
+        "items": [
+          "5"
+        ],
+        "location": "src/orchestrator/session/sqlite_store.go:239",
+        "snippet": "SELECT COUNT(*) FROM messages WHERE messages.session_id = sessions.session_id",
+        "note": "COUNT(*) site; verify it is not on a hot list endpoint with large rows"
+      },
+      {
+        "kind": "count_star",
+        "items": [
+          "5"
+        ],
+        "location": "src/scheduler/store/store_history.go:82",
+        "snippet": "err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM scheduler_run_history;`).Scan(&total)",
+        "note": "COUNT(*) site; verify it is not on a hot list endpoint with large rows"
+      },
+      {
+        "kind": "count_star",
+        "items": [
+          "5"
+        ],
+        "location": "src/memory/storage/sqlite_repository.py:324",
+        "snippet": "cursor.execute(\"SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1\")",
+        "note": "COUNT(*) site; verify it is not on a hot path with large tables"
+      },
+      {
+        "kind": "count_star",
+        "items": [
+          "5"
+        ],
+        "location": "src/memory/storage/sqlite_repository.py:333",
+        "snippet": "\"SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1 AND COALESCE(embedding_dim, 0) = 0\"",
+        "note": "COUNT(*) site; verify it is not on a hot path with large tables"
+      }
+    ],
+    "py_sqlite_connect": [
+      {
+        "kind": "py_sqlite_connect",
+        "items": [
+          "7",
+          "16"
+        ],
+        "location": "src/memory/storage/sqlite_repository.py:25",
+        "snippet": "conn = sqlite3.connect(self.db_path, timeout=10.0, check_same_thread=False)",
+        "note": "new SQLite connection per call site"
+      }
+    ],
+    "py_loop_db_calls": [
+      {
+        "kind": "py_loop_db_calls",
+        "items": [
+          "1",
+          "9"
+        ],
+        "location": "src/memory/storage/sqlite_repository.py:96",
+        "snippet": "cursor.execute(f\"ALTER TABLE episodic_memories ADD COLUMN {col_name} {col_type};\")",
+        "note": "loop body executes a DB statement"
+      }
+    ]
+  },
+  "raw_output_files": {
+    "go-perf": "reports/perf-audit/raw/2026-12-30_222214_go_perf_tests.txt",
+    "python-perf": "reports/perf-audit/raw/2026-12-30_222214_python_perf_tests.txt",
+    "existing-timeout-tests": "reports/perf-audit/raw/2026-12-30_222214_existing_timeout_tests.txt"
+  },
+  "metrics": [
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "get_session_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX sqlite_autoindex_sessions_1 (session_id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_user_filter_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_user_updated_id (user_id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_no_filter_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_deep_offset_plan",
+      "items": [
+        "4",
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_search_fts_plan",
+      "items": [
+        "6"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=true plan=SEARCH sessions USING INTEGER PRIMARY KEY (rowid=?) ; LIST SUBQUERY 1 ; SCAN sessions_fts VIRTUAL TABLE INDEX 0:M3 ; USE TEMP B-TREE FOR ORDER BY"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_keyset_plan",
+      "items": [
+        "4",
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)<(?,?))"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_session_titles_plan",
+      "items": [
+        "3",
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "history_after_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH messages USING INDEX idx_messages_session (session_id=? AND id>?)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "pending_checkpoints_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH checkpoints USING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "needs_approval_exists_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "fork_messages_scan_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH messages USING COVERING INDEX idx_messages_session (session_id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "index_count",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 9,
+      "unit": "indexes",
+      "detail": "sessions/messages/checkpoints/tool_audit_log indexes created by schema"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "get_session_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "queries=1 execs=0 begins=0 commits=0"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "queries=1 execs=0 begins=0 commits=0"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "history_after_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "queries=1 execs=0 begins=0 commits=0"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_titles_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "queries=1 execs=0 begins=0 commits=0"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "pending_checkpoints_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "queries=1 execs=0 begins=0 commits=0"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "fork_session_inserts_per_message",
+      "items": [
+        "1",
+        "9"
+      ],
+      "status": "PASS",
+      "value": 0.016666666666666666,
+      "unit": "statements/message",
+      "detail": "messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "get_session_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.027,
+      "unit": "ms_p95",
+      "detail": "iterations=30 p50_ms=0.020"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_50_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.124,
+      "unit": "ms_p95",
+      "detail": "iterations=30 p50_ms=0.095"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_no_filter_50_ms_p95",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "INFO",
+      "value": 0.349,
+      "unit": "ms_p95",
+      "detail": "iterations=30 p50_ms=0.237"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_sessions_search_ms_p95",
+      "items": [
+        "6"
+      ],
+      "status": "INFO",
+      "value": 1.017,
+      "unit": "ms_p95",
+      "detail": "iterations=10 p50_ms=0.785"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "history_200_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.295,
+      "unit": "ms_p95",
+      "detail": "iterations=30 p50_ms=0.237"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "list_session_titles_ms_p95",
+      "items": [
+        "3"
+      ],
+      "status": "INFO",
+      "value": 0.446,
+      "unit": "ms_p95",
+      "detail": "iterations=30 p50_ms=0.286"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "pending_checkpoints_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.065,
+      "unit": "ms_p95",
+      "detail": "iterations=30 p50_ms=0.051"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "concurrent_append_writes",
+      "items": [
+        "8",
+        "7"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "errors",
+      "detail": "goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"
+    },
+    {
+      "suite": "go",
+      "area": "session-sqlite",
+      "check": "history_default_cap",
+      "items": [
+        "3"
+      ],
+      "status": "PASS",
+      "value": 50,
+      "unit": "rows",
+      "detail": "limit<=0 defaults to 200 rows; seeded 50 rows for this session"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "get_item_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX sqlite_autoindex_scheduled_items_1 (id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_items_status_plan",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_items_no_filter_plan",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_event_items_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_due_items_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at>? AND next_run_at<?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?) ; USE TEMP B-TREE FOR ORDER BY"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_history_item_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH scheduler_run_history USING COVERING INDEX idx_sched_history_item (item_id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_history_all_plan",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "count_runs_plan",
+      "items": [
+        "5"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_items_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_due_items_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_history_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "count_runs_statements",
+      "items": [
+        "1",
+        "5"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_items_status_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 2.523,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows_items=500 rows_history=5000"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_due_items_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 4.599,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows_items=500 rows_history=5000"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "list_history_item_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.087,
+      "unit": "ms_p95",
+      "detail": "iterations=30 rows_items=500 rows_history=5000"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "count_runs_ms_p95",
+      "items": [
+        "5"
+      ],
+      "status": "INFO",
+      "value": 0.024,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows_items=500 rows_history=5000"
+    },
+    {
+      "suite": "go",
+      "area": "scheduler-sqlite",
+      "check": "record_run_statements",
+      "items": [
+        "1",
+        "9"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "get_task_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX sqlite_autoindex_signal_tasks_1 (id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_tasks_by_signal_plan",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_tasks_no_filter_plan",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_runs_by_task_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SEARCH signal_runs USING COVERING INDEX idx_signal_runs_task (task_id=?)"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_runs_all_plan",
+      "items": [
+        "2",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_tasks_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_runs_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_tasks_by_signal_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.108,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows_tasks=300 rows_runs=3000"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "list_runs_by_task_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.1,
+      "unit": "ms_p95",
+      "detail": "iterations=30 rows_tasks=300 rows_runs=3000"
+    },
+    {
+      "suite": "go",
+      "area": "signals-sqlite",
+      "check": "record_run_statements",
+      "items": [
+        "1",
+        "9"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements"
+    },
+    {
+      "suite": "go",
+      "area": "gmail-connector",
+      "check": "list_messages_remote_requests",
+      "items": [
+        "11"
+      ],
+      "status": "PASS",
+      "value": 2,
+      "unit": "http_requests",
+      "detail": "items=50 list_requests=1 batch_requests=1 fallback_detail_requests=0"
+    },
+    {
+      "suite": "go",
+      "area": "gmail-connector",
+      "check": "list_messages_max_inflight",
+      "items": [
+        "12"
+      ],
+      "status": "PASS",
+      "value": 1,
+      "unit": "concurrent_http_requests",
+      "detail": "batch_used=true fallback_parallel_pool=8"
+    },
+    {
+      "suite": "go",
+      "area": "gmail-connector",
+      "check": "list_messages_elapsed",
+      "items": [
+        "11",
+        "12"
+      ],
+      "status": "INFO",
+      "value": 3.674,
+      "unit": "ms",
+      "detail": "500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"
+    },
+    {
+      "suite": "go",
+      "area": "gmail-connector",
+      "check": "list_limit_clamped",
+      "items": [
+        "13",
+        "3"
+      ],
+      "status": "PASS",
+      "value": 50,
+      "unit": "maxResults",
+      "detail": "requested=1000 cap=50 list_requests=1"
+    },
+    {
+      "suite": "go",
+      "area": "gmail-connector",
+      "check": "list_page_requests",
+      "items": [
+        "13"
+      ],
+      "status": "PASS",
+      "value": 1,
+      "unit": "list_requests",
+      "detail": "single list page fetched (no unbounded nextPageToken loop)"
+    },
+    {
+      "suite": "go",
+      "area": "gmail-connector",
+      "check": "token_cache_reused",
+      "items": [
+        "17"
+      ],
+      "status": "PASS",
+      "value": 2,
+      "unit": "calls_served_from_cache",
+      "detail": "second call succeeded after token file deletion, proving in-memory token cache is used"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "enqueue_backlog_accepted",
+      "items": [
+        "22",
+        "33"
+      ],
+      "status": "PASS",
+      "value": 256,
+      "unit": "pending_turns",
+      "detail": "bounded autonomous lane capacity=256; accepted=256 rejected=744"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "enqueue_backlog_rejected",
+      "items": [
+        "22",
+        "33"
+      ],
+      "status": "PASS",
+      "value": 744,
+      "unit": "rejected_turns",
+      "detail": "ErrQueueFull returned after capacity=256; stats_rejected=744"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "enqueue_1000_ms",
+      "items": [
+        "22"
+      ],
+      "status": "INFO",
+      "value": 2.025,
+      "unit": "ms",
+      "detail": "avg_us_per_attempt=2.02"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "interactive_lane_hol_wait",
+      "items": [
+        "21"
+      ],
+      "status": "PASS",
+      "value": 0.034,
+      "unit": "ms",
+      "detail": "completed_while_slow_active=true workers=4"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "autonomous_lane_wait",
+      "items": [
+        "21"
+      ],
+      "status": "PASS",
+      "value": 0.03,
+      "unit": "ms",
+      "detail": "interactive_wait_ms=0.034 auto_wait_ms=0.030"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-queue",
+      "check": "autonomous_throughput",
+      "items": [
+        "12",
+        "21"
+      ],
+      "status": "PASS",
+      "value": 388.50093185833515,
+      "unit": "turns/sec",
+      "detail": "turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker => head-of-line)"
+    },
+    {
+      "suite": "go",
+      "area": "gateway-logger",
+      "check": "session_logger_syncs_per_100_events",
+      "items": [
+        "24",
+        "30"
+      ],
+      "status": "PASS",
+      "value": 2,
+      "unit": "fsyncs",
+      "detail": "101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_loop_remote_calls",
+      "items": [
+        "11",
+        "12"
+      ],
+      "status": "INFO",
+      "value": 3,
+      "unit": "sites",
+      "detail": "loops containing remote calls (Go); runtime tests gate actual N+1 paths | locations: src/connectors/google_connector/calendar/calendar_colors.go:148, src/connectors/google_connector/classroom/classroom_courses.go:285, src/connectors/google_connector/classroom/classroom_posts.go:280"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_loop_db_calls",
+      "items": [
+        "1",
+        "9"
+      ],
+      "status": "INFO",
+      "value": 7,
+      "unit": "sites",
+      "detail": "loops containing DB calls (Go); runtime statement counts gate hot paths | locations: src/orchestrator/session/sqlite_session_queries.go:262, src/orchestrator/session/sqlite_store.go:71, src/orchestrator/session/sqlite_store.go:154, src/orchestrator/session/sqlite_store.go:227, src/scheduler/store/store.go:58, src/scheduler/store/store.go:182, src/signals/store.go:55"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_loop_db_calls",
+      "items": [
+        "1",
+        "9"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "sites",
+      "detail": "loops containing DB calls (Python); runtime statement counts gate hot paths | locations: src/memory/storage/sqlite_repository.py:96"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_loop_http_calls",
+      "items": [
+        "11",
+        "12"
+      ],
+      "status": "INFO",
+      "value": 0,
+      "unit": "sites",
+      "detail": "loops containing HTTP calls (Python); runtime tests gate actual fan-out"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_sql_literal_without_limit",
+      "items": [
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "queries",
+      "detail": "multiline SELECT literals without LIMIT"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_unbounded_fetchall",
+      "items": [
+        "3"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "fetchall without nearby LIMIT"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "leading_wildcard_like",
+      "items": [
+        "6"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "LIKE percentage-prefixed search predicates"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "offset_pagination",
+      "items": [
+        "4"
+      ],
+      "status": "INFO",
+      "value": 2,
+      "unit": "sites",
+      "detail": "OFFSET pagination sites (keyset cursor path and query plans verified at runtime) | locations: src/orchestrator/session/sqlite_session_queries.go:93, src/orchestrator/session/sqlite_session_queries.go:94"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "count_star",
+      "items": [
+        "5"
+      ],
+      "status": "INFO",
+      "value": 5,
+      "unit": "sites",
+      "detail": "COUNT(*) sites (review hot paths) | locations: src/orchestrator/session/sqlite_session_queries.go:464, src/orchestrator/session/sqlite_store.go:239, src/scheduler/store/store_history.go:82, src/memory/storage/sqlite_repository.py:324, src/memory/storage/sqlite_repository.py:333"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_http_client_without_timeout",
+      "items": [
+        "14"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "clients",
+      "detail": "http.Client without Timeout"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_http_client_without_timeout",
+      "items": [
+        "14"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "clients",
+      "detail": "Python HTTP clients without explicit timeout"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_http_client_in_function",
+      "items": [
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "clients",
+      "detail": "HTTP clients constructed inside functions (no shared pool)"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_sqlite_connect_sites",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 1,
+      "unit": "sites",
+      "detail": "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse) | locations: src/memory/storage/sqlite_repository.py:25"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "fixed_retry_sleep_sites",
+      "items": [
+        "15"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "fixed-duration sleeps on fallback/retry paths (no jitter)"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_regex_compile_in_function",
+      "items": [
+        "25"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "regex compiled inside functions (Go)"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_regex_compile_in_function",
+      "items": [
+        "25"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "regex compiled inside functions (Python)"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_blocking_sleep_in_async",
+      "items": [
+        "23"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "blocking time.sleep inside async functions"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_blocking_http_in_async",
+      "items": [
+        "23"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "blocking requests calls inside async functions"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_heavy_cpu_in_async",
+      "items": [
+        "26",
+        "25"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "heavy parsing/embedding/audio libraries referenced inside async functions"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_goroutine_spawn_sites",
+      "items": [
+        "28"
+      ],
+      "status": "INFO",
+      "value": 83,
+      "unit": "sites",
+      "detail": "goroutine spawn sites (review cancellation/leaks) | locations: src/adapters/cli/repl.go:588, src/adapters/cli/repl.go:618, src/adapters/telegram/adapter.go:140, src/adapters/telegram/service.go:167, src/adapters/telegram/service.go:174, src/adapters/telegram/service.go:417, src/adapters/telegram/service.go:588, src/adapters/telegram/service.go:812"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "select_star_sites",
+      "items": [
+        "20"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "sites",
+      "detail": "SELECT * occurrences (Go + Python)"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "go_sync_file_write_sites",
+      "items": [
+        "24",
+        "30"
+      ],
+      "status": "INFO",
+      "value": 15,
+      "unit": "sites",
+      "detail": "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths) | locations: src/adapters/telegram/restarter.go:366, src/adapters/telegram/turn_runner.go:521, src/bootstrap/web_attachments_service.go:55, src/bootstrap/web_config_service.go:588, src/bootstrap/web_memory_service.go:291, src/bootstrap/web_telegram_login.go:212, src/bootstrap/web_telegram_setup_service.go:421, src/context/context_spillover.go:71"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "py_heavy_top_level_imports",
+      "items": [
+        "27"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "imports",
+      "detail": "heavy libraries imported at process startup"
+    },
+    {
+      "suite": "static",
+      "area": "scanner",
+      "check": "files_scanned",
+      "items": [],
+      "status": "INFO",
+      "value": 548,
+      "unit": "files",
+      "detail": "go=362 python=186"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "find_exact_active_fact_plan",
+      "items": [
+        "6"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_exact_active (category=? AND is_active=? AND normalized_content=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "find_exact_non_sargable_predicate",
+      "items": [
+        "6"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "non_sargable",
+      "detail": "normalized_content column with composite index idx_memories_exact_active(category, is_active, normalized_content)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "get_by_id_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX sqlite_autoindex_episodic_memories_1 (id=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "hydrate_100_plan",
+      "items": [
+        "1",
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_active (is_active=? AND rowid=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_active_plan",
+      "items": [
+        "5"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING COVERING INDEX idx_memories_active (is_active=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_unembedded_plan",
+      "items": [
+        "5"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "rebuild_list_plan",
+      "items": [
+        "3",
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING INDEX idx_memories_active (is_active=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "update_embedding_in_plan",
+      "items": [
+        "2"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "full_scan",
+      "detail": "uses_index=True plan=SEARCH episodic_memories USING INTEGER PRIMARY KEY (rowid=?)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "index_count",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 4,
+      "unit": "indexes",
+      "detail": "idx_memories_active, idx_memories_cat, idx_memories_exact_active, idx_memories_time"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "sqlite_pragmas",
+      "items": [
+        "7"
+      ],
+      "status": "PASS",
+      "value": 1,
+      "unit": "configured",
+      "detail": "journal_mode=wal busy_timeout=5000"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "get_by_id_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "get_by_id_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "find_exact_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "find_exact_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "hydrate_100_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "hydrate_100_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_active_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_active_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_unembedded_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_unembedded_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "insert_record_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "insert_record_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "update_embedding_50_statements",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 1,
+      "unit": "statements",
+      "detail": "connections_opened=0 pragmas=0"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "update_embedding_50_connections_opened",
+      "items": [
+        "7",
+        "16"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "persistent repository connection reused; no new connection or PRAGMAs per method call"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "insert_100_records_connections",
+      "items": [
+        "9",
+        "7"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "connections",
+      "detail": "elapsed_ms=3.24 additional_connections=0 (persistent connection reused)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "insert_100_records_ms",
+      "items": [
+        "9",
+        "7"
+      ],
+      "status": "INFO",
+      "value": 3.236503995140083,
+      "unit": "ms",
+      "detail": "100 individual insert_record calls on persistent connection (one commit each)"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "get_by_id_ms_p95",
+      "items": [
+        "2"
+      ],
+      "status": "INFO",
+      "value": 0.013732998922932893,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows=5000"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "find_exact_ms_p95",
+      "items": [
+        "6"
+      ],
+      "status": "INFO",
+      "value": 0.0039480000850744545,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows=5000"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "hydrate_100_ms_p95",
+      "items": [
+        "1"
+      ],
+      "status": "INFO",
+      "value": 0.32128400198416784,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows=5000"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_active_ms_p95",
+      "items": [
+        "5"
+      ],
+      "status": "INFO",
+      "value": 0.08822200470604002,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows=5000"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "count_unembedded_ms_p95",
+      "items": [
+        "5"
+      ],
+      "status": "INFO",
+      "value": 0.259445994743146,
+      "unit": "ms_p95",
+      "detail": "iterations=20 rows=5000"
+    },
+    {
+      "suite": "python",
+      "area": "memory-sqlite",
+      "check": "search_empty_store_statements",
+      "items": [
+        "31",
+        "5"
+      ],
+      "status": "PASS",
+      "value": 0,
+      "unit": "statements",
+      "detail": "warm clean index skips count_active + count_unembedded_active reconciliation probes"
+    },
+    {
+      "suite": "python",
+      "area": "startup",
+      "check": "faiss_index_import_ms",
+      "items": [
+        "27"
+      ],
+      "status": "PASS",
+      "value": 32.88,
+      "unit": "ms",
+      "detail": "faiss is lazily imported on first FaissIndexManager initialization"
+    },
+    {
+      "suite": "python",
+      "area": "provider-http",
+      "check": "provider_shared_http_clients",
+      "items": [
+        "16",
+        "34"
+      ],
+      "status": "PASS",
+      "value": 2,
+      "unit": "instances",
+      "detail": "anthropic_ids=1 ollama_ids=1 reused across streams"
+    },
+    {
+      "suite": "python",
+      "area": "provider-http",
+      "check": "google_fallback_backoff_jitter",
+      "items": [
+        "15"
+      ],
+      "status": "PASS",
+      "value": 64,
+      "unit": "distinct_delays",
+      "detail": "attempt0_max=0.4796s attempt4_max=4.9935s"
+    }
+  ]
+}

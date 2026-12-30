@@ -1,0 +1,113 @@
+=== RUN   TestPerfSessionQueryPlans
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"get_session_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX sqlite_autoindex_sessions_1 (session_id=?)"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_user_filter_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_user_updated_id (user_id=?)"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_no_filter_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_deep_offset_plan","items":["4","2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_search_fts_plan","items":["6"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=true plan=SEARCH sessions USING INTEGER PRIMARY KEY (rowid=?) ; LIST SUBQUERY 1 ; SCAN sessions_fts VIRTUAL TABLE INDEX 0:M3 ; USE TEMP B-TREE FOR ORDER BY"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_keyset_plan","items":["4","2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH sessions USING INDEX idx_sessions_updated ((updated_at,session_id)\u003c(?,?))"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_session_titles_plan","items":["3","2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"history_after_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH messages USING INDEX idx_messages_session (session_id=? AND id\u003e?)"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"pending_checkpoints_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH checkpoints USING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"needs_approval_exists_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN sessions USING INDEX idx_sessions_updated ; SEARCH c EXISTS USING COVERING INDEX idx_checkpoints_session_status_created (session_id=? AND status=?)"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"fork_messages_scan_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH messages USING COVERING INDEX idx_messages_session (session_id=?)"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"index_count","items":["2"],"status":"INFO","value":9,"unit":"indexes","detail":"sessions/messages/checkpoints/tool_audit_log indexes created by schema"}
+--- PASS: TestPerfSessionQueryPlans (0.04s)
+=== RUN   TestPerfSessionQueryCountsAndNPlusOne
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"get_session_statements","items":["1"],"status":"INFO","value":1,"unit":"statements","detail":"queries=1 execs=0 begins=0 commits=0"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_statements","items":["1"],"status":"INFO","value":1,"unit":"statements","detail":"queries=1 execs=0 begins=0 commits=0"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"history_after_statements","items":["1"],"status":"INFO","value":1,"unit":"statements","detail":"queries=1 execs=0 begins=0 commits=0"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_titles_statements","items":["1"],"status":"INFO","value":1,"unit":"statements","detail":"queries=1 execs=0 begins=0 commits=0"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"pending_checkpoints_statements","items":["1"],"status":"INFO","value":1,"unit":"statements","detail":"queries=1 execs=0 begins=0 commits=0"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"fork_session_inserts_per_message","items":["1","9"],"status":"PASS","value":0.016666666666666666,"unit":"statements/message","detail":"messages=60 message_inserts=1 total_statements=5 begins=1 commits=1 (single bulk INSERT ... SELECT in one transaction)"}
+--- PASS: TestPerfSessionQueryCountsAndNPlusOne (0.01s)
+=== RUN   TestPerfSessionLatencies
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"get_session_ms_p95","items":["2"],"status":"INFO","value":0.027,"unit":"ms_p95","detail":"iterations=30 p50_ms=0.020"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_50_ms_p95","items":["2"],"status":"INFO","value":0.124,"unit":"ms_p95","detail":"iterations=30 p50_ms=0.095"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_no_filter_50_ms_p95","items":["2","3"],"status":"INFO","value":0.349,"unit":"ms_p95","detail":"iterations=30 p50_ms=0.237"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_sessions_search_ms_p95","items":["6"],"status":"INFO","value":1.017,"unit":"ms_p95","detail":"iterations=10 p50_ms=0.785"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"history_200_ms_p95","items":["2"],"status":"INFO","value":0.295,"unit":"ms_p95","detail":"iterations=30 p50_ms=0.237"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"list_session_titles_ms_p95","items":["3"],"status":"INFO","value":0.446,"unit":"ms_p95","detail":"iterations=30 p50_ms=0.286"}
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"pending_checkpoints_ms_p95","items":["2"],"status":"INFO","value":0.065,"unit":"ms_p95","detail":"iterations=30 p50_ms=0.051"}
+--- PASS: TestPerfSessionLatencies (0.07s)
+=== RUN   TestPerfSessionConcurrentWrites
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"concurrent_append_writes","items":["8","7"],"status":"PASS","value":0,"unit":"errors","detail":"goroutines=8 writes_each=20 total_writes=160 elapsed_ms=13.0"}
+--- PASS: TestPerfSessionConcurrentWrites (0.02s)
+=== RUN   TestPerfSessionHistoryLimitBound
+PERF_METRIC {"suite":"go","area":"session-sqlite","check":"history_default_cap","items":["3"],"status":"PASS","value":50,"unit":"rows","detail":"limit\u003c=0 defaults to 200 rows; seeded 50 rows for this session"}
+--- PASS: TestPerfSessionHistoryLimitBound (0.03s)
+PASS
+ok  	assistant/src/orchestrator/session	0.176s
+=== RUN   TestPerfSchedulerQueryPlans
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"get_item_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX sqlite_autoindex_scheduled_items_1 (id=?)"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_items_status_plan","items":["2","3"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_items_no_filter_plan","items":["2","3"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN scheduled_items USING INDEX idx_sched_created"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_event_items_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?)"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_due_items_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=true plan=MULTI-INDEX OR ; INDEX 1 ; SEARCH scheduled_items USING INDEX idx_sched_status_next (status=? AND next_run_at\u003e? AND next_run_at\u003c?) ; INDEX 2 ; SEARCH scheduled_items USING INDEX idx_sched_status_created (status=?) ; USE TEMP B-TREE FOR ORDER BY"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_history_item_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH scheduler_run_history USING COVERING INDEX idx_sched_history_item (item_id=?)"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_history_all_plan","items":["2","3"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"count_runs_plan","items":["5"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN scheduler_run_history USING COVERING INDEX idx_sched_history_id"}
+--- PASS: TestPerfSchedulerQueryPlans (0.06s)
+=== RUN   TestPerfSchedulerQueryCountsAndLatency
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_items_statements","items":["1"],"status":"INFO","value":1,"unit":"statements"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_due_items_statements","items":["1"],"status":"INFO","value":1,"unit":"statements"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_history_statements","items":["1"],"status":"INFO","value":1,"unit":"statements"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"count_runs_statements","items":["1","5"],"status":"INFO","value":1,"unit":"statements"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_items_status_ms_p95","items":["2"],"status":"INFO","value":2.523,"unit":"ms_p95","detail":"iterations=20 rows_items=500 rows_history=5000"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_due_items_ms_p95","items":["2"],"status":"INFO","value":4.599,"unit":"ms_p95","detail":"iterations=20 rows_items=500 rows_history=5000"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"list_history_item_ms_p95","items":["2"],"status":"INFO","value":0.087,"unit":"ms_p95","detail":"iterations=30 rows_items=500 rows_history=5000"}
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"count_runs_ms_p95","items":["5"],"status":"INFO","value":0.024,"unit":"ms_p95","detail":"iterations=20 rows_items=500 rows_history=5000"}
+--- PASS: TestPerfSchedulerQueryCountsAndLatency (0.16s)
+=== RUN   TestPerfSchedulerRunRecordStatements
+PERF_METRIC {"suite":"go","area":"scheduler-sqlite","check":"record_run_statements","items":["1","9"],"status":"INFO","value":1,"unit":"statements"}
+--- PASS: TestPerfSchedulerRunRecordStatements (0.00s)
+PASS
+ok  	assistant/src/scheduler/store	0.229s
+=== RUN   TestPerfSignalQueryPlans
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"get_task_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX sqlite_autoindex_signal_tasks_1 (id=?)"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_tasks_by_signal_plan","items":["2","3"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH signal_tasks USING INDEX idx_signal_tasks_signal_created (signal=? AND enabled=?)"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_tasks_no_filter_plan","items":["2","3"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN signal_tasks USING INDEX idx_signal_tasks_created"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_runs_by_task_plan","items":["2"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SEARCH signal_runs USING COVERING INDEX idx_signal_runs_task (task_id=?)"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_runs_all_plan","items":["2","3"],"status":"PASS","value":0,"unit":"full_scan","detail":"uses_index=true temp_btree=false plan=SCAN signal_runs USING COVERING INDEX idx_signal_runs_id"}
+--- PASS: TestPerfSignalQueryPlans (0.03s)
+=== RUN   TestPerfSignalQueryCountsAndLatency
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_tasks_statements","items":["1"],"status":"INFO","value":1,"unit":"statements"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_runs_statements","items":["1"],"status":"INFO","value":1,"unit":"statements"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_tasks_by_signal_ms_p95","items":["2"],"status":"INFO","value":0.108,"unit":"ms_p95","detail":"iterations=20 rows_tasks=300 rows_runs=3000"}
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"list_runs_by_task_ms_p95","items":["2"],"status":"INFO","value":0.1,"unit":"ms_p95","detail":"iterations=30 rows_tasks=300 rows_runs=3000"}
+--- PASS: TestPerfSignalQueryCountsAndLatency (0.03s)
+=== RUN   TestPerfSignalRecordRunStatements
+PERF_METRIC {"suite":"go","area":"signals-sqlite","check":"record_run_statements","items":["1","9"],"status":"INFO","value":1,"unit":"statements"}
+--- PASS: TestPerfSignalRecordRunStatements (0.00s)
+PASS
+ok  	assistant/src/signals	0.068s
+=== RUN   TestPerfGmailListRemoteCallCount
+PERF_METRIC {"suite":"go","area":"gmail-connector","check":"list_messages_remote_requests","items":["11"],"status":"PASS","value":2,"unit":"http_requests","detail":"items=50 list_requests=1 batch_requests=1 fallback_detail_requests=0"}
+PERF_METRIC {"suite":"go","area":"gmail-connector","check":"list_messages_max_inflight","items":["12"],"status":"PASS","value":1,"unit":"concurrent_http_requests","detail":"batch_used=true fallback_parallel_pool=8"}
+PERF_METRIC {"suite":"go","area":"gmail-connector","check":"list_messages_elapsed","items":["11","12"],"status":"INFO","value":3.674,"unit":"ms","detail":"500us simulated latency; Gmail batch endpoint collapses N+1 metadata fetches into one request"}
+--- PASS: TestPerfGmailListRemoteCallCount (0.00s)
+=== RUN   TestPerfGmailListLimitClampedAndSinglePage
+PERF_METRIC {"suite":"go","area":"gmail-connector","check":"list_limit_clamped","items":["13","3"],"status":"PASS","value":50,"unit":"maxResults","detail":"requested=1000 cap=50 list_requests=1"}
+PERF_METRIC {"suite":"go","area":"gmail-connector","check":"list_page_requests","items":["13"],"status":"PASS","value":1,"unit":"list_requests","detail":"single list page fetched (no unbounded nextPageToken loop)"}
+--- PASS: TestPerfGmailListLimitClampedAndSinglePage (0.00s)
+=== RUN   TestPerfGmailTokenCacheReused
+PERF_METRIC {"suite":"go","area":"gmail-connector","check":"token_cache_reused","items":["17"],"status":"PASS","value":2,"unit":"calls_served_from_cache","detail":"second call succeeded after token file deletion, proving in-memory token cache is used"}
+--- PASS: TestPerfGmailTokenCacheReused (0.00s)
+PASS
+ok  	assistant/src/connectors/google_connector/gmail	0.011s
+=== RUN   TestPerfQueueEnqueueLatencyAndBacklogBound
+PERF_METRIC {"suite":"go","area":"gateway-queue","check":"enqueue_backlog_accepted","items":["22","33"],"status":"PASS","value":256,"unit":"pending_turns","detail":"bounded autonomous lane capacity=256; accepted=256 rejected=744"}
+PERF_METRIC {"suite":"go","area":"gateway-queue","check":"enqueue_backlog_rejected","items":["22","33"],"status":"PASS","value":744,"unit":"rejected_turns","detail":"ErrQueueFull returned after capacity=256; stats_rejected=744"}
+PERF_METRIC {"suite":"go","area":"gateway-queue","check":"enqueue_1000_ms","items":["22"],"status":"INFO","value":2.025,"unit":"ms","detail":"avg_us_per_attempt=2.02"}
+--- PASS: TestPerfQueueEnqueueLatencyAndBacklogBound (0.00s)
+=== RUN   TestPerfQueueInteractiveHeadOfLineBlocking
+PERF_METRIC {"suite":"go","area":"gateway-queue","check":"interactive_lane_hol_wait","items":["21"],"status":"PASS","value":0.034,"unit":"ms","detail":"completed_while_slow_active=true workers=4"}
+PERF_METRIC {"suite":"go","area":"gateway-queue","check":"autonomous_lane_wait","items":["21"],"status":"PASS","value":0.03,"unit":"ms","detail":"interactive_wait_ms=0.034 auto_wait_ms=0.030"}
+--- PASS: TestPerfQueueInteractiveHeadOfLineBlocking (0.00s)
+=== RUN   TestPerfQueueAutonomousThroughput
+PERF_METRIC {"suite":"go","area":"gateway-queue","check":"autonomous_throughput","items":["12","21"],"status":"PASS","value":388.50093185833515,"unit":"turns/sec","detail":"turns=20 each_sleep=10ms total_elapsed_ms=51.48 serial_baseline_ms=200 (single autonomous worker =\u003e head-of-line)"}
+--- PASS: TestPerfQueueAutonomousThroughput (0.05s)
+=== RUN   TestPerfSessionLoggerBatchedSync
+PERF_METRIC {"suite":"go","area":"gateway-logger","check":"session_logger_syncs_per_100_events","items":["24","30"],"status":"PASS","value":2,"unit":"fsyncs","detail":"101 events (100 status updates + terminal turn complete) with 2s batched fsync interval"}
+--- PASS: TestPerfSessionLoggerBatchedSync (0.00s)
+PASS
+ok  	assistant/src/gateway	0.060s

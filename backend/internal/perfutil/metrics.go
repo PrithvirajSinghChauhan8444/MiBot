@@ -56,10 +56,11 @@ func PlanSummary(plan []string) (fullScan bool, usesIndex bool, tempBTree bool) 
 	joined := strings.Join(plan, " | ")
 	for _, line := range plan {
 		upper := strings.ToUpper(line)
-		if strings.HasPrefix(upper, "SCAN ") && !strings.Contains(upper, "USING") {
+		isVirtualIndex := strings.Contains(upper, "VIRTUAL TABLE INDEX")
+		if strings.HasPrefix(upper, "SCAN ") && !strings.Contains(upper, "USING") && !isVirtualIndex {
 			fullScan = true
 		}
-		if strings.Contains(upper, "USING INDEX") || strings.Contains(upper, "USING COVERING INDEX") || strings.Contains(upper, "USING INTEGER PRIMARY KEY") {
+		if strings.Contains(upper, "USING INDEX") || strings.Contains(upper, "USING COVERING INDEX") || strings.Contains(upper, "USING INTEGER PRIMARY KEY") || isVirtualIndex {
 			usesIndex = true
 		}
 		if strings.Contains(upper, "TEMP B-TREE") {

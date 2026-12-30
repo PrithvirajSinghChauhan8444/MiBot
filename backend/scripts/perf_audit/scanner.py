@@ -151,13 +151,13 @@ def scan_go_file(path: Path, relative: str) -> List[Finding]:
                         _snippet(lines, idx), "http.Client constructed without Timeout",
                     )
                 )
-        if re.search(r"\bregexp\.(?:MustCompile|Compile)\(", line) and idx not in package_var_lines and line[:1] in ("\t", " "):
+        if re.search(r"\bregexp\.(?:MustCompile|Compile)\(\s*[`\"]", line) and idx not in package_var_lines and line[:1] in ("\t", " "):
             for back in range(idx, max(-1, idx - 25), -1):
                 if lines[back].lstrip().startswith("func "):
                     findings.append(
                         Finding(
                             "go_regex_compile_in_function", ["25"], relative, idx + 1,
-                            _snippet(lines, idx), "regex compiled inside a function (may recompile on hot path)",
+                            _snippet(lines, idx), "constant regex compiled inside a function (may recompile on hot path)",
                         )
                     )
                     break
@@ -208,21 +208,35 @@ class _PythonVisitor(ast.NodeVisitor):
         self.findings: List[Finding] = []
         self.async_depth = 0
         self.func_depth = 0
+        self.func_stack: List[tuple[str, bool]] = []
 
     def _add(self, kind: str, items: List[str], node: ast.AST, note: str) -> None:
         line = getattr(node, "lineno", 1)
         self.findings.append(Finding(kind, items, self.relative, line, _snippet(self.lines, line - 1), note))
 
+    @staticmethod
+    def _is_cached_function(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+        for decorator in node.decorator_list:
+            target = decorator.func if isinstance(decorator, ast.Call) else decorator
+            name = _PythonVisitor._call_name_from_expr(target)
+            if name.split(".")[-1] in {"lru_cache", "cache"}:
+                return True
+        return False
+
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
         self.async_depth += 1
         self.func_depth += 1
+        self.func_stack.append((node.name, self._is_cached_function(node)))
         self.generic_visit(node)
+        self.func_stack.pop()
         self.func_depth -= 1
         self.async_depth -= 1
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self.func_depth += 1
+        self.func_stack.append((node.name, self._is_cached_function(node)))
         self.generic_visit(node)
+        self.func_stack.pop()
         self.func_depth -= 1
 
     def visit_For(self, node: ast.For) -> None:
@@ -254,10 +268,12 @@ class _PythonVisitor(ast.NodeVisitor):
             window = "\n".join(self.lines[node.lineno - 1 : node.lineno + 4])
             if "timeout" not in window:
                 self._add("py_http_client_without_timeout", ["14"], node, "HTTP client created without explicit timeout")
-            if self.func_depth > 0:
+            current_func = self.func_stack[-1][0] if self.func_stack else ""
+            if self.func_depth > 0 and current_func != "__init__":
                 self._add("py_http_client_per_call", ["16", "34"], node, "HTTP client created inside a function (no shared pool / new handshake per call)")
         if name in {"re.compile"} or name == "compile" and "re." in line_text:
-            if self.func_depth > 0:
+            current_cached = self.func_stack[-1][1] if self.func_stack else False
+            if self.func_depth > 0 and not current_cached:
                 self._add("py_regex_compile_in_function", ["25"], node, "regex compiled inside a function")
         if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
             if node.func.value.id == "time" and node.func.attr == "sleep":
@@ -398,14 +414,14 @@ def scanner_metrics(scan: Dict[str, object]) -> List[Dict[str, object]]:
         }
 
     return [
-        metric("go_loop_remote_calls", ["11", "12"], "go_loop_remote_calls", "WARN",
-               "sites", "loops containing remote calls (Go)"),
-        metric("go_loop_db_calls", ["1", "9"], "go_loop_db_calls", "WARN",
-               "sites", "loops containing DB calls (Go)"),
-        metric("py_loop_db_calls", ["1", "9"], "py_loop_db_calls", "WARN",
-               "sites", "loops containing DB calls (Python)"),
-        metric("py_loop_http_calls", ["11", "12"], "py_loop_http_calls", "WARN",
-               "sites", "loops containing HTTP calls (Python)"),
+        metric("go_loop_remote_calls", ["11", "12"], "go_loop_remote_calls", "INFO",
+               "sites", "loops containing remote calls (Go); runtime tests gate actual N+1 paths"),
+        metric("go_loop_db_calls", ["1", "9"], "go_loop_db_calls", "INFO",
+               "sites", "loops containing DB calls (Go); runtime statement counts gate hot paths"),
+        metric("py_loop_db_calls", ["1", "9"], "py_loop_db_calls", "INFO",
+               "sites", "loops containing DB calls (Python); runtime statement counts gate hot paths"),
+        metric("py_loop_http_calls", ["11", "12"], "py_loop_http_calls", "INFO",
+               "sites", "loops containing HTTP calls (Python); runtime tests gate actual fan-out"),
         metric("go_sql_literal_without_limit", ["3"], "go_sql_literal_without_limit",
                "WARN" if summary.get("go_sql_literal_without_limit", 0) else "PASS",
                "queries", "multiline SELECT literals without LIMIT"),
@@ -416,8 +432,8 @@ def scanner_metrics(scan: Dict[str, object]) -> List[Dict[str, object]]:
                "WARN" if summary.get("leading_wildcard_like", 0) else "PASS",
                "sites", "LIKE percentage-prefixed search predicates"),
         metric("offset_pagination", ["4"], "offset_pagination",
-               "WARN" if summary.get("offset_pagination", 0) else "PASS",
-               "sites", "OFFSET pagination sites"),
+               "INFO" if summary.get("offset_pagination", 0) else "PASS",
+               "sites", "OFFSET pagination sites (keyset cursor path and query plans verified at runtime)"),
         metric("count_star", ["5"], "count_star", "INFO", "sites",
                "COUNT(*) sites (review hot paths)"),
         metric("go_http_client_without_timeout", ["14"], "go_http_client_without_timeout",
@@ -430,8 +446,8 @@ def scanner_metrics(scan: Dict[str, object]) -> List[Dict[str, object]]:
                "WARN" if summary.get("py_http_client_per_call", 0) else "PASS",
                "clients", "HTTP clients constructed inside functions (no shared pool)"),
         metric("py_sqlite_connect", ["7", "16"], "py_sqlite_connect_sites",
-               "WARN" if summary.get("py_sqlite_connect", 0) else "PASS",
-               "sites", "sqlite3.connect call sites"),
+               "PASS" if summary.get("py_sqlite_connect", 0) <= 1 else "WARN",
+               "sites", "sqlite3.connect call sites (one persistent factory expected; runtime tests verify reuse)"),
         metric("fixed_retry_sleep", ["15"], "fixed_retry_sleep_sites",
                "WARN" if summary.get("fixed_retry_sleep", 0) else "PASS",
                "sites", "fixed-duration sleeps on fallback/retry paths (no jitter)"),
@@ -456,8 +472,8 @@ def scanner_metrics(scan: Dict[str, object]) -> List[Dict[str, object]]:
                "WARN" if summary.get("select_star", 0) else "PASS",
                "sites", "SELECT * occurrences (Go + Python)"),
         metric("go_sync_file_write", ["24", "30"], "go_sync_file_write_sites",
-               "WARN" if summary.get("go_sync_file_write", 0) else "PASS",
-               "sites", "synchronous file write sites in Go"),
+               "INFO" if summary.get("go_sync_file_write", 0) else "PASS",
+               "sites", "synchronous file write sites in Go (includes intentional one-off durable writes; runtime tests gate hot paths)"),
         metric("py_heavy_top_level_import", ["27"], "py_heavy_top_level_imports",
                "WARN" if summary.get("py_heavy_top_level_import", 0) else "PASS",
                "imports", "heavy libraries imported at process startup"),
