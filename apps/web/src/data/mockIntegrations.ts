@@ -68,6 +68,7 @@ export const INITIAL_SPEECH_SETTINGS: SpeechSettings = {
   engine: 'kokoro',
   voice: 'am_michael',
   speed: 1.0,
+  sttEnabled: true,
   liveEnabled: true,
   liveProvider: 'google',
 };

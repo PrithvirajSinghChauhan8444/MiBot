@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildApiWebSocketUrl, getAuthToken } from '../../api/client';
+import { userMessageForCode } from '../../api/errors';
 import { transcribeAudio } from '../../api/speech';
 import { LivePcmMic, PcmRecorder, recordUtterance } from '../../lib/voiceRecorder';
 import type { ChatSession } from '../../types/chat';
@@ -120,6 +121,9 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
   const liveMicRef = useRef<LivePcmMic | null>(null);
   const livePlayerRef = useRef<PcmStreamPlayer | null>(null);
   const liveAudioResetTimerRef = useRef<number | undefined>(undefined);
+  const liveAudioPlayingRef = useRef(false);
+  const outputGateUntilRef = useRef(0);
+  const sttEnabled = deps.speechSettings.sttEnabled !== false;
   const levelsRef = useRef<VoiceLevelState>({
     input: 0,
     output: 0,
@@ -205,6 +209,10 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     const current = depsRef.current;
     if (!current.enabled) {
       setError('Voice requires a live backend connection.');
+      return;
+    }
+    if (current.speechSettings.sttEnabled === false) {
+      setError('Voice input (STT) is turned off. Turn STT back on to use the microphone.');
       return;
     }
     current.stopSpeaking();
@@ -389,6 +397,8 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
     const levels = levelsRef.current;
     levels.input = 0;
     levels.output = 0;
+    liveAudioPlayingRef.current = false;
+    outputGateUntilRef.current = 0;
     setLiveAudioPlaying(false);
     setPhase('idle');
     if (markStopped) {
@@ -436,6 +446,8 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
           window.clearTimeout(liveAudioResetTimerRef.current);
           liveAudioResetTimerRef.current = undefined;
         }
+        liveAudioPlayingRef.current = false;
+        outputGateUntilRef.current = 0;
         setLiveAudioPlaying(false);
         if (liveRef.current && liveGenRef.current === gen) {
           liveRef.current = false;
@@ -471,6 +483,18 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
               liveMicRef.current = mic;
               void mic
                 .start((pcm, rms) => {
+                  const now =
+                    typeof performance !== 'undefined'
+                      ? performance.now()
+                      : Date.now();
+                  // Half-duplex guard: never stream our own speaker output back
+                  // into the live model (prevents self-triggering speech loops).
+                  if (
+                    liveAudioPlayingRef.current ||
+                    now < outputGateUntilRef.current
+                  ) {
+                    return;
+                  }
                   updateInputLevel(rms);
                   if (ws.readyState !== WebSocket.OPEN) return;
                   const buffer = pcm.buffer.slice(
@@ -497,6 +521,11 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
           } else if (type === 'interrupted') {
             player.clear();
             levelsRef.current.output = 0;
+            liveAudioPlayingRef.current = false;
+            outputGateUntilRef.current =
+              (typeof performance !== 'undefined'
+                ? performance.now()
+                : Date.now()) + 200;
             setLiveAudioPlaying(false);
             setPhase('listening');
           } else if (type === 'turn_complete') {
@@ -514,18 +543,29 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
                 return;
               }
               liveAudioResetTimerRef.current = undefined;
+              liveAudioPlayingRef.current = false;
+              outputGateUntilRef.current =
+                (typeof performance !== 'undefined'
+                  ? performance.now()
+                  : Date.now()) + 250;
               levelsRef.current.output = 0;
               setLiveAudioPlaying(false);
             };
             liveAudioResetTimerRef.current = window.setTimeout(checkAudioDrained, 60);
           } else if (type === 'error') {
-            fail(String(payload.message ?? 'Live voice error'));
+            const code = typeof payload.code === 'string' ? payload.code : undefined;
+            fail(userMessageForCode(code));
           }
           return;
         }
         if (event.data instanceof ArrayBuffer) {
           if (event.data.byteLength < 2) return;
           const pcm = new Int16Array(event.data);
+          liveAudioPlayingRef.current = true;
+          outputGateUntilRef.current =
+            (typeof performance !== 'undefined'
+              ? performance.now()
+              : Date.now()) + 1000;
           updateOutputLevel(pcm16Rms(pcm));
           setLiveAudioPlaying(true);
           player.enqueuePcm16(pcm, 24000);
@@ -572,6 +612,10 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
       setError('Voice requires a live backend connection.');
       return;
     }
+    if (current.speechSettings.sttEnabled === false) {
+      setError('Voice input (STT) is turned off. Turn STT back on to start live voice.');
+      return;
+    }
     if (!supported) {
       setError('Microphone capture is not supported in this browser.');
       return;
@@ -603,6 +647,25 @@ export function useVoiceController(deps: VoiceControllerDeps): VoiceController {
       void runCloudLiveLoop(gen);
     }
   }, [resetLevels, runCloudLiveLoop, runLocalLiveLoop, stopVoice, supported]);
+
+  useEffect(() => {
+    if (sttEnabled) {
+      setHint((previous) =>
+        previous === 'Voice input (STT) is off.' ? null : previous
+      );
+      return;
+    }
+    if (pttRecorderRef.current) {
+      pttRecorderRef.current.cancel();
+      pttRecorderRef.current = null;
+    }
+    if (liveRef.current) {
+      stopVoice();
+    }
+    setPhase('idle');
+    setError(null);
+    setHint('Voice input (STT) is off.');
+  }, [sttEnabled, stopVoice]);
 
   useEffect(() => {
     return () => {

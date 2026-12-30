@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { ApiError, USE_MOCKS } from '../api/client';
+import { toUserErrorMessage } from '../api/errors';
 import {
   listArtifacts as apiListArtifacts,
   shareArtifactToTelegram as apiShareArtifactToTelegram,
@@ -174,7 +175,12 @@ import {
   type SessionFilterTab,
 } from '../types/chat';
 import type { AppConfig, SafetyMode } from '../types/config';
-import type { EvalSuite, EvalTrendPoint, ModelEvalScore } from '../types/evals';
+import type {
+  EvalSuite,
+  EvalTelemetry,
+  EvalTrendPoint,
+  ModelEvalScore,
+} from '../types/evals';
 import type {
   ArtifactItem,
   CalendarColorName,
@@ -298,6 +304,8 @@ interface WorkspaceContextValue {
   evalSuites: EvalSuite[];
   evalTrend: EvalTrendPoint[];
   modelEvalScores: ModelEvalScore[];
+  evalTelemetry: EvalTelemetry | null;
+  refreshEvals: () => Promise<void>;
   runEvalSuite: (suiteId: string) => Promise<void>;
 
   artifacts: ArtifactItem[];
@@ -426,7 +434,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const clearBackendError = useCallback(() => setBackendError(null), []);
   const lastPromptSubmitAtRef = useRef(0);
   const reportBackendError = useCallback((fallback: string, err: unknown) => {
-    setBackendError(err instanceof Error && err.message ? err.message : fallback);
+    setBackendError(toUserErrorMessage(err, fallback));
   }, []);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [selectedHelper, setSelectedHelperState] = useState<HelperId>('auto');
@@ -485,6 +493,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [modelEvalScores, setModelEvalScores] = useState<ModelEvalScore[]>(
     USE_MOCKS ? MODEL_EVAL_COMPARISON : []
   );
+  const [evalTelemetry, setEvalTelemetry] = useState<EvalTelemetry | null>(
+    null
+  );
+
+  const refreshEvals = useCallback(async (): Promise<void> => {
+    if (USE_MOCKS) return;
+    const dash = await apiListEvalDashboard();
+    setEvalSuites(dash.suites);
+    setEvalTrend(dash.trend);
+    setModelEvalScores(dash.modelScores);
+    setEvalTelemetry(dash.telemetry);
+    setBackendError(null);
+  }, []);
+
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(
     USE_MOCKS ? INITIAL_ARTIFACTS : []
   );
@@ -618,9 +640,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       });
       setBackendError(null);
     } catch (err) {
-      setBackendError(
-        err instanceof Error ? err.message : 'Unable to reach backend'
-      );
+      setBackendError(toUserErrorMessage(err, 'Unable to reach backend'));
     }
   }, []);
 
@@ -649,9 +669,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       });
       setBackendError(null);
     } catch (err) {
-      setBackendError(
-        err instanceof Error ? err.message : 'Failed to load session'
-      );
+      setBackendError(toUserErrorMessage(err, 'Failed to load session'));
     }
   }, []);
 
@@ -891,13 +909,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     } else if (activeRoute === 'artifacts') {
       void refreshArtifacts();
     } else if (activeRoute === 'evals') {
-      void apiListEvalDashboard()
-        .then((dash) => {
-          setEvalSuites(dash.suites);
-          setEvalTrend(dash.trend);
-          setModelEvalScores(dash.modelScores);
-        })
-        .catch((err) => reportBackendError('Failed to load eval suites', err));
+      void refreshEvals().catch((err) =>
+        reportBackendError('Failed to load eval suites', err)
+      );
     } else if (activeRoute === 'approvals') {
       const pendingUnhydrated = sessions.filter(
         (s) =>
@@ -921,6 +935,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     refreshOperationalData,
     refreshConfigAndIntegrations,
     refreshArtifacts,
+    refreshEvals,
     reportBackendError,
     hydrateSessionDetail,
     sessions,
@@ -1080,9 +1095,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         void apiPatchSession(activeSessionId, { active_agent: helper }).catch(
           (err) => {
             setBackendError(
-              err instanceof Error
-                ? err.message
-                : 'Failed to update session helper'
+              toUserErrorMessage(err, 'Failed to update session helper')
             );
           }
         );
@@ -1235,8 +1248,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       });
       setBackendError(null);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to submit turn to backend';
+      const msg = toUserErrorMessage(err, 'Failed to submit turn to backend');
       setBackendError(msg);
       if (targetSessionId) {
         setSessions((prev) =>
@@ -1486,9 +1498,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         approved: decision === 'approved',
         secret,
       }).catch((err) => {
-        setBackendError(
-          err instanceof Error ? err.message : 'Failed to submit approval'
-        );
+        setBackendError(toUserErrorMessage(err, 'Failed to submit approval'));
       });
     }
   };
@@ -1856,7 +1866,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const run = await apiStartEvalSuiteRun(suiteId);
-      for (let attempt = 0; attempt < 35; attempt += 1) {
+      for (let attempt = 0; attempt < 480; attempt += 1) {
         await new Promise((r) => window.setTimeout(r, 1500));
         const status = await apiGetEvalRunStatus(run.run_id);
         if (status.status !== 'running') {
@@ -1866,19 +1876,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               prev.map((s) => (s.id === suiteId ? mapped : s))
             );
           }
-          const dash = await apiListEvalDashboard();
-          setEvalSuites(dash.suites);
-          setEvalTrend(dash.trend);
-          setModelEvalScores(dash.modelScores);
-          setBackendError(null);
+          await refreshEvals();
           return;
         }
       }
       setBackendError(`Evaluation suite ${suiteId} timed out while polling status.`);
     } catch (err) {
-      setBackendError(
-        err instanceof Error ? err.message : `Failed to run suite ${suiteId}`
-      );
+      setBackendError(toUserErrorMessage(err, `Failed to run suite ${suiteId}`));
     } finally {
       setEvalSuites((prev) =>
         prev.map((s) => (s.id === suiteId ? { ...s, running: false } : s))
@@ -1993,7 +1997,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const updateConfig = (patch: Partial<AppConfig>) => {
-    setConfig((prev) => ({ ...prev, ...patch }));
+    setConfig((prev) => {
+      const next = { ...prev, ...patch };
+      if (patch.defaultModel !== undefined && patch.helperModels === undefined) {
+        const syncedModels: Partial<Record<HelperId, string>> = {};
+        for (const helper of SPECIALIST_HELPERS) {
+          syncedModels[helper.id] = patch.defaultModel;
+        }
+        next.helperModels = syncedModels;
+      }
+      return next;
+    });
     if (USE_MOCKS) return;
     const backendPatch: Record<string, unknown> = {};
     if (patch.userName !== undefined) backendPatch.user_name = patch.userName;
@@ -2002,6 +2016,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     if (patch.defaultModel !== undefined) {
       backendPatch.default_model = patch.defaultModel;
       backendPatch.active_model = patch.defaultModel;
+      const providerPrefix = patch.defaultModel.split(':')[0]?.trim().toLowerCase();
+      if (
+        providerPrefix === 'google' ||
+        providerPrefix === 'openai' ||
+        providerPrefix === 'anthropic' ||
+        providerPrefix === 'ollama'
+      ) {
+        backendPatch.provider = providerPrefix;
+      }
     }
     if (patch.thinkingBudget !== undefined) {
       backendPatch.thinking_budget = patch.thinkingBudget;
@@ -2179,6 +2202,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         evalSuites,
         evalTrend,
         modelEvalScores,
+        evalTelemetry,
+        refreshEvals,
         runEvalSuite,
         artifacts,
         refreshArtifacts,

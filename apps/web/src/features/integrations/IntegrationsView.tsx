@@ -83,7 +83,7 @@ export const IntegrationsView: React.FC = () => {
                 onChange={(checked) =>
                   updateSpeechSettings({ enabled: checked })
                 }
-                label="Enable local neural voice"
+                label="Speak replies aloud (TTS)"
               />
             </div>
 
@@ -141,11 +141,28 @@ export const IntegrationsView: React.FC = () => {
                 </div>
               </div>
 
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-card p-3">
+                <div className="min-w-0">
+                  <div className="me2-tools-label">Voice input (STT)</div>
+                  <p className="me2-tools-panel__desc">
+                    Microphone transcription and live listening. Turn off to stop
+                    the assistant from hearing the microphone.
+                  </p>
+                </div>
+                <Switch
+                  checked={speechSettings.sttEnabled !== false}
+                  onChange={(checked) =>
+                    updateSpeechSettings({ sttEnabled: checked })
+                  }
+                  label="Enable voice input (STT)"
+                />
+              </div>
+
               <div className="me2-connection-card__footer">
                 <span className="me2-connection-card__hint">
                   {speechSettings.enabled
                     ? 'Ready to preview offline'
-                    : 'Turn on to use voice in chats'}
+                    : 'Turn on to speak replies in chats'}
                 </span>
                 <button
                   type="button"

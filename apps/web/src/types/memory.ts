@@ -133,6 +133,8 @@ export interface SpeechSettings {
   engine: 'kokoro' | 'piper';
   voice: string;
   speed: number;
+  sttEnabled?: boolean;
+  sttModel?: string;
   liveEnabled?: boolean;
   liveProvider?: 'google' | 'local';
   liveModel?: string;

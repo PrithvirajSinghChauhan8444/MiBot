@@ -36,7 +36,7 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header
-        className={`flex items-center justify-between gap-2 border-b border-line bg-surface-elevated  ${
+        className={`me2-thread-header flex items-center justify-between gap-2 border-b border-line ${
           compact ? 'px-3.5 py-2.5' : 'px-5 py-3'
         }`}
       >

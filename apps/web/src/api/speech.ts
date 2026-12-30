@@ -1,4 +1,4 @@
-import { apiRequest, buildApiUrl, getAuthToken } from './client';
+import { apiErrorFromResponse, apiRequest, buildApiUrl, getAuthToken } from './client';
 import type { SpeechSettings } from '../types/memory';
 
 export interface BackendSpeechConfig {
@@ -35,6 +35,12 @@ export async function updateSpeechConfig(
     speed: number;
     voice_kokoro: string;
     voice_piper: string;
+    stt_enabled: boolean;
+    stt_model: string;
+    live_enabled: boolean;
+    live_provider: 'google' | 'local';
+    live_model: string;
+    live_voice: string;
   }>
 ): Promise<BackendSpeechConfig> {
   const res = await apiRequest<{ status: string; config: BackendSpeechConfig }>(
@@ -80,8 +86,7 @@ export async function synthesizeSpeechWav(
     }),
   });
   if (!response.ok) {
-    const rawErr = (await response.text().catch(() => '')).trim();
-    throw new Error(rawErr || `Speech synthesis failed (${response.status})`);
+    throw await apiErrorFromResponse(response);
   }
   return response.blob();
 }
@@ -112,6 +117,8 @@ export function mapBackendSpeechToSettings(
     engine: cfg.engine,
     voice,
     speed: cfg.speed || 1.0,
+    sttEnabled: cfg.stt_enabled ?? true,
+    sttModel: cfg.stt_model,
     liveEnabled: cfg.live_enabled ?? true,
     liveProvider: cfg.live_provider ?? 'google',
     liveModel: cfg.live_model,

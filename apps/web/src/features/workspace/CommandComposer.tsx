@@ -1,11 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUp,
   Check,
+  ChevronDown,
   Mic,
   Paperclip,
-  Sparkles,
+  ShieldCheck,
   Square,
   X,
 } from 'lucide-react';
@@ -117,6 +118,8 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     setSafetyMode,
     setActiveRoute,
     setConfigTab,
+    speechSettings,
+    updateSpeechSettings,
     voice,
   } = useWorkspace();
 
@@ -131,6 +134,13 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [value]);
+
   const enabledHelpers = helpers.filter((h) => h.enabled);
   const activeHelper =
     helpers.find((h) => h.id === selectedHelper) ??
@@ -144,6 +154,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
   const activeAccent = activeMascot.color;
   const voiceVisible = voice.status !== 'idle' || voice.liveMode;
   const voiceNotice = voice.error ?? voice.hint;
+  const sttEnabled = speechSettings.sttEnabled !== false;
 
   const mentionMatches = useMemo(() => {
     if (!mention) return [];
@@ -352,7 +363,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={popoverTransition}
             style={{ transformOrigin: 'bottom left' }}
-            className="me2-surface-popover absolute bottom-full left-12 z-30 mb-2 w-80 rounded-2xl border p-2.5"
+            className="me2-surface-popover absolute bottom-full left-0 z-30 mb-2 w-80 max-w-full rounded-2xl border p-2.5 sm:left-12"
           >
             <div className="flex items-center justify-between px-2 pb-2 text-xs font-semibold text-ink">
               <span>Choose who handles this</span>
@@ -419,7 +430,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={popoverTransition}
             style={{ transformOrigin: 'bottom left' }}
-            className="me2-surface-popover absolute bottom-full left-28 z-30 mb-2 w-72 rounded-2xl border p-3"
+            className="me2-surface-popover absolute bottom-full left-0 z-30 mb-2 w-72 max-w-full rounded-2xl border p-3 sm:left-28"
           >
             <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Safety & execution mode</span>
@@ -545,14 +556,10 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
  {/* Floating Composer Box */}
         <div
           className={`me2-surface me2-bot-composer relative z-20 border ${
-            compact ? 'rounded-2xl px-3 pb-2.5 pt-2.5' : 'rounded-[20px] px-4 pb-3 pt-3.5'
+            compact ? 'me2-bot-composer--compact' : ''
           }`}
         >
-          <div className="flex items-start gap-2.5">
-            <Sparkles
-              className="me2-bot-composer__spark mt-1 h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
+          <div className="me2-composer__field">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -582,7 +589,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
               onKeyDown={handleKeyDown}
               placeholder={getBotPlaceholder(selectedHelper, activeHelper.name)}
               aria-label="Message Me2"
-              className="me2-bot-composer__caret max-h-36 min-h-[28px] w-full resize-none bg-transparent text-[15px] leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none"
+              className="me2-bot-composer__caret max-h-36 min-h-[28px] w-full resize-none overflow-y-auto bg-transparent text-[15px] leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none"
             />
           </div>
 
@@ -596,7 +603,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 transition={popoverTransition}
                 className="overflow-hidden"
               >
-                <div className="mt-2.5 flex flex-wrap gap-2 pl-6">
+                <div className="me2-composer__attachments">
                   <AnimatePresence initial={false}>
                     {attachments.map((att) => {
                       const isImage = att.kind === 'image' && !!att.previewUrl;
@@ -671,8 +678,8 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             )}
           </AnimatePresence>
 
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="me2-composer__toolbar">
+            <div className="me2-composer__tools me2-composer__tools--left">
               <button
                 type="button"
                 onClick={() =>
@@ -680,10 +687,9 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 }
                 aria-label="Attach files"
                 title="Attach files"
-                className="me2-composer-tool me2-pressable inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 sm:w-auto sm:px-3 text-xs font-medium cursor-pointer"
+                className="me2-composer-tool me2-composer-icon-btn me2-pressable"
               >
-                <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Attach</span>
+                <Paperclip className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <button
@@ -691,7 +697,9 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'helpers' ? null : 'helpers'))
                 }
-                className="me2-bot-composer__chip me2-pressable group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold hover:brightness-110 cursor-pointer"
+                className="me2-bot-composer__chip me2-composer-pill me2-composer-pill--helper me2-pressable"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'helpers'}
               >
                 <MascotCharacter
                   variant={activeMascot.shape}
@@ -701,6 +709,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                   className="h-4 w-4 shrink-0"
                 />
                 <span>{activeHelper.shortLabel}</span>
+                <ChevronDown className="me2-composer-pill__chevron h-3.5 w-3.5" aria-hidden="true" />
               </button>
 
               <button
@@ -708,14 +717,17 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'options' ? null : 'options'))
                 }
-                className="me2-composer-tool me2-pressable inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-medium cursor-pointer"
+                className="me2-composer-tool me2-composer-pill me2-composer-pill--safety me2-pressable"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'options'}
               >
-                <MascotCharacter variant="hex" color="#D98218" className="h-4 w-4" />
+                <ShieldCheck className="me2-composer-pill__safety-icon h-3.5 w-3.5" aria-hidden="true" />
                 <span>{SAFETY_LABELS[config.safetyMode]}</span>
+                <ChevronDown className="me2-composer-pill__chevron h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="me2-composer__tools me2-composer__tools--right">
               <AnimatePresence initial={false}>
                 {voiceVisible && (
                   <VoiceActivityPill
@@ -736,62 +748,73 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                   {voiceNotice}
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => voice.toggleLiveMode()}
-                disabled={!voice.supported}
-                aria-pressed={voice.liveMode}
-                aria-label={
-                  voice.liveMode
-                    ? 'Stop live voice conversation'
-                    : 'Start live voice conversation'
-                }
-                title={
-                  !voice.supported
-                    ? 'Voice capture is not supported in this browser'
-                    : voice.liveMode
+              <div
+                className={`me2-voice-dock${
+                  !sttEnabled ? ' me2-voice-dock--muted' : ''
+                }`}
+                role="group"
+                aria-label="Voice controls"
+              >
+                <button
+                  type="button"
+                  onClick={() => voice.toggleLiveMode()}
+                  disabled={!voice.supported || !sttEnabled}
+                  aria-pressed={voice.liveMode}
+                  aria-label={
+                    voice.liveMode
                       ? 'Stop live voice conversation'
-                      : 'Start live voice conversation (Gemini Live audio-to-audio)'
-                }
-                className={`me2-composer-tool me2-pressable me2-voice-live-btn inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
-                  voice.liveMode ? `me2-voice-live-btn--${voice.status}` : ''
-                }`}
-              >
-                <span className="me2-voice-live-btn__dot" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {voice.liveMode ? 'Stop live' : 'Live'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => voice.togglePushToTalk()}
-                disabled={!voice.supported || voice.liveMode}
-                aria-label={
-                  voice.status === 'listening'
-                    ? 'Stop voice recording'
-                    : voice.status === 'connecting'
-                      ? 'Opening microphone'
-                      : 'Push to talk'
-                }
-                title={
-                  !voice.supported
-                    ? 'Voice capture is not supported in this browser'
-                    : voice.liveMode
-                      ? 'Live voice is active'
-                      : voice.status === 'listening'
-                        ? 'Stop recording and transcribe'
-                        : voice.status === 'connecting'
-                          ? 'Opening microphone…'
-                          : 'Push to talk (local STT)'
-                }
-                className={`me2-composer-tool me2-pressable me2-voice-mic-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
-                  voice.status === 'listening' && !voice.liveMode
-                    ? 'me2-voice-mic-btn--listening'
-                    : ''
-                }`}
-              >
-                <Mic className="h-4 w-4" />
-              </button>
+                      : 'Start live voice conversation'
+                  }
+                  title={
+                    !sttEnabled
+                      ? 'Voice input (STT) is turned off'
+                      : !voice.supported
+                        ? 'Voice capture is not supported in this browser'
+                        : voice.liveMode
+                          ? 'Stop live voice conversation'
+                          : 'Start live voice conversation (Gemini Live audio-to-audio)'
+                  }
+                  className={`me2-voice-dock__btn me2-voice-dock__btn--live me2-voice-live-btn ${
+                    voice.liveMode ? `me2-voice-live-btn--${voice.status}` : ''
+                  }`}
+                >
+                  <span className="me2-voice-live-btn__dot" aria-hidden="true" />
+                  <span className="me2-voice-dock__label">Live</span>
+                </button>
+                <span className="me2-voice-dock__divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => voice.togglePushToTalk()}
+                  disabled={!voice.supported || voice.liveMode || !sttEnabled}
+                  aria-label={
+                    voice.status === 'listening'
+                      ? 'Stop voice recording'
+                      : voice.status === 'connecting'
+                        ? 'Opening microphone'
+                        : 'Push to talk'
+                  }
+                  title={
+                    !sttEnabled
+                      ? 'Voice input (STT) is turned off'
+                      : !voice.supported
+                        ? 'Voice capture is not supported in this browser'
+                        : voice.liveMode
+                          ? 'Live voice is active'
+                          : voice.status === 'listening'
+                            ? 'Stop recording and transcribe'
+                            : voice.status === 'connecting'
+                              ? 'Opening microphone…'
+                              : 'Push to talk (local STT)'
+                  }
+                  className={`me2-voice-dock__btn me2-voice-dock__mic me2-voice-mic-btn ${
+                    voice.status === 'listening' && !voice.liveMode
+                      ? 'me2-voice-mic-btn--listening'
+                      : ''
+                  }`}
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
+              </div>
 
               <AnimatePresence initial={false} mode="popLayout">
                 {activeSession?.inFlight ? (
@@ -809,9 +832,9 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
                     transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
                     whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600 hover:border-red-300 hover:bg-red-100 cursor-pointer"
+                    className="me2-composer-cancel inline-flex items-center justify-center rounded-full"
                   >
-                    <Square className="h-4 w-4 fill-current" />
+                    <Square className="h-3.5 w-3.5 fill-current" />
                   </motion.button>
                 ) : (
                   <motion.button
@@ -831,12 +854,36 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                           ? undefined
                           : { scale: 0.88 }
                     }
-                    className="me2-bot-composer__send inline-flex h-10 w-10 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                    className="me2-bot-composer__send me2-pressable inline-flex items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </motion.button>
                 )}
               </AnimatePresence>
+
+              <button
+                type="button"
+                onClick={() => updateSpeechSettings({ sttEnabled: !sttEnabled })}
+                aria-pressed={sttEnabled}
+                aria-label={
+                  sttEnabled
+                    ? 'Turn off voice input (STT)'
+                    : 'Turn on voice input (STT)'
+                }
+                title={
+                  sttEnabled
+                    ? 'Voice input (STT) is on — click to turn off microphone/live listening'
+                    : 'Voice input (STT) is off — click to enable microphone/live listening'
+                }
+                className={`me2-composer-stt me2-pressable${
+                  sttEnabled ? '' : ' me2-composer-stt--off'
+                }`}
+              >
+                <span className="me2-composer-stt__dot" aria-hidden="true" />
+                <span className="me2-composer-stt__label">
+                  {sttEnabled ? 'STT' : 'Off'}
+                </span>
+              </button>
             </div>
           </div>
         </div>

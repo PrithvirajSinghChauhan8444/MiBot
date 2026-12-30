@@ -8,6 +8,8 @@ export function buildSpeechUpdatePayload(next: SpeechSettings): {
   speed: number;
   voice_kokoro?: string;
   voice_piper?: string;
+  stt_enabled?: boolean;
+  stt_model?: string;
 } {
   const cleanVoice = next.voice.replace(/\s*\(.*\)$/, '').trim();
   const engine: 'kokoro' | 'piper' = cleanVoice.endsWith('.onnx')
@@ -20,6 +22,8 @@ export function buildSpeechUpdatePayload(next: SpeechSettings): {
     ...(engine === 'piper'
       ? { voice_piper: cleanVoice }
       : { voice_kokoro: cleanVoice }),
+    ...(next.sttEnabled !== undefined ? { stt_enabled: next.sttEnabled } : {}),
+    ...(next.sttModel ? { stt_model: next.sttModel } : {}),
   };
 }
 

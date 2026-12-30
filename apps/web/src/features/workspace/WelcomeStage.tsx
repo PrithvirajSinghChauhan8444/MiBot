@@ -6,7 +6,7 @@ import { HELPER_MAP } from '../../data/helpers';
 import { WELCOME_STARTERS, type StarterActionConfig } from '../../data/mockRoutines';
 import { resolveUserFirstName } from '../../lib/userName';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import { AsciiAvatarRing } from './AsciiAvatarRing';
+import { VoiceBlobHalo } from './VoiceBlobHalo';
 import { getBotAccent } from './composerBots';
 import { StarterCard } from './StarterCard';
 
@@ -37,20 +37,13 @@ export const WelcomeStage: React.FC = () => {
     >
       {/* Centered Home hero & 3-column starter grid */}
       <div className="mx-auto my-auto w-full max-w-[880px] py-2 text-center">
-        <div className="relative mb-2 flex justify-center sm:mb-3">
+        <div className="relative mb-10 flex justify-center sm:mb-11">
           <a
             href="/mascot-lab"
             title={`${activeHelper.name} · Customize mascots in Mascot Lab`}
             className="me2-welcome-mascot me2-pressable relative block rounded-3xl hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-accent)]"
           >
-            <AsciiAvatarRing className="absolute -inset-[34px]" />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-4 rounded-full blur-2xl transition-[background] duration-300 ease-out"
-              style={{
-                background: `radial-gradient(circle, color-mix(in srgb, ${activeStageDesign.color} 26%, transparent) 0%, transparent 72%)`,
-              }}
-            />
+            <VoiceBlobHalo className="absolute -inset-[32px]" />
             <div className="relative h-[clamp(6.25rem,10vw,8.25rem)] w-[clamp(6.25rem,10vw,8.25rem)]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div

@@ -8,6 +8,7 @@ import {
   mapSpecificHelperId,
 } from '../api/mappers';
 import type { OutboundEventDto, TurnSnapshotDto } from '../api/stream';
+import { userMessageForCode } from '../api/errors';
 import { formatAuthAccountLabel, isAutoGoogleAccount } from '../lib/auth';
 import {
   getMessageApprovals,
@@ -198,6 +199,10 @@ function applySubtaskEvent(
       ? 'declined'
       : mapPlanStepStatus(ev.subtask.status || 'RUNNING');
 
+  const failureDetail =
+    ev.subtask?.error_code
+      ? userMessageForCode(ev.subtask.error_code)
+      : ev.subtask?.error;
   return withStreamingAssistantMessage(session, (msg) => ({
     ...msg,
     planSteps: msg.planSteps?.map((step) =>
@@ -205,7 +210,7 @@ function applySubtaskEvent(
         ? {
             ...step,
             status: nextStatus,
-            detail: ev.subtask?.error || step.detail,
+            detail: failureDetail || step.detail,
           }
         : step
     ),
@@ -285,7 +290,7 @@ function applyStatusEvent(
 ): ChatSession {
   const note =
     (eventName === 'PLAN_DIAGNOSTIC' || eventName === 'SYSTEM_LOG'
-      ? ev.error || ev.status_msg
+      ? ev.status_msg
       : ev.status_msg) ||
     (ev.phase ? `Phase: ${ev.phase.toLowerCase().replace(/_/g, ' ')}` : '');
 
@@ -479,7 +484,7 @@ function applyTurnError(
   session: ChatSession,
   ev: OutboundEventDto
 ): ChatSession {
-  const errMsg = ev.error || 'The turn encountered an unexpected error.';
+  const errMsg = userMessageForCode(ev.error_code);
   const next = withStreamingAssistantMessage(session, (msg) => ({
     ...msg,
     streamingAgent: undefined,

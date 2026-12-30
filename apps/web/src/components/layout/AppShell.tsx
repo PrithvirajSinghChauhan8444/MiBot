@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, type CSSProperties } from 'react';
 import { AlertTriangle, WifiOff, X } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
 import { resolveAgentMascotDesign } from '../mascot/mascotPresets';
@@ -25,6 +25,53 @@ const IntegrationsView = lazy(() => import('../../features/integrations/Integrat
 const MemoryVaultView = lazy(() => import('../../features/memory/MemoryVaultView').then((m) => ({ default: m.MemoryVaultView })));
 const ScheduleView = lazy(() => import('../../features/schedule/ScheduleView').then((m) => ({ default: m.ScheduleView })));
 
+function hexToRgbChannels(hex: string): string {
+  const clean = hex.trim().replace('#', '');
+  const normalized =
+    clean.length === 3
+      ? clean.split('').map((ch) => ch + ch).join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+  const value = Number.parseInt(normalized, 16);
+  if (!Number.isFinite(value)) return '108, 140, 255';
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
+
+function buildHomeAccentStyle(accent: string, isLight: boolean): CSSProperties {
+  const rgb = hexToRgbChannels(accent);
+  if (isLight) {
+    return {
+      '--route-accent': accent,
+      '--route-accent-base': accent,
+      '--route-accent-ink': `color-mix(in srgb, ${accent} 64%, #14171f)`,
+      '--route-accent-rgb': rgb,
+      '--route-accent-soft': `color-mix(in srgb, ${accent} 12%, #ffffff)`,
+      '--route-accent-soft-strong': `color-mix(in srgb, ${accent} 18%, #ffffff)`,
+      '--route-accent-border': `color-mix(in srgb, ${accent} 34%, #ffffff)`,
+      '--route-accent-border-soft': `color-mix(in srgb, ${accent} 20%, #ffffff)`,
+      '--route-accent-border-strong': `color-mix(in srgb, ${accent} 50%, #ffffff)`,
+      '--route-accent-wash': `color-mix(in srgb, ${accent} 6%, #ffffff)`,
+      '--route-accent-wash-strong': `color-mix(in srgb, ${accent} 10%, #ffffff)`,
+      '--route-accent-mid': accent,
+      '--route-accent-ring': `color-mix(in srgb, ${accent} 30%, #ffffff)`,
+    } as CSSProperties;
+  }
+  return {
+    '--route-accent': accent,
+    '--route-accent-base': accent,
+    '--route-accent-ink': `color-mix(in srgb, ${accent} 78%, #f5f7fb)`,
+    '--route-accent-rgb': rgb,
+    '--route-accent-soft': `color-mix(in srgb, ${accent} 16%, #0b0e14)`,
+    '--route-accent-soft-strong': `color-mix(in srgb, ${accent} 24%, #0b0e14)`,
+    '--route-accent-border': `color-mix(in srgb, ${accent} 36%, #1b2030)`,
+    '--route-accent-border-soft': `color-mix(in srgb, ${accent} 22%, #141824)`,
+    '--route-accent-border-strong': `color-mix(in srgb, ${accent} 54%, #262c3d)`,
+    '--route-accent-wash': `color-mix(in srgb, ${accent} 6%, #05060a)`,
+    '--route-accent-wash-strong': `color-mix(in srgb, ${accent} 10%, #080a10)`,
+    '--route-accent-mid': `color-mix(in srgb, ${accent} 72%, #ffffff)`,
+    '--route-accent-ring': `color-mix(in srgb, ${accent} 34%, #2a3144)`,
+  } as CSSProperties;
+}
+
 export const AppShell: React.FC = () => {
   const {
     activeRoute,
@@ -42,13 +89,17 @@ export const AppShell: React.FC = () => {
   const { resolvedTheme } = useThemeMode();
   const theme = resolveRouteTheme(activeRoute, historyMode);
   const showWelcomeBackdrop =
-    activeRoute === 'home' && historyMode !== 'expanded' && !activeSession;
+    activeRoute === 'home' && historyMode !== 'expanded';
 
   const welcomeAccentColor = resolveAgentMascotDesign(
     config.agentAppearance,
     selectedHelper === 'auto' ? 'manager' : selectedHelper,
     getBotAccent(selectedHelper)
   ).color;
+
+  const homeAccentStyle = showWelcomeBackdrop
+    ? buildHomeAccentStyle(welcomeAccentColor, resolvedTheme === 'light')
+    : undefined;
 
   const showStreamBanner =
     !USE_MOCKS && (streamStatus === 'reconnecting' || streamStatus === 'offline');
@@ -93,7 +144,7 @@ export const AppShell: React.FC = () => {
     <div
       className="me2-route-root relative flex h-dvh w-full flex-col overflow-hidden"
       data-route-theme={theme.key}
-      style={routeThemeStyle(theme, resolvedTheme)}
+      style={{ ...routeThemeStyle(theme, resolvedTheme), ...homeAccentStyle }}
     >
       <MobileHeader />
 
@@ -116,7 +167,9 @@ export const AppShell: React.FC = () => {
             <div
               aria-hidden="true"
               style={{ '--stage-accent': welcomeAccentColor } as React.CSSProperties}
-              className="pointer-events-none absolute inset-0 z-0 isolate overflow-hidden rounded-[inherit]"
+              className={`me2-welcome-backdrop pointer-events-none absolute inset-0 z-0 isolate overflow-hidden rounded-[inherit]${
+                activeSession ? ' me2-welcome-backdrop--thread' : ''
+              }`}
             >
               <div className="me2-welcome-spotlight absolute inset-0" />
               <WelcomeHalftoneBackdrop
