@@ -176,17 +176,20 @@ func TestPerfSessionQueryPlans(t *testing.T) {
 	explainSessionQuery(t, store, "list_sessions_deep_offset_plan", []string{perfItemOffset, perfItemMissingIndex},
 		`SELECT `+sessionSelectColumns+` FROM sessions WHERE status != ? ORDER BY updated_at DESC LIMIT ? OFFSET ?;`,
 		string(SessionStatusArchived), 50, 250)
-	explainSessionQuery(t, store, "list_sessions_search_like_plan", []string{perfItemNonSargable},
-		`SELECT `+sessionSelectColumns+` FROM sessions WHERE (session_id LIKE ? OR title LIKE ? OR summary LIKE ?) ORDER BY updated_at DESC LIMIT ? OFFSET ?;`,
-		"%alpha%", "%alpha%", "%alpha%", 50, 0)
+	explainSessionQuery(t, store, "list_sessions_search_fts_plan", []string{perfItemNonSargable},
+		`SELECT `+sessionSelectColumns+` FROM sessions WHERE status != ? AND sessions.rowid IN (SELECT rowid FROM sessions_fts WHERE sessions_fts MATCH ?) ORDER BY updated_at DESC, session_id DESC LIMIT ? OFFSET ?;`,
+		string(SessionStatusArchived), `"alpha"*`, 50, 0)
+	explainSessionQuery(t, store, "list_sessions_keyset_plan", []string{perfItemOffset, perfItemMissingIndex},
+		`SELECT `+sessionSelectColumns+` FROM sessions WHERE status != ? AND (updated_at, session_id) < (?, ?) ORDER BY updated_at DESC, session_id DESC LIMIT ? OFFSET ?;`,
+		string(SessionStatusArchived), time.Date(2026, 1, 1, 2, 0, 0, 0, time.UTC), "sess_100", 50, 0)
 	explainSessionQuery(t, store, "list_session_titles_plan", []string{perfItemUnbounded, perfItemMissingIndex},
-		`SELECT title FROM sessions WHERE session_id != ? AND TRIM(title) != '';`, "sess_001")
+		`SELECT title FROM sessions WHERE session_id != ? AND TRIM(title) != '' ORDER BY updated_at DESC, session_id DESC LIMIT ?;`, "sess_001", maxSessionTitleResults)
 	explainSessionQuery(t, store, "history_after_plan", []string{perfItemMissingIndex},
 		`SELECT id, session_id, turn_id, role, agent_name, content, COALESCE(tool_calls_json, '') AS tool_calls_json, COALESCE(attachments_json, '') AS attachments_json, created_at FROM messages WHERE session_id = ? AND id > ? ORDER BY id ASC LIMIT ?;`,
 		"sess_007", int64(0), 200)
 	explainSessionQuery(t, store, "pending_checkpoints_plan", []string{perfItemMissingIndex},
-		`SELECT request_id FROM checkpoints WHERE session_id = ? AND status = ? ORDER BY created_at ASC;`,
-		"sess_007", string(CheckpointPendingApproval))
+		`SELECT request_id FROM checkpoints WHERE session_id = ? AND status = ? ORDER BY created_at ASC LIMIT ?;`,
+		"sess_007", string(CheckpointPendingApproval), maxPendingCheckpointsPerSess)
 	explainSessionQuery(t, store, "needs_approval_exists_plan", []string{perfItemMissingIndex},
 		`SELECT `+sessionSelectColumns+` FROM sessions WHERE EXISTS (SELECT 1 FROM checkpoints c WHERE c.session_id = sessions.session_id AND c.status = ?) ORDER BY updated_at DESC LIMIT ?;`,
 		string(CheckpointPendingApproval), 50)
@@ -283,10 +286,10 @@ func TestPerfSessionQueryCountsAndNPlusOne(t *testing.T) {
 	perfutil.Emit(perfutil.Metric{
 		Suite: "go", Area: perfArea(), Check: "fork_session_inserts_per_message", Items: []string{perfItemNPlusOne, perfItemBulkWrites},
 		Status: status, Value: perMessage, Unit: "statements/message",
-		Detail: fmt.Sprintf("messages=%d message_inserts=%d total_statements=%d begins=%d commits=%d (single-row inserts in loop)", messages, inserts, snap["total"], snap["begins"], snap["commits"]),
+		Detail: fmt.Sprintf("messages=%d message_inserts=%d total_statements=%d begins=%d commits=%d (single bulk INSERT ... SELECT in one transaction)", messages, inserts, snap["total"], snap["begins"], snap["commits"]),
 	})
-	if inserts != messages {
-		t.Errorf("fork message inserts = %d, want %d", inserts, messages)
+	if inserts != 1 {
+		t.Errorf("fork message inserts = %d, want 1 bulk INSERT ... SELECT", inserts)
 	}
 	if snap["begins"] != 1 || snap["commits"] != 1 {
 		t.Errorf("fork transaction count begins=%d commits=%d, want 1/1", snap["begins"], snap["commits"])

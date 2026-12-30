@@ -53,6 +53,8 @@ type SessionFilter struct {
 	NeedsApproval   bool
 	Limit           int
 	Offset          int
+	CursorUpdatedAt time.Time
+	CursorSessionID string
 }
 
 // SessionPatch applies partial updates to a persisted session record.

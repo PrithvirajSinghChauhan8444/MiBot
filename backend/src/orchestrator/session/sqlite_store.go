@@ -142,9 +142,59 @@ func (s *SQLiteStore) initializePragmasAndSchema() error {
 		return err
 	}
 
-	_, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_sessions_user_updated ON sessions(user_id, channel, status, updated_at DESC);`)
-	if err != nil {
-		return fmt.Errorf("failed to create sessions index: %w", err)
+	indexes := []string{
+		`CREATE INDEX IF NOT EXISTS idx_sessions_user_updated ON sessions(user_id, channel, status, updated_at DESC);`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_user_updated_id ON sessions(user_id, updated_at DESC, session_id DESC);`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at DESC, session_id DESC);`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_status_updated ON sessions(status, updated_at DESC, session_id DESC);`,
+		`CREATE INDEX IF NOT EXISTS idx_checkpoints_status_session ON checkpoints(status, session_id);`,
+		`CREATE INDEX IF NOT EXISTS idx_checkpoints_session_status_created ON checkpoints(session_id, status, created_at ASC);`,
+	}
+	for _, stmt := range indexes {
+		if _, err := s.db.Exec(stmt); err != nil {
+			return fmt.Errorf("failed to create sessions index: %w", err)
+		}
+	}
+	if err := s.initializeSessionSearch(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// initializeSessionSearch maintains the FTS5 title/summary index used for session search.
+func (s *SQLiteStore) initializeSessionSearch() error {
+	ddl := `
+	CREATE VIRTUAL TABLE IF NOT EXISTS sessions_fts USING fts5(
+		session_id UNINDEXED,
+		title,
+		summary
+	);
+
+	CREATE TRIGGER IF NOT EXISTS sessions_fts_ai AFTER INSERT ON sessions BEGIN
+		INSERT INTO sessions_fts(rowid, session_id, title, summary)
+		VALUES (new.rowid, new.session_id, new.title, new.summary);
+	END;
+
+	CREATE TRIGGER IF NOT EXISTS sessions_fts_ad AFTER DELETE ON sessions BEGIN
+		DELETE FROM sessions_fts WHERE rowid = old.rowid;
+	END;
+
+	CREATE TRIGGER IF NOT EXISTS sessions_fts_au AFTER UPDATE OF session_id, title, summary ON sessions BEGIN
+		DELETE FROM sessions_fts WHERE rowid = old.rowid;
+		INSERT INTO sessions_fts(rowid, session_id, title, summary)
+		VALUES (new.rowid, new.session_id, new.title, new.summary);
+	END;
+	`
+	if _, err := s.db.Exec(ddl); err != nil {
+		return fmt.Errorf("failed to initialize session search index: %w", err)
+	}
+	if _, err := s.db.Exec(`
+		INSERT INTO sessions_fts(rowid, session_id, title, summary)
+		SELECT s.rowid, s.session_id, s.title, s.summary
+		FROM sessions s
+		WHERE NOT EXISTS (SELECT 1 FROM sessions_fts f WHERE f.rowid = s.rowid);
+	`); err != nil {
+		return fmt.Errorf("failed to backfill session search index: %w", err)
 	}
 	return nil
 }
@@ -430,7 +480,8 @@ func (s *SQLiteStore) GetCheckpoint(ctx context.Context, requestID string) (*Che
 	SELECT request_id, session_id, status, trigger_type, target_agent,
 	       pending_tool_name, pending_tool_args, turn_state_json, created_at, updated_at
 	FROM checkpoints
-	WHERE request_id = ?;
+	WHERE request_id = ?
+	LIMIT 1;
 	`
 
 	var cp Checkpoint

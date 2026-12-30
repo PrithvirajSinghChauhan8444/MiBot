@@ -97,6 +97,8 @@ func (s *SQLiteStore) InitSchema() error {
 		updated_at TIMESTAMP NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS idx_signal_tasks_signal ON signal_tasks(signal, enabled);
+	CREATE INDEX IF NOT EXISTS idx_signal_tasks_signal_created ON signal_tasks(signal, enabled, created_at ASC);
+	CREATE INDEX IF NOT EXISTS idx_signal_tasks_created ON signal_tasks(created_at ASC, id ASC);
 
 	CREATE TABLE IF NOT EXISTS signal_runs (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -111,6 +113,7 @@ func (s *SQLiteStore) InitSchema() error {
 		executed_at TIMESTAMP NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS idx_signal_runs_task ON signal_runs(task_id, id DESC);
+	CREATE INDEX IF NOT EXISTS idx_signal_runs_id ON signal_runs(id DESC);
 	`
 	if _, err := s.db.Exec(ddl); err != nil {
 		return fmt.Errorf("failed to initialize signals schema: %w", err)

@@ -133,7 +133,10 @@ func (s *SQLiteStore) InitSchema() error {
 	);
 
 	CREATE INDEX IF NOT EXISTS idx_sched_status_next ON scheduled_items(status, next_run_at);
+	CREATE INDEX IF NOT EXISTS idx_sched_created ON scheduled_items(created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_sched_status_created ON scheduled_items(status, created_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_sched_history_item ON scheduler_run_history(item_id, id DESC);
+	CREATE INDEX IF NOT EXISTS idx_sched_history_id ON scheduler_run_history(id DESC);
 	`
 	if _, err := s.db.Exec(ddl); err != nil {
 		return fmt.Errorf("failed to initialize scheduler schema: %w", err)

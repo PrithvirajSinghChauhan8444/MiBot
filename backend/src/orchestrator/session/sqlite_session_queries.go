@@ -18,6 +18,11 @@ const sessionSelectColumns = `
 	summary, summary_up_to_id, last_turn_id, working_state_json, message_count,
 	created_at, updated_at`
 
+const (
+	maxSessionTitleResults       = 500
+	maxPendingCheckpointsPerSess = 200
+)
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }
@@ -58,7 +63,7 @@ func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*Sessio
 		return nil, ErrEmptySessionID
 	}
 
-	query := `SELECT ` + sessionSelectColumns + ` FROM sessions WHERE session_id = ?;`
+	query := `SELECT ` + sessionSelectColumns + ` FROM sessions WHERE session_id = ? LIMIT 1;`
 	sess, err := scanSession(s.db.QueryRowContext(ctx, query, sessionID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrSessionNotFound
@@ -81,7 +86,11 @@ func (s *SQLiteStore) ListSessions(ctx context.Context, filter SessionFilter) ([
 		offset = 0
 	}
 
-	query := `SELECT ` + sessionSelectColumns + ` FROM sessions` + where + ` ORDER BY updated_at DESC LIMIT ? OFFSET ?;`
+	if !filter.CursorUpdatedAt.IsZero() {
+		where += " AND (updated_at, session_id) < (?, ?)"
+		args = append(args, filter.CursorUpdatedAt.UTC(), filter.CursorSessionID)
+	}
+	query := `SELECT ` + sessionSelectColumns + ` FROM sessions` + where + ` ORDER BY updated_at DESC, session_id DESC LIMIT ? OFFSET ?;`
 	args = append(args, limit, offset)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -128,9 +137,8 @@ func buildSessionFilterClause(filter SessionFilter) (string, []any) {
 		args = append(args, string(CheckpointPendingApproval))
 	}
 	if q := strings.TrimSpace(filter.Query); q != "" {
-		like := "%" + q + "%"
-		clauses = append(clauses, "(session_id LIKE ? OR title LIKE ? OR summary LIKE ?)")
-		args = append(args, like, like, like)
+		clauses = append(clauses, "sessions.rowid IN (SELECT rowid FROM sessions_fts WHERE sessions_fts MATCH ?)")
+		args = append(args, buildSessionSearchMatch(q))
 	}
 
 	if len(clauses) == 0 {
@@ -139,9 +147,26 @@ func buildSessionFilterClause(filter SessionFilter) (string, []any) {
 	return " WHERE " + strings.Join(clauses, " AND "), args
 }
 
-// ListSessionTitles returns every non-empty session title except excludeSessionID.
+func buildSessionSearchMatch(query string) string {
+	tokens := strings.Fields(query)
+	if len(tokens) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		escaped := strings.ReplaceAll(token, `"`, `""`)
+		parts = append(parts, `"`+escaped+`"*`)
+	}
+	return strings.Join(parts, " ")
+}
+
+// ListSessionTitles returns up to maxSessionTitleResults non-empty session titles except excludeSessionID.
 func (s *SQLiteStore) ListSessionTitles(ctx context.Context, excludeSessionID string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT title FROM sessions WHERE session_id != ? AND TRIM(title) != '';`, excludeSessionID)
+	rows, err := s.db.QueryContext(ctx, `
+	SELECT title FROM sessions
+	WHERE session_id != ? AND TRIM(title) != ''
+	ORDER BY updated_at DESC, session_id DESC
+	LIMIT ?;`, excludeSessionID, maxSessionTitleResults)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list session titles: %w", err)
 	}
@@ -311,10 +336,11 @@ func (s *SQLiteStore) GetPendingCheckpointsBySession(ctx context.Context, sessio
 	       pending_tool_name, pending_tool_args, turn_state_json, created_at, updated_at
 	FROM checkpoints
 	WHERE session_id = ? AND status = ?
-	ORDER BY created_at ASC;
+	ORDER BY created_at ASC
+	LIMIT ?;
 	`
 
-	rows, err := s.db.QueryContext(ctx, query, sessionID, string(CheckpointPendingApproval))
+	rows, err := s.db.QueryContext(ctx, query, sessionID, string(CheckpointPendingApproval), maxPendingCheckpointsPerSess)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query pending checkpoints for session %q: %w", sessionID, err)
 	}
@@ -386,7 +412,7 @@ func (s *SQLiteStore) ForkSession(
 	defer func() { _ = tx.Rollback() }()
 
 	now := time.Now().UTC()
-	msgs, err := selectMessagesForFork(ctx, tx, sourceSessionID, upToMessageID)
+	msgCount, summaryCount, err := countForkMessages(ctx, tx, sourceSessionID, upToMessageID, src.SummaryUpToID)
 	if err != nil {
 		return nil, err
 	}
@@ -406,12 +432,14 @@ func (s *SQLiteStore) ForkSession(
 	`
 	if _, err := tx.ExecContext(ctx, insertSess,
 		newSessionID, userID, string(channel), title, string(SessionStatusActive), src.ActiveAgent,
-		forkSummary, 0, src.LastTurnID, src.WorkingStateJSON, len(msgs), now, now,
+		forkSummary, 0, src.LastTurnID, src.WorkingStateJSON, msgCount, now, now,
 	); err != nil {
 		return nil, fmt.Errorf("failed to insert forked session %q: %w", newSessionID, err)
 	}
 
-	forkSummaryUpToID, err := copyMessagesToSession(ctx, tx, newSessionID, msgs, src.SummaryUpToID)
+	forkSummaryUpToID, err := copyMessagesToSession(
+		ctx, tx, sourceSessionID, newSessionID, upToMessageID, src.SummaryUpToID, msgCount, summaryCount,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -427,57 +455,55 @@ func (s *SQLiteStore) ForkSession(
 	return s.GetSession(ctx, newSessionID)
 }
 
-func selectMessagesForFork(ctx context.Context, tx *sql.Tx, sourceSessionID string, upToMessageID int64) ([]ChatMessage, error) {
-	query := `
-	SELECT id, turn_id, role, agent_name, content, COALESCE(tool_calls_json, ''), COALESCE(attachments_json, ''), created_at
-	FROM messages
-	WHERE session_id = ?
-	ORDER BY id ASC;
-	`
-	args := []any{sourceSessionID}
+func countForkMessages(
+	ctx context.Context,
+	tx *sql.Tx,
+	sourceSessionID string,
+	upToMessageID, srcSummaryUpToID int64,
+) (int, int, error) {
+	query := `SELECT COUNT(*), COALESCE(SUM(CASE WHEN id <= ? THEN 1 ELSE 0 END), 0) FROM messages WHERE session_id = ?`
+	args := []any{srcSummaryUpToID, sourceSessionID}
 	if upToMessageID > 0 {
-		query = `
-		SELECT id, turn_id, role, agent_name, content, COALESCE(tool_calls_json, ''), COALESCE(attachments_json, ''), created_at
-		FROM messages
-		WHERE session_id = ? AND id <= ?
-		ORDER BY id ASC;
-		`
+		query += ` AND id <= ?`
 		args = append(args, upToMessageID)
 	}
-
-	rows, err := tx.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read source messages for fork: %w", err)
+	var total, summary int
+	if err := tx.QueryRowContext(ctx, query, args...).Scan(&total, &summary); err != nil {
+		return 0, 0, fmt.Errorf("failed to count source messages for fork: %w", err)
 	}
-	defer rows.Close()
-
-	var msgs []ChatMessage
-	for rows.Next() {
-		var m ChatMessage
-		if err := rows.Scan(&m.ID, &m.TurnID, &m.Role, &m.AgentName, &m.Content, &m.ToolCallsJSON, &m.AttachmentsJSON, &m.CreatedAt); err != nil {
-			return nil, fmt.Errorf("failed to scan source message for fork: %w", err)
-		}
-		msgs = append(msgs, m)
-	}
-	return msgs, rows.Err()
+	return total, summary, nil
 }
 
-func copyMessagesToSession(ctx context.Context, tx *sql.Tx, targetSessionID string, msgs []ChatMessage, srcSummaryUpToID int64) (int64, error) {
-	stmt := `
-	INSERT INTO messages (session_id, turn_id, role, agent_name, content, tool_calls_json, attachments_json, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?);
-	`
-	var newSummaryUpToID int64
-	for _, m := range msgs {
-		res, err := tx.ExecContext(ctx, stmt, targetSessionID, m.TurnID, m.Role, m.AgentName, m.Content, m.ToolCallsJSON, m.AttachmentsJSON, m.CreatedAt)
-		if err != nil {
-			return 0, fmt.Errorf("failed to copy forked message: %w", err)
-		}
-		if srcSummaryUpToID > 0 && m.ID <= srcSummaryUpToID {
-			if lastID, idErr := res.LastInsertId(); idErr == nil {
-				newSummaryUpToID = lastID
-			}
-		}
+func copyMessagesToSession(
+	ctx context.Context,
+	tx *sql.Tx,
+	sourceSessionID, targetSessionID string,
+	upToMessageID, srcSummaryUpToID int64,
+	totalCount, summaryCount int,
+) (int64, error) {
+	if totalCount == 0 {
+		return 0, nil
 	}
-	return newSummaryUpToID, nil
+	query := `
+	INSERT INTO messages (session_id, turn_id, role, agent_name, content, tool_calls_json, attachments_json, created_at)
+	SELECT ?, turn_id, role, agent_name, content, tool_calls_json, attachments_json, created_at
+	FROM messages
+	WHERE session_id = ?`
+	args := []any{targetSessionID, sourceSessionID}
+	if upToMessageID > 0 {
+		query += ` AND id <= ?`
+		args = append(args, upToMessageID)
+	}
+	query += ` ORDER BY id ASC;`
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return 0, fmt.Errorf("failed to copy forked messages: %w", err)
+	}
+	if srcSummaryUpToID <= 0 || summaryCount <= 0 {
+		return 0, nil
+	}
+	var lastInsertedID int64
+	if err := tx.QueryRowContext(ctx, `SELECT last_insert_rowid();`).Scan(&lastInsertedID); err != nil {
+		return 0, fmt.Errorf("failed to resolve forked summary pointer: %w", err)
+	}
+	return lastInsertedID - int64(totalCount-summaryCount), nil
 }
