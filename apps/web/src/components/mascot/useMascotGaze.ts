@@ -10,6 +10,7 @@ interface MascotGazeOptions {
   reactToKeys: boolean;
   avatarRef: RefObject<SVGSVGElement | null>;
   eyePathRefs: RefObject<Array<SVGPathElement | null>>;
+  mouthRef?: RefObject<SVGPathElement | null>;
   reactionRef: RefObject<SVGGElement | null>;
   fallbackGazeX: number;
   fallbackGazeY: number;
@@ -52,6 +53,7 @@ export function useMascotGaze({
   reactToKeys,
   avatarRef,
   eyePathRefs,
+  mouthRef,
   reactionRef,
   fallbackGazeX,
   fallbackGazeY,
@@ -91,6 +93,13 @@ export function useMascotGaze({
       eyePathRefs.current.forEach((node, index) => {
         if (node) node.setAttribute('d', projected[index]?.d ?? '');
       });
+      const mouth = mouthRef?.current;
+      if (mouth) {
+        const mouthX = gazeX * 0.36;
+        const mouthY = gazeY * 0.22;
+        const mouthRotate = gazeX * 0.34;
+        mouth.style.transform = `translate(${formatTransformNumber(mouthX)}px, ${formatTransformNumber(mouthY)}px) rotate(${formatTransformNumber(mouthRotate)}deg)`;
+      }
     };
 
     const stopLoop = () => {
@@ -291,6 +300,7 @@ export function useMascotGaze({
   }, [
     avatarRef,
     eyePathRefs,
+    mouthRef,
     eyes,
     followCursor,
     motionEnabled,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, RotateCcw, Shuffle } from 'lucide-react';
+import { ArrowRight, Check, RotateCcw, Shuffle } from 'lucide-react';
 import { springOrInstant, SPRING_SMOOTH } from '../../lib/motion';
 import {
   MascotCharacter,
@@ -37,6 +37,7 @@ interface MascotDesignerPanelProps {
   onChangeEyes: (eyes: MascotEyeStyle) => void;
   onResetToDefault: () => void;
   onRenameAgent: (agentId: string, name: string) => Promise<boolean>;
+  onNextStep: () => void;
 }
 
 export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
@@ -55,6 +56,7 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
   onChangeEyes,
   onResetToDefault,
   onRenameAgent,
+  onNextStep,
 }) => {
   const activeShape = MASCOT_SHAPE_OPTIONS.find((option) => option.id === draftShape);
   const activeEyes = MASCOT_EYE_OPTIONS.find((option) => option.id === draftEyes);
@@ -69,6 +71,17 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
         className="me2-lab-panel me2-lab-preview flex min-h-0 flex-col overflow-hidden"
       >
         <div className="me2-lab-stage me2-lab-preview__stage flex min-h-0 flex-1 flex-col">
+          <button
+            type="button"
+            className="me2-lab-next-btn me2-lab-preview-next"
+            disabled={isSaving}
+            onClick={onNextStep}
+            aria-label="Move to Lineup step"
+            title={isDirty ? 'Save & review lineup' : 'Next: Lineup'}
+          >
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           <div className="me2-lab-preview__overlay flex flex-wrap items-start justify-between gap-3">
             <AgentNameHeading
               name={agent.displayName}

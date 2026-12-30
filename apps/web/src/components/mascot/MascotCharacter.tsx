@@ -190,6 +190,7 @@ export function MascotCharacter({
   const [pose, setPose] = useState(REST_POSE);
   const avatarRef = useRef<SVGSVGElement | null>(null);
   const eyePathRefs = useRef<Array<SVGPathElement | null>>([]);
+  const mouthRef = useRef<SVGPathElement | null>(null);
   const reactionRef = useRef<SVGGElement | null>(null);
   const restEyePaths = useMemo(
     () => projectMascotEyes(eyes, 0, 0),
@@ -203,6 +204,7 @@ export function MascotCharacter({
     reactToKeys,
     avatarRef,
     eyePathRefs,
+    mouthRef,
     reactionRef,
     fallbackGazeX: pose.eyesX,
     fallbackGazeY: pose.eyesY,
@@ -331,7 +333,11 @@ export function MascotCharacter({
             />
           ))}
         </g>
-        <path className="me2-mascot__smile" d="M73 96c4 5 10 5 14 0" />
+        <path
+          ref={mouthRef}
+          className="me2-mascot__smile"
+          d="M73 96c4 5 10 5 14 0"
+        />
       </g>
       </g>
     </svg>

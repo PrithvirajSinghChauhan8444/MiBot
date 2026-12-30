@@ -29,6 +29,7 @@ interface AgentSelectionPanelProps {
   onCustomizeAgent: (agentId: string) => void;
   onResetAgent: (agentId: string) => void;
   onRenameAgent: (agentId: string, name: string) => Promise<boolean>;
+  onNextStep: () => void;
 }
 
 export const AgentSelectionPanel: React.FC<AgentSelectionPanelProps> = ({
@@ -42,6 +43,7 @@ export const AgentSelectionPanel: React.FC<AgentSelectionPanelProps> = ({
   onCustomizeAgent,
   onResetAgent,
   onRenameAgent,
+  onNextStep,
 }) => {
   const [query, setQuery] = useState('');
   const prefersReducedMotion = useReducedMotion();
@@ -207,6 +209,17 @@ export const AgentSelectionPanel: React.FC<AgentSelectionPanelProps> = ({
         ) : (
           <>
             <div className="me2-lab-stage me2-lab-selection__stage flex min-h-[320px] flex-1 flex-col">
+              <button
+                type="button"
+                className="me2-lab-next-btn me2-lab-preview-next"
+                disabled={isSaving}
+                onClick={onNextStep}
+                aria-label="Move to Customize step"
+                title="Next: Customize"
+              >
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
               <div className="me2-lab-selection__overlay flex flex-wrap items-start justify-between gap-3">
                 <AgentNameHeading
                   name={selectedAgent.displayName}

@@ -494,6 +494,24 @@
   cursor: not-allowed;
 }
 
+.me2-lab-preview-next {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  z-index: 5;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 26px -14px rgba(0, 0, 0, 0.7);
+}
+
+.me2-lab-selection,
+.me2-lab-preview {
+  position: relative;
+}
+
 /* ---------- Panels & shared pieces ---------- */
 
 .me2-lab-panel {
@@ -798,11 +816,15 @@
 .me2-lab-name-heading__title {
   min-width: 0;
   overflow: hidden;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.03em;
   color: var(--lab-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-color: color-mix(in srgb, var(--lab-ink) 42%, transparent);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

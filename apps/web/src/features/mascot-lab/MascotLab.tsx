@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Moon, Save, Sun, Users } from 'lucide-react';
+import { ArrowLeft, Check, Moon, Save, Sun, Users } from 'lucide-react';
 import { fetchHelpersCatalog, renameAgent } from '../../api/helpers';
 import { fetchMascotsConfig, saveMascotsConfig } from '../../api/mascots';
 import {
@@ -439,16 +439,6 @@ export function MascotLab() {
         }),
       };
 
-  const handleAdvanceStep = () => {
-    if (step === 1) {
-      goToStep(2);
-      return;
-    }
-    if (step === 2) {
-      void saveAgentLook(3);
-    }
-  };
-
   return (
     <div className="me2-mascot-lab me2-scroll flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
       <header className="me2-lab-header shrink-0">
@@ -586,6 +576,7 @@ export function MascotLab() {
                     }}
                     onResetAgent={(agentId) => void handleResetAgent(agentId)}
                     onRenameAgent={handleRenameAgent}
+                    onNextStep={() => goToStep(2)}
                   />
                 )}
 
@@ -612,6 +603,7 @@ export function MascotLab() {
                     onChangeEyes={(eyes) => updateCurrentDraft({ eyes })}
                     onResetToDefault={() => void handleResetAgent(selectedAgent.identifier)}
                     onRenameAgent={handleRenameAgent}
+                    onNextStep={() => void saveAgentLook(3)}
                   />
                 )}
 
@@ -664,29 +656,6 @@ export function MascotLab() {
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   {isSaving ? 'Saving…' : 'Save'}
-                </button>
-              )}
-
-              {step < 3 && (
-                <button
-                  type="button"
-                  className="me2-lab-next-btn"
-                  disabled={isSaving}
-                  onClick={handleAdvanceStep}
-                  aria-label={
-                    step === 1
-                      ? 'Move to Customize step'
-                      : 'Move to Lineup step'
-                  }
-                  title={
-                    step === 1
-                      ? 'Next: Customize'
-                      : isDirty
-                        ? 'Save & review lineup'
-                        : 'Next: Lineup'
-                  }
-                >
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
 

@@ -36,6 +36,8 @@
   stroke: #17191b;
   stroke-width: 3;
   stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 @keyframes me2-mascot-blink {
