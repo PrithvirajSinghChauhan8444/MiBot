@@ -1,3 +1,5 @@
+import { defaultCodeForStatus, userMessageForCode } from './errors';
+
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 
@@ -131,25 +133,42 @@ export async function apiRequest<T>(
   return JSON.parse(text) as T;
 }
 
+export async function apiErrorFromResponse(response: Response): Promise<ApiError> {
+  return parseErrorResponse(response);
+}
+
 async function parseErrorResponse(response: Response): Promise<ApiError> {
-  const fallbackMessage = response.statusText || `HTTP ${response.status}`;
+  const fallbackCode = defaultCodeForStatus(response.status);
   let raw = '';
   try {
     raw = (await response.text()).trim();
   } catch {
-    return new ApiError(response.status, 'http_error', fallbackMessage);
+    return new ApiError(
+      response.status,
+      fallbackCode,
+      userMessageForCode(fallbackCode, response.status)
+    );
   }
   if (!raw) {
-    return new ApiError(response.status, 'http_error', fallbackMessage);
+    return new ApiError(
+      response.status,
+      fallbackCode,
+      userMessageForCode(fallbackCode, response.status)
+    );
   }
   try {
     const parsed = JSON.parse(raw) as { error?: string; code?: string; message?: string };
+    const code = parsed.code?.trim() || fallbackCode;
     return new ApiError(
       response.status,
-      parsed.code || 'http_error',
-      parsed.error || parsed.message || raw
+      code,
+      userMessageForCode(code, response.status)
     );
   } catch {
-    return new ApiError(response.status, 'http_error', raw);
+    return new ApiError(
+      response.status,
+      fallbackCode,
+      userMessageForCode(fallbackCode, response.status)
+    );
   }
 }

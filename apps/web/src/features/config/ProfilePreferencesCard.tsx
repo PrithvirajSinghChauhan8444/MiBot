@@ -11,12 +11,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { springOrInstant, SPRING_LAYOUT, SPRING_SMOOTH } from '../../lib/motion';
+import {
+  springOrInstant,
+  SPRING_LAYOUT,
+  SPRING_SMOOTH,
+} from '../../lib/motion';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { VaultDocument } from '../../types/memory';
+import { GlassDropdown, type GlassDropdownOption } from './GlassDropdown';
 import { VaultGlobalSearchResults } from './VaultGlobalSearchResults';
 import {
   addVaultDocumentItem,
@@ -41,6 +43,13 @@ const FALLBACK_RULES_DOC: VaultDocument = {
   content: '# Assistant Rules\n\n## Core Behavior\n',
 };
 
+const CATEGORY_KIND_OPTIONS: readonly GlassDropdownOption<NewCategoryKind>[] =
+  [
+    { value: 'rules', label: 'Rules (*_rules.md)' },
+    { value: 'preferences', label: 'Preferences (*_preferences.md)' },
+    { value: 'workflows', label: 'Workflows (*_workflows.md)' },
+  ];
+
 export const ProfilePreferencesCard: React.FC = () => {
   const { vaultDocs, updateVaultDoc } = useWorkspace();
   const prefersReducedMotion = useReducedMotion();
@@ -51,18 +60,24 @@ export const ProfilePreferencesCard: React.FC = () => {
     [categorized]
   );
   const secondaryFolderBuckets = useMemo(
-    () => groupCategorizedDocsByFolder(categorized.filter((c) => !c.isPrimaryCategory)),
+    () =>
+      groupCategorizedDocsByFolder(
+        categorized.filter((c) => !c.isPrimaryCategory)
+      ),
     [categorized]
   );
 
   const [selectedDocId, setSelectedDocId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchScope, setSearchScope] = useState<'all' | 'current'>('all');
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [collapsedSections, setCollapsedSections] = useState<
+    Record<string, boolean>
+  >({});
 
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [newCategoryKind, setNewCategoryKind] = useState<NewCategoryKind>('rules');
+  const [newCategoryKind, setNewCategoryKind] =
+    useState<NewCategoryKind>('rules');
 
   const [isAdding, setIsAdding] = useState(false);
   const [addSection, setAddSection] = useState('Core Behavior');
@@ -83,7 +98,11 @@ export const ProfilePreferencesCard: React.FC = () => {
 
   const activeDoc = activeEntry?.doc;
   const parsed = useMemo(
-    () => parseVaultDocumentItems(activeDoc?.content ?? '', activeDoc?.filename ?? ''),
+    () =>
+      parseVaultDocumentItems(
+        activeDoc?.content ?? '',
+        activeDoc?.filename ?? ''
+      ),
     [activeDoc?.content, activeDoc?.filename]
   );
 
@@ -92,7 +111,7 @@ export const ProfilePreferencesCard: React.FC = () => {
     setIsAdding(false);
     setAddSection(parsed.sections[0] ?? 'General');
 
-    const shouldCollapseExtra = parsed.items.length > 14;
+    const shouldCollapseExtra = parsed.items.length > 6;
     const nextCollapsed: Record<string, boolean> = {};
     parsed.sections.forEach((sec, idx) => {
       nextCollapsed[sec] = shouldCollapseExtra && idx > 0;
@@ -100,9 +119,13 @@ export const ProfilePreferencesCard: React.FC = () => {
     setCollapsedSections(nextCollapsed);
   }, [activeDoc?.id, parsed.sections.length]);
 
-  const isGlobalSearchActive = searchScope === 'all' && searchQuery.trim().length > 0;
+  const isGlobalSearchActive =
+    searchScope === 'all' && searchQuery.trim().length > 0;
   const globalHits = useMemo(
-    () => (isGlobalSearchActive ? searchAllVaultItems(categorized, searchQuery) : []),
+    () =>
+      isGlobalSearchActive
+        ? searchAllVaultItems(categorized, searchQuery)
+        : [],
     [categorized, isGlobalSearchActive, searchQuery]
   );
 
@@ -134,10 +157,16 @@ export const ProfilePreferencesCard: React.FC = () => {
 
   const handleCreateCategory = (e: React.FormEvent) => {
     e.preventDefault();
-    const filename = buildNewCategoryFilename(newCategoryName, newCategoryKind);
+    const filename = buildNewCategoryFilename(
+      newCategoryName,
+      newCategoryKind
+    );
     if (!filename) return;
     if (!docs.some((d) => d.filename.toLowerCase() === filename)) {
-      const starter = buildStarterCategoryContent(newCategoryName, newCategoryKind);
+      const starter = buildStarterCategoryContent(
+        newCategoryName,
+        newCategoryKind
+      );
       updateVaultDoc(filename, starter);
     }
     setSelectedDocId(filename);
@@ -148,7 +177,12 @@ export const ProfilePreferencesCard: React.FC = () => {
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDoc || activeEntry?.isReadOnly || !newValue.trim()) return;
-    const nextContent = addVaultDocumentItem(activeDoc.content, addSection, newKey, newValue);
+    const nextContent = addVaultDocumentItem(
+      activeDoc.content,
+      addSection,
+      newKey,
+      newValue
+    );
     updateVaultDoc(activeDoc.id, nextContent);
     setNewKey('');
     setNewValue('');
@@ -164,14 +198,22 @@ export const ProfilePreferencesCard: React.FC = () => {
 
   const saveEdit = (lineIndex: number) => {
     if (!activeDoc || activeEntry?.isReadOnly || !editValue.trim()) return;
-    const nextContent = updateVaultDocumentItem(activeDoc.content, lineIndex, editKey, editValue);
+    const nextContent = updateVaultDocumentItem(
+      activeDoc.content,
+      lineIndex,
+      editKey,
+      editValue
+    );
     updateVaultDoc(activeDoc.id, nextContent);
     setEditingLine(null);
   };
 
   const handleRemove = (lineIndex: number) => {
     if (!activeDoc || activeEntry?.isReadOnly) return;
-    const nextContent = removeVaultDocumentItem(activeDoc.content, lineIndex);
+    const nextContent = removeVaultDocumentItem(
+      activeDoc.content,
+      lineIndex
+    );
     updateVaultDoc(activeDoc.id, nextContent);
     if (editingLine === lineIndex) setEditingLine(null);
   };
@@ -180,38 +222,55 @@ export const ProfilePreferencesCard: React.FC = () => {
     (sum, bucket) => sum + bucket.entries.length,
     0
   );
-  const isSecondarySelected = Boolean(activeEntry && !activeEntry.isPrimaryCategory);
+  const isSecondarySelected = Boolean(
+    activeEntry && !activeEntry.isPrimaryCategory
+  );
+  const moreFileOptions = useMemo<GlassDropdownOption<string>[]>(() => {
+    if (secondaryCount === 0) return [];
+    return [
+      { value: '', label: `More files (${secondaryCount})…` },
+      ...secondaryFolderBuckets.flatMap((bucket) =>
+        bucket.entries.map((entry) => ({
+          value: entry.doc.id,
+          label: `${entry.categoryLabel} (${entry.fileLabel})`,
+          group: bucket.folderLabel,
+        }))
+      ),
+    ];
+  }, [secondaryCount, secondaryFolderBuckets]);
 
   return (
-    <Card className="bg-surface">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="me2-tools-panel me2-config-prefs">
+      <div className="me2-config-panel-head">
         <div>
-          <h2 className="text-sm font-semibold text-ink">
-            Personal Preferences &amp; Rules
+          <h2 className="me2-config-panel-title">
+            Preferences &amp; rules
           </h2>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Choose a category or search across all Memory files. New <span className="font-mono text-ink">*_rules.md</span> and <span className="font-mono text-ink">*_preferences.md</span> files appear automatically.
+          <p className="me2-config-panel-desc">
+            From your Memory files, including{' '}
+            <span className="me2-mono">*_rules.md</span> and{' '}
+            <span className="me2-mono">*_preferences.md</span>.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
+        <div className="me2-config-panel-actions">
+          <button
+            type="button"
+            className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
             onClick={() => setIsCreatingCategory((prev) => !prev)}
           >
             <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
             New category
-          </Button>
+          </button>
           {activeEntry && !activeEntry.isReadOnly && (
-            <Button
-              variant="primary"
-              size="sm"
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
               onClick={() => setIsAdding((prev) => !prev)}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add {activeEntry.fileLabel.includes('rule') ? 'rule' : 'entry'}
-            </Button>
+            </button>
           )}
         </div>
       </div>
@@ -219,7 +278,7 @@ export const ProfilePreferencesCard: React.FC = () => {
       {isCreatingCategory && (
         <form
           onSubmit={handleCreateCategory}
-          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface-card p-3 sm:grid-cols-[1fr_160px_auto]"
+          className="me2-config-inline-form me2-config-inline-form--category"
         >
           <input
             type="text"
@@ -228,35 +287,35 @@ export const ProfilePreferencesCard: React.FC = () => {
             placeholder="Category name (e.g. Work Email, Study)"
             aria-label="New category name"
             required
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+            className="me2-tools-input"
           />
-          <select
+          <GlassDropdown
             value={newCategoryKind}
-            onChange={(e) => setNewCategoryKind(e.target.value as NewCategoryKind)}
-            aria-label="New category type"
-            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
-          >
-            <option value="rules">Rules (*_rules.md)</option>
-            <option value="preferences">Preferences (*_preferences.md)</option>
-            <option value="workflows">Workflows (*_workflows.md)</option>
-          </select>
-          <div className="flex items-center gap-1.5">
-            <Button type="submit" variant="primary" size="sm">
+            options={CATEGORY_KIND_OPTIONS}
+            onChange={(value) => setNewCategoryKind(value)}
+            ariaLabel="New category type"
+            menuWidth={236}
+          />
+          <div className="me2-config-inline-form__actions">
+            <button
+              type="submit"
+              className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+            >
               Create
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
+            </button>
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
               onClick={() => setIsCreatingCategory(false)}
             >
               Cancel
-            </Button>
+            </button>
           </div>
         </form>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="me2-config-prefs__toolbar">
+        <div className="me2-config-prefs__cats">
           {primaryDocs.map((entry) => {
             const selected = activeDoc?.id === entry.doc.id;
             return (
@@ -264,67 +323,64 @@ export const ProfilePreferencesCard: React.FC = () => {
                 key={entry.doc.id}
                 type="button"
                 aria-pressed={selected}
+                data-active={selected}
                 onClick={() => handleSelectDoc(entry.doc.id)}
-                className={`me2-pressable-soft relative isolate rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
-                  selected
-                    ? 'border-transparent text-white'
-                    : 'border-line bg-surface-card text-ink-secondary hover:border-line-strong hover:text-ink'
-                }`}
+                className="me2-config-pill"
               >
                 {selected && (
                   <motion.span
                     layoutId="me2-profile-doc-pill"
                     aria-hidden="true"
-                    className="absolute inset-0 -z-10 rounded-lg bg-[var(--route-accent)]"
-                    transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                    className="me2-config-pill__fill"
+                    transition={springOrInstant(
+                      prefersReducedMotion,
+                      SPRING_LAYOUT
+                    )}
                   />
                 )}
-                <span className="relative z-10">{entry.categoryLabel}</span>
+                <span className="me2-config-pill__label">
+                  {entry.categoryLabel}
+                </span>
               </button>
             );
           })}
         </div>
 
         {secondaryCount > 0 && (
-          <select
-            aria-label="Other memory files and folders"
+          <GlassDropdown
             value={isSecondarySelected ? activeDoc?.id ?? '' : ''}
-            onChange={(e) => {
-              if (e.target.value) handleSelectDoc(e.target.value);
+            options={moreFileOptions}
+            onChange={(docId) => {
+              if (docId) handleSelectDoc(docId);
             }}
-            className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink-secondary focus:border-line-focus focus:outline-none"
-          >
-            <option value="">More files ({secondaryCount})…</option>
-            {secondaryFolderBuckets.map((bucket) => (
-              <optgroup key={bucket.folderLabel} label={bucket.folderLabel}>
-                {bucket.entries.map((entry) => (
-                  <option key={entry.doc.id} value={entry.doc.id}>
-                    {entry.categoryLabel} ({entry.fileLabel})
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            ariaLabel="Other memory files and folders"
+            className="me2-config-prefs__more"
+            menuWidth={260}
+          />
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="me2-config-prefs__subbar">
         {activeEntry && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-line-subtle bg-surface-card px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
-              <FolderOpen className="h-3 w-3 text-ink-muted" aria-hidden="true" />
-              {activeEntry.folderLabel} / {activeEntry.fileLabel}
+          <div className="me2-config-prefs__path">
+            <span className="me2-tools-tag me2-tools-tag--neutral">
+              <FolderOpen className="h-3 w-3" aria-hidden="true" />
+              <span className="me2-mono">
+                {activeEntry.folderLabel} / {activeEntry.fileLabel}
+              </span>
             </span>
             {activeEntry.isReadOnly && (
-              <Badge tone="amber">Subfolder · edit in Memory Vault</Badge>
+              <span className="me2-tools-tag me2-tools-tag--amber">
+                Subfolder · edit in Memory Vault
+              </span>
             )}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative">
+        <div className="me2-config-prefs__search">
+          <div className="me2-config-search">
             <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+              className="me2-config-search__icon"
               aria-hidden="true"
             />
             <input
@@ -337,7 +393,7 @@ export const ProfilePreferencesCard: React.FC = () => {
                   : `Filter ${activeEntry?.categoryLabel.toLowerCase() ?? 'file'}…`
               }
               aria-label="Search rules and preferences"
-              className="h-8 w-52 rounded-lg border border-line bg-surface-card pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+              className="me2-tools-input"
             />
           </div>
           <button
@@ -345,11 +401,8 @@ export const ProfilePreferencesCard: React.FC = () => {
             onClick={() =>
               setSearchScope((prev) => (prev === 'all' ? 'current' : 'all'))
             }
-            className={`me2-pressable h-8 rounded-lg border px-2.5 text-xs font-medium cursor-pointer ${
-              searchScope === 'all'
-                ? 'border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]'
-                : 'border-line bg-surface-card text-ink-muted hover:text-ink'
-            }`}
+            data-active={searchScope === 'all'}
+            className="me2-config-scope-toggle"
           >
             {searchScope === 'all' ? 'All files' : 'This file'}
           </button>
@@ -359,7 +412,7 @@ export const ProfilePreferencesCard: React.FC = () => {
       {isAdding && activeEntry && !activeEntry.isReadOnly && (
         <form
           onSubmit={handleAdd}
-          className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface-card p-3 sm:grid-cols-2"
+          className="me2-config-inline-form me2-config-inline-form--pref"
         >
           <input
             type="text"
@@ -368,7 +421,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             onChange={(e) => setAddSection(e.target.value)}
             placeholder="Section (e.g. Core Behavior)"
             aria-label="Section heading"
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+            className="me2-tools-input"
           />
           <datalist id="me2-vault-sections">
             {parsed.sections.map((sec) => (
@@ -381,7 +434,7 @@ export const ProfilePreferencesCard: React.FC = () => {
             onChange={(e) => setNewKey(e.target.value)}
             placeholder="Short label (optional, e.g. Email Policy)"
             aria-label="Entry label"
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+            className="me2-tools-input"
           />
           <input
             type="text"
@@ -390,26 +443,36 @@ export const ProfilePreferencesCard: React.FC = () => {
             placeholder="Write the rule or preference in plain English…"
             aria-label="Entry detail"
             required
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none sm:col-span-2"
+            className="me2-tools-input me2-config-inline-form__wide"
           />
-          <div className="flex items-center gap-1.5 sm:col-span-2">
-            <Button type="submit" variant="primary" size="sm">
+          <div className="me2-config-inline-form__actions me2-config-inline-form__wide">
+            <button
+              type="submit"
+              className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+            >
               Save
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)}>
+            </button>
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+              onClick={() => setIsAdding(false)}
+            >
               Cancel
-            </Button>
+            </button>
           </div>
         </form>
       )}
 
-      <div className="mt-4 space-y-3">
+      <div className="me2-config-prefs__list me2-scroll">
         {isGlobalSearchActive ? (
-          <VaultGlobalSearchResults hits={globalHits} onOpenDoc={handleSelectDoc} />
+          <VaultGlobalSearchResults
+            hits={globalHits}
+            onOpenDoc={handleSelectDoc}
+          />
         ) : (
           <>
             {groupedBySection.length === 0 && (
-              <p className="py-2 text-xs text-ink-muted">
+              <p className="me2-config-empty-text">
                 {searchQuery.trim()
                   ? 'No matching entries found in this file.'
                   : `No entries saved in ${activeEntry?.fileLabel ?? 'this file'} yet.`}
@@ -420,10 +483,7 @@ export const ProfilePreferencesCard: React.FC = () => {
               const isCollapsed =
                 !searchQuery.trim() && Boolean(collapsedSections[sectionTitle]);
               return (
-                <div
-                  key={sectionTitle}
-                  className="rounded-xl border border-line-subtle bg-surface-card"
-                >
+                <div key={sectionTitle} className="me2-config-section">
                   <button
                     type="button"
                     onClick={() =>
@@ -432,94 +492,109 @@ export const ProfilePreferencesCard: React.FC = () => {
                         [sectionTitle]: !prev[sectionTitle],
                       }))
                     }
-                    className="me2-pressable-soft flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-surface"
+                    className="me2-config-section__head"
                     aria-expanded={!isCollapsed}
                   >
-                    <div className="flex items-center gap-1.5">
+                    <span className="me2-config-section__title">
                       <motion.span
                         aria-hidden="true"
-                        className="inline-flex text-ink-muted"
+                        className="me2-config-section__chev"
                         animate={{ rotate: isCollapsed ? -90 : 0 }}
-                        transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+                        transition={springOrInstant(
+                          prefersReducedMotion,
+                          SPRING_SMOOTH
+                        )}
                       >
                         <ChevronDown className="h-3.5 w-3.5" />
                       </motion.span>
-                      <h3 className="text-xs font-semibold text-ink">
-                        {sectionTitle}
-                      </h3>
-                    </div>
-                    <span className="text-xs tabular-nums text-ink-muted">
+                      {sectionTitle}
+                    </span>
+                    <span className="me2-config-section__count tabular-nums">
                       {sectionItems.length}
                     </span>
                   </button>
 
                   {!isCollapsed && (
-                    <div className="divide-y divide-line-subtle border-t border-line-subtle px-3">
+                    <div className="me2-config-section__items">
                       {sectionItems.map((item) => (
-                        <div key={item.id} className="py-2.5">
+                        <div key={item.id} className="me2-config-pref-item">
                           {editingLine === item.lineIndex ? (
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr_auto]">
+                            <div className="me2-config-pref-item__edit">
                               <input
                                 type="text"
                                 value={editKey}
                                 onChange={(e) => setEditKey(e.target.value)}
                                 placeholder="Label (optional)"
                                 aria-label="Edit entry label"
-                                className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
+                                className="me2-tools-input"
                               />
                               <input
                                 type="text"
                                 value={editValue}
                                 onChange={(e) => setEditValue(e.target.value)}
                                 aria-label="Edit entry detail"
-                                className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
+                                className="me2-tools-input"
                               />
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  variant="primary"
-                                  size="sm"
+                              <div className="me2-config-pref-item__actions">
+                                <button
+                                  type="button"
+                                  className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
                                   onClick={() => saveEdit(item.lineIndex)}
                                   aria-label="Save entry"
                                 >
-                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
+                                  <Check
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
                                   onClick={() => setEditingLine(null)}
                                   aria-label="Cancel edit"
                                 >
-                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                </Button>
+                                  <X
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                </button>
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 text-xs leading-relaxed text-ink">
+                            <div className="me2-config-pref-item__row">
+                              <div className="me2-config-pref-item__text">
                                 {item.key && (
-                                  <span className="mr-1.5 font-semibold text-ink">
+                                  <span className="me2-config-pref-item__key">
                                     {item.key}:
                                   </span>
                                 )}
-                                <span className="text-ink-secondary">{item.value}</span>
+                                {item.value}
                               </div>
                               {!activeEntry?.isReadOnly && (
-                                <div className="flex shrink-0 items-center gap-1">
+                                <div className="me2-config-pref-item__actions">
                                   <button
                                     type="button"
                                     onClick={() => startEdit(item)}
-                                    className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                                    className="me2-config-icon-btn"
                                     aria-label={`Edit ${item.key || item.value}`}
                                   >
-                                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <Pencil
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => handleRemove(item.lineIndex)}
-                                    className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
+                                    onClick={() =>
+                                      handleRemove(item.lineIndex)
+                                    }
+                                    className="me2-config-icon-btn me2-config-icon-btn--danger"
                                     aria-label={`Remove ${item.key || item.value}`}
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <Trash2
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
                                   </button>
                                 </div>
                               )}
@@ -535,6 +610,6 @@ export const ProfilePreferencesCard: React.FC = () => {
           </>
         )}
       </div>
-    </Card>
+    </section>
   );
 };

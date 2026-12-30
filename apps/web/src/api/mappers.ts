@@ -17,6 +17,7 @@ import type {
   BackendSubtaskInfo,
   TurnSnapshotDto,
 } from './stream';
+import { userMessageForCode } from './errors';
 
 export interface BackendSessionInfo {
   session_id: string;
@@ -138,12 +139,15 @@ export function mapPlanStepStatus(raw?: string): PlanStepStatus {
 }
 
 export function mapSubtaskToPlanStep(subtask: BackendSubtaskInfo): PlanStep {
+  const detail = subtask.error_code
+    ? userMessageForCode(subtask.error_code)
+    : subtask.error || undefined;
   return {
     id: subtask.id,
     label: subtask.description,
     helper: mapHelperId(subtask.assigned_worker),
     status: mapPlanStepStatus(subtask.status),
-    detail: subtask.error || undefined,
+    detail,
   };
 }
 
@@ -160,7 +164,7 @@ export function mapFailedCalls(
     id: call.call_id || call.subtask_id || `${call.kind || 'call'}-${idx}`,
     kind: call.kind || 'call',
     name: call.name || call.tool_name || 'Failed step',
-    error: call.error,
+    error: call.error_code ? userMessageForCode(call.error_code) : call.error,
   }));
 }
 

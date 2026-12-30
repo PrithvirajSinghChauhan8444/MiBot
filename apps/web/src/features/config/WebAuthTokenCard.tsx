@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, KeyRound } from 'lucide-react';
+import { ChevronDown, KeyRound } from 'lucide-react';
 import { getAuthToken, setAuthToken } from '../../api/client';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 
 export const WebAuthTokenCard: React.FC = () => {
   const [expanded, setExpanded] = useState(false);
@@ -12,7 +10,11 @@ export const WebAuthTokenCard: React.FC = () => {
 
   const handleSave = () => {
     setAuthToken(tokenInput);
-    setSavedNotice(tokenInput.trim() ? 'Token saved to browser storage.' : 'Token cleared.');
+    setSavedNotice(
+      tokenInput.trim()
+        ? 'Token saved to browser storage.'
+        : 'Token cleared.'
+    );
   };
 
   const handleClear = () => {
@@ -22,37 +24,57 @@ export const WebAuthTokenCard: React.FC = () => {
   };
 
   return (
-    <Card className="bg-surface" padding="sm">
+    <section
+      className="me2-tools-panel me2-config-token"
+      data-expanded={expanded}
+    >
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="me2-pressable-soft flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+        className="me2-config-token__toggle"
         aria-expanded={expanded}
       >
-        <div className="flex items-center gap-2.5">
-          <KeyRound className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-          <div>
-            <div className="text-xs font-semibold text-ink">
-              Local Server Access Token (Browser Dev Mode)
-            </div>
-            <div className="text-xs text-ink-muted">
-              {hasStoredToken ? 'Bearer token configured in browser storage' : 'Not required for local Electron usage'}
-            </div>
-          </div>
-        </div>
-        {expanded ? (
-          <ChevronDown className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-        ) : (
-          <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-        )}
+        <span className="me2-config-row__lead">
+          <span className="me2-config-icon-tile" aria-hidden="true">
+            <KeyRound className="h-4 w-4" />
+          </span>
+          <span className="me2-config-token__copy">
+            <span className="me2-config-row__title">
+              Local server access token
+            </span>
+            <span className="me2-config-row__desc">
+              {hasStoredToken
+                ? 'Bearer token configured in browser storage'
+                : 'Not required for local desktop usage'}
+            </span>
+          </span>
+        </span>
+        <span className="me2-config-token__meta">
+          <span
+            className={`me2-tools-tag ${
+              hasStoredToken
+                ? 'me2-tools-tag--emerald'
+                : 'me2-tools-tag--neutral'
+            }`}
+          >
+            {hasStoredToken ? 'Configured' : 'Not set'}
+          </span>
+          <ChevronDown
+            className={`me2-config-token__chevron ${
+              expanded ? 'is-open' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </span>
       </button>
 
       {expanded && (
-        <div className="mt-3 border-t border-line-subtle pt-3">
-          <p className="text-xs text-ink-secondary">
-            Optional bearer token stored locally in this browser when the backend web server enforces token auth.
+        <div className="me2-config-token__body">
+          <p className="me2-config-row__desc">
+            Optional bearer token stored locally in this browser when the
+            backend web server enforces token auth.
           </p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="me2-config-token__form">
             <input
               id="cfg-web-auth-token"
               type="password"
@@ -62,22 +84,35 @@ export const WebAuthTokenCard: React.FC = () => {
                 if (savedNotice) setSavedNotice(null);
               }}
               placeholder="Paste web auth token (me2_web_auth_token)"
-              className="h-9 flex-1 rounded-xl border border-line bg-surface-card px-3 font-mono text-xs text-ink focus:border-line-focus focus:bg-surface focus:outline-none"
+              aria-label="Local server access token"
+              className="me2-tools-input me2-mono"
             />
-            <div className="flex items-center gap-2">
-              <Button variant="primary" size="sm" onClick={handleSave}>
+            <div className="me2-config-token__actions">
+              <button
+                type="button"
+                className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+                onClick={handleSave}
+              >
                 Save token
-              </Button>
+              </button>
               {tokenInput && (
-                <Button variant="secondary" size="sm" onClick={handleClear}>
+                <button
+                  type="button"
+                  className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
+                  onClick={handleClear}
+                >
                   Clear
-                </Button>
+                </button>
               )}
             </div>
           </div>
-          {savedNotice && <p className="mt-2 text-xs text-emerald-ink">{savedNotice}</p>}
+          {savedNotice && (
+            <p className="me2-config-saved" style={{ marginTop: 8 }}>
+              {savedNotice}
+            </p>
+          )}
         </div>
       )}
-    </Card>
+    </section>
   );
 };

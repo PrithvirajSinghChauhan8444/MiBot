@@ -1,4 +1,4 @@
-import { apiRequest, buildApiUrl, getAuthToken } from './client';
+import { apiErrorFromResponse, apiRequest, buildApiUrl, getAuthToken } from './client';
 import { formatRelativeTimeLabel, mapHelperId } from './mappers';
 import type { ArtifactItem, ArtifactKind } from '../types/memory';
 
@@ -54,8 +54,7 @@ export async function getArtifactPreview(
     { headers, credentials: 'include', signal }
   );
   if (!response.ok) {
-    const message = (await response.text().catch(() => '')).trim();
-    throw new Error(message || `Unable to open file (${response.status})`);
+    throw await apiErrorFromResponse(response);
   }
   return {
     blob: await response.blob(),
@@ -109,8 +108,7 @@ export async function downloadArtifact(
     }
   );
   if (!response.ok) {
-    const rawErr = (await response.text().catch(() => '')).trim();
-    throw new Error(rawErr || `Download failed (${response.status})`);
+    throw await apiErrorFromResponse(response);
   }
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);

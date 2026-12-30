@@ -1,5 +1,4 @@
 import React from 'react';
-import { Card } from '../../../components/ui/Card';
 import type { EvalSuite } from '../../../types/evals';
 
 interface LatencyComparisonChartProps {
@@ -18,45 +17,51 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
-  const maxMs = 1600;
+  const observedMax = suites.reduce(
+    (max, suite) => Math.max(max, suite.avgLatencyMs, suite.p95LatencyMs),
+    1000
+  );
+  const maxMs = Math.max(2000, Math.ceil((observedMax * 1.15) / 500) * 500);
   const targetMs = 1000;
   const targetY = padTop + plotH - (targetMs / maxMs) * plotH;
-  const gridTicks = [0, 400, 800, 1200, 1600];
+  const gridTicks = [0, 1, 2, 3, 4].map((idx) =>
+    Math.round((maxMs / 4) * idx)
+  );
 
   const groupWidth = plotW / Math.max(suites.length, 1);
 
   return (
-    <Card className="bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="me2-tools-panel me2-evals-chart">
+      <div className="me2-evals-chart__head">
         <div>
-          <h2 className="text-sm font-semibold text-ink">
-            Latency by Suite (Avg vs. p95)
+          <h2 className="me2-evals-chart__title">
+            Latency by suite
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
-            Dashed line marks the 1,000ms responsiveness target.
+          <p className="me2-evals-chart__desc">
+            Average and p95 response time per suite; dashed line marks the 1,000ms target.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-[14px] text-ink-secondary">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[var(--route-accent)]" />
+        <div className="me2-evals-legend">
+          <span className="me2-evals-legend__item">
+            <span className="me2-evals-legend__swatch me2-evals-legend__swatch--iris" />
             Avg
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[#9A93EC]" />
+          <span className="me2-evals-legend__item">
+            <span className="me2-evals-legend__swatch me2-evals-legend__swatch--slate" />
             p95
           </span>
         </div>
       </div>
 
-      <div className="mt-3 w-full">
+      <div className="me2-evals-chart__body">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label="Average and p95 latency bar chart by suite"
-          className="h-auto w-full overflow-visible"
+          className="me2-evals-chart__svg"
         >
- {gridTicks.map((tick) => {
+          {gridTicks.map((tick) => {
             const y = padTop + plotH - (tick / maxMs) * plotH;
             return (
               <g key={tick}>
@@ -65,28 +70,27 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="var(--me2-border-subtle)"
+                  stroke="var(--tools-border)"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[var(--me2-ink-muted)] text-[13px] tabular-nums"
+                  className="me2-evals-chart__tick"
                 >
- {tick}
+                  {tick}
                 </text>
               </g>
             );
           })}
 
- {/* 1000ms Target SLA Line */}
           <line
             x1={padLeft}
             y1={targetY}
             x2={width - padRight}
             y2={targetY}
-            stroke="#D98816"
+            stroke="var(--tools-amber)"
             strokeWidth="1.25"
             strokeDasharray="4 4"
           />
@@ -94,13 +98,12 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
             x={padLeft + 6}
             y={targetY - 5}
             textAnchor="start"
-            className="fill-[var(--me2-amber-ink)] text-[13px] font-medium tabular-nums"
+            className="me2-evals-chart__target-label"
           >
-            1000ms target
+            1s
           </text>
 
- {/* Bars per Suite */}
- {suites.map((suite, idx) => {
+          {suites.map((suite, idx) => {
             const centerX = padLeft + groupWidth * idx + groupWidth / 2;
             const barW = Math.min(20, groupWidth * 0.28);
             const avgH = Math.min(1, suite.avgLatencyMs / maxMs) * plotH;
@@ -114,7 +117,7 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   width={barW}
                   height={avgH}
                   rx="4"
-                  fill="var(--route-accent)"
+                  fill="var(--tools-iris)"
                 />
                 <rect
                   x={centerX + 2}
@@ -122,37 +125,37 @@ export const LatencyComparisonChart: React.FC<LatencyComparisonChartProps> = ({
                   width={barW}
                   height={p95H}
                   rx="4"
-                  fill="#9A93EC"
+                  fill="var(--tools-slate)"
                 />
                 <text
-                  x={centerX - barW / 2 - 2}
+                  x={centerX - 4}
                   y={padTop + plotH - avgH - 5}
-                  textAnchor="middle"
-                  className="fill-[var(--me2-ink)] text-[13px] font-medium tabular-nums"
+                  textAnchor="end"
+                  className="me2-evals-chart__value"
                 >
- {suite.avgLatencyMs}
+                  {suite.avgLatencyMs}
                 </text>
                 <text
-                  x={centerX + barW / 2 + 2}
+                  x={centerX + 4}
                   y={padTop + plotH - p95H - 5}
-                  textAnchor="middle"
-                  className="fill-[var(--route-accent-ink)] text-[13px] font-medium tabular-nums"
+                  textAnchor="start"
+                  className="me2-evals-chart__value me2-evals-chart__value--secondary"
                 >
- {suite.p95LatencyMs}
+                  {suite.p95LatencyMs}
                 </text>
                 <text
                   x={centerX}
                   y={height - 12}
                   textAnchor="middle"
-                  className="fill-[var(--me2-ink-secondary)] text-[13px] font-medium"
+                  className="me2-evals-chart__xlabel"
                 >
- {suite.shortName}
+                  {suite.shortName}
                 </text>
               </g>
             );
           })}
         </svg>
       </div>
-    </Card>
+    </section>
   );
 };

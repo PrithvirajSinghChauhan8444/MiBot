@@ -56,6 +56,7 @@ export async function patchSystemConfig(
     user_name: string;
     user_handle: string;
     timezone: string;
+    provider: string;
     default_model: string;
     active_model: string;
     thinking_budget: number;

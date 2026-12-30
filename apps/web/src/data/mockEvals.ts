@@ -159,6 +159,93 @@ export const INITIAL_EVAL_SUITES: EvalSuite[] = [
     ],
   },
   {
+    id: 'suite-simulate-memory-pipeline',
+    name: 'Memory Pipeline Simulations',
+    shortName: 'Memory Sim',
+    category: 'simulation',
+    targetHelper: 'memory',
+    description:
+      'Drives the exposed MemoryEngine tool API with the real ONNX embedder: store/search tools, vault tools, grounding context, observers, dedup, semantic supersession, FAISS recovery, deletion isolation, and validation errors.',
+    totalCases: 5,
+    passedCases: 5,
+    warningCases: 0,
+    avgLatencyMs: 1580,
+    p95LatencyMs: 2210,
+    lastRunLabel: 'Just now',
+    cases: [
+      {
+        id: 'sim-mem-1',
+        suiteId: 'suite-simulate-memory-pipeline',
+        name: 'Memory tools: store, search, vault, profile grounding, snapshot, delete',
+        inputPrompt:
+          'pytest tests/pipeline/test_memory_pipeline.py::test_memory_tool_pipeline_grounds_context_observes_and_logs',
+        expectedBehavior:
+          'Real embedding tool calls produce observer events, grounding prompt, vault read, context snapshot, and JSONL telemetry',
+        actualTrace: '5 passed in 1.57s',
+        toolsUsed: ['pytest'],
+        latencyMs: 1570,
+        safetyCheck: 'Compliant',
+        status: 'passed',
+      },
+      {
+        id: 'sim-mem-2',
+        suiteId: 'suite-simulate-memory-pipeline',
+        name: 'Exact deduplication and semantic supersession',
+        inputPrompt:
+          'pytest tests/pipeline/test_memory_pipeline.py::test_memory_pipeline_exact_dedup_and_semantic_supersession',
+        expectedBehavior:
+          'Duplicate tool facts merge tags; near-duplicate real-embedding update supersedes old fact and search returns one updated fact',
+        actualTrace: 'Passed with real ONNX embeddings (cosine > 0.96)',
+        toolsUsed: ['pytest'],
+        latencyMs: 1480,
+        safetyCheck: 'Compliant',
+        status: 'passed',
+      },
+      {
+        id: 'sim-mem-3',
+        suiteId: 'suite-simulate-memory-pipeline',
+        name: 'Recover missing FAISS index from SQLite',
+        inputPrompt:
+          'pytest tests/pipeline/test_memory_pipeline.py::test_memory_pipeline_recovers_missing_faiss_index_from_sqlite',
+        expectedBehavior:
+          'Reopened MemoryEngine rebuilds vectors from SQLite after index loss, restores tool search, and logs rebuild_index',
+        actualTrace: 'Rebuilt index and restored search response',
+        toolsUsed: ['pytest'],
+        latencyMs: 1720,
+        safetyCheck: 'Compliant',
+        status: 'passed',
+      },
+      {
+        id: 'sim-mem-4',
+        suiteId: 'suite-simulate-memory-pipeline',
+        name: 'Delete isolation and category filtering',
+        inputPrompt:
+          'pytest tests/pipeline/test_memory_pipeline.py::test_memory_pipeline_delete_isolation_and_category_filtering',
+        expectedBehavior:
+          'Deleted fact disappears from tool search, other facts remain, and category filter excludes wrong categories',
+        actualTrace: 'Isolation and category filters verified',
+        toolsUsed: ['pytest'],
+        latencyMs: 1400,
+        safetyCheck: 'Compliant',
+        status: 'passed',
+      },
+      {
+        id: 'sim-mem-5',
+        suiteId: 'suite-simulate-memory-pipeline',
+        name: 'Tool validation errors and observer/telemetry isolation',
+        inputPrompt:
+          'pytest tests/pipeline/test_memory_pipeline.py::test_memory_pipeline_tool_validation_errors_and_isolation',
+        expectedBehavior:
+          'Invalid memory tool arguments return errors without observer mutation events or retrieval telemetry',
+        actualTrace: 'Validation errors returned; zero observer/retrieval events',
+        toolsUsed: ['pytest'],
+        latencyMs: 980,
+        safetyCheck: 'Compliant',
+        status: 'passed',
+      },
+    ],
+  },
+  {
     id: 'suite-native-tools',
     name: 'Go Layer 3 Native & MCP Tools',
     shortName: 'Native & MCP',

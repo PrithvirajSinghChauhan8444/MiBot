@@ -551,11 +551,13 @@ body.me2-schedule-reordering * {
   opacity: 0;
   scale: 0.94;
   translate: 0 -6px;
+  filter: blur(20px);
   transform-origin: top right;
   transition:
     opacity 140ms var(--sched-standard, cubic-bezier(0.2, 0, 0, 1)),
     scale 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1)),
-    translate 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1));
+    translate 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+    filter 200ms var(--sched-spring, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .me2-sched-menu[data-align="start"] {
@@ -582,6 +584,7 @@ body.me2-schedule-reordering * {
   opacity: 1;
   scale: 1;
   translate: 0 0;
+  filter: blur(0);
 }
 
 .me2-sched-menu-item {
@@ -663,12 +666,14 @@ body.me2-schedule-reordering * {
   from {
     opacity: 0;
     translate: 0 10px;
-    scale: 0.96;
+    scale: 0.94;
+    filter: blur(20px);
   }
   to {
     opacity: 1;
     translate: 0 0;
     scale: 1;
+    filter: blur(0);
   }
 }
 
@@ -677,11 +682,13 @@ body.me2-schedule-reordering * {
     opacity: 1;
     translate: 0 0;
     scale: 1;
+    filter: blur(0);
   }
   to {
     opacity: 0;
     translate: 0 6px;
     scale: 0.97;
+    filter: blur(12px);
   }
 }
 
@@ -731,6 +738,7 @@ body.me2-schedule-reordering * {
     transition: opacity 120ms ease !important;
     scale: none;
     translate: none;
+    filter: none;
   }
 
   .me2-sched-view-enter,

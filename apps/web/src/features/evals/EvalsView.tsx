@@ -1,58 +1,138 @@
-import React, { useState } from 'react';
-import { Activity, CheckCircle2, Gauge, Play, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Activity,
+  Play,
+  RefreshCw,
+} from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import type { EvalCategory } from '../../types/evals';
+import '../../styles/workspaceToolsTheme.css';
+import './evalsTheme.css';
 import { EvalTrendChart } from './charts/EvalTrendChart';
 import { LatencyComparisonChart } from './charts/LatencyComparisonChart';
 import { ModelComparisonChart } from './charts/ModelComparisonChart';
-import { SuiteComparisonChart } from './charts/SuiteComparisonChart';
 import { EvalCaseTraceList } from './EvalCaseTraceList';
 import { EvalSuiteCard } from './EvalSuiteCard';
+import { SimulationPanel } from './SimulationPanel';
+import { TelemetryMonitorPanel } from './TelemetryMonitorPanel';
 
-const CATEGORY_TABS: { id: EvalCategory; label: string }[] = [
- { id: 'all', label: 'All suites' },
- { id: 'safety', label: 'Safety & HITL' },
- { id: 'workers', label: 'Google APIs & Workers' },
- { id: 'planner', label: 'DAG Planner' },
- { id: 'memory', label: 'Memory & Curiosity' },
- { id: 'tools', label: 'Native & MCP Tools' },
+type EvalsTab = 'suites' | 'simulate' | 'trends' | 'telemetry';
+
+const TABS: { id: EvalsTab; label: string }[] = [
+  { id: 'suites', label: 'Suites' },
+  { id: 'simulate', label: 'Simulate' },
+  { id: 'trends', label: 'Trends' },
+  { id: 'telemetry', label: 'Telemetry' },
 ];
 
+function formatLatencyMs(value: number): string {
+  return value >= 1000
+    ? `${(value / 1000).toFixed(2)}s`
+    : `${Math.round(value)}ms`;
+}
+
 export const EvalsView: React.FC = () => {
-  const { evalSuites, evalTrend, modelEvalScores, runEvalSuite } = useWorkspace();
-  const [category, setCategory] = useState<EvalCategory>('all');
+  const {
+    evalSuites,
+    evalTrend,
+    modelEvalScores,
+    evalTelemetry,
+    refreshEvals,
+    runEvalSuite,
+  } = useWorkspace();
+  const [tab, setTab] = useState<EvalsTab>('suites');
   const [runningAll, setRunningAll] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedSuiteId, setSelectedSuiteId] = useState<string>(
     evalSuites[0]?.id ?? ''
   );
 
+  useEffect(() => {
+    if (USE_MOCKS || tab !== 'telemetry') return;
+    const timer = window.setInterval(() => {
+      void refreshEvals().catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [refreshEvals, tab]);
+
   const anySuiteRunning = runningAll || evalSuites.some((s) => s.running);
 
-  const visibleSuites = evalSuites.filter(
-    (s) => category === 'all' || s.category === category
+  const coreSuites = evalSuites.filter((s) => s.category !== 'simulation');
+  const simulationSuites = evalSuites.filter(
+    (s) => s.category === 'simulation'
   );
-
   const activeSuite =
-    evalSuites.find((s) => s.id === selectedSuiteId) ?? visibleSuites[0];
+    coreSuites.find((s) => s.id === selectedSuiteId) ?? coreSuites[0];
 
-  const totalCases = evalSuites.reduce((sum, s) => sum + s.totalCases, 0);
-  const totalPassed = evalSuites.reduce((sum, s) => sum + s.passedCases, 0);
+  const totalCases = coreSuites.reduce((sum, s) => sum + s.totalCases, 0);
+  const totalPassed = coreSuites.reduce((sum, s) => sum + s.passedCases, 0);
   const passRate =
     totalCases > 0 ? Math.round((totalPassed / totalCases) * 100) : 0;
   const avgLatency = Math.round(
-    evalSuites.reduce((sum, s) => sum + s.avgLatencyMs, 0) /
-      Math.max(evalSuites.length, 1)
+    coreSuites.reduce((sum, s) => sum + s.avgLatencyMs, 0) /
+      Math.max(coreSuites.length, 1)
   );
+  const greenSuites = coreSuites.filter(
+    (s) => s.totalCases > 0 && s.passedCases === s.totalCases
+  ).length;
+
+  const safetySuites = coreSuites.filter(
+    (s) =>
+      s.category === 'safety' ||
+      s.id.includes('safety') ||
+      s.id.includes('hitl')
+  );
+  const safetyTotal = safetySuites.reduce((sum, s) => sum + s.totalCases, 0);
+  const safetyPassed = safetySuites.reduce(
+    (sum, s) => sum + s.passedCases,
+    0
+  );
+  const safetyCompliance =
+    safetyTotal > 0
+      ? `${Math.round((safetyPassed / safetyTotal) * 100)}%`
+      : '—';
+
+  const usingRealTelemetry =
+    !USE_MOCKS && evalTelemetry !== null && evalTelemetry.recentTurns > 0;
+
+  const stats = [
+    {
+      id: 'pass-rate',
+      label: 'Overall pass rate',
+      value: `${passRate}%`,
+      detail: `${totalPassed} of ${totalCases} checks`,
+    },
+    {
+      id: 'green-suites',
+      label: 'Passing suites',
+      value: `${greenSuites}/${coreSuites.length}`,
+      detail: 'All checks green',
+    },
+    {
+      id: 'safety',
+      label: 'Safety & HITL',
+      value: safetyCompliance,
+      detail: 'Approval gate compliance',
+    },
+    {
+      id: 'latency',
+      label: usingRealTelemetry ? 'Median turn latency' : 'Average suite latency',
+      value: usingRealTelemetry
+        ? formatLatencyMs(evalTelemetry.medianTotalMs)
+        : formatLatencyMs(avgLatency),
+      detail: usingRealTelemetry
+        ? `p95 ${formatLatencyMs(evalTelemetry.p95TotalMs)}`
+        : 'Tools and model calls',
+    },
+  ];
+
+  const suitesToRun = tab === 'simulate' ? simulationSuites : coreSuites;
 
   const handleRunAll = async () => {
-    if (anySuiteRunning || evalSuites.length === 0) return;
+    if (anySuiteRunning || suitesToRun.length === 0) return;
     setRunningAll(true);
     try {
-      const suiteIds = evalSuites.map((s) => s.id);
+      const suiteIds = suitesToRun.map((s) => s.id);
       for (const suiteId of suiteIds) {
         setSelectedSuiteId(suiteId);
         await runEvalSuite(suiteId);
@@ -62,162 +142,190 @@ export const EvalsView: React.FC = () => {
     }
   };
 
+  const handleRefresh = async () => {
+    if (USE_MOCKS || refreshing) return;
+    setRefreshing(true);
+    try {
+      await refreshEvals().catch(() => undefined);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
-    <section className="me2-scroll flex-1 overflow-y-auto bg-surface-subtle px-3 py-3 sm:px-4 lg:px-4 lg:py-4">
-      <div className="mx-auto max-w-5xl">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-              Assistant Evals & Benchmarks
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Track accuracy, latency, and Zero-Trust HITL safety across Me2’s planner, workers, and native tools.
-            </p>
+    <section className="me2-tools-page me2-evals-page flex h-full min-h-0 flex-1 flex-col overflow-hidden px-3 py-3 sm:px-4 lg:px-5 lg:py-4">
+      <div className="mx-auto flex h-full min-h-0 w-full flex-col gap-3">
+        <header className="me2-animate-stagger flex shrink-0 flex-nowrap items-center justify-between gap-3 overflow-x-auto">
+          <div className="flex min-w-0 flex-nowrap items-center gap-3">
+            <span className="me2-tools-mark shrink-0" aria-hidden="true">
+              <Activity className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="me2-tools-title truncate">Evals &amp; Benchmarks</h1>
+              <p className="me2-tools-subtitle">
+                Regression suites, pipeline simulations, traces, and telemetry.
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge tone={USE_MOCKS ? 'neutral' : 'emerald'}>
- {USE_MOCKS ? 'Sample Wireframe Data' : 'Live Suite Runner'}
-            </Badge>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={anySuiteRunning || evalSuites.length === 0}
+
+          <div className="flex shrink-0 flex-nowrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={USE_MOCKS || refreshing}
+              aria-label="Refresh evals and telemetry"
+              title="Refresh evals and telemetry"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/80 text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--primary"
+              disabled={anySuiteRunning || suitesToRun.length === 0}
               onClick={() => void handleRunAll()}
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
- {anySuiteRunning ? 'Running suites…' : 'Run all suites'}
-            </Button>
+              {anySuiteRunning
+                ? 'Running suites…'
+                : tab === 'simulate'
+                  ? 'Run all simulations'
+                  : 'Run all suites'}
+            </button>
           </div>
         </header>
 
- {/* KPI Summary */}
-        <div className="mt-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <Card padding="sm" className="bg-surface">
-            <div className="flex items-center justify-between text-xs text-ink-secondary">
-              <span>Overall Pass Rate</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-ink" aria-hidden="true" />
-            </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
- {passRate}%
-            </div>
-            <div className="mt-0.5 text-[14px] tabular-nums text-ink-muted">
- {totalPassed} of {totalCases} checks green
-            </div>
-          </Card>
-
-          <Card padding="sm" className="bg-surface">
-            <div className="flex items-center justify-between text-xs text-ink-secondary">
-              <span>Avg Turn Latency</span>
-              <Gauge className="h-4 w-4 text-[var(--route-accent-ink)]" aria-hidden="true" />
-            </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
- {avgLatency}ms
-            </div>
-            <div className="mt-0.5 text-[14px] text-ink-muted">
-              Across Go tools & LLM calls
-            </div>
-          </Card>
-
-          <Card padding="sm" className="bg-surface">
-            <div className="flex items-center justify-between text-xs text-ink-secondary">
-              <span>HITL Safety Compliance</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-ink" aria-hidden="true" />
-            </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
- {(() => {
-                const safetySuites = evalSuites.filter(
-                  (s) =>
-                    s.category === 'safety' ||
-                    s.id.includes('safety') ||
-                    s.id.includes('hitl')
-                );
-                const total = safetySuites.reduce((sum, s) => sum + s.totalCases, 0);
-                if (total === 0) return '—';
-                const passed = safetySuites.reduce(
-                  (sum, s) => sum + s.passedCases,
-                  0
-                );
-                return `${Math.round((passed / total) * 100)}%`;
-              })()}
-            </div>
-            <div className="mt-0.5 text-[14px] text-ink-muted">
-              Derived from safety &amp; HITL suites
-            </div>
-          </Card>
-
-          <Card padding="sm" className="bg-surface">
-            <div className="flex items-center justify-between text-xs text-ink-secondary">
-              <span>Active Suites</span>
-              <Activity className="h-4 w-4 text-sky-ink" aria-hidden="true" />
-            </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums text-ink">
- {evalSuites.length}
-            </div>
-            <div className="mt-0.5 text-[14px] text-ink-muted">
-              Pure I/O Bench + Pytest
-            </div>
-          </Card>
-        </div>
-
- {/* Visual Analytics & Graphs Grid */}
-        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <EvalTrendChart data={evalTrend} />
-          <SuiteComparisonChart
-            suites={evalSuites}
-            selectedSuiteId={activeSuite?.id ?? ''}
-            onSelectSuite={(id) => setSelectedSuiteId(id)}
-          />
-          <LatencyComparisonChart suites={evalSuites} />
-          <ModelComparisonChart models={modelEvalScores} />
-        </div>
-
- {/* Category Filters */}
         <nav
-          aria-label="Eval suite categories"
-          className="mt-7 flex flex-wrap gap-1.5"
+          aria-label="Evals sections"
+          className="me2-evals-top-tabs shrink-0"
         >
- {CATEGORY_TABS.map((tab) => (
+          {TABS.map((item) => (
             <button
-              key={tab.id}
+              key={item.id}
               type="button"
-              onClick={() => setCategory(tab.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                category === tab.id
-                  ? 'bg-[var(--route-accent)] text-white'
-                  : 'border border-line bg-surface text-ink-secondary hover:text-ink'
-              }`}
+              data-active={tab === item.id}
+              aria-pressed={tab === item.id}
+              onClick={() => setTab(item.id)}
+              className="me2-evals-top-tab"
             >
- {tab.label}
+              {item.label}
             </button>
           ))}
         </nav>
 
- {/* Eval Suites Grid */}
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
- {visibleSuites.map((suite) => (
-            <EvalSuiteCard
-              key={suite.id}
-              suite={suite}
-              isSelected={activeSuite?.id === suite.id}
-              onSelect={() => setSelectedSuiteId(suite.id)}
-              onRun={() => {
+        <div className="flex min-h-0 flex-1 flex-col">
+          {tab === 'suites' && (
+            <div className="flex min-h-0 flex-1 flex-col gap-4">
+              <div className="me2-evals-metrics shrink-0">
+                {stats.map((stat) => (
+                  <div key={stat.id} className="me2-evals-metric">
+                    <div className="me2-evals-metric__label">
+                      {stat.label}
+                    </div>
+                    <div className="me2-evals-metric__value">
+                      {stat.value}
+                    </div>
+                    <div className="me2-evals-metric__detail">
+                      {stat.detail}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="me2-evals-workbench">
+                <section
+                  aria-label="Eval suites"
+                  className="me2-tools-panel me2-evals-suites-panel"
+                >
+                  <div className="me2-evals-suites-panel__head">
+                    <h2 className="me2-evals-panel-title">Suites</h2>
+                    <span className="me2-evals-count">
+                      {coreSuites.length} suites · {totalCases} checks
+                    </span>
+                  </div>
+
+                  <div className="me2-evals-suites-panel__list me2-scroll">
+                    {coreSuites.length === 0 ? (
+                      <div className="me2-tools-empty">
+                        <p className="me2-evals-panel-title">
+                          No eval suites configured
+                        </p>
+                      </div>
+                    ) : (
+                      coreSuites.map((suite) => (
+                        <EvalSuiteCard
+                          key={suite.id}
+                          suite={suite}
+                          isSelected={activeSuite?.id === suite.id}
+                          onSelect={() => setSelectedSuiteId(suite.id)}
+                          onRun={() => {
+                            if (anySuiteRunning) return;
+                            setSelectedSuiteId(suite.id);
+                            void runEvalSuite(suite.id);
+                          }}
+                        />
+                      ))
+                    )}
+                  </div>
+                </section>
+
+                <div className="me2-evals-detail">
+                  {activeSuite ? (
+                    <EvalCaseTraceList
+                      suiteName={activeSuite.name}
+                      cases={activeSuite.cases}
+                    />
+                  ) : (
+                    <div className="me2-tools-panel me2-evals-trace-placeholder">
+                      <p className="me2-evals-panel-title">
+                        Select a suite to inspect traces
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'simulate' && (
+            <SimulationPanel
+              suites={simulationSuites}
+              activeSuiteId={
+                simulationSuites.find((s) => s.id === selectedSuiteId)?.id ??
+                simulationSuites[0]?.id ??
+                ''
+              }
+              anyRunning={anySuiteRunning}
+              onSelect={setSelectedSuiteId}
+              onRun={(suiteId) => {
                 if (anySuiteRunning) return;
-                setSelectedSuiteId(suite.id);
-                void runEvalSuite(suite.id);
+                void runEvalSuite(suiteId);
               }}
             />
-          ))}
-        </div>
+          )}
 
- {/* Trace Inspector */}
- {activeSuite && (
-          <div className="mt-6">
-            <EvalCaseTraceList
-              suiteName={activeSuite.name}
-              cases={activeSuite.cases}
-            />
-          </div>
-        )}
+          {tab === 'trends' && (
+            <div className="me2-evals-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+              <div className="me2-evals-charts me2-evals-charts--trends">
+                <EvalTrendChart data={evalTrend} />
+                <LatencyComparisonChart suites={evalSuites} />
+                <ModelComparisonChart models={modelEvalScores} />
+              </div>
+            </div>
+          )}
+
+          {tab === 'telemetry' && (
+            <div className="me2-evals-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+              <TelemetryMonitorPanel
+                telemetry={USE_MOCKS ? null : evalTelemetry}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

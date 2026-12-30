@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, FolderOpen, KeyRound, Mail, RefreshCw, Send } from 'lucide-react';
+import {
+  Calendar,
+  FolderOpen,
+  KeyRound,
+  Mail,
+  RefreshCw,
+  Send,
+} from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import { formatAuthAccountLabel, isAutoGoogleAccount } from '../../lib/auth';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { AuthRequirement } from '../../types/chat';
@@ -66,6 +70,10 @@ export const AccountsPanel: React.FC = () => {
     return set;
   }, [config.connectedAccounts]);
 
+  const connectedCount = config.connectedAccounts.filter(
+    (acc) => acc.status === 'connected'
+  ).length;
+
   const handleRefreshStatus = async () => {
     if (USE_MOCKS) return;
     setRefreshing(true);
@@ -92,29 +100,36 @@ export const AccountsPanel: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="me2-config-accounts-grid">
       <ProfileEmailsCard
         emails={profileData.emails}
         liveEmails={liveEmailSet}
-        onChange={(nextEmails) => saveProfileData({ ...profileData, emails: nextEmails })}
+        onChange={(nextEmails) =>
+          saveProfileData({ ...profileData, emails: nextEmails })
+        }
       />
 
-      <Card className="bg-surface">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <section className="me2-tools-panel me2-config-connections">
+        <div className="me2-config-panel-head">
           <div>
-            <h3 className="text-sm font-semibold text-ink">
-              Live Backend Connections
-            </h3>
-            <p className="mt-1 text-xs text-ink-secondary">
+            <div className="me2-config-title-row">
+              <h2 className="me2-config-panel-title">
+                Live backend connections
+              </h2>
+              <span className="me2-tools-tag me2-tools-tag--neutral tabular-nums">
+                {connectedCount} connected
+              </span>
+            </div>
+            <p className="me2-config-panel-desc">
               {USE_MOCKS
-                ? 'Accounts and local folders Me2 can check when helping with your day (preview state).'
-                : 'Detected from your local OAuth tokens, Gmail watcher, Telegram env, and workspace directory.'}
+                ? 'Accounts and folders Me2 can check (preview state).'
+                : 'Detected from OAuth tokens, watcher, Telegram, and workspace.'}
             </p>
           </div>
           {!USE_MOCKS && (
-            <Button
-              variant="secondary"
-              size="sm"
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
               onClick={handleRefreshStatus}
               disabled={refreshing}
             >
@@ -123,36 +138,41 @@ export const AccountsPanel: React.FC = () => {
                 aria-hidden="true"
               />
               Refresh status
-            </Button>
+            </button>
           )}
         </div>
 
         {pendingGoogleAuth && (
-          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-border bg-amber-soft px-3 py-2.5 text-xs text-amber-ink">
-            <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <div className="me2-config-banner">
+            <KeyRound
+              className="me2-config-banner__icon"
+              aria-hidden="true"
+            />
             <div className="min-w-0">
-              <div className="font-semibold">
-                Google verification pending · {formatAuthAccountLabel(pendingGoogleAuth)}
+              <div className="me2-config-banner__title">
+                Google verification pending ·{' '}
+                {formatAuthAccountLabel(pendingGoogleAuth)}
               </div>
-              <p className="mt-0.5 text-amber-ink">
-                Open the sign-in card in chat to approve access for this account.
+              <p>
+                Open the sign-in card in chat to approve access for this
+                account.
               </p>
             </div>
           </div>
         )}
 
-        <div className="mt-4 divide-y divide-line-subtle">
+        <div className="me2-config-list me2-scroll">
           {config.connectedAccounts.map((acc) => {
             const pendingMatch = pendingGoogleAuth
               ? matchesPendingGoogleAuth(acc, pendingGoogleAuth)
               : false;
             const Icon = PROVIDER_ICON[acc.provider] ?? Mail;
-            const badgeTone =
+            const badgeClass =
               acc.status === 'connected'
-                ? 'emerald'
+                ? 'me2-tools-tag--emerald'
                 : acc.status === 'setup_needed'
-                  ? 'amber'
-                  : 'neutral';
+                  ? 'me2-tools-tag--amber'
+                  : 'me2-tools-tag--neutral';
             const badgeLabel =
               acc.status === 'connected'
                 ? 'Connected'
@@ -162,40 +182,49 @@ export const AccountsPanel: React.FC = () => {
             return (
               <div
                 key={acc.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                className="me2-config-item me2-config-account-row"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-ink">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                <div className="me2-config-row__lead">
+                  <span
+                    className="me2-config-icon-tile"
+                    aria-hidden="true"
+                  >
+                    <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-ink">
+                    <div className="me2-config-row__title-row">
+                      <span className="me2-config-row__title">
                         {acc.label}
                       </span>
-                      <Badge tone={badgeTone}>{badgeLabel}</Badge>
-                      {pendingMatch && <Badge tone="amber">Verify pending</Badge>}
+                      <span className={`me2-tools-tag ${badgeClass}`}>
+                        {badgeLabel}
+                      </span>
+                      {pendingMatch && (
+                        <span className="me2-tools-tag me2-tools-tag--amber">
+                          Verify pending
+                        </span>
+                      )}
                     </div>
-                    <div className="truncate text-xs text-ink-muted">
+                    <div className="me2-config-row__meta">
                       {acc.identifier} · {acc.lastSync}
                     </div>
                   </div>
                 </div>
 
                 {USE_MOCKS && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
+                  <button
+                    type="button"
+                    className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
                     onClick={() => toggleAccountStatus(acc.id)}
                   >
                     {acc.status === 'connected' ? 'Pause' : 'Enable'}
-                  </Button>
+                  </button>
                 )}
               </div>
             );
           })}
         </div>
-      </Card>
+      </section>
     </div>
   );
 };

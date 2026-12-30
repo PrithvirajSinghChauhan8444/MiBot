@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Mail, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import type { ProfileEmailEntry } from './profileMarkdown';
+import { GlassDropdown } from './GlassDropdown';
 
 interface ProfileEmailsCardProps {
   emails: ProfileEmailEntry[];
@@ -12,6 +10,10 @@ interface ProfileEmailsCardProps {
 }
 
 const PROVIDER_OPTIONS = ['google', 'imap', 'work', 'other'];
+const EMAIL_PROVIDER_OPTIONS = PROVIDER_OPTIONS.map((provider) => ({
+  value: provider,
+  label: provider,
+}));
 
 export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
   emails,
@@ -85,30 +87,30 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
   };
 
   return (
-    <Card className="bg-surface">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="me2-tools-panel me2-config-emails">
+      <div className="me2-config-panel-head">
         <div>
-          <h3 className="text-sm font-semibold text-ink">
-            Your Emails &amp; Account Labels
-          </h3>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Add, edit, or remove the email addresses Me2 knows about in <span className="font-mono text-ink">Memory/profile.md</span> (e.g. primary, college, work).
+          <h2 className="me2-config-panel-title">
+            Your emails &amp; account labels
+          </h2>
+          <p className="me2-config-panel-desc">
+            Stored in <span className="me2-mono">Memory/profile.md</span>.
           </p>
         </div>
-        <Button
-          variant="primary"
-          size="sm"
+        <button
+          type="button"
+          className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
           onClick={() => setIsAdding((prev) => !prev)}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Add email
-        </Button>
+          {isAdding ? 'Close form' : 'Add email'}
+        </button>
       </div>
 
       {isAdding && (
         <form
           onSubmit={handleAdd}
-          className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-surface-card p-3 sm:grid-cols-2"
+          className="me2-config-inline-form me2-config-inline-form--email"
         >
           <input
             type="text"
@@ -116,7 +118,7 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
             onChange={(e) => setDraftLabel(e.target.value)}
             placeholder="Label / alias (e.g. personal, college)"
             aria-label="Email label"
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+            className="me2-tools-input"
           />
           <input
             type="email"
@@ -125,58 +127,79 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
             placeholder="name@example.com"
             aria-label="Email address"
             required
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+            className="me2-tools-input"
           />
-          <select
+          <GlassDropdown
             value={draftProvider}
-            onChange={(e) => setDraftProvider(e.target.value)}
-            aria-label="Email provider"
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink focus:border-line-focus focus:outline-none"
-          >
-            {PROVIDER_OPTIONS.map((prov) => (
-              <option key={prov} value={prov}>
-                {prov}
-              </option>
-            ))}
-          </select>
+            options={EMAIL_PROVIDER_OPTIONS}
+            onChange={(value) => setDraftProvider(value)}
+            ariaLabel="Email provider"
+            menuWidth={200}
+          />
           <input
             type="text"
             value={draftNote}
             onChange={(e) => setDraftNote(e.target.value)}
             placeholder="What is this used for? (optional)"
             aria-label="Email purpose note"
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs text-ink placeholder:text-ink-muted focus:border-line-focus focus:outline-none"
+            className="me2-tools-input"
           />
-          <div className="flex items-center gap-2 sm:col-span-2">
-            <Button type="submit" variant="primary" size="sm">
+          <div className="me2-config-inline-form__actions me2-config-inline-form__wide">
+            <button
+              type="submit"
+              className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+            >
               Save email
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)}>
+            </button>
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+              onClick={() => setIsAdding(false)}
+            >
               Cancel
-            </Button>
+            </button>
           </div>
         </form>
       )}
 
-      <div className="mt-4 divide-y divide-line-subtle">
+      <div className="me2-config-list me2-scroll">
         {emails.length === 0 && (
-          <p className="py-2 text-xs text-ink-muted">
-            No emails saved in your profile yet. Add your primary or work address above.
-          </p>
+          <div className="me2-config-empty-block">
+            <span
+              className="me2-config-empty-block__icon"
+              aria-hidden="true"
+            >
+              <Mail className="h-5 w-5" />
+            </span>
+            <p className="me2-config-empty-block__title">
+              No emails saved yet
+            </p>
+            <p className="me2-config-empty-block__desc">
+              {isAdding
+                ? 'Save the form above to add your first address.'
+                : 'Add your primary or work address to get started.'}
+            </p>
+          </div>
         )}
         {emails.map((entry) => {
-          const isOAuthReady = liveEmails.has(entry.email.trim().toLowerCase());
+          const isOAuthReady = liveEmails.has(
+            entry.email.trim().toLowerCase()
+          );
+          const isEditing = editingId === entry.id;
           return (
-            <div key={entry.id} className="py-3 first:pt-0 last:pb-0">
-              {editingId === entry.id ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div
+              key={entry.id}
+              className={`me2-config-item ${isEditing ? 'me2-config-item--edit' : ''}`}
+            >
+              {isEditing ? (
+                <div className="me2-config-edit-grid">
                   <input
                     type="text"
                     value={editLabel}
                     onChange={(e) => setEditLabel(e.target.value)}
                     placeholder="Label"
                     aria-label="Edit email label"
-                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
+                    className="me2-tools-input"
                   />
                   <input
                     type="email"
@@ -184,65 +207,77 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     onChange={(e) => setEditEmail(e.target.value)}
                     placeholder="Email address"
                     aria-label="Edit email address"
-                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
+                    className="me2-tools-input"
                   />
-                  <select
+                  <GlassDropdown
                     value={editProvider}
-                    onChange={(e) => setEditProvider(e.target.value)}
-                    aria-label="Edit email provider"
-                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
-                  >
-                    {PROVIDER_OPTIONS.map((prov) => (
-                      <option key={prov} value={prov}>
-                        {prov}
-                      </option>
-                    ))}
-                  </select>
+                    options={EMAIL_PROVIDER_OPTIONS}
+                    onChange={(value) => setEditProvider(value)}
+                    ariaLabel="Edit email provider"
+                    menuWidth={200}
+                  />
                   <input
                     type="text"
                     value={editNote}
                     onChange={(e) => setEditNote(e.target.value)}
                     placeholder="Note (optional)"
                     aria-label="Edit email note"
-                    className="h-8 rounded-lg border border-line bg-surface-card px-2.5 text-xs text-ink focus:border-line-focus focus:outline-none"
+                    className="me2-tools-input"
                   />
-                  <div className="flex items-center gap-1.5 sm:col-span-2">
-                    <Button variant="primary" size="sm" onClick={() => saveEdit(entry.id)}>
+                  <div className="me2-config-edit-grid__actions">
+                    <button
+                      type="button"
+                      className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+                      onClick={() => saveEdit(entry.id)}
+                    >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Save
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setEditingId(null)}>
+                    </button>
+                    <button
+                      type="button"
+                      className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+                      onClick={() => setEditingId(null)}
+                    >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                       Cancel
-                    </Button>
+                    </button>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-ink">
-                      <Mail className="h-4 w-4" aria-hidden="true" />
+                <>
+                  <div className="me2-config-row__lead">
+                    <span
+                      className="me2-config-icon-tile"
+                      aria-hidden="true"
+                    >
+                      <Mail className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-ink">
+                      <div className="me2-config-row__title-row">
+                        <span className="me2-config-row__title">
                           {entry.label}
                         </span>
-                        <Badge tone="neutral">{entry.provider}</Badge>
-                        {isOAuthReady && <Badge tone="emerald">OAuth active</Badge>}
+                        <span className="me2-tools-tag me2-tools-tag--neutral">
+                          {entry.provider}
+                        </span>
+                        {isOAuthReady && (
+                          <span className="me2-tools-tag me2-tools-tag--emerald">
+                            OAuth active
+                          </span>
+                        )}
                       </div>
-                      <div className="truncate text-xs text-ink-secondary">
+                      <div className="me2-config-row__meta">
                         {entry.email}
                         {entry.note ? ` · ${entry.note}` : ''}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="me2-config-pref-item__actions">
                     <button
                       type="button"
                       onClick={() => startEdit(entry)}
-                      className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+                      className="me2-config-icon-btn"
                       aria-label={`Edit ${entry.email}`}
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -250,18 +285,18 @@ export const ProfileEmailsCard: React.FC<ProfileEmailsCardProps> = ({
                     <button
                       type="button"
                       onClick={() => removeEmail(entry.id)}
-                      className="me2-pressable rounded-lg p-1.5 text-ink-muted hover:bg-rose-soft hover:text-rose-ink cursor-pointer"
+                      className="me2-config-icon-btn me2-config-icon-btn--danger"
                       aria-label={`Remove ${entry.email}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                </div>
+                </>
               )}
             </div>
           );
         })}
       </div>
-    </Card>
+    </section>
   );
 };

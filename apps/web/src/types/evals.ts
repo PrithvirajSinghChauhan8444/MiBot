@@ -6,7 +6,9 @@ export type EvalCategory =
   | 'workers'
   | 'safety'
   | 'memory'
-  | 'tools';
+  | 'tools'
+  | 'observability'
+  | 'simulation';
 
 export type EvalCaseStatus = 'passed' | 'warning' | 'failed';
 
@@ -54,4 +56,124 @@ export interface ModelEvalScore {
   avgSpeedSec: number;
   safetyCompliancePct: number;
   isLocal: boolean;
+}
+
+export interface EvalTelemetryModel {
+  modelId: string;
+  turns: number;
+  avgTotalMs: number;
+  medianTtftMs: number;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  failedTurns: number;
+}
+
+export interface EvalTelemetryLiveTurn {
+  traceId: string;
+  turnId: string;
+  sessionId: string;
+  phase: string;
+  agent: string;
+  operation: string;
+  promptPreview: string;
+  activeTool: string;
+  activeSubtask: string;
+  activeModel: string;
+  elapsedMs: number;
+  activeModelElapsedMs: number | null;
+  lastEventAgeMs: number;
+  modelCallCount: number;
+  toolCallCount: number;
+}
+
+export interface EvalTelemetryTurn {
+  traceId: string;
+  turnId: string;
+  sessionId: string;
+  promptPreview: string;
+  status: string;
+  route: string;
+  modelName: string;
+  usageSource: string;
+  finishedAt: string;
+  totalMs: number;
+  queueWaitMs: number;
+  planningMs: number | null;
+  firstVisibleTokenMs: number | null;
+  modelCallCount: number;
+  toolCallCount: number;
+  promptTokens: number | null;
+  completionTokens: number | null;
+}
+
+export interface EvalRagRetrievalRow {
+  timestamp: string;
+  queryPreview: string;
+  category: string;
+  chunksReturned: number;
+  candidateCount: number;
+  indexSize: number;
+  topScore: number;
+  embedLatencyMs: number;
+  indexLatencyMs: number;
+  rankLatencyMs: number;
+  totalLatencyMs: number;
+  status: string;
+  error: string;
+}
+
+export interface EvalRagTelemetry {
+  enabled: boolean;
+  capturedAt: string;
+  error: string;
+  recentWindow: number;
+  retrievals: number;
+  zeroResultRetrievals: number;
+  failedRetrievals: number;
+  zeroResultRatePct: number;
+  medianTotalMs: number;
+  p95TotalMs: number;
+  medianEmbedMs: number;
+  p95EmbedMs: number;
+  medianIndexMs: number;
+  p95IndexMs: number;
+  medianRankMs: number;
+  p95RankMs: number;
+  avgChunksReturned: number;
+  avgTopScore: number;
+  indexEvents: number;
+  failedIndexEvents: number;
+  storedFacts: number;
+  deletedFacts: number;
+  rebuiltIndexes: number;
+  recentRetrievals: EvalRagRetrievalRow[];
+}
+
+export interface EvalTelemetry {
+  enabled: boolean;
+  capturedAt: string;
+  error?: string;
+  recentTurns: number;
+  completedTurns: number;
+  failedTurns: number;
+  liveTurnCount: number;
+  medianQueueWaitMs: number;
+  p95QueueWaitMs: number;
+  medianPlanningMs: number;
+  p95PlanningMs: number;
+  medianTtftMs: number;
+  p95TtftMs: number;
+  medianTotalMs: number;
+  p95TotalMs: number;
+  avgModelCalls: number;
+  avgToolCalls: number;
+  totalPromptTokens: number | null;
+  totalCompletionTokens: number | null;
+  tokenTurnCount: number;
+  providerUsageTurns: number;
+  unavailableUsageTurns: number;
+  models: EvalTelemetryModel[];
+  liveTurns: EvalTelemetryLiveTurn[];
+  recent: EvalTelemetryTurn[];
+  rag: EvalRagTelemetry | null;
 }

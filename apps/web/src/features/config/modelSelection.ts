@@ -1,4 +1,17 @@
-import type { ModelProviderOption } from '../../types/config';
+import type {
+  ModelProviderGroup,
+  ModelProviderId,
+  ModelProviderOption,
+} from '../../types/config';
+
+const PROVIDER_LABELS: Record<ModelProviderId, ModelProviderOption['provider']> = {
+  google: 'Google',
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  ollama: 'Local (Ollama)',
+};
+
+const PROVIDER_ORDER: ModelProviderId[] = ['google', 'openai', 'anthropic', 'ollama'];
 
 export function resolveSelectedModelId(
   currentModel: string,
@@ -21,17 +34,71 @@ export function buildModelChoices(
   availableModels: string[],
   fallbackChoices: ModelProviderOption[]
 ): ModelProviderOption[] {
-  if (availableModels.length === 0) return fallbackChoices;
-  return availableModels.map((id) => {
-    const isLocal = id.toLowerCase().startsWith('ollama:');
-    return {
+  const seen = new Map<string, ModelProviderOption>();
+
+  for (const rawId of availableModels) {
+    const id = normalizeModelId(rawId);
+    if (!id || seen.has(id)) continue;
+    seen.set(id, createModelOption(id));
+  }
+
+  for (const fallback of fallbackChoices) {
+    const id = normalizeModelId(fallback.id);
+    if (!id || seen.has(id)) continue;
+    seen.set(id, {
+      ...fallback,
       id,
-      label: formatModelDisplayLabel(id),
       provider: formatProviderLabel(id),
-      isLocal,
-      speedNote: isLocal ? 'Local Ollama model' : 'Configured cloud model',
-    };
-  });
+      isLocal: getProviderIdFromModelId(id) === 'ollama',
+    });
+  }
+
+  return Array.from(seen.values());
+}
+
+export function groupModelChoicesByProvider(
+  choices: ModelProviderOption[]
+): ModelProviderGroup[] {
+  const buckets = new Map<ModelProviderId, ModelProviderOption[]>();
+  for (const choice of choices) {
+    const providerId = getProviderIdFromModelId(choice.id);
+    const existing = buckets.get(providerId);
+    if (existing) {
+      existing.push(choice);
+    } else {
+      buckets.set(providerId, [choice]);
+    }
+  }
+
+  const orderedIds = [
+    ...PROVIDER_ORDER.filter((id) => buckets.has(id)),
+    ...Array.from(buckets.keys()).filter((id) => !PROVIDER_ORDER.includes(id)),
+  ];
+
+  return orderedIds.map((id) => ({
+    id,
+    label: PROVIDER_LABELS[id] ?? 'Other',
+    choices: buckets.get(id) ?? [],
+  }));
+}
+
+export function getProviderIdFromModelId(modelId: string): ModelProviderId {
+  const prefix = modelId.split(':')[0]?.trim().toLowerCase() ?? '';
+  if (prefix === 'openai' || prefix === 'gpt') return 'openai';
+  if (prefix === 'anthropic' || prefix === 'claude') return 'anthropic';
+  if (prefix === 'ollama') return 'ollama';
+  return 'google';
+}
+
+export function formatProviderLabel(id: string): ModelProviderOption['provider'] {
+  return PROVIDER_LABELS[getProviderIdFromModelId(id)];
+}
+
+export function normalizeModelId(raw: string): string {
+  const clean = raw.trim();
+  if (!clean) return '';
+  if (clean.includes(':')) return clean;
+  return `google:${clean}`;
 }
 
 export function pickPreferredLocalModel(
@@ -50,12 +117,16 @@ export function stripProviderPrefix(modelId: string): string {
   return idx === -1 ? modelId : modelId.slice(idx + 1);
 }
 
-function formatProviderLabel(id: string): ModelProviderOption['provider'] {
-  const prefix = id.split(':')[0]?.toLowerCase() ?? '';
-  if (prefix === 'ollama') return 'Local (Ollama)';
-  if (prefix === 'anthropic') return 'Anthropic';
-  if (prefix === 'openai') return 'OpenAI';
-  return 'Google';
+function createModelOption(id: string): ModelProviderOption {
+  const providerId = getProviderIdFromModelId(id);
+  const isLocal = providerId === 'ollama';
+  return {
+    id,
+    label: formatModelDisplayLabel(id),
+    provider: formatProviderLabel(id),
+    isLocal,
+    speedNote: isLocal ? 'Local Ollama model' : 'Configured cloud model',
+  };
 }
 
 function formatModelDisplayLabel(id: string): string {

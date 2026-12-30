@@ -1,38 +1,46 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 import { springOrInstant, SPRING_LAYOUT } from '../../lib/motion';
-import { Badge } from '../../components/ui/Badge';
-import { Card } from '../../components/ui/Card';
 import { Switch } from '../../components/ui/Switch';
-import { MascotCharacter } from '../../components/mascot/MascotCharacter';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { RiskLevel } from '../../types/chat';
 import type { SafetyMode } from '../../types/config';
 
-const MODE_OPTIONS: { id: SafetyMode; title: string; desc: string }[] = [
- {
+const MODE_OPTIONS: {
+  id: SafetyMode;
+  title: string;
+  shortTitle: string;
+  desc: string;
+}[] = [
+  {
     id: 'supervised',
     title: 'Supervised (Recommended)',
+    shortTitle: 'Supervised',
     desc: 'Reading and searching run instantly. Sending emails, moving files, or submitting forms pause for your 1-click OK.',
   },
- {
+  {
     id: 'read_only',
     title: 'Read-Only Safe Mode',
+    shortTitle: 'Read-Only',
     desc: 'Me2 can look things up and draft summaries, but will never ask or attempt to alter files or send messages.',
   },
- {
+  {
     id: 'trusted',
     title: 'Auto-Safe Mode',
+    shortTitle: 'Auto-Safe',
     desc: 'Low- and medium-risk everyday tidying runs smoothly while high-impact actions still require approval.',
   },
 ];
+
+const RULES_PAGE_SIZE = 12;
 
 export const SafetyPoliciesPanel: React.FC = () => {
   const { config, setSafetyMode, toggleSafetyRule } = useWorkspace();
   const prefersReducedMotion = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState<'ALL' | RiskLevel>('ALL');
+  const [visibleCount, setVisibleCount] = useState(RULES_PAGE_SIZE);
 
   const filteredRules = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -47,68 +55,111 @@ export const SafetyPoliciesPanel: React.FC = () => {
     });
   }, [config.safetyRules, riskFilter, searchQuery]);
 
-  return (
-    <div className="space-y-5">
-      <Card className="bg-surface">
-        <div className="flex items-center gap-2">
-          <MascotCharacter variant="hex" color="#D98218" className="h-6 w-6" motionEnabled />
-          <h3 className="text-sm font-semibold text-ink">
-            Zero-Trust Approval Mode
-          </h3>
-        </div>
-        <p className="mt-1 text-xs text-ink-secondary">
-          Choose how much independence Me2 has when taking actions on your computer.
-        </p>
+  useEffect(() => {
+    setVisibleCount(RULES_PAGE_SIZE);
+  }, [searchQuery, riskFilter]);
 
-        <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-3">
- {MODE_OPTIONS.map((mode) => {
+  const visibleRules = filteredRules.slice(0, visibleCount);
+  const remainingRules = filteredRules.length - visibleRules.length;
+
+  const activeMode =
+    MODE_OPTIONS.find((mode) => mode.id === config.safetyMode) ??
+    MODE_OPTIONS[0];
+  const hasActiveFilters = searchQuery.trim().length > 0 || riskFilter !== 'ALL';
+
+  return (
+    <div className="me2-config-stack">
+      <section className="me2-tools-panel me2-config-safety-modes">
+        <div className="me2-config-panel-head">
+          <div>
+            <div className="me2-config-title-row">
+              <h2 className="me2-config-panel-title">
+                Zero-trust approval mode
+              </h2>
+              <span className="me2-tools-tag me2-tools-tag--iris">
+                Current · {activeMode.shortTitle}
+              </span>
+            </div>
+            <p className="me2-config-panel-desc">
+              Choose how independently Me2 can act.
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="me2-config-mode-grid"
+          role="radiogroup"
+          aria-label="Zero-trust approval mode"
+        >
+          {MODE_OPTIONS.map((mode) => {
             const active = config.safetyMode === mode.id;
             return (
               <button
                 key={mode.id}
                 type="button"
+                role="radio"
+                aria-checked={active}
+                data-selected={active}
                 onClick={() => setSafetyMode(mode.id)}
-                className={`me2-pressable-soft rounded-xl border p-3.5 text-left cursor-pointer ${
-                  active
-                    ? 'border-[var(--route-accent)] bg-surface-card'
-                    : 'border-line bg-surface hover:border-line-strong'
-                }`}
+                className="me2-config-mode"
               >
-                <div className="text-xs font-semibold text-ink">
- {mode.title}
-                </div>
-                <p className="mt-1.5 text-[15px] leading-relaxed text-ink-secondary">
- {mode.desc}
-                </p>
+                <span className="me2-config-mode__top">
+                  <span className="me2-config-mode__title">
+                    {mode.title}
+                  </span>
+                  <span className="me2-config-radio" aria-hidden="true">
+                    {active && (
+                      <Check
+                        className="h-3 w-3 me2-check-pop"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </span>
+                <span className="me2-config-mode__desc">{mode.desc}</span>
               </button>
             );
           })}
         </div>
-      </Card>
+      </section>
 
-      <Card className="bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="me2-tools-panel me2-config-rules">
+        <div className="me2-config-rules__head">
           <div>
-            <h3 className="text-sm font-semibold text-ink">
-              Action-by-Action Approval Rules ({filteredRules.length})
-            </h3>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Customize which actions pause for your confirmation before running.
+            <div className="me2-config-title-row">
+              <h2 className="me2-config-panel-title">
+                Action-by-action approval rules
+              </h2>
+              <span className="me2-tools-tag me2-tools-tag--neutral tabular-nums">
+                {filteredRules.length} / {config.safetyRules.length}
+              </span>
+            </div>
+            <p className="me2-config-panel-desc">
+              Actions that pause for your approval.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+
+          <div className="me2-config-rules__controls">
+            <div className="me2-config-search">
+              <Search
+                className="me2-config-search__icon"
+                aria-hidden="true"
+              />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter tools…"
                 aria-label="Filter safety rules"
-                className="h-8 w-44 rounded-lg border border-line bg-surface-card pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-[var(--route-accent)] focus:bg-surface focus:outline-none"
+                className="me2-tools-input"
               />
             </div>
-            <div className="flex items-center gap-1">
+
+            <div
+              className="me2-config-segmented"
+              role="group"
+              aria-label="Filter by risk level"
+            >
               {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((tier) => {
                 const active = riskFilter === tier;
                 return (
@@ -117,21 +168,21 @@ export const SafetyPoliciesPanel: React.FC = () => {
                     type="button"
                     onClick={() => setRiskFilter(tier)}
                     aria-pressed={active}
-                    className={`me2-pressable-soft relative isolate rounded-md px-2 py-1 text-[14px] font-medium cursor-pointer ${
-                      active
-                        ? 'text-white'
-                        : 'border border-line bg-surface text-ink-secondary hover:text-ink'
-                    }`}
+                    data-active={active}
+                    className="me2-config-segment"
                   >
                     {active && (
                       <motion.span
                         layoutId="me2-safety-risk-pill"
                         aria-hidden="true"
-                        className="absolute inset-0 -z-10 rounded-md bg-[var(--route-accent)]"
-                        transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
+                        className="me2-config-segment__pill"
+                        transition={springOrInstant(
+                          prefersReducedMotion,
+                          SPRING_LAYOUT
+                        )}
                       />
                     )}
-                    <span className="relative z-10">
+                    <span className="me2-config-segment__label">
                       {tier === 'ALL' ? 'All' : tier}
                     </span>
                   </button>
@@ -141,49 +192,87 @@ export const SafetyPoliciesPanel: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-4 divide-y divide-line-subtle">
- {filteredRules.map((rule) => (
-            <div
-              key={rule.id}
-              className="flex flex-wrap items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-ink">
- {rule.actionLabel}
-                  </span>
-                  <Badge
-                    tone={
-                      rule.risk === 'HIGH'
-                        ? 'rose'
-                        : rule.risk === 'MEDIUM'
-                        ? 'amber'
-                        : 'emerald'
-                    }
-                  >
- {rule.risk}
-                  </Badge>
-                  <span className="font-mono text-[14px] text-ink-muted">
- {rule.toolKey}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-ink-secondary">{rule.description}</p>
-              </div>
+        {filteredRules.length === 0 ? (
+          <div className="me2-tools-empty me2-config-rules__empty">
+            <span className="me2-tools-empty__icon" aria-hidden="true">
+              <Search className="h-4 w-4" />
+            </span>
+            <p className="me2-tools-empty__title">No matching rules</p>
+            <p className="me2-tools-empty__desc">
+              Try a different search term or risk tier.
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setRiskFilter('ALL');
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="me2-config-rules__list">
+            {visibleRules.map((rule) => {
+              const riskClass =
+                rule.risk === 'HIGH'
+                  ? 'me2-tools-tag--rose'
+                  : rule.risk === 'MEDIUM'
+                    ? 'me2-tools-tag--amber'
+                    : 'me2-tools-tag--emerald';
+              return (
+                <div key={rule.id} className="me2-config-rule">
+                  <div className="me2-config-rule__body">
+                    <div className="me2-config-rule__title-row">
+                      <span className="me2-config-rule__action">
+                        {rule.actionLabel}
+                      </span>
+                      <span className={`me2-tools-tag ${riskClass}`}>
+                        {rule.risk}
+                      </span>
+                      <span className="me2-config-rule__key me2-mono">
+                        {rule.toolKey}
+                      </span>
+                    </div>
+                    <p className="me2-config-rule__desc">{rule.description}</p>
+                  </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-[14px] font-medium text-ink-muted">
- {rule.requireApproval ? 'Ask first' : 'Instant'}
-                </span>
-                <Switch
-                  checked={rule.requireApproval}
-                  onChange={() => toggleSafetyRule(rule.id)}
-                  label={`Require approval for ${rule.actionLabel}`}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
+                  <div className="me2-config-rule__control">
+                    <span className="me2-config-rule__state">
+                      {rule.requireApproval ? 'Ask first' : 'Instant'}
+                    </span>
+                    <Switch
+                      checked={rule.requireApproval}
+                      onChange={() => toggleSafetyRule(rule.id)}
+                      label={`Require approval for ${rule.actionLabel}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {remainingRules > 0 && (
+          <div className="me2-config-rules__more">
+            <span className="me2-config-rules__count">
+              Showing {visibleRules.length} of {filteredRules.length}
+            </span>
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
+              onClick={() =>
+                setVisibleCount((prev) => prev + RULES_PAGE_SIZE)
+              }
+            >
+              Show {Math.min(RULES_PAGE_SIZE, remainingRules)} more
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

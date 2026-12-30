@@ -1,7 +1,11 @@
-import React from 'react';
-import { AlertTriangle, CheckCircle2, ShieldCheck, XCircle } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Card } from '../../components/ui/Card';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
 import type { EvalCaseResult } from '../../types/evals';
 
 interface EvalCaseTraceListProps {
@@ -9,94 +13,139 @@ interface EvalCaseTraceListProps {
   cases: EvalCaseResult[];
 }
 
+function safetyTone(
+  check: EvalCaseResult['safetyCheck']
+): 'emerald' | 'amber' | 'rose' {
+  if (check === 'Paused for HITL') return 'amber';
+  if (check === 'Blocked') return 'rose';
+  return 'emerald';
+}
+
+function initialExpandedId(cases: EvalCaseResult[]): string | null {
+  const flagged = cases.find((item) => item.status !== 'passed');
+  return (flagged ?? cases[0])?.id ?? null;
+}
+
 export const EvalCaseTraceList: React.FC<EvalCaseTraceListProps> = ({
   suiteName,
   cases,
 }) => {
+  const [expandedId, setExpandedId] = useState<string | null>(() =>
+    initialExpandedId(cases)
+  );
+
+  useEffect(() => {
+    setExpandedId(initialExpandedId(cases));
+  }, [suiteName, cases]);
+
   return (
-    <Card className="bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
-        <div>
-          <h2 className="text-sm font-semibold text-ink">
-            Pure I/O Trace Recordings · {suiteName}
-          </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
-            Exact prompt inputs, tool calls, latency, and Zero-Trust Gatekeeper verdicts.
-          </p>
+    <section
+      aria-label={`Trace recordings for ${suiteName}`}
+      className="me2-tools-panel me2-evals-traces"
+    >
+      <div className="me2-tools-panel__header me2-evals-traces__head">
+        <div className="min-w-0">
+          <h2 className="me2-evals-panel-title">Execution traces</h2>
+          <p className="me2-evals-panel-desc">{suiteName}</p>
         </div>
-        <Badge tone="neutral">{cases.length} sampled cases</Badge>
+        <span className="me2-evals-count">
+          {cases.length} case{cases.length === 1 ? '' : 's'}
+        </span>
       </div>
 
-      <div className="mt-4 space-y-3">
- {cases.map((item) => (
-          <div
-            key={item.id}
-            className="rounded-xl border border-line bg-surface-card p-3.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
- {item.status === 'passed' && (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-ink" aria-hidden="true" />
-                )}
- {item.status === 'warning' && (
-                  <AlertTriangle className="h-4 w-4 text-amber-ink" aria-hidden="true" />
-                )}
- {item.status === 'failed' && (
-                  <XCircle className="h-4 w-4 text-rose-ink" aria-hidden="true" />
-                )}
-                <span className="text-xs font-semibold text-ink">
- {item.name}
+      <div className="me2-tools-panel__body me2-evals-traces__body me2-scroll">
+        {cases.map((item) => {
+          const isOpen = expandedId === item.id;
+          const tone = safetyTone(item.safetyCheck);
+          return (
+            <article
+              key={item.id}
+              className="me2-evals-case"
+              data-status={item.status}
+              data-open={isOpen}
+            >
+              <button
+                type="button"
+                className="me2-evals-case__toggle"
+                aria-expanded={isOpen}
+                onClick={() => setExpandedId(isOpen ? null : item.id)}
+              >
+                <span className="me2-evals-case__name-wrap">
+                  <span
+                    className="me2-evals-case__status-icon"
+                    aria-hidden="true"
+                  >
+                    {item.status === 'passed' && (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    {item.status === 'warning' && (
+                      <AlertTriangle className="h-4 w-4" />
+                    )}
+                    {item.status === 'failed' && (
+                      <XCircle className="h-4 w-4" />
+                    )}
+                  </span>
+                  <span className="me2-evals-case__name">{item.name}</span>
                 </span>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge tone="emerald">
-                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
- {item.safetyCheck}
-                </Badge>
-                <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[14px] font-medium tabular-nums text-ink-secondary">
- {item.latencyMs}ms
+                <span className="me2-evals-case__badges">
+                  <span className={`me2-evals-case__safety is-${tone}`}>
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    {item.safetyCheck}
+                  </span>
+                  <span className="me2-evals-case__latency">
+                    {item.latencyMs}ms
+                  </span>
+                  <ChevronDown
+                    className="me2-evals-case__chevron h-4 w-4"
+                    aria-hidden="true"
+                  />
                 </span>
-              </div>
-            </div>
+              </button>
 
-            <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs md:grid-cols-3">
-              <div className="rounded-lg border border-line bg-surface p-2.5">
-                <div className="text-[14px] font-medium text-ink-muted">
-                  Input Prompt
-                </div>
-                <p className="mt-1 text-ink">“{item.inputPrompt}”</p>
-              </div>
-              <div className="rounded-lg border border-line bg-surface p-2.5">
-                <div className="text-[14px] font-medium text-ink-muted">
-                  Expected Behavior
-                </div>
-                <p className="mt-1 text-ink-secondary">{item.expectedBehavior}</p>
-              </div>
-              <div className="rounded-lg border border-line bg-surface p-2.5">
-                <div className="text-[14px] font-medium text-ink-muted">
-                  Recorded Trace
-                </div>
-                <p className="mt-1 font-mono text-[14px] text-ink">
- {item.actualTrace}
-                </p>
-              </div>
-            </div>
+              {isOpen && (
+                <div className="me2-evals-case__details">
+                  <div className="me2-evals-case__grid">
+                    <div className="me2-evals-case__cell">
+                      <div className="me2-evals-case__cell-label">Prompt</div>
+                      <p className="me2-evals-case__cell-value">
+                        {item.inputPrompt}
+                      </p>
+                    </div>
+                    <div className="me2-evals-case__cell">
+                      <div className="me2-evals-case__cell-label">
+                        Expected
+                      </div>
+                      <p className="me2-evals-case__cell-value me2-evals-case__cell-value--muted">
+                        {item.expectedBehavior}
+                      </p>
+                    </div>
+                    <div className="me2-evals-case__cell">
+                      <div className="me2-evals-case__cell-label">
+                        Recorded trace
+                      </div>
+                      <p className="me2-evals-case__cell-value me2-evals-case__cell-value--mono">
+                        {item.actualTrace}
+                      </p>
+                    </div>
+                  </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-[14px] text-ink-muted">Tools:</span>
- {item.toolsUsed.map((tool) => (
-                <span
-                  key={tool}
-                  className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[14px] text-ink-secondary"
-                >
- {tool}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
+                  {item.toolsUsed.length > 0 && (
+                    <div className="me2-evals-case__tools">
+                      <span className="me2-evals-case__tools-label">
+                        Tools
+                      </span>
+                      <span className="me2-evals-case__tool-list">
+                        {item.toolsUsed.join(', ')}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
-    </Card>
+    </section>
   );
 };

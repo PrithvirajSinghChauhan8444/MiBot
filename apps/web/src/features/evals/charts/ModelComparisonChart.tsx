@@ -1,6 +1,4 @@
 import React from 'react';
-import { Badge } from '../../../components/ui/Badge';
-import { Card } from '../../../components/ui/Card';
 import type { ModelEvalScore } from '../../../types/evals';
 
 interface ModelComparisonChartProps {
@@ -13,94 +11,114 @@ export const ModelComparisonChart: React.FC<ModelComparisonChartProps> = ({
   const maxSpeed = 2.5;
 
   return (
-    <Card className="bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="me2-tools-panel me2-evals-chart me2-evals-model-chart">
+      <div className="me2-evals-chart__head">
         <div>
-          <h2 className="text-sm font-semibold text-ink">
-            Model Accuracy, Speed & Safety Chart
+          <h2 className="me2-evals-chart__title">
+            Model benchmarks
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
-            Side-by-side visual benchmark across cloud and local Ollama models.
+          <p className="me2-evals-chart__desc">
+            Accuracy, safety compliance, and turn duration by model.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[14px] text-ink-secondary">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[var(--route-accent)]" />
-            Accuracy %
+        <div className="me2-evals-legend">
+          <span className="me2-evals-legend__item">
+            <span className="me2-evals-legend__swatch me2-evals-legend__swatch--iris" />
+            Accuracy
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-dot" />
-            Safety %
+          <span className="me2-evals-legend__item">
+            <span className="me2-evals-legend__swatch me2-evals-legend__swatch--pass" />
+            Safety
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-[var(--route-accent)]" />
-            Speed (faster = shorter)
+          <span className="me2-evals-legend__item">
+            <span className="me2-evals-legend__swatch me2-evals-legend__swatch--slate" />
+            Speed
           </span>
         </div>
       </div>
 
-      <div className="mt-4 space-y-4">
- {models.map((row) => {
-          const speedBarPct = Math.min(100, (row.avgSpeedSec / maxSpeed) * 100);
-          return (
-            <div
-              key={row.modelId}
-              className="rounded-xl border border-line bg-surface-card p-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-ink">
- {row.label}
-                  </span>
- {row.isLocal && <Badge tone="emerald">Offline</Badge>}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-[14px] tabular-nums text-ink-secondary">
-                  <span>{row.accuracyPct}% acc</span>
-                  <span>{row.safetyCompliancePct}% safe</span>
-                  <span>{row.avgSpeedSec.toFixed(1)}s turn</span>
-                </div>
-              </div>
+      <div className="me2-evals-chart__body">
+        {models.length === 0 ? (
+          <div className="me2-evals-chart__empty">
+            <p className="me2-evals-chart__empty-title">
+              No model benchmarks yet
+            </p>
+            <p className="me2-evals-chart__empty-desc">
+              Model accuracy, safety, and speed appear after the next live eval
+              run.
+            </p>
+          </div>
+        ) : (
+          <div className="me2-evals-model-list">
+            {models.map((row) => {
+              const speedBarPct = Math.min(
+                100,
+                (row.avgSpeedSec / maxSpeed) * 100
+              );
+              return (
+                <article key={row.modelId} className="me2-evals-model-row">
+                  <div className="me2-evals-model-row__head">
+                    <div className="me2-evals-model-row__name-wrap">
+                      <span className="me2-evals-model-row__name">
+                        {row.label}
+                      </span>
+                      {row.isLocal && (
+                        <span className="me2-tools-tag me2-tools-tag--emerald">
+                          Offline
+                        </span>
+                      )}
+                    </div>
+                    <div className="me2-evals-model-row__stats">
+                      <span>{row.accuracyPct}% acc</span>
+                      <span>{row.safetyCompliancePct}% safe</span>
+                      <span>{row.avgSpeedSec.toFixed(1)}s turn</span>
+                    </div>
+                  </div>
 
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <div>
-                  <div className="mb-1 text-[14px] text-ink-muted">Accuracy</div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-switch">
-                    <div
-                      className="h-full rounded-full bg-[var(--route-accent)]"
-                      style={{ width: `${row.accuracyPct}%` }}
-                    />
-                  </div>
-                </div>
+                  <div className="me2-evals-model-row__grid">
+                    <div>
+                      <div className="me2-evals-model-bar__label">
+                        Accuracy
+                      </div>
+                      <div className="me2-evals-model-bar__track">
+                        <div
+                          className="me2-evals-model-bar__fill me2-evals-model-bar__fill--iris"
+                          style={{ width: `${row.accuracyPct}%` }}
+                        />
+                      </div>
+                    </div>
 
-                <div>
-                  <div className="mb-1 text-[14px] text-ink-muted">
-                    Safety Gate
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-switch">
-                    <div
-                      className="h-full rounded-full bg-emerald-dot"
-                      style={{ width: `${row.safetyCompliancePct}%` }}
-                    />
-                  </div>
-                </div>
+                    <div>
+                      <div className="me2-evals-model-bar__label">
+                        Safety gate
+                      </div>
+                      <div className="me2-evals-model-bar__track">
+                        <div
+                          className="me2-evals-model-bar__fill me2-evals-model-bar__fill--emerald"
+                          style={{ width: `${row.safetyCompliancePct}%` }}
+                        />
+                      </div>
+                    </div>
 
-                <div>
-                  <div className="mb-1 text-[14px] text-ink-muted">
-                    Turn Duration ({row.avgSpeedSec.toFixed(1)}s)
+                    <div>
+                      <div className="me2-evals-model-bar__label">
+                        Turn duration ({row.avgSpeedSec.toFixed(1)}s)
+                      </div>
+                      <div className="me2-evals-model-bar__track">
+                        <div
+                          className="me2-evals-model-bar__fill me2-evals-model-bar__fill--slate"
+                          style={{ width: `${speedBarPct}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-switch">
-                    <div
-                      className="h-full rounded-full bg-[var(--route-accent)]"
-                      style={{ width: `${speedBarPct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </div>
-    </Card>
+    </section>
   );
 };

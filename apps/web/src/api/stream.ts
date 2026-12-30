@@ -14,6 +14,7 @@ export interface BackendSubtaskInfo {
   status: string;
   output?: string;
   error?: string;
+  error_code?: string;
 }
 
 export interface BackendPlanInfo {
@@ -29,6 +30,7 @@ export interface BackendSubtaskEventInfo {
   status: string;
   output?: string;
   error?: string;
+  error_code?: string;
 }
 
 export interface BackendHITLPrompt {
@@ -71,6 +73,7 @@ export interface BackendFailedCallInfo {
   tool_name?: string;
   subtask_id?: string;
   error?: string;
+  error_code?: string;
   timestamp?: string;
 }
 
@@ -87,6 +90,7 @@ export interface OutboundEventDto {
   hitl?: BackendHITLPrompt;
   auth?: BackendAuthInfo;
   error?: string;
+  error_code?: string;
   retryable?: boolean;
   failed_calls?: BackendFailedCallInfo[];
   tool_call?: BackendToolCallInfo;
@@ -130,6 +134,7 @@ const STREAM_EVENT_NAMES = [
   'AUTH_FAILED',
   'STATUS_UPDATE',
   'SYSTEM_LOG',
+  'CONFIG_CHANGED',
   'AGENT_STATUS_CHANGED',
   'TURN_COMPLETE',
   'TURN_ERROR',

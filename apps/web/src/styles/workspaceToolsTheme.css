@@ -233,8 +233,8 @@
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding: 12px;
 }
 
@@ -246,11 +246,11 @@
 
 @media (min-width: 1024px) {
   .me2-tools-page__inner {
-    padding: 20px 20px 24px;
+    padding: 16px 20px 24px;
   }
 
   .me2-tools-page__inner--wide {
-    max-width: 1320px;
+    max-width: none;
   }
 }
 
@@ -805,5 +805,332 @@
     ):active {
     transform: none;
     scale: 1;
+  }
+}
+
+/* ==========================================================================
+   Refined flat surfaces — Daemons & Workspace tools family
+   Low-noise tokens aligned with the Configuration page: borderless flat
+   panels, filled wells, sentence-case labels, 24px page titles, and no
+   upper inset highlights.
+   ========================================================================== */
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  ) {
+  --flat-line: color-mix(in srgb, var(--tools-border) 62%, transparent);
+  --flat-well: var(--tools-surface-inset);
+  --flat-well-hover: color-mix(
+    in srgb,
+    var(--tools-surface-inset) 90%,
+    var(--tools-ink) 10%
+  );
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-title {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 560px) {
+  :is(
+      .me2-daemons-page,
+      .me2-memory-page,
+      .me2-helpers-page,
+      .me2-connections-page,
+      .me2-evals-page
+    )
+    .me2-tools-title {
+    font-size: 22px;
+  }
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-subtitle {
+  max-width: 60ch;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tools-ink-secondary);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-mark {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tools-surface);
+  box-shadow: none;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-header {
+  align-items: center;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-panel {
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-theme="light"]
+  :is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-panel {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-chip {
+  border-color: transparent;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tag {
+  padding: 3px 9px;
+  border-color: transparent;
+  font-size: 11.5px;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-btn {
+  box-shadow: none;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-btn--primary {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-btn--secondary {
+  border-color: var(--flat-line);
+  background: var(--tools-surface);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-btn--secondary:hover:not(:disabled) {
+  border-color: var(--tools-border-strong);
+  background: var(--tools-surface-muted);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  :is(.me2-tools-input, .me2-tools-select, .me2-tools-textarea) {
+  border-color: transparent;
+  background: var(--flat-well);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  :is(.me2-tools-input, .me2-tools-select, .me2-tools-textarea):focus {
+  border-color: var(--tools-iris);
+  background: var(--tools-surface);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-search input[type="search"] {
+  border-color: transparent;
+  background: var(--flat-well);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-search input[type="search"]:focus {
+  border-color: var(--tools-iris);
+  background: var(--tools-surface);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  [role="switch"][aria-checked="false"]
+  > span {
+  background: var(--tools-ink-secondary);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tabs {
+  gap: 4px;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tab {
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--tools-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tab:hover {
+  background: var(--flat-well);
+  color: var(--tools-ink);
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-tab[data-active="true"] {
+  border-color: transparent;
+  background: var(--tools-obsidian);
+  color: var(--tools-on-obsidian);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+:is(
+    .me2-daemons-page,
+    .me2-memory-page,
+    .me2-helpers-page,
+    .me2-connections-page,
+    .me2-evals-page
+  )
+  .me2-tools-empty {
+  border: 0;
+  background: var(--flat-well);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+      .me2-daemons-page,
+      .me2-memory-page,
+      .me2-helpers-page,
+      .me2-connections-page,
+      .me2-evals-page
+    )
+    :where(button, a, input, select, textarea) {
+    transition-duration: 1ms;
   }
 }

@@ -1,6 +1,5 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
 import type { GlobalVaultSearchHit } from './vaultCategorizer';
 
 interface VaultGlobalSearchResultsProps {
@@ -8,46 +7,47 @@ interface VaultGlobalSearchResultsProps {
   onOpenDoc: (docId: string) => void;
 }
 
-export const VaultGlobalSearchResults: React.FC<VaultGlobalSearchResultsProps> = ({
-  hits,
-  onOpenDoc,
-}) => {
+export const VaultGlobalSearchResults: React.FC<
+  VaultGlobalSearchResultsProps
+> = ({ hits, onOpenDoc }) => {
   if (hits.length === 0) {
     return (
-      <p className="py-3 text-xs text-ink-muted">
+      <p className="me2-config-empty-text">
         No matching rules or preferences found across your Memory files.
       </p>
     );
   }
 
   return (
-    <div className="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-surface-card px-3">
+    <div className="me2-config-search-results">
       {hits.map(({ entry, item }) => (
         <div
           key={`${entry.doc.id}:${item.id}`}
-          className="flex items-start justify-between gap-3 py-2.5"
+          className="me2-config-search-result"
         >
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="neutral">{entry.categoryLabel}</Badge>
-              <span className="font-mono text-[11px] text-ink-muted">
+          <div className="me2-config-search-result__body">
+            <div className="me2-config-search-result__meta">
+              <span className="me2-tools-tag me2-tools-tag--neutral">
+                {entry.categoryLabel}
+              </span>
+              <span className="me2-config-search-result__path me2-mono">
                 {entry.fileLabel} › {item.section}
               </span>
             </div>
-            <div className="mt-1 text-xs leading-relaxed text-ink">
+            <div className="me2-config-search-result__text">
               {item.key && (
-                <span className="mr-1.5 font-semibold text-ink">
+                <span className="me2-config-search-result__key">
                   {item.key}:
                 </span>
               )}
-              <span className="text-ink-secondary">{item.value}</span>
+              {item.value}
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => onOpenDoc(entry.doc.id)}
-            className="me2-pressable inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] font-medium text-ink-secondary hover:border-line-strong hover:text-ink cursor-pointer"
+            className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
           >
             Open
             <ArrowUpRight className="h-3 w-3" aria-hidden="true" />

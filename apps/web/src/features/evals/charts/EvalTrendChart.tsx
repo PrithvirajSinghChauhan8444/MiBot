@@ -1,5 +1,4 @@
 import React, { useId, useState } from 'react';
-import { Card } from '../../../components/ui/Card';
 import type { EvalTrendPoint } from '../../../types/evals';
 
 interface EvalTrendChartProps {
@@ -24,7 +23,7 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
 
   const isPass = metric === 'passRate';
   const rawVals = data.map((pt) => (isPass ? pt.passRatePct : pt.avgLatencyMs));
-  const minVal = isPass ? 0 : 0;
+  const minVal = 0;
   const maxVal = isPass
     ? 100
     : Math.max(100, Math.ceil(Math.max(...rawVals, 100) / 100) * 100);
@@ -32,7 +31,8 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
   const coords = data.map((pt, idx) => {
     const val = isPass ? pt.passRatePct : pt.avgLatencyMs;
     const x =
-      padLeft + (data.length > 1 ? (idx / (data.length - 1)) * plotW : plotW / 2);
+      padLeft +
+      (data.length > 1 ? (idx / (data.length - 1)) * plotW : plotW / 2);
     const span = maxVal - minVal || 1;
     const ratio = (val - minVal) / span;
     const y = padTop + plotH - Math.max(0, Math.min(1, ratio)) * plotH;
@@ -56,65 +56,65 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
     ? [0, 25, 50, 75, 100]
     : [0, Math.round(maxVal * 0.33), Math.round(maxVal * 0.67), maxVal];
   const active = coords[hoveredIdx] ?? coords[coords.length - 1];
-  const strokeColor = isPass ? 'var(--me2-emerald-ink)' : 'var(--route-accent-ink)';
-  const fillColor = isPass ? 'var(--me2-emerald-dot)' : 'var(--route-accent)';
+  const strokeColor = isPass
+    ? 'var(--tools-emerald)'
+    : 'var(--tools-iris)';
 
   return (
-    <Card className="bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="me2-tools-panel me2-evals-chart">
+      <div className="me2-evals-chart__head">
         <div>
-          <h2 className="text-sm font-semibold text-ink">
-            10-Run Performance Trend
+          <h2 className="me2-evals-chart__title">
+            10-run performance trend
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
- {active
+          <p className="me2-evals-chart__desc">
+            {active
               ? `Run ${active.pt.runLabel} (${active.pt.dateLabel}): ${active.pt.passRatePct}% pass · ${active.pt.avgLatencyMs}ms avg`
               : 'Recent eval trajectory'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-full border border-line bg-surface-card p-0.5">
+        <div
+          className="me2-evals-seg"
+          role="group"
+          aria-label="Trend metric"
+        >
           <button
             type="button"
+            data-active={isPass}
+            aria-pressed={isPass}
             onClick={() => setMetric('passRate')}
-            className={`rounded-full px-2.5 py-1 text-[14px] font-medium transition-colors cursor-pointer ${
-              isPass
-                ? 'bg-[var(--route-accent)] text-white'
-                : 'text-ink-secondary hover:text-ink'
-            }`}
+            className="me2-evals-seg__btn"
           >
-            Pass Rate (%)
+            Pass rate
           </button>
           <button
             type="button"
+            data-active={!isPass}
+            aria-pressed={!isPass}
             onClick={() => setMetric('latency')}
-            className={`rounded-full px-2.5 py-1 text-[14px] font-medium transition-colors cursor-pointer ${
-              !isPass
-                ? 'bg-[var(--route-accent)] text-white'
-                : 'text-ink-secondary hover:text-ink'
-            }`}
+            className="me2-evals-seg__btn"
           >
-            Avg Latency (ms)
+            Latency
           </button>
         </div>
       </div>
 
-      <div className="mt-3 w-full">
+      <div className="me2-evals-chart__body">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label="10-run eval trend chart"
-          className="h-auto w-full overflow-visible"
+          className="me2-evals-chart__svg"
         >
           <defs>
             <linearGradient id={`${gradId}-area`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={fillColor} stopOpacity="0.22" />
-              <stop offset="100%" stopColor={fillColor} stopOpacity="0.01" />
+              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
- {/* Horizontal Gridlines */}
- {gridTicks.map((tick) => {
+          {gridTicks.map((tick) => {
             const ratio = (tick - minVal) / (maxVal - minVal);
             const y = padTop + plotH - ratio * plotH;
             return (
@@ -124,24 +124,23 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  stroke="var(--me2-border-subtle)"
+                  stroke="var(--tools-border)"
                   strokeWidth="1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[var(--me2-ink-muted)] text-[13px] tabular-nums"
+                  className="me2-evals-chart__tick"
                 >
- {isPass ? `${tick}%` : `${tick}`}
+                  {isPass ? `${tick}%` : `${tick}`}
                 </text>
               </g>
             );
           })}
 
- {/* Area & Line */}
- {areaPath && <path d={areaPath} fill={`url(#${gradId}-area)`} />}
- {linePath && (
+          {areaPath && <path d={areaPath} fill={`url(#${gradId}-area)`} />}
+          {linePath && (
             <path
               d={linePath}
               fill="none"
@@ -152,21 +151,19 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
             />
           )}
 
- {/* Active vertical guide */}
- {active && (
+          {active && (
             <line
               x1={active.x}
               y1={padTop}
               x2={active.x}
               y2={padTop + plotH}
-              stroke="var(--me2-border-strong)"
+              stroke="var(--tools-border-strong)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
           )}
 
- {/* Data Points & X-axis Labels */}
- {coords.map((c, idx) => {
+          {coords.map((c, idx) => {
             const isHovered = idx === hoveredIdx;
             return (
               <g
@@ -185,25 +182,28 @@ export const EvalTrendChart: React.FC<EvalTrendChartProps> = ({ data }) => {
                   cx={c.x}
                   cy={c.y}
                   r={isHovered ? 5 : 3.2}
-                  fill={isHovered ? strokeColor : 'var(--me2-surface-solid)'}
+                  fill={isHovered ? strokeColor : 'var(--tools-surface)'}
                   stroke={strokeColor}
                   strokeWidth="2"
                 />
-                <text
-                  x={c.x}
-                  y={height - 8}
-                  textAnchor="middle"
-                  className={`text-[13px] tabular-nums ${
-                    isHovered ? 'fill-[var(--me2-ink)] font-semibold' : 'fill-[var(--me2-ink-muted)]'
-                  }`}
-                >
- {c.pt.runLabel}
-                </text>
+                {(idx % 2 === 0 || idx === coords.length - 1) && (
+                  <text
+                    x={c.x}
+                    y={height - 8}
+                    textAnchor="middle"
+                    data-active={isHovered}
+                    className="me2-evals-chart__xlabel"
+                  >
+                    {c.pt.runLabel.length > 10
+                      ? `${c.pt.runLabel.slice(0, 9)}…`
+                      : c.pt.runLabel}
+                  </text>
+                )}
               </g>
             );
           })}
         </svg>
       </div>
-    </Card>
+    </section>
   );
 };
