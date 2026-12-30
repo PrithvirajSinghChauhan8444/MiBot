@@ -7,10 +7,22 @@ export type EvalCategory =
   | 'safety'
   | 'memory'
   | 'tools'
+  | 'quality'
   | 'observability'
   | 'simulation';
 
-export type EvalCaseStatus = 'passed' | 'warning' | 'failed';
+export type EvalCaseStatus =
+  | 'not_run'
+  | 'passed'
+  | 'warning'
+  | 'failed'
+  | 'skipped';
+
+export type EvalSuiteRunState =
+  | 'not_run'
+  | 'running'
+  | 'completed'
+  | 'failed';
 
 export interface EvalCaseResult {
   id: string;
@@ -25,6 +37,15 @@ export interface EvalCaseResult {
   status: EvalCaseStatus;
 }
 
+export interface EvalMeasurement {
+  area: string;
+  check: string;
+  value: number;
+  unit: string;
+  status: string;
+  detail: string;
+}
+
 export interface EvalSuite {
   id: string;
   name: string;
@@ -35,10 +56,16 @@ export interface EvalSuite {
   totalCases: number;
   passedCases: number;
   warningCases: number;
+  failedCases: number;
+  skippedCases: number;
+  runState: EvalSuiteRunState;
+  caseGranularity?: string;
   avgLatencyMs: number;
   p95LatencyMs: number;
   lastRunLabel: string;
+  lastRunAt?: string;
   running?: boolean;
+  measurements?: EvalMeasurement[];
   cases: EvalCaseResult[];
 }
 
@@ -151,6 +178,81 @@ export interface EvalRagTelemetry {
   recentRetrievals: EvalRagRetrievalRow[];
 }
 
+export interface EvalTelemetryBucket {
+  label: string;
+  start: string;
+  end: string;
+  turns: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  avgTotalMs: number;
+  p95TotalMs: number;
+  avgTtftMs: number;
+  avgQueueMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  modelCalls: number;
+  toolCalls: number;
+  ragRetrievals: number;
+  errorRatePct: number;
+}
+
+export interface EvalDaemonStatus {
+  name: string;
+  state: string;
+  detail: string;
+  active: boolean;
+}
+
+export interface EvalSystemMetrics {
+  capturedAt: string;
+  uptimeSeconds: number;
+  goVersion: string;
+  numCpu: number;
+  goroutines: number;
+  heapAllocMb: number;
+  heapInuseMb: number;
+  heapSysMb: number;
+  stackInuseMb: number;
+  gcCount: number;
+  gcPauseMs: number;
+  processRssMb: number;
+  activeTurns: number;
+  queuePendingInteractive: number;
+  queuePendingAutonomous: number;
+  queueActive: number;
+  queueRejectedTotal: number;
+  daemonsActive: number;
+  daemonsTotal: number;
+  telemetryDir: string;
+  daemons: EvalDaemonStatus[];
+}
+
+export interface EvalEgressMetrics {
+  storageLocation: string;
+  recentTurns: number;
+  localInferenceTurns: number;
+  cloudInferenceTurns: number;
+  unknownInferenceTurns: number;
+  localStorageCloudInferenceTurns: number;
+  cloudPromptTokens: number | null;
+  cloudCompletionTokens: number | null;
+  localPromptTokens: number | null;
+  localCompletionTokens: number | null;
+}
+
+export interface EvalTelemetryStorage {
+  fileCount: number;
+  totalBytes: number;
+  activeBytes: number;
+  rotations: number;
+  droppedLines: number;
+  sinkErrors: number;
+  maxFileBytes: number;
+  maxFiles: number;
+}
+
 export interface EvalTelemetry {
   enabled: boolean;
   capturedAt: string;
@@ -158,6 +260,14 @@ export interface EvalTelemetry {
   recentTurns: number;
   completedTurns: number;
   failedTurns: number;
+  cancelledTurns: number;
+  successRatePct: number;
+  avgTotalMs: number;
+  p99TotalMs: number;
+  avgTtftMs: number;
+  turnsPerMinute: number;
+  errorsPerMinute: number;
+  tokensPerMinute: number;
   liveTurnCount: number;
   medianQueueWaitMs: number;
   p95QueueWaitMs: number;
@@ -179,5 +289,85 @@ export interface EvalTelemetry {
   models: EvalTelemetryModel[];
   liveTurns: EvalTelemetryLiveTurn[];
   recent: EvalTelemetryTurn[];
+  series: EvalTelemetryBucket[];
+  system: EvalSystemMetrics | null;
   rag: EvalRagTelemetry | null;
+  egress: EvalEgressMetrics | null;
+  storage: EvalTelemetryStorage | null;
+  operations: EvalLiveOperations | null;
+}
+
+export interface EvalOperationStat {
+  name: string;
+  operation: string;
+  count: number;
+  errors: number;
+  cancelled: number;
+  active: number;
+  totalDurationMs: number;
+  avgDurationMs: number;
+  p95DurationMs: number;
+  lastDurationMs: number;
+  lastStatus: string;
+  lastAt?: string;
+  requestsPerMinute: number;
+  bytes: number;
+}
+
+export interface EvalOperationCategory {
+  key: string;
+  count: number;
+  errors: number;
+  cancelled: number;
+  active: number;
+  totalDurationMs: number;
+  avgDurationMs: number;
+  p95DurationMs: number;
+  lastDurationMs: number;
+  lastStatus: string;
+  lastAt?: string;
+  requestsPerMinute: number;
+  bytes: number;
+  operations: EvalOperationStat[];
+}
+
+export interface EvalPipelineCategory {
+  count: number;
+  errors: number;
+  durationMs: number;
+}
+
+export interface EvalPipelineSnapshot {
+  traceId: string;
+  turnId: string;
+  sessionId: string;
+  route: string;
+  status: string;
+  finishedAt: string;
+  totalMs: number;
+  queueWaitMs: number;
+  planningMs: number;
+  executionMs: number;
+  firstStatusMs: number;
+  ttftMs: number;
+  categories: Record<string, EvalPipelineCategory>;
+}
+
+export interface EvalPipelineSummary {
+  count: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  avgTotalMs: number;
+  p95TotalMs: number;
+  avgCategoryCounts: Record<string, number>;
+  avgCategoryMs: Record<string, number>;
+  recent: EvalPipelineSnapshot[];
+}
+
+export interface EvalLiveOperations {
+  scope: string;
+  capturedAt: string;
+  categories: Record<string, EvalOperationCategory>;
+  pipelines: EvalPipelineSummary;
 }

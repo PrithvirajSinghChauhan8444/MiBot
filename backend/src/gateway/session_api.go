@@ -260,6 +260,14 @@ func (g *Gateway) IsSessionBusy(sessionID string) bool {
 	return g.queue.IsSessionBusy(sessionID)
 }
 
+// QueueStats returns a snapshot of bounded queue depth, active turns, and rejections.
+func (g *Gateway) QueueStats() QueueStats {
+	if g == nil || g.queue == nil {
+		return QueueStats{}
+	}
+	return g.queue.Stats()
+}
+
 // CreateSession creates a new persistent session and optionally switches foreground focus to it.
 func (g *Gateway) CreateSession(ctx context.Context, req CreateSessionRequest) (*SessionInfo, error) {
 	sp, ok := g.sessionProvider()

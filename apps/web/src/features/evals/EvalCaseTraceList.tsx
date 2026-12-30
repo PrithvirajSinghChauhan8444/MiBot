@@ -3,14 +3,49 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  Clock,
+  Gauge,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import type { EvalCaseResult } from '../../types/evals';
+import type { EvalCaseResult, EvalMeasurement } from '../../types/evals';
 
 interface EvalCaseTraceListProps {
   suiteName: string;
   cases: EvalCaseResult[];
+  measurements?: EvalMeasurement[];
+  lastRunLabel?: string;
+  lastRunAt?: string;
+}
+
+function formatMeasurementValue(measurement: EvalMeasurement): string {
+  const value = measurement.value;
+  const formatted =
+    Math.abs(value) >= 1000
+      ? value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+      : Math.abs(value) >= 10
+        ? value.toFixed(1).replace(/\.0$/, '')
+        : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+  return measurement.unit ? `${formatted} ${measurement.unit}` : formatted;
+}
+
+function measurementTone(status: string): 'pass' | 'warn' | 'info' {
+  const upper = status.toUpperCase();
+  if (upper === 'PASS') return 'pass';
+  if (upper === 'WARN' || upper === 'FAIL') return 'warn';
+  return 'info';
+}
+
+function formatRunTime(value?: string): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 function safetyTone(
@@ -29,6 +64,9 @@ function initialExpandedId(cases: EvalCaseResult[]): string | null {
 export const EvalCaseTraceList: React.FC<EvalCaseTraceListProps> = ({
   suiteName,
   cases,
+  measurements = [],
+  lastRunLabel,
+  lastRunAt,
 }) => {
   const [expandedId, setExpandedId] = useState<string | null>(() =>
     initialExpandedId(cases)
@@ -48,12 +86,59 @@ export const EvalCaseTraceList: React.FC<EvalCaseTraceListProps> = ({
           <h2 className="me2-evals-panel-title">Execution traces</h2>
           <p className="me2-evals-panel-desc">{suiteName}</p>
         </div>
-        <span className="me2-evals-count">
-          {cases.length} case{cases.length === 1 ? '' : 's'}
-        </span>
+        <div className="me2-evals-traces__head-meta">
+          {lastRunAt && (
+            <span className="me2-evals-count">
+              Ran {formatRunTime(lastRunAt)}
+            </span>
+          )}
+          {!lastRunAt && lastRunLabel && (
+            <span className="me2-evals-count">{lastRunLabel}</span>
+          )}
+          <span className="me2-evals-count">
+            {cases.length} case{cases.length === 1 ? '' : 's'}
+          </span>
+        </div>
       </div>
 
       <div className="me2-tools-panel__body me2-evals-traces__body me2-scroll">
+        {measurements.length > 0 && (
+          <section
+            aria-label={`Measured signals for ${suiteName}`}
+            className="me2-evals-measurements"
+          >
+            <div className="me2-evals-measurements__head">
+              <span className="me2-evals-measurements__title">
+                <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+                Measured signals
+              </span>
+              <span className="me2-evals-measurements__count">
+                {measurements.length} metric{measurements.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="me2-evals-measurements__grid">
+              {measurements.slice(0, 18).map((measurement) => (
+                <article
+                  key={`${measurement.area}-${measurement.check}`}
+                  className="me2-evals-measurement"
+                  data-tone={measurementTone(measurement.status)}
+                  title={measurement.detail || measurement.check}
+                >
+                  <span className="me2-evals-measurement__label">
+                    {measurement.check.replaceAll('_', ' ')}
+                  </span>
+                  <span className="me2-evals-measurement__value">
+                    {formatMeasurementValue(measurement)}
+                  </span>
+                  <span className="me2-evals-measurement__meta">
+                    {measurement.area || 'metric'} · {measurement.status}
+                  </span>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         {cases.map((item) => {
           const isOpen = expandedId === item.id;
           const tone = safetyTone(item.safetyCheck);
@@ -83,6 +168,10 @@ export const EvalCaseTraceList: React.FC<EvalCaseTraceListProps> = ({
                     )}
                     {item.status === 'failed' && (
                       <XCircle className="h-4 w-4" />
+                    )}
+                    {(item.status === 'not_run' ||
+                      item.status === 'skipped') && (
+                      <Clock className="h-4 w-4" />
                     )}
                   </span>
                   <span className="me2-evals-case__name">{item.name}</span>

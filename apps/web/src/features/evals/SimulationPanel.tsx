@@ -26,38 +26,44 @@ export const SimulationPanel: React.FC<SimulationPanelProps> = ({
     0
   );
   const greenSuites = suites.filter(
-    (suite) => suite.totalCases > 0 && suite.passedCases === suite.totalCases
+    (suite) =>
+      suite.totalCases > 0 && suite.passedCases === suite.totalCases
   ).length;
-  const failingCases = suites.reduce(
-    (sum, suite) =>
-      sum + suite.cases.filter((item) => item.status !== 'passed').length,
+  const measuredCount = suites.reduce(
+    (sum, suite) => sum + (suite.measurements?.length ?? 0),
     0
   );
+  const measuredSuites = suites.filter(
+    (suite) => (suite.measurements?.length ?? 0) > 0
+  ).length;
+  const slowestSuite = [...suites].sort(
+    (a, b) => b.avgLatencyMs - a.avgLatencyMs
+  )[0];
 
   const stats = [
     {
       id: 'sim-suites',
       label: 'Simulation suites',
       value: `${suites.length}`,
-      detail: 'Harness, pipeline, and live scenarios',
+      detail: `${totalCases} planned checks · harness, pipelines, load, live`,
     },
     {
       id: 'sim-checks',
-      label: 'Checks',
+      label: 'Checks passing',
       value: `${totalPassed}/${totalCases}`,
-      detail: 'Simulation checks passing',
+      detail: `${greenSuites}/${suites.length} complete suites green`,
     },
     {
-      id: 'sim-green',
-      label: 'Passing suites',
-      value: `${greenSuites}/${suites.length}`,
-      detail: 'Complete pipelines green',
+      id: 'sim-measured',
+      label: 'Measured signals',
+      value: `${measuredCount}`,
+      detail: `${measuredSuites}/${suites.length} suites emitted real metrics`,
     },
     {
-      id: 'sim-failures',
-      label: 'Failing checks',
-      value: `${failingCases}`,
-      detail: 'Warnings or errors across traces',
+      id: 'sim-slowest',
+      label: 'Slowest measured suite',
+      value: slowestSuite ? `${Math.round(slowestSuite.avgLatencyMs)}ms` : '—',
+      detail: slowestSuite ? slowestSuite.shortName : 'No run measured yet',
     },
   ];
 
@@ -85,8 +91,10 @@ export const SimulationPanel: React.FC<SimulationPanelProps> = ({
             </span>
           </div>
           <p className="me2-evals-simulation__note">
-            Complete pipeline simulations: deterministic Go harness, Go/Python
-            pipeline tests, and live end-to-end user scenarios.
+            Deterministic pipeline harness, Go/Python pipeline tests, real Go and
+            Python load/capacity probes, memory retrieval simulations, and live
+            end-to-end user scenarios. Successful runs expose parsed measurement
+            signals directly in the trace panel.
           </p>
 
           <div className="me2-evals-suites-panel__list me2-scroll">
@@ -119,6 +127,9 @@ export const SimulationPanel: React.FC<SimulationPanelProps> = ({
             <EvalCaseTraceList
               suiteName={activeSuite.name}
               cases={activeSuite.cases}
+              measurements={activeSuite.measurements}
+              lastRunLabel={activeSuite.lastRunLabel}
+              lastRunAt={activeSuite.lastRunAt}
             />
           ) : (
             <div className="me2-tools-panel me2-evals-trace-placeholder">

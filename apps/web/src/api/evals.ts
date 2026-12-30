@@ -3,16 +3,35 @@ import { mapHelperId } from './mappers';
 import type {
   EvalCaseResult,
   EvalCaseStatus,
+  EvalDaemonStatus,
+  EvalMeasurement,
   EvalRagRetrievalRow,
   EvalRagTelemetry,
   EvalSuite,
+  EvalSuiteRunState,
+  EvalSystemMetrics,
+  EvalLiveOperations,
+  EvalOperationCategory,
+  EvalOperationStat,
+  EvalPipelineSnapshot,
+  EvalPipelineSummary,
   EvalTelemetry,
+  EvalTelemetryBucket,
   EvalTelemetryLiveTurn,
   EvalTelemetryModel,
   EvalTelemetryTurn,
   EvalTrendPoint,
   ModelEvalScore,
 } from '../types/evals';
+
+interface BackendEvalMeasurement {
+  area: string;
+  check: string;
+  value: number;
+  unit: string;
+  status: string;
+  detail?: string;
+}
 
 interface BackendEvalCase {
   id: string;
@@ -37,10 +56,16 @@ interface BackendEvalSuite {
   total_cases: number;
   passed_cases: number;
   warning_cases: number;
+  failed_cases?: number;
+  skipped_cases?: number;
+  run_state?: EvalSuiteRunState;
+  case_granularity?: string;
   avg_latency_ms: number;
   p95_latency_ms: number;
   last_run_label: string;
+  last_run_at?: string;
   running?: boolean;
+  measurements?: BackendEvalMeasurement[];
   cases: BackendEvalCase[];
 }
 
@@ -153,6 +178,157 @@ interface BackendEvalRagTelemetry {
   recent_retrievals?: BackendEvalRagRetrievalRow[];
 }
 
+interface BackendEvalTelemetryBucket {
+  label: string;
+  start: string;
+  end: string;
+  turns: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  avg_total_ms: number;
+  p95_total_ms: number;
+  avg_ttft_ms: number;
+  avg_queue_ms: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  model_calls: number;
+  tool_calls: number;
+  rag_retrievals: number;
+  error_rate_pct: number;
+}
+
+interface BackendEvalDaemonStatus {
+  name: string;
+  state: string;
+  detail: string;
+  active: boolean;
+}
+
+interface BackendEvalSystemMetrics {
+  captured_at: string;
+  uptime_seconds: number;
+  go_version: string;
+  num_cpu: number;
+  goroutines: number;
+  heap_alloc_mb: number;
+  heap_inuse_mb: number;
+  heap_sys_mb: number;
+  stack_inuse_mb: number;
+  gc_count: number;
+  gc_pause_ms: number;
+  process_rss_mb: number;
+  active_turns: number;
+  queue_pending_interactive: number;
+  queue_pending_autonomous: number;
+  queue_active: number;
+  queue_rejected_total: number;
+  daemons_active: number;
+  daemons_total: number;
+  telemetry_dir?: string;
+  daemons?: BackendEvalDaemonStatus[];
+}
+
+interface BackendEvalTelemetryStorage {
+  file_count: number;
+  total_bytes: number;
+  active_bytes: number;
+  rotations: number;
+  dropped_lines: number;
+  sink_errors: number;
+  max_file_bytes: number;
+  max_files: number;
+}
+
+interface BackendEvalEgressMetrics {
+  storage_location: string;
+  recent_turns: number;
+  local_inference_turns: number;
+  cloud_inference_turns: number;
+  unknown_inference_turns: number;
+  local_storage_cloud_inference_turns: number;
+  cloud_prompt_tokens: number | null;
+  cloud_completion_tokens: number | null;
+  local_prompt_tokens: number | null;
+  local_completion_tokens: number | null;
+}
+
+
+interface BackendOperationStat {
+  name: string;
+  operation: string;
+  count: number;
+  errors: number;
+  cancelled: number;
+  active: number;
+  total_duration_ms: number;
+  avg_duration_ms: number;
+  p95_duration_ms: number;
+  last_duration_ms: number;
+  last_status: string;
+  last_at?: string;
+  requests_per_minute: number;
+  bytes: number;
+}
+
+interface BackendOperationCategory {
+  key: string;
+  count: number;
+  errors: number;
+  cancelled: number;
+  active: number;
+  total_duration_ms: number;
+  avg_duration_ms: number;
+  p95_duration_ms: number;
+  last_duration_ms: number;
+  last_status: string;
+  last_at?: string;
+  requests_per_minute: number;
+  bytes: number;
+  operations: BackendOperationStat[];
+}
+
+interface BackendPipelineCategory {
+  count: number;
+  errors: number;
+  duration_ms: number;
+}
+
+interface BackendPipelineSnapshot {
+  trace_id: string;
+  turn_id: string;
+  session_id: string;
+  route: string;
+  status: string;
+  finished_at: string;
+  total_ms: number;
+  queue_wait_ms: number;
+  planning_ms: number;
+  execution_ms: number;
+  first_status_ms: number;
+  ttft_ms: number;
+  categories: Record<string, BackendPipelineCategory>;
+}
+
+interface BackendPipelineSummary {
+  count: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  avg_total_ms: number;
+  p95_total_ms: number;
+  avg_category_counts: Record<string, number>;
+  avg_category_ms: Record<string, number>;
+  recent: BackendPipelineSnapshot[];
+}
+
+interface BackendLiveOperations {
+  scope: string;
+  captured_at: string;
+  categories: Record<string, BackendOperationCategory>;
+  pipelines: BackendPipelineSummary;
+}
+
 interface BackendEvalTelemetry {
   enabled: boolean;
   captured_at: string;
@@ -160,6 +336,14 @@ interface BackendEvalTelemetry {
   recent_turn_count: number;
   completed_turns: number;
   failed_turns: number;
+  cancelled_turns?: number;
+  success_rate_pct?: number;
+  avg_total_ms?: number;
+  p99_total_ms?: number;
+  avg_ttft_ms?: number;
+  turns_per_minute?: number;
+  errors_per_minute?: number;
+  tokens_per_minute?: number;
   live_turn_count: number;
   median_queue_wait_ms: number;
   p95_queue_wait_ms: number;
@@ -181,7 +365,12 @@ interface BackendEvalTelemetry {
   models?: BackendEvalTelemetryModel[];
   live_turns?: BackendEvalTelemetryLiveTurn[];
   recent_turns?: BackendEvalTelemetryTurn[];
+  series?: BackendEvalTelemetryBucket[];
+  system?: BackendEvalSystemMetrics | null;
   rag?: BackendEvalRagTelemetry | null;
+  egress?: BackendEvalEgressMetrics | null;
+  storage?: BackendEvalTelemetryStorage | null;
+  operations?: BackendLiveOperations | null;
 }
 
 export interface EvalRunStatusDto {
@@ -227,6 +416,41 @@ export async function listEvalDashboard(): Promise<{
   };
 }
 
+export function mapEvalSystemMetrics(
+  system: BackendEvalSystemMetrics | null | undefined
+): EvalSystemMetrics | null {
+  if (!system) return null;
+  const daemons: EvalDaemonStatus[] = (system.daemons ?? []).map((d) => ({
+    name: d.name,
+    state: d.state,
+    detail: d.detail,
+    active: d.active,
+  }));
+  return {
+    capturedAt: system.captured_at,
+    uptimeSeconds: system.uptime_seconds,
+    goVersion: system.go_version,
+    numCpu: system.num_cpu,
+    goroutines: system.goroutines,
+    heapAllocMb: system.heap_alloc_mb,
+    heapInuseMb: system.heap_inuse_mb,
+    heapSysMb: system.heap_sys_mb,
+    stackInuseMb: system.stack_inuse_mb,
+    gcCount: system.gc_count,
+    gcPauseMs: system.gc_pause_ms,
+    processRssMb: system.process_rss_mb,
+    activeTurns: system.active_turns,
+    queuePendingInteractive: system.queue_pending_interactive,
+    queuePendingAutonomous: system.queue_pending_autonomous,
+    queueActive: system.queue_active,
+    queueRejectedTotal: system.queue_rejected_total,
+    daemonsActive: system.daemons_active,
+    daemonsTotal: system.daemons_total,
+    telemetryDir: system.telemetry_dir ?? '',
+    daemons,
+  };
+}
+
 export function mapEvalTelemetry(
   telemetry: BackendEvalTelemetry
 ): EvalTelemetry {
@@ -259,6 +483,27 @@ export function mapEvalTelemetry(
     modelCallCount: turn.model_call_count,
     toolCallCount: turn.tool_call_count,
   }));
+  const series: EvalTelemetryBucket[] = (telemetry.series ?? []).map(
+    (bucket) => ({
+      label: bucket.label,
+      start: bucket.start,
+      end: bucket.end,
+      turns: bucket.turns,
+      completed: bucket.completed,
+      failed: bucket.failed,
+      cancelled: bucket.cancelled,
+      avgTotalMs: bucket.avg_total_ms,
+      p95TotalMs: bucket.p95_total_ms,
+      avgTtftMs: bucket.avg_ttft_ms,
+      avgQueueMs: bucket.avg_queue_ms,
+      promptTokens: bucket.prompt_tokens,
+      completionTokens: bucket.completion_tokens,
+      modelCalls: bucket.model_calls,
+      toolCalls: bucket.tool_calls,
+      ragRetrievals: bucket.rag_retrievals,
+      errorRatePct: bucket.error_rate_pct,
+    })
+  );
   const recent: EvalTelemetryTurn[] = (telemetry.recent_turns ?? []).map(
     (turn) => ({
       traceId: turn.trace_id,
@@ -288,6 +533,18 @@ export function mapEvalTelemetry(
     recentTurns: telemetry.recent_turn_count,
     completedTurns: telemetry.completed_turns,
     failedTurns: telemetry.failed_turns,
+    cancelledTurns: telemetry.cancelled_turns ?? 0,
+    successRatePct:
+      telemetry.success_rate_pct ??
+      (telemetry.recent_turn_count > 0
+        ? (telemetry.completed_turns / telemetry.recent_turn_count) * 100
+        : 0),
+    avgTotalMs: telemetry.avg_total_ms ?? telemetry.median_total_ms,
+    p99TotalMs: telemetry.p99_total_ms ?? telemetry.p95_total_ms,
+    avgTtftMs: telemetry.avg_ttft_ms ?? telemetry.median_ttft_ms,
+    turnsPerMinute: telemetry.turns_per_minute ?? 0,
+    errorsPerMinute: telemetry.errors_per_minute ?? 0,
+    tokensPerMinute: telemetry.tokens_per_minute ?? 0,
     liveTurnCount: telemetry.live_turn_count,
     medianQueueWaitMs: telemetry.median_queue_wait_ms,
     p95QueueWaitMs: telemetry.p95_queue_wait_ms,
@@ -309,7 +566,117 @@ export function mapEvalTelemetry(
     models,
     liveTurns,
     recent,
+    series,
+    system: mapEvalSystemMetrics(telemetry.system),
     rag: telemetry.rag ? mapEvalRagTelemetry(telemetry.rag) : null,
+    egress: telemetry.egress
+      ? {
+          storageLocation: telemetry.egress.storage_location,
+          recentTurns: telemetry.egress.recent_turns,
+          localInferenceTurns: telemetry.egress.local_inference_turns,
+          cloudInferenceTurns: telemetry.egress.cloud_inference_turns,
+          unknownInferenceTurns: telemetry.egress.unknown_inference_turns,
+          localStorageCloudInferenceTurns:
+            telemetry.egress.local_storage_cloud_inference_turns,
+          cloudPromptTokens: telemetry.egress.cloud_prompt_tokens,
+          cloudCompletionTokens: telemetry.egress.cloud_completion_tokens,
+          localPromptTokens: telemetry.egress.local_prompt_tokens,
+          localCompletionTokens: telemetry.egress.local_completion_tokens,
+        }
+      : null,
+    storage: telemetry.storage
+      ? {
+          fileCount: telemetry.storage.file_count,
+          totalBytes: telemetry.storage.total_bytes,
+          activeBytes: telemetry.storage.active_bytes,
+          rotations: telemetry.storage.rotations,
+          droppedLines: telemetry.storage.dropped_lines,
+          sinkErrors: telemetry.storage.sink_errors,
+          maxFileBytes: telemetry.storage.max_file_bytes,
+          maxFiles: telemetry.storage.max_files,
+        }
+      : null,
+    operations: telemetry.operations ? mapLiveOperations(telemetry.operations) : null,
+  };
+}
+
+function mapLiveOperations(ops: BackendLiveOperations): EvalLiveOperations {
+  const categories: Record<string, EvalOperationCategory> = {};
+  for (const [key, category] of Object.entries(ops.categories ?? {})) {
+    const operations: EvalOperationStat[] = (category.operations ?? []).map((op) => ({
+      name: op.name,
+      operation: op.operation,
+      count: op.count,
+      errors: op.errors,
+      cancelled: op.cancelled,
+      active: op.active,
+      totalDurationMs: op.total_duration_ms,
+      avgDurationMs: op.avg_duration_ms,
+      p95DurationMs: op.p95_duration_ms,
+      lastDurationMs: op.last_duration_ms,
+      lastStatus: op.last_status,
+      lastAt: op.last_at,
+      requestsPerMinute: op.requests_per_minute,
+      bytes: op.bytes,
+    }));
+    categories[key] = {
+      key: category.key,
+      count: category.count,
+      errors: category.errors,
+      cancelled: category.cancelled,
+      active: category.active,
+      totalDurationMs: category.total_duration_ms,
+      avgDurationMs: category.avg_duration_ms,
+      p95DurationMs: category.p95_duration_ms,
+      lastDurationMs: category.last_duration_ms,
+      lastStatus: category.last_status,
+      lastAt: category.last_at,
+      requestsPerMinute: category.requests_per_minute,
+      bytes: category.bytes,
+      operations,
+    };
+  }
+  const pipelines: EvalPipelineSummary = {
+    count: ops.pipelines?.count ?? 0,
+    completed: ops.pipelines?.completed ?? 0,
+    failed: ops.pipelines?.failed ?? 0,
+    cancelled: ops.pipelines?.cancelled ?? 0,
+    avgTotalMs: ops.pipelines?.avg_total_ms ?? 0,
+    p95TotalMs: ops.pipelines?.p95_total_ms ?? 0,
+    avgCategoryCounts: ops.pipelines?.avg_category_counts ?? {},
+    avgCategoryMs: ops.pipelines?.avg_category_ms ?? {},
+    recent: (ops.pipelines?.recent ?? []).map(
+      (p): EvalPipelineSnapshot => ({
+        traceId: p.trace_id,
+        turnId: p.turn_id,
+        sessionId: p.session_id,
+        route: p.route,
+        status: p.status,
+        finishedAt: p.finished_at,
+        totalMs: p.total_ms,
+        queueWaitMs: p.queue_wait_ms,
+        planningMs: p.planning_ms,
+        executionMs: p.execution_ms,
+        firstStatusMs: p.first_status_ms,
+        ttftMs: p.ttft_ms,
+        categories: Object.fromEntries(
+          Object.entries(p.categories ?? {}).map(([key, value]) => [
+            key,
+            {
+              count: value.count,
+              errors: value.errors,
+              durationMs: value.duration_ms,
+            },
+          ])
+        ),
+      })
+    ),
+  };
+  return {
+    scope: ops.scope,
+    capturedAt: ops.captured_at,
+    categories,
+    pipelines,
   };
 }
 
@@ -389,10 +756,25 @@ export function mapEvalSuite(s: BackendEvalSuite): EvalSuite {
     totalCases: s.total_cases,
     passedCases: s.passed_cases,
     warningCases: s.warning_cases,
+    failedCases: s.failed_cases ?? 0,
+    skippedCases: s.skipped_cases ?? 0,
+    runState: s.run_state ?? 'not_run',
+    caseGranularity: s.case_granularity,
     avgLatencyMs: s.avg_latency_ms,
     p95LatencyMs: s.p95_latency_ms,
     lastRunLabel: s.last_run_label,
+    lastRunAt: s.last_run_at,
     running: s.running,
+    measurements: (s.measurements ?? []).map(
+      (m): EvalMeasurement => ({
+        area: m.area,
+        check: m.check,
+        value: m.value,
+        unit: m.unit,
+        status: m.status,
+        detail: m.detail ?? '',
+      })
+    ),
     cases: (s.cases ?? []).map(
       (c): EvalCaseResult => ({
         id: c.id,

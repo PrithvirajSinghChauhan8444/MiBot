@@ -15,7 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const defaultEvalCommandTimeout = 45 * time.Second
+const (
+	defaultEvalCommandTimeout = 45 * time.Second
+	evalTraceMaxChars         = 4000
+)
 
 type registeredEvalSpec struct {
 	Suite   web.WebEvalSuite
@@ -36,6 +39,9 @@ type webEvalsService struct {
 	telemetryActive    bool
 	ragTelemetryDir    string
 	ragTelemetryActive bool
+	systemMetrics      func() *web.WebEvalSystemMetrics
+	telemetryStats     func() telemetry.SinkStats
+	liveOperations     func() telemetry.OperationsSnapshot
 }
 
 func newWebEvalsService(stack *Stack) *webEvalsService {
@@ -48,10 +54,19 @@ func newWebEvalsService(stack *Stack) *webEvalsService {
 		specs:       defaultEvalSpecs(),
 		runs:        make(map[string]*web.WebEvalRunStatus),
 		persisted:   make(map[string]web.WebEvalSuite),
+		systemMetrics: func() *web.WebEvalSystemMetrics {
+			return collectWebSystemMetrics(stack)
+		},
 	}
 	if stack.Telemetry != nil {
 		svc.telemetryQuery = stack.Telemetry.Query
 		svc.telemetryActive = stack.Telemetry.Config.IsEnabled()
+		if statsProvider, ok := stack.Telemetry.Sink.(interface{ Stats() telemetry.SinkStats }); ok {
+			svc.telemetryStats = statsProvider.Stats
+		}
+		if stack.Telemetry.Operations != nil {
+			svc.liveOperations = stack.Telemetry.Operations.Snapshot
+		}
 	}
 	tcfg := NormalizeTelemetryConfig(stack.Config.Telemetry, stack.Config.WorkspaceDir)
 	svc.ragTelemetryDir = filepath.Join(tcfg.Dir, "rag")
@@ -76,7 +91,7 @@ func resolveBackendWorkDir() string {
 func defaultEvalSpecs() []registeredEvalSpec {
 	specs := []registeredEvalSpec{
 		{
-			Command: []string{"go", "test", "./src/orchestrator/safety/...", "./src/adapters/web/..."},
+			Command: []string{"go", "test", "-v", "./src/orchestrator/safety/...", "./src/adapters/web/..."},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-safety-hitl",
 				Name:         "Safety Gatekeeper & Web Hardening",
@@ -116,7 +131,7 @@ func defaultEvalSpecs() []registeredEvalSpec {
 			},
 		},
 		{
-			Command: []string{"go", "test", "./src/orchestrator/planner/...", "./src/orchestrator/controller/..."},
+			Command: []string{"go", "test", "-v", "./src/orchestrator/planner/...", "./src/orchestrator/controller/..."},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-planner-dag",
 				Name:         "DAG Manager Planner & Controller",
@@ -145,7 +160,7 @@ func defaultEvalSpecs() []registeredEvalSpec {
 			},
 		},
 		{
-			Command: []string{"go", "test", "./src/gateway/...", "./src/scheduler/..."},
+			Command: []string{"go", "test", "-v", "./src/gateway/...", "./src/scheduler/..."},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-gateway-workers",
 				Name:         "Gateway Queue & Scheduler Runtime",
@@ -174,7 +189,7 @@ func defaultEvalSpecs() []registeredEvalSpec {
 			},
 		},
 		{
-			Command: []string{supervisor.FindPythonBinary(resolveBackendWorkDir()), "-m", "pytest", "tests/test_memory_grounding.py", "tests/test_worker_scope_rule.py", "-q"},
+			Command: []string{supervisor.FindPythonBinary(resolveBackendWorkDir()), "-m", "pytest", "tests/test_memory_grounding.py", "tests/test_worker_scope_rule.py", "-v"},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-memory-grounding",
 				Name:         "Memory Grounding & Worker Scope",
@@ -203,7 +218,7 @@ func defaultEvalSpecs() []registeredEvalSpec {
 			},
 		},
 		{
-			Command: []string{"go", "test", "./src/tools/fs/...", "./src/tools/signals/..."},
+			Command: []string{"go", "test", "-v", "./src/tools/fs/...", "./src/tools/signals/..."},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-native-tools",
 				Name:         "Native Filesystem & Signal Tools",
@@ -234,9 +249,36 @@ func defaultEvalSpecs() []registeredEvalSpec {
 	}
 	specs = append(specs, telemetryEvalSpecs()...)
 	specs = append(specs, ragEvalSpecs()...)
+	specs = append(specs, qualityEvalSpecs()...)
+	specs = append(specs, securityReliabilityEvalSpecs()...)
 	specs = append(specs, simulationEvalSpecs()...)
 	specs = append(specs, liveScenarioEvalSpecs()...)
+	for i := range specs {
+		normalizeUnrunSuite(&specs[i].Suite)
+	}
 	return specs
+}
+
+// normalizeUnrunSuite ensures default specs never advertise execution results
+// before a real run has happened.
+func normalizeUnrunSuite(suite *web.WebEvalSuite) {
+	suite.TotalCases = len(suite.Cases)
+	suite.PassedCases = 0
+	suite.WarningCases = 0
+	suite.FailedCases = 0
+	suite.SkippedCases = 0
+	suite.RunState = "not_run"
+	suite.Running = false
+	suite.LastRunLabel = "Not run"
+	suite.LastRunAt = ""
+	suite.AvgLatencyMs = 0
+	suite.P95LatencyMs = 0
+	suite.Measurements = nil
+	for i := range suite.Cases {
+		suite.Cases[i].Status = "not_run"
+		suite.Cases[i].ActualTrace = "Not executed"
+		suite.Cases[i].LatencyMs = 0
+	}
 }
 
 func cloneEvalSuite(suite web.WebEvalSuite) web.WebEvalSuite {
@@ -255,7 +297,27 @@ func cloneEvalSuite(suite web.WebEvalSuite) web.WebEvalSuite {
 
 func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, error) {
 	telemetrySummary := buildEvalTelemetry(s.telemetryQuery, s.telemetryActive)
+	if s.liveOperations != nil {
+		snapshot := s.liveOperations()
+		telemetrySummary.Operations = &snapshot
+	}
+	if s.telemetryStats != nil {
+		st := s.telemetryStats()
+		telemetrySummary.Storage = &web.WebEvalTelemetryStorage{
+			FileCount:    st.FileCount,
+			TotalBytes:   st.TotalBytes,
+			ActiveBytes:  st.ActiveBytes,
+			Rotations:    st.Rotations,
+			DroppedLines: st.DroppedLines,
+			SinkErrors:   st.SinkErrors,
+			MaxFileBytes: st.MaxFileBytes,
+			MaxFiles:     st.MaxFiles,
+		}
+	}
 	telemetrySummary.Rag = buildEvalRagTelemetry(s.ragTelemetryDir, s.ragTelemetryActive)
+	if s.systemMetrics != nil {
+		telemetrySummary.System = s.systemMetrics()
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -269,12 +331,8 @@ func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, 
 		}
 	}
 
-	trend := append([]web.WebEvalTrendPoint(nil), s.trend...)
-	if len(trend) == 0 {
-		trend = []web.WebEvalTrendPoint{
-			{RunLabel: "Baseline", DateLabel: "Initial", PassRatePct: 100, AvgLatencyMs: 240},
-		}
-	}
+	trend := make([]web.WebEvalTrendPoint, 0, len(s.trend))
+	trend = append(trend, s.trend...)
 
 	return &web.WebEvalDashboard{
 		Suites:      suites,
@@ -342,33 +400,56 @@ func (s *webEvalsService) executeSpec(runID string, spec registeredEvalSpec) {
 	outBytes, err := cmd.CombinedOutput()
 	elapsedMs := time.Since(start).Milliseconds()
 
+	finishedAt := time.Now().UTC().Format(time.RFC3339)
 	suite := cloneEvalSuite(spec.Suite)
 	suite.Running = false
 	suite.AvgLatencyMs = elapsedMs
 	suite.P95LatencyMs = elapsedMs
 	suite.LastRunLabel = "Ran just now"
+	suite.LastRunAt = finishedAt
+	suite.Measurements = parseEvalMeasurements(string(outBytes), elapsedMs)
 
 	trace := string(outBytes)
-	if len(trace) > 500 {
-		trace = trace[len(trace)-500:]
+	if len(trace) > evalTraceMaxChars {
+		trace = trace[len(trace)-evalTraceMaxChars:]
 	}
 
+	cases, granularity := parseEvalCaseResults(string(outBytes), suite, spec.Command, elapsedMs, err != nil)
+	suite.Cases = cases
+	suite.CaseGranularity = granularity
+	if granularity == "command_exit_only" {
+		suite.Measurements = append(suite.Measurements, web.WebEvalMeasurement{
+			Area: "command", Check: "case_granularity", Value: 1, Unit: "coarse_result",
+			Status: "INFO", Detail: "Command produced no per-case test result lines; suite status reflects process exit code only.",
+		})
+	}
+	suite.RunState = "completed"
 	if err != nil {
-		suite.PassedCases = 0
-		suite.WarningCases = 0
+		suite.RunState = "failed"
+	}
+	recomputeEvalCaseCounts(&suite)
+	if err != nil {
+		// A failed process must never leave previously-passed cases marked passed.
+		failedAny := false
 		for i := range suite.Cases {
-			suite.Cases[i].Status = "failed"
-			suite.Cases[i].LatencyMs = elapsedMs
+			if suite.Cases[i].Status == "passed" {
+				suite.Cases[i].Status = "failed"
+				failedAny = true
+			}
 			suite.Cases[i].ActualTrace = trace
 		}
-	} else {
-		suite.PassedCases = suite.TotalCases
-		suite.WarningCases = 0
-		for i := range suite.Cases {
-			suite.Cases[i].Status = "passed"
-			suite.Cases[i].LatencyMs = elapsedMs
-			suite.Cases[i].ActualTrace = trace
+		if failedAny || len(suite.Cases) == 0 {
+			recomputeEvalCaseCounts(&suite)
 		}
+	}
+	if suite.FailedCases == 0 && hasWarningEvalMeasurement(suite.Measurements) && suite.PassedCases > 0 {
+		for i := range suite.Cases {
+			if suite.Cases[i].Status == "passed" {
+				suite.Cases[i].Status = "warning"
+				break
+			}
+		}
+		recomputeEvalCaseCounts(&suite)
 	}
 
 	s.mu.Lock()

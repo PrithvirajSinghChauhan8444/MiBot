@@ -15,7 +15,7 @@ func ragEvalSpecs() []registeredEvalSpec {
 				"-m", "pytest",
 				"tests/test_memory_rag_eval.py",
 				"tests/test_memory_rag_telemetry.py",
-				"-q",
+				"-v", "-s",
 			},
 			Timeout: 90 * time.Second,
 			Suite: web.WebEvalSuite{

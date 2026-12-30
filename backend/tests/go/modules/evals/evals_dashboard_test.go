@@ -50,6 +50,12 @@ func boolPtr(v bool) *bool { return &v }
 
 func newEvalsAdapter(t *testing.T, query telemetry.Query, enabled bool) *web.WebAdapter {
 	t.Helper()
+	adapter, _ := newEvalsAdapterWithOps(t, query, enabled)
+	return adapter
+}
+
+func newEvalsAdapterWithOps(t *testing.T, query telemetry.Query, enabled bool) (*web.WebAdapter, *telemetry.OperationMetrics) {
+	t.Helper()
 	gw, err := gateway.NewGateway(noopGatewayHandler{})
 	if err != nil {
 		t.Fatalf("create gateway: %v", err)
@@ -63,11 +69,12 @@ func newEvalsAdapter(t *testing.T, query telemetry.Query, enabled bool) *web.Web
 		},
 		Gateway: gw,
 		Telemetry: &bootstrap.TelemetryRuntime{
-			Config: bootstrap.TelemetryConfig{Enabled: boolPtr(enabled)},
-			Query:  query,
+			Config:     bootstrap.TelemetryConfig{Enabled: boolPtr(enabled)},
+			Query:      query,
+			Operations: telemetry.NewOperationMetrics(telemetry.SystemClock{}),
 		},
 	}
-	return bootstrap.NewWebAdapter(stack)
+	return bootstrap.NewWebAdapter(stack), stack.Telemetry.Operations
 }
 
 type evalDashboardResponse struct {
@@ -79,12 +86,35 @@ type evalDashboardResponse struct {
 		} `json:"cases"`
 	} `json:"suites"`
 	Telemetry *struct {
-		Enabled               bool    `json:"enabled"`
-		Error                 string  `json:"error"`
-		RecentTurnCount       int     `json:"recent_turn_count"`
-		CompletedTurns        int     `json:"completed_turns"`
-		FailedTurns           int     `json:"failed_turns"`
-		LiveTurnCount         int     `json:"live_turn_count"`
+		Enabled         bool    `json:"enabled"`
+		Error           string  `json:"error"`
+		RecentTurnCount int     `json:"recent_turn_count"`
+		CompletedTurns  int     `json:"completed_turns"`
+		FailedTurns     int     `json:"failed_turns"`
+		LiveTurnCount   int     `json:"live_turn_count"`
+		CancelledTurns  int     `json:"cancelled_turns"`
+		SuccessRatePct  float64 `json:"success_rate_pct"`
+		AvgTotalMs      int64   `json:"avg_total_ms"`
+		P99TotalMs      int64   `json:"p99_total_ms"`
+		AvgTTFTMs       int64   `json:"avg_ttft_ms"`
+		TurnsPerMinute  float64 `json:"turns_per_minute"`
+		ErrorsPerMinute float64 `json:"errors_per_minute"`
+		TokensPerMinute float64 `json:"tokens_per_minute"`
+		Series          []struct {
+			Label string `json:"label"`
+			Turns int    `json:"turns"`
+		} `json:"series"`
+		System *struct {
+			UptimeSeconds int     `json:"uptime_seconds"`
+			Goroutines    int     `json:"goroutines"`
+			HeapAllocMB   float64 `json:"heap_alloc_mb"`
+			QueueActive   int     `json:"queue_active"`
+			DaemonsTotal  int     `json:"daemons_total"`
+			Daemons       []struct {
+				Name   string `json:"name"`
+				Active bool   `json:"active"`
+			} `json:"daemons"`
+		} `json:"system"`
 		MedianQueueWaitMs     int64   `json:"median_queue_wait_ms"`
 		P95QueueWaitMs        int64   `json:"p95_queue_wait_ms"`
 		MedianPlanningMs      int64   `json:"median_planning_ms"`
@@ -121,6 +151,39 @@ type evalDashboardResponse struct {
 			FirstStatusMs      *int64 `json:"first_status_ms"`
 			TimeToFirstTokenMs *int64 `json:"time_to_first_token_ms"`
 		} `json:"recent_turns"`
+		Operations *struct {
+			Scope      string `json:"scope"`
+			CapturedAt string `json:"captured_at"`
+			Categories map[string]struct {
+				Key        string `json:"key"`
+				Count      int64  `json:"count"`
+				Active     int64  `json:"active"`
+				Operations []struct {
+					Name  string  `json:"name"`
+					Count int64   `json:"count"`
+					AvgMs float64 `json:"avg_duration_ms"`
+				} `json:"operations"`
+			} `json:"categories"`
+			Pipelines struct {
+				Count  int `json:"count"`
+				Recent []struct {
+					TurnID     string `json:"turn_id"`
+					TotalMs    int64  `json:"total_ms"`
+					Categories map[string]struct {
+						Count int `json:"count"`
+					} `json:"categories"`
+				} `json:"recent"`
+			} `json:"pipelines"`
+		} `json:"operations"`
+		Egress *struct {
+			StorageLocation                 string `json:"storage_location"`
+			RecentTurns                     int    `json:"recent_turns"`
+			LocalInferenceTurns             int    `json:"local_inference_turns"`
+			CloudInferenceTurns             int    `json:"cloud_inference_turns"`
+			UnknownInferenceTurns           int    `json:"unknown_inference_turns"`
+			LocalStorageCloudInferenceTurns int    `json:"local_storage_cloud_inference_turns"`
+			CloudPromptTokens               *int64 `json:"cloud_prompt_tokens"`
+		} `json:"egress"`
 	} `json:"telemetry"`
 }
 
@@ -169,8 +232,8 @@ func TestEvalsDashboardIncludesRealTelemetrySummary(t *testing.T) {
 	if err := json.Unmarshal(body, &dashboard); err != nil {
 		t.Fatalf("decode dashboard: %v", err)
 	}
-	if query.limit != 50 {
-		t.Fatalf("expected dashboard query limit 50, got %d", query.limit)
+	if query.limit != 200 {
+		t.Fatalf("expected dashboard query limit 200, got %d", query.limit)
 	}
 	if dashboard.Telemetry == nil || !dashboard.Telemetry.Enabled {
 		t.Fatalf("expected enabled telemetry summary, got %+v", dashboard.Telemetry)
@@ -190,6 +253,15 @@ func TestEvalsDashboardIncludesRealTelemetrySummary(t *testing.T) {
 	}
 	if tm.MedianTotalMs != 1500 || tm.P95TotalMs <= 0 || tm.MedianPlanningMs != 300 || tm.MedianFirstStatusMs != 25 || tm.MedianTTFTMs != 900 {
 		t.Fatalf("unexpected latency stats: %+v", tm)
+	}
+	if tm.SuccessRatePct != 50 || tm.AvgTotalMs != 1500 || tm.P99TotalMs <= 0 || tm.CancelledTurns != 0 {
+		t.Fatalf("unexpected outcome/rate stats: %+v", tm)
+	}
+	if len(tm.Series) == 0 {
+		t.Fatalf("expected telemetry time series buckets, got none")
+	}
+	if tm.System == nil || tm.System.Goroutines <= 0 || tm.System.DaemonsTotal == 0 || len(tm.System.Daemons) == 0 {
+		t.Fatalf("expected live system metrics snapshot, got %+v", tm.System)
 	}
 	if len(tm.Models) != 2 || tm.Models[0].ModelID != "gemini-2.5-flash" {
 		t.Fatalf("unexpected model rollup: %+v", tm.Models)
@@ -287,6 +359,156 @@ func TestEvalsDashboardReportsTelemetryQueryError(t *testing.T) {
 	}
 	if dashboard.Telemetry == nil || dashboard.Telemetry.Error != "telemetry jsonl corrupt" {
 		t.Fatalf("expected telemetry error surfaced, got %+v", dashboard.Telemetry)
+	}
+}
+
+func TestEvalsDashboardReportsHonestLocalVsCloudEgressSplit(t *testing.T) {
+	prompt := int64(40)
+	completion := int64(10)
+	query := &fakeEvalQuery{recent: []telemetry.TurnSummary{
+		{
+			TraceID: "cloud-turn", SessionID: "s1", TurnID: "t-cloud", Status: telemetry.SpanStatusOK,
+			Provider: "google", ModelName: "gemini-2.5-flash", TotalMs: 100,
+			PromptTokens: &prompt, CompletionTokens: &completion,
+		},
+		{
+			TraceID: "local-turn", SessionID: "s1", TurnID: "t-local", Status: telemetry.SpanStatusOK,
+			Provider: "ollama", ModelName: "llama3.2", TotalMs: 50,
+			PromptTokens: &prompt, CompletionTokens: &completion,
+		},
+	}}
+	adapter := newEvalsAdapter(t, query, true)
+	status, body := getEvalsDashboard(t, adapter)
+	if status != http.StatusOK {
+		t.Fatalf("expected 200, got %d", status)
+	}
+	var dashboard evalDashboardResponse
+	if err := json.Unmarshal(body, &dashboard); err != nil {
+		t.Fatalf("decode dashboard: %v", err)
+	}
+	eg := dashboard.Telemetry.Egress
+	if eg == nil {
+		t.Fatal("expected egress metrics in telemetry response")
+	}
+	if eg.StorageLocation != "local" || eg.RecentTurns != 2 {
+		t.Fatalf("unexpected egress header: %+v", eg)
+	}
+	if eg.LocalInferenceTurns != 1 || eg.CloudInferenceTurns != 1 || eg.UnknownInferenceTurns != 0 {
+		t.Fatalf("honest local/cloud split mismatch: %+v", eg)
+	}
+	if eg.LocalStorageCloudInferenceTurns != 1 {
+		t.Fatalf("cloud inference over local storage must be labeled honestly: %+v", eg)
+	}
+	if eg.CloudPromptTokens == nil || *eg.CloudPromptTokens != 40 {
+		t.Fatalf("unexpected cloud token egress: %+v", eg.CloudPromptTokens)
+	}
+}
+
+func TestEvalsDashboardUnrunDefaultsHaveNoPrefilledOrSyntheticData(t *testing.T) {
+	adapter := newEvalsAdapter(t, &fakeEvalQuery{}, true)
+	status, body := getEvalsDashboard(t, adapter)
+	if status != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", status, body)
+	}
+	var raw struct {
+		Suites      []map[string]any `json:"suites"`
+		Trend       []any            `json:"trend"`
+		ModelScores []any            `json:"model_scores"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatalf("decode dashboard: %v", err)
+	}
+	if raw.Trend == nil || len(raw.Trend) != 0 {
+		t.Fatalf("expected empty trend when no real runs exist, got %+v", raw.Trend)
+	}
+	if raw.ModelScores == nil || len(raw.ModelScores) != 0 {
+		t.Fatalf("expected empty model scores, got %+v", raw.ModelScores)
+	}
+	mockSuiteIDs := map[string]bool{
+		"suite-hitl-safety": true, "suite-workspace-api": true,
+		"suite-dag-planner": true, "suite-memory-curiosity": true,
+	}
+	if len(raw.Suites) == 0 {
+		t.Fatal("expected registered suites")
+	}
+	for _, suite := range raw.Suites {
+		id, _ := suite["id"].(string)
+		if mockSuiteIDs[id] {
+			t.Fatalf("production API leaked mock suite %q", id)
+		}
+		if suite["run_state"] != "not_run" {
+			t.Fatalf("suite %s run_state=%v, want not_run", id, suite["run_state"])
+		}
+		if suite["passed_cases"] != float64(0) {
+			t.Fatalf("suite %s prefilled passed_cases=%v", id, suite["passed_cases"])
+		}
+		if suite["last_run_label"] == "Ready" {
+			t.Fatalf("suite %s still reports placeholder Ready", id)
+		}
+		cases, _ := suite["cases"].([]any)
+		for _, rawCase := range cases {
+			caseMap, _ := rawCase.(map[string]any)
+			if caseMap["status"] == "passed" {
+				t.Fatalf("suite %s has prefilled passed case %v", id, caseMap["name"])
+			}
+		}
+	}
+}
+
+func TestEvalsDashboardExposesLiveOperationAndPipelineMetrics(t *testing.T) {
+	adapter, ops := newEvalsAdapterWithOps(t, &fakeEvalQuery{}, true)
+	ops.Record(telemetry.OperationEvent{
+		Categories: []string{"memory", "read", "tool"},
+		Name:       "memory_search",
+		Operation:  "tool_call",
+		Status:     telemetry.OperationStatusOK,
+		DurationMs: 17,
+		TraceID:    "trace-live-ops",
+		TurnID:     "turn-live-ops",
+		SessionID:  "sess-live-ops",
+	})
+	ops.Record(telemetry.OperationEvent{
+		Categories: []string{"write", "db_update"},
+		Name:       "sqlite:messages",
+		Operation:  "insert",
+		Status:     telemetry.OperationStatusOK,
+		DurationMs: 4,
+		TraceID:    "trace-live-ops",
+		TurnID:     "turn-live-ops",
+		SessionID:  "sess-live-ops",
+	})
+	ops.FinalizePipeline(telemetry.PipelineInfo{
+		TraceID: "trace-live-ops", TurnID: "turn-live-ops", SessionID: "sess-live-ops",
+		Status: "ok", TotalMs: 42, QueueWaitMs: 3, PlanningMs: 10, ExecutionMs: 20, TTFTMs: 22,
+	})
+	status, body := getEvalsDashboard(t, adapter)
+	if status != http.StatusOK {
+		t.Fatalf("expected 200, got %d", status)
+	}
+	var dashboard evalDashboardResponse
+	if err := json.Unmarshal(body, &dashboard); err != nil {
+		t.Fatalf("decode dashboard: %v", err)
+	}
+	if dashboard.Telemetry.Operations == nil {
+		t.Fatal("expected live operations in eval telemetry")
+	}
+	liveOps := dashboard.Telemetry.Operations
+	if liveOps.Scope != "live_process_snapshot" || liveOps.CapturedAt == "" {
+		t.Fatalf("unexpected operations scope/timestamp: %+v", liveOps)
+	}
+	if liveOps.Categories["memory"].Count != 1 || liveOps.Categories["tool"].Count != 1 ||
+		liveOps.Categories["read"].Count != 1 || liveOps.Categories["write"].Count != 1 ||
+		liveOps.Categories["db_update"].Count != 1 {
+		t.Fatalf("category counts mismatch: %+v", liveOps.Categories)
+	}
+	if len(liveOps.Categories["memory"].Operations) == 0 || liveOps.Categories["memory"].Operations[0].Name != "memory_search" {
+		t.Fatalf("missing per-operation detail: %+v", liveOps.Categories["memory"].Operations)
+	}
+	if liveOps.Pipelines.Count != 1 || len(liveOps.Pipelines.Recent) != 1 || liveOps.Pipelines.Recent[0].TurnID != "turn-live-ops" {
+		t.Fatalf("missing complete pipeline snapshot: %+v", liveOps.Pipelines)
+	}
+	if liveOps.Pipelines.Recent[0].Categories["memory"].Count != 1 || liveOps.Pipelines.Recent[0].Categories["db_update"].Count != 1 {
+		t.Fatalf("missing pipeline category breakdown: %+v", liveOps.Pipelines.Recent[0].Categories)
 	}
 }
 

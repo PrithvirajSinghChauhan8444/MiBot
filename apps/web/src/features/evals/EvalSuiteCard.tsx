@@ -52,6 +52,14 @@ export const EvalSuiteCard: React.FC<EvalSuiteCardProps> = ({
           <span className="me2-evals-suite-row__meta">
             <span>{formatLatencyMs(suite.avgLatencyMs)} avg</span>
             <span>{suite.lastRunLabel}</span>
+            {(suite.measurements?.length ?? 0) > 0 && (
+              <span>{suite.measurements?.length} measured metrics</span>
+            )}
+            {suite.warningCases > 0 && (
+              <span className="me2-evals-suite-row__warn">
+                {suite.warningCases} warning
+              </span>
+            )}
           </span>
         </span>
       </button>

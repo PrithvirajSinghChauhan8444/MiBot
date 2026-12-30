@@ -27,25 +27,31 @@ type WebEvalCaseResult struct {
 	ToolsUsed        []string `json:"tools_used"`
 	LatencyMs        int64    `json:"latency_ms"`
 	SafetyCheck      string   `json:"safety_check"`
-	Status           string   `json:"status"` // passed | warning | failed
+	Status           string   `json:"status"` // not_run | passed | warning | failed | skipped
 }
 
 // WebEvalSuite describes a curated evaluation suite and its latest run summary.
 type WebEvalSuite struct {
-	ID           string              `json:"id"`
-	Name         string              `json:"name"`
-	ShortName    string              `json:"short_name"`
-	Category     string              `json:"category"` // planner | workers | safety | memory | tools | observability | simulation
-	TargetHelper string              `json:"target_helper"`
-	Description  string              `json:"description"`
-	TotalCases   int                 `json:"total_cases"`
-	PassedCases  int                 `json:"passed_cases"`
-	WarningCases int                 `json:"warning_cases"`
-	AvgLatencyMs int64               `json:"avg_latency_ms"`
-	P95LatencyMs int64               `json:"p95_latency_ms"`
-	LastRunLabel string              `json:"last_run_label"`
-	Running      bool                `json:"running"`
-	Cases        []WebEvalCaseResult `json:"cases"`
+	ID              string               `json:"id"`
+	Name            string               `json:"name"`
+	ShortName       string               `json:"short_name"`
+	Category        string               `json:"category"` // planner | workers | safety | memory | tools | quality | observability | simulation
+	TargetHelper    string               `json:"target_helper"`
+	Description     string               `json:"description"`
+	TotalCases      int                  `json:"total_cases"`
+	PassedCases     int                  `json:"passed_cases"`
+	WarningCases    int                  `json:"warning_cases"`
+	FailedCases     int                  `json:"failed_cases"`
+	SkippedCases    int                  `json:"skipped_cases"`
+	RunState        string               `json:"run_state"` // not_run | running | completed | failed
+	CaseGranularity string               `json:"case_granularity,omitempty"`
+	AvgLatencyMs    int64                `json:"avg_latency_ms"`
+	P95LatencyMs    int64                `json:"p95_latency_ms"`
+	LastRunLabel    string               `json:"last_run_label"`
+	LastRunAt       string               `json:"last_run_at,omitempty"`
+	Running         bool                 `json:"running"`
+	Measurements    []WebEvalMeasurement `json:"measurements,omitempty"`
+	Cases           []WebEvalCaseResult  `json:"cases"`
 }
 
 // WebEvalTrendPoint records historical pass rate and latency across runs.

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"assistant/src/adapters/web"
@@ -14,7 +15,7 @@ func telemetryEvalSpecs() []registeredEvalSpec {
 	return []registeredEvalSpec{
 		{
 			Command: []string{
-				"go", "test",
+				"go", "test", "-v",
 				"./tests/go/unit/telemetry/...",
 				"./tests/go/unit/bridgeprotocol/...",
 				"./tests/go/modules/gateway/...",
@@ -56,7 +57,7 @@ func telemetryEvalSpecs() []registeredEvalSpec {
 				"tests/test_react_engine_telemetry.py",
 				"tests/test_bridge_telemetry_frames.py",
 				"tests/modules/telemetry/test_bridge_daemon_telemetry.py",
-				"-q",
+				"-v",
 			},
 			Suite: web.WebEvalSuite{
 				ID:           "suite-observability-python",
@@ -88,6 +89,11 @@ func telemetryEvalSpecs() []registeredEvalSpec {
 	}
 }
 
+const (
+	evalTelemetryRecentLimit  = 200
+	evalTelemetryDisplayLimit = 50
+)
+
 func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemetry {
 	summary := &web.WebEvalTelemetry{
 		Enabled:    enabled,
@@ -95,6 +101,9 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		Models:     make([]web.WebEvalTelemetryModel, 0),
 		LiveTurns:  make([]web.WebEvalTelemetryLive, 0),
 		Recent:     make([]web.WebEvalTelemetrySummary, 0),
+		Series:     make([]web.WebEvalTelemetryBucket, 0),
+		Egress:     &web.WebEvalEgressMetrics{StorageLocation: "local"},
+		SeriesKind: "historical_series",
 	}
 	if !enabled || query == nil {
 		return summary
@@ -121,7 +130,7 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 	}
 	summary.LiveTurnCount = len(summary.LiveTurns)
 
-	recent, err := query.RecentTurns(50)
+	recent, err := query.RecentTurns(evalTelemetryRecentLimit)
 	if err != nil {
 		summary.Error = err.Error()
 		return summary
@@ -134,16 +143,20 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 	var queueVals, planningVals, firstStatusVals, ttftVals, totalVals, modelCallVals, toolCallVals []float64
 	var promptTotal, completionTotal int64
 	havePrompt, haveCompletion := false, false
+	var cloudPrompt, cloudCompletion, localPrompt, localCompletion int64
+	haveCloudTokens, haveLocalTokens := false, false
+	egress := summary.Egress
+	egress.RecentTurns = len(recent)
 	type modelAccumulator struct {
 		turns         int
 		totalMs       int64
 		failed        int
 		firstStatuses []float64
 		ttfts         []float64
-		prompt     int64
-		completion int64
-		hasPrompt  bool
-		hasComp    bool
+		prompt        int64
+		completion    int64
+		hasPrompt     bool
+		hasComp       bool
 	}
 	models := make(map[string]*modelAccumulator)
 
@@ -161,9 +174,12 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		if turn.FirstVisibleTokenMs != nil {
 			ttftVals = append(ttftVals, float64(*turn.FirstVisibleTokenMs))
 		}
-		if turn.Status == telemetry.SpanStatusOK {
+		switch turn.Status {
+		case telemetry.SpanStatusOK:
 			summary.CompletedTurns++
-		} else {
+		case telemetry.SpanStatusCancelled:
+			summary.CancelledTurns++
+		default:
 			summary.FailedTurns++
 		}
 		switch turn.UsageSource {
@@ -180,6 +196,31 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		if turn.CompletionTokens != nil {
 			completionTotal += *turn.CompletionTokens
 			haveCompletion = true
+		}
+		switch classifyProviderLocation(turn.Provider) {
+		case "local":
+			egress.LocalInferenceTurns++
+			if turn.PromptTokens != nil {
+				localPrompt += *turn.PromptTokens
+				haveLocalTokens = true
+			}
+			if turn.CompletionTokens != nil {
+				localCompletion += *turn.CompletionTokens
+				haveLocalTokens = true
+			}
+		case "cloud":
+			egress.CloudInferenceTurns++
+			egress.LocalStorageCloudInferenceTurns++
+			if turn.PromptTokens != nil {
+				cloudPrompt += *turn.PromptTokens
+				haveCloudTokens = true
+			}
+			if turn.CompletionTokens != nil {
+				cloudCompletion += *turn.CompletionTokens
+				haveCloudTokens = true
+			}
+		default:
+			egress.UnknownInferenceTurns++
 		}
 
 		modelID := turn.ModelName
@@ -211,7 +252,7 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 			acc.hasComp = true
 		}
 
-		if len(summary.Recent) < 20 {
+		if len(summary.Recent) < evalTelemetryDisplayLimit {
 			summary.Recent = append(summary.Recent, web.WebEvalTelemetrySummary{
 				TraceID:             turn.TraceID,
 				TurnID:              turn.TurnID,
@@ -245,6 +286,9 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 	summary.P95TTFTMs = int64(telemetryPercentile(ttftVals, 95))
 	summary.MedianTotalMs = int64(telemetryPercentile(totalVals, 50))
 	summary.P95TotalMs = int64(telemetryPercentile(totalVals, 95))
+	summary.P99TotalMs = int64(telemetryPercentile(totalVals, 99))
+	summary.AvgTotalMs = int64(telemetryMean(totalVals))
+	summary.AvgTTFTMs = int64(telemetryMean(ttftVals))
 	summary.AvgModelCalls = round2(telemetryMean(modelCallVals))
 	summary.AvgToolCalls = round2(telemetryMean(toolCallVals))
 	if havePrompt {
@@ -253,6 +297,25 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 	if haveCompletion {
 		summary.TotalCompletionTokens = telemetry.Int64Ptr(completionTotal)
 	}
+	if haveCloudTokens {
+		egress.CloudPromptTokens = telemetry.Int64Ptr(cloudPrompt)
+		egress.CloudCompletionTokens = telemetry.Int64Ptr(cloudCompletion)
+	}
+	if haveLocalTokens {
+		egress.LocalPromptTokens = telemetry.Int64Ptr(localPrompt)
+		egress.LocalCompletionTokens = telemetry.Int64Ptr(localCompletion)
+	}
+	recentCount := float64(summary.RecentTurns)
+	if recentCount > 0 {
+		summary.SuccessRatePct = round2(float64(summary.CompletedTurns) / recentCount * 100)
+	}
+	windowMinutes := telemetryWindowMinutes(summary.Recent)
+	if windowMinutes > 0 {
+		summary.TurnsPerMinute = round2(recentCount / windowMinutes)
+		summary.ErrorsPerMinute = round2(float64(summary.FailedTurns) / windowMinutes)
+		summary.TokensPerMinute = round2(float64(promptTotal+completionTotal) / windowMinutes)
+	}
+	summary.Series = buildTelemetryBuckets(summary.Recent)
 
 	for modelID, acc := range models {
 		modelSummary := web.WebEvalTelemetryModel{
@@ -278,6 +341,171 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		return summary.Models[i].ModelID < summary.Models[j].ModelID
 	})
 	return summary
+}
+
+func classifyProviderLocation(provider string) string {
+	switch strings.ToLower(strings.TrimSpace(provider)) {
+	case "ollama", "local", "llama.cpp", "vllm":
+		return "local"
+	case "google", "gemini", "openai", "anthropic", "claude", "opencode":
+		return "cloud"
+	default:
+		return "unknown"
+	}
+}
+
+func telemetryBlockTime(turn web.WebEvalTelemetrySummary) time.Time {
+	if parsed, err := time.Parse(time.RFC3339, turn.FinishedAt); err == nil {
+		return parsed.UTC()
+	}
+	return time.Time{}
+}
+
+func telemetryWindowMinutes(recent []web.WebEvalTelemetrySummary) float64 {
+	var earliest, latest time.Time
+	for _, turn := range recent {
+		at := telemetryBlockTime(turn)
+		if at.IsZero() {
+			continue
+		}
+		if earliest.IsZero() || at.Before(earliest) {
+			earliest = at
+		}
+		if latest.IsZero() || at.After(latest) {
+			latest = at
+		}
+	}
+	if earliest.IsZero() || latest.IsZero() {
+		return 1
+	}
+	minutes := latest.Sub(earliest).Minutes()
+	if minutes < 1 {
+		return 1
+	}
+	return minutes
+}
+
+func buildTelemetryBuckets(recent []web.WebEvalTelemetrySummary) []web.WebEvalTelemetryBucket {
+	if len(recent) == 0 {
+		return []web.WebEvalTelemetryBucket{}
+	}
+	const bucketTarget = 10
+	earliest, latest := time.Time{}, time.Time{}
+	for _, turn := range recent {
+		at := telemetryBlockTime(turn)
+		if at.IsZero() {
+			continue
+		}
+		if earliest.IsZero() || at.Before(earliest) {
+			earliest = at
+		}
+		if latest.IsZero() || at.After(latest) {
+			latest = at
+		}
+	}
+	if earliest.IsZero() {
+		now := time.Now().UTC()
+		earliest = now.Add(-time.Minute)
+		latest = now
+	}
+	if !latest.After(earliest) {
+		latest = earliest.Add(time.Minute)
+	}
+	bucketCount := bucketTarget
+	if len(recent) < bucketCount {
+		bucketCount = len(recent)
+	}
+	if bucketCount < 1 {
+		bucketCount = 1
+	}
+	type accumulator struct {
+		start, end time.Time
+		turns      int
+		completed  int
+		failed     int
+		cancelled  int
+		totalVals  []float64
+		ttftVals   []float64
+		queueVals  []float64
+		prompt     int64
+		completion int64
+		modelCalls int
+		toolCalls  int
+	}
+	buckets := make([]accumulator, bucketCount)
+	span := latest.Sub(earliest)
+	step := span / time.Duration(bucketCount)
+	if step <= 0 {
+		step = time.Second
+	}
+	for i := range buckets {
+		start := earliest.Add(time.Duration(i) * step)
+		buckets[i].start = start
+		buckets[i].end = start.Add(step)
+	}
+	for _, turn := range recent {
+		at := telemetryBlockTime(turn)
+		idx := 0
+		if !at.IsZero() {
+			idx = int(at.Sub(earliest) / step)
+		}
+		if idx < 0 {
+			idx = 0
+		}
+		if idx >= bucketCount {
+			idx = bucketCount - 1
+		}
+		b := &buckets[idx]
+		b.turns++
+		switch turn.Status {
+		case "ok":
+			b.completed++
+		case "cancelled":
+			b.cancelled++
+		default:
+			b.failed++
+		}
+		b.totalVals = append(b.totalVals, float64(turn.TotalMs))
+		if turn.FirstVisibleTokenMs != nil {
+			b.ttftVals = append(b.ttftVals, float64(*turn.FirstVisibleTokenMs))
+		}
+		b.queueVals = append(b.queueVals, float64(turn.QueueWaitMs))
+		if turn.PromptTokens != nil {
+			b.prompt += *turn.PromptTokens
+		}
+		if turn.CompletionTokens != nil {
+			b.completion += *turn.CompletionTokens
+		}
+		b.modelCalls += turn.ModelCallCount
+		b.toolCalls += turn.ToolCallCount
+	}
+	out := make([]web.WebEvalTelemetryBucket, 0, bucketCount)
+	for _, b := range buckets {
+		turns := b.turns
+		errPct := 0.0
+		if turns > 0 {
+			errPct = round2(float64(b.failed) / float64(turns) * 100)
+		}
+		out = append(out, web.WebEvalTelemetryBucket{
+			Label:            b.start.UTC().Format("15:04"),
+			Start:            b.start.UTC().Format(time.RFC3339),
+			End:              b.end.UTC().Format(time.RFC3339),
+			Turns:            turns,
+			Completed:        b.completed,
+			Failed:           b.failed,
+			Cancelled:        b.cancelled,
+			AvgTotalMs:       int64(telemetryMean(b.totalVals)),
+			P95TotalMs:       int64(telemetryPercentile(b.totalVals, 95)),
+			AvgTTFTMs:        int64(telemetryMean(b.ttftVals)),
+			AvgQueueMs:       int64(telemetryMean(b.queueVals)),
+			PromptTokens:     b.prompt,
+			CompletionTokens: b.completion,
+			ModelCalls:       b.modelCalls,
+			ToolCalls:        b.toolCalls,
+			ErrorRatePct:     errPct,
+		})
+	}
+	return out
 }
 
 func telemetryPercentile(values []float64, p float64) float64 {

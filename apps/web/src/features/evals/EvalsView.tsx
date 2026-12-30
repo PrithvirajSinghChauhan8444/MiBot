@@ -20,7 +20,7 @@ const TABS: { id: EvalsTab; label: string }[] = [
   { id: 'suites', label: 'Suites' },
   { id: 'simulate', label: 'Simulate' },
   { id: 'trends', label: 'Trends' },
-  { id: 'telemetry', label: 'Telemetry' },
+  { id: 'telemetry', label: 'Monitoring' },
 ];
 
 function formatLatencyMs(value: number): string {
@@ -41,18 +41,19 @@ export const EvalsView: React.FC = () => {
   const [tab, setTab] = useState<EvalsTab>('suites');
   const [runningAll, setRunningAll] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [telemetryLive, setTelemetryLive] = useState(true);
   const [selectedSuiteId, setSelectedSuiteId] = useState<string>(
     evalSuites[0]?.id ?? ''
   );
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (USE_MOCKS || tab !== 'telemetry') return;
+    if (USE_MOCKS || tab !== 'telemetry' || !telemetryLive) return;
     const timer = window.setInterval(() => {
       void refreshEvals().catch(() => undefined);
-    }, 5000);
+    }, 4000);
     return () => window.clearInterval(timer);
-  }, [refreshEvals, tab]);
+  }, [refreshEvals, tab, telemetryLive]);
 
   const anySuiteRunning = runningAll || evalSuites.some((s) => s.running);
 
@@ -94,34 +95,49 @@ export const EvalsView: React.FC = () => {
   const usingRealTelemetry =
     !USE_MOCKS && evalTelemetry !== null && evalTelemetry.recentTurns > 0;
 
+  const realSuccessRate =
+    usingRealTelemetry && evalTelemetry
+      ? `${Math.round(evalTelemetry.successRatePct)}%`
+      : '—';
+  const system = evalTelemetry?.system ?? null;
+  const pendingQueue = system
+    ? system.queuePendingInteractive + system.queuePendingAutonomous
+    : 0;
+  const activeTurnCount =
+    evalTelemetry?.liveTurnCount ?? system?.activeTurns ?? 0;
+
   const stats = [
     {
       id: 'pass-rate',
-      label: 'Overall pass rate',
+      label: 'Suite pass rate',
       value: `${passRate}%`,
-      detail: `${totalPassed} of ${totalCases} checks`,
+      detail: `${totalPassed} of ${totalCases} checks · ${greenSuites}/${coreSuites.length} suites green`,
     },
     {
-      id: 'green-suites',
-      label: 'Passing suites',
-      value: `${greenSuites}/${coreSuites.length}`,
-      detail: 'All checks green',
-    },
-    {
-      id: 'safety',
-      label: 'Safety & HITL',
-      value: safetyCompliance,
-      detail: 'Approval gate compliance',
+      id: 'turn-success',
+      label: 'Turn success rate',
+      value: realSuccessRate,
+      detail: usingRealTelemetry && evalTelemetry
+        ? `${evalTelemetry.completedTurns} ok · ${evalTelemetry.failedTurns} failed · ${evalTelemetry.cancelledTurns} cancelled`
+        : 'Run a chat turn to capture telemetry',
     },
     {
       id: 'latency',
-      label: usingRealTelemetry ? 'Median turn latency' : 'Average suite latency',
+      label: usingRealTelemetry ? 'Turn latency' : 'Average suite latency',
       value: usingRealTelemetry
         ? formatLatencyMs(evalTelemetry.medianTotalMs)
         : formatLatencyMs(avgLatency),
       detail: usingRealTelemetry
-        ? `p95 ${formatLatencyMs(evalTelemetry.p95TotalMs)}`
+        ? `p95 ${formatLatencyMs(evalTelemetry.p95TotalMs)} · p99 ${formatLatencyMs(evalTelemetry.p99TotalMs)}`
         : 'Tools and model calls',
+    },
+    {
+      id: 'runtime',
+      label: 'Runtime & queue',
+      value: system ? `${system.heapAllocMb.toFixed(0)} MB` : safetyCompliance,
+      detail: system
+        ? `${system.goroutines} goroutines · ${activeTurnCount} active · ${pendingQueue} queued · ${system.daemonsActive}/${system.daemonsTotal} daemons`
+        : 'Live runtime metrics unavailable',
     },
   ];
 
@@ -291,6 +307,9 @@ export const EvalsView: React.FC = () => {
                     <EvalCaseTraceList
                       suiteName={activeSuite.name}
                       cases={activeSuite.cases}
+                      measurements={activeSuite.measurements}
+                      lastRunLabel={activeSuite.lastRunLabel}
+                      lastRunAt={activeSuite.lastRunAt}
                     />
                   ) : (
                     <div className="me2-tools-panel me2-evals-trace-placeholder">
@@ -335,6 +354,10 @@ export const EvalsView: React.FC = () => {
             <div className="me2-evals-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
               <TelemetryMonitorPanel
                 telemetry={USE_MOCKS ? null : evalTelemetry}
+                live={telemetryLive}
+                refreshing={refreshing}
+                onToggleLive={() => setTelemetryLive((value) => !value)}
+                onRefresh={() => void handleRefresh()}
               />
             </div>
           )}
