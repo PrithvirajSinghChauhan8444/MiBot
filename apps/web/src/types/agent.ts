@@ -8,7 +8,7 @@ export type HelperId =
   | 'curiosity'
   | 'github'
   | 'computer_use'
-  | 'telegram'
+  | 'telegram_personal'
   | 'config'
   | 'summarizer';
 

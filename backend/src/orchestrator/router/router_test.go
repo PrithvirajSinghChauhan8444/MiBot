@@ -63,16 +63,16 @@ func TestResolveComputerUseAliases(t *testing.T) {
 
 func TestResolveTelegramAliases(t *testing.T) {
 	configPath, agentsDir := writeRouterConfig(t, `{
-	  "telegram": {"enabled": true}
+	  "telegram_personal": {"enabled": true}
 	}`)
 	router := NewTaskRouterWithConfig(configPath, agentsDir)
 	if err := router.LoadError(); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, target := range []string{"telegram", "tg", "telegram-mcp", "telegram_mcp", "chats", "messenger"} {
+	for _, target := range []string{"telegram_personal", "telegram-personal", "telegram_account", "telegram", "tg", "telegram-mcp", "telegram_mcp", "chats", "messenger", "chatty"} {
 		decision := router.Resolve(gateway.InboundTurnRequest{TargetAgent: target, Prompt: "summarize unread chats"})
-		if decision.Type != RouteFastPath || decision.TargetAgent != "telegram" {
+		if decision.Type != RouteFastPath || decision.TargetAgent != "telegram_personal" {
 			t.Fatalf("Resolve(%q) = %+v; want FAST_PATH telegram", target, decision)
 		}
 	}

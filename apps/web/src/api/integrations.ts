@@ -18,9 +18,9 @@ export async function listMcpServers(): Promise<McpPlugin[]> {
     if (srv.id === 'telegram') {
       return {
         id: srv.id,
-        name: 'Telegram MCP',
+        name: 'Telegram Personal Account',
         description:
-          'Let Chatty read your personal Telegram chats and save reply drafts for manual review.',
+          'Lets Chatty access your personal Telegram account via telegram-mcp (separate from the Telegram bot gateway).',
         category: 'Media & Web' as const,
         enabled: srv.enabled,
         runtimeLabel: 'uv · telegram-mcp',

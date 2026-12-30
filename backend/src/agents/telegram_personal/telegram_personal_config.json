@@ -1,9 +1,15 @@
 {
   "$schema": "https://assistant.local/schemas/agent_manifest_v1.json",
-  "agent_identifier": "telegram",
-  "display_name": "Telegram Agent",
+  "agent_identifier": "telegram_personal",
+  "display_name": "Telegram Personal Agent",
   "version": "1.0.0",
   "agent_aliases": [
+    "telegram_personal",
+    "telegram-personal",
+    "personal-telegram",
+    "telegram_account",
+    "telegram-account",
+    "chatty",
     "telegram",
     "tg",
     "telegram-mcp",
@@ -16,10 +22,10 @@
     "default": "google:gemini-3.5-flash-lite",
     "temperature": 0.2
   },
-  "description": "Personal Telegram account triage and messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, saves reply drafts for manual review, and supports optional user-enabled sending and mark-as-read permissions.",
+  "description": "Personal Telegram account specialist (separate from the Telegram bot gateway used to chat with Me2) backed by the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, saves reply drafts for manual review, and supports optional user-enabled sending and mark-as-read permissions.",
   "routing_rules": [
-    "Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, drafting or sending Telegram replies, or marking Telegram chats/messages as read.",
-    "Telegram replies are draft-first by default: save drafts for user review unless the user explicitly asks to send and sending is enabled in Connections \u2192 Telegram MCP \u2192 Configure. Never claim a message was sent or mark a chat read unless the corresponding tool is enabled and called."
+    "Assign when the user asks about their personal Telegram account (not the Telegram bot gateway): unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, drafting or sending Telegram replies, or marking Telegram chats/messages as read.",
+    "Telegram replies are draft-first by default: save drafts for user review unless the user explicitly asks to send and sending is enabled in Connections \u2192 Telegram Personal Account \u2192 Configure. Never claim a message was sent or mark a chat read unless the corresponding tool is enabled and called."
   ],
   "tools": [
     {

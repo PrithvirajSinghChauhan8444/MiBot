@@ -71,7 +71,7 @@ export const IntegrationsView: React.FC = () => {
               <h1 className="me2-tools-title">Connections</h1>
               <p className="me2-tools-subtitle">
                 Manage Me2&apos;s MCP tool plugins, local neural speech, and
-                personal Telegram access.
+                the Telegram personal-account agent (separate from the Telegram bot gateway).
               </p>
             </div>
           </div>
@@ -84,7 +84,7 @@ export const IntegrationsView: React.FC = () => {
                 telegramConnected ? 'safe' : 'review'
               }`}
             >
-              {telegramConnected ? 'Telegram MCP connected' : 'Telegram MCP setup needed'}
+              {telegramConnected ? 'Telegram Personal connected' : 'Telegram Personal setup needed'}
             </span>
           </div>
         </header>
@@ -304,7 +304,7 @@ export const IntegrationsView: React.FC = () => {
                         onClick={() =>
                           submitPrompt(
                             plugin.samplePrompt,
-                            plugin.id === 'telegram' ? 'telegram' : 'research'
+                            plugin.id === 'telegram' ? 'telegram_personal' : 'research'
                           )
                         }
                       >

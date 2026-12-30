@@ -57,7 +57,7 @@ export const TelegramInstallProgress: React.FC<TelegramInstallProgressProps> = (
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={progress}
-        aria-label="Telegram MCP installation progress"
+        aria-label="Telegram Personal Account installation progress"
       >
         <span
           className="me2-telegram-install-progress__bar"

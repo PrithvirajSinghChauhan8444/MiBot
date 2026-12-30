@@ -107,7 +107,7 @@ export const TelegramAutoSetupWizard: React.FC<TelegramAutoSetupWizardProps> = (
     toggleMcpServer('telegram', true)
       .then(() => getTelegramSetupStatus())
       .then((next) => applyStatus(next))
-      .catch((err) => setError(toUserErrorMessage(err, 'Failed to enable Telegram MCP')))
+      .catch((err) => setError(toUserErrorMessage(err, 'Failed to enable Telegram Personal')))
       .finally(() => {
         enablingServer.current = false;
       });
@@ -328,7 +328,7 @@ export const TelegramAutoSetupWizard: React.FC<TelegramAutoSetupWizardProps> = (
             </span>
             <div>
               <h3 className="me2-telegram-title">
-                {doneReady ? 'Telegram MCP is connected' : 'Connection saved — finalizing'}
+                {doneReady ? 'Telegram Personal is connected' : 'Connection saved — finalizing'}
               </h3>
               <p className="me2-telegram-desc">
                 {doneReady

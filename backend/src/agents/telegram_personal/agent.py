@@ -1,4 +1,4 @@
-"""TelegramAgent implementation for personal Telegram triage and draft creation."""
+"""TelegramPersonalAgent implementation for the user's personal Telegram account."""
 
 from typing import Any, Dict, List, Optional
 
@@ -11,20 +11,19 @@ from src.agents.contracts import (
     PipeReaderProtocol,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.personas import build_persona_prompt_section_or_none
-from src.agents.telegram.prompts import get_telegram_prompt
-from src.agents.telegram.tools import get_telegram_tools
+from src.agents.telegram_personal.prompts import get_telegram_prompt
+from src.agents.telegram_personal.tools import get_telegram_tools
 from src.context.context_grounding import compose_system_prompt
 from src.models.base import BaseLLMClient
 
 
-class TelegramAgent:
-    """Specialized worker for reading personal Telegram chats and saving reply drafts."""
+class TelegramPersonalAgent:
+    """Specialized worker for the user's personal Telegram account (separate from the bot gateway)."""
 
     def __init__(self, model_client: BaseLLMClient, agent_name: Optional[str] = None) -> None:
         self.model_client = model_client
-        self.agent_type = AgentType.TELEGRAM
-        self.agent_name = agent_name or "TelegramAgent"
+        self.agent_type = AgentType.TELEGRAM_PERSONAL
+        self.agent_name = agent_name or "TelegramPersonalAgent"
         self.system_prompt = ""
         self.tools = []
         self._refresh_capabilities()
@@ -66,7 +65,6 @@ class TelegramAgent:
             minimal_env=True,
             include_grounding=False,
             include_system_grounding=False,
-            persona_section=build_persona_prompt_section_or_none(),
         )
 
         ctx = AgentContext(

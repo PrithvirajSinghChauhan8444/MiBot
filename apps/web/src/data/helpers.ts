@@ -163,8 +163,8 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
     ],
   },
   {
-    id: 'telegram',
-    handle: '@telegram',
+    id: 'telegram_personal',
+    handle: '@telegram_personal',
     name: 'Chatty',
     shortLabel: 'Chatty',
     tagline: 'Triages Telegram chats and saves reply drafts',

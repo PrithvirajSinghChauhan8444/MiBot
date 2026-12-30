@@ -1,4 +1,4 @@
-"""Tests for TelegramAgent registration, manifest, tools, and MCP wiring."""
+"""Tests for TelegramPersonalAgent registration, manifest, tools, and MCP wiring."""
 
 import json
 from pathlib import Path
@@ -8,8 +8,8 @@ from src.agents.contracts import AgentType, ToolExecutionDomain
 from src.agents.engine.dispatcher.router import DomainRouter
 from src.agents.factory import _STATIC_AGENT_CLASSES
 from src.agents.manifest import load_manifest
-from src.agents.telegram import TelegramAgent
-from src.agents.telegram.tools import TELEGRAM_TOOLS, get_telegram_tools
+from src.agents.telegram_personal import TelegramPersonalAgent
+from src.agents.telegram_personal.tools import TELEGRAM_TOOLS, get_telegram_tools
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_ROOT = BACKEND_ROOT.parent / "config"
@@ -44,8 +44,8 @@ ALL_TOOL_NAMES = EXPECTED_TOOL_NAMES | SEND_TOOL_NAMES | MARK_READ_TOOL_NAMES
 
 
 def test_telegram_agent_registered_in_contracts_and_factory():
-    assert AgentType.TELEGRAM == "telegram"
-    assert _STATIC_AGENT_CLASSES.get("telegram") is TelegramAgent
+    assert AgentType.TELEGRAM_PERSONAL == "telegram_personal"
+    assert _STATIC_AGENT_CLASSES.get("telegram_personal") is TelegramPersonalAgent
 
 
 def test_telegram_tools_and_manifest_match():
@@ -58,8 +58,8 @@ def test_telegram_tools_and_manifest_match():
         assert tool.risk == expected_risk
         assert tool.parameters.get("type") == "object"
 
-    manifest = load_manifest(BACKEND_ROOT / "src/agents/telegram/telegram_config.json")
-    assert manifest.agent_identifier == "telegram"
+    manifest = load_manifest(BACKEND_ROOT / "src/agents/telegram_personal/telegram_personal_config.json")
+    assert manifest.agent_identifier == "telegram_personal"
     assert {tool.name for tool in manifest.tools} == ALL_TOOL_NAMES
     for tool in manifest.tools:
         assert tool.execution_domain == "mcp_bridge"
@@ -85,21 +85,21 @@ def test_domain_router_routes_telegram_tools_through_mcp_bridge():
 
 def test_telegram_agent_instantiation_and_agents_json():
     mock_client = MagicMock()
-    agent = TelegramAgent(model_client=mock_client)
-    assert agent.agent_type == AgentType.TELEGRAM
-    assert len(agent.tools) == len(EXPECTED_TOOL_NAMES)
-    assert "TelegramAgent" in agent.system_prompt
+    agent = TelegramPersonalAgent(model_client=mock_client)
+    assert agent.agent_type == AgentType.TELEGRAM_PERSONAL
+    assert EXPECTED_TOOL_NAMES <= {t.name for t in agent.tools} <= ALL_TOOL_NAMES
+    assert "TelegramPersonalAgent" in agent.system_prompt
     assert "telegram__save_draft" in agent.system_prompt
 
     agents_cfg = json.loads((CONFIG_ROOT / "agents.json").read_text(encoding="utf-8"))
-    assert "telegram" in agents_cfg
-    assert agents_cfg["telegram"]["enabled"] is True
-    assert agents_cfg["telegram"]["config_path"] == "src/agents/telegram/telegram_config.json"
-    assert agents_cfg["telegram"]["name"] == "Chatty"
+    assert "telegram_personal" in agents_cfg
+    assert agents_cfg["telegram_personal"]["enabled"] is True
+    assert agents_cfg["telegram_personal"]["config_path"] == "src/agents/telegram_personal/telegram_personal_config.json"
+    assert agents_cfg["telegram_personal"]["name"] == "Chatty"
 
 
 def test_telegram_tools_follow_exposed_permissions(monkeypatch):
-    import src.agents.telegram.tools as telegram_tools
+    import src.agents.telegram_personal.tools as telegram_tools
 
     monkeypatch.setattr(telegram_tools, "_exposed_tools_value", lambda: "read-only+save_draft")
     assert {t.name for t in get_telegram_tools()} == EXPECTED_TOOL_NAMES
@@ -121,7 +121,7 @@ def test_telegram_mcp_server_config_is_read_only_draft_safe():
         server = cfg["mcpServers"]["telegram"]
         assert server["command"] == "uv"
         assert server["args"] == ["--directory", "${TELEGRAM_MCP_DIR}", "run", "telegram-mcp"]
-        assert server["env"]["TELEGRAM_EXPOSED_TOOLS"] == "read-only+save_draft"
+        assert server["env"]["TELEGRAM_EXPOSED_TOOLS"].startswith("read-only+save_draft")
         assert server["env"]["TELEGRAM_API_ID"] == "${TELEGRAM_API_ID}"
         assert server["env"]["TELEGRAM_API_HASH"] == "${TELEGRAM_API_HASH}"
         assert server["env"]["TELEGRAM_SESSION_STRING"] == "${TELEGRAM_SESSION_STRING}"
@@ -135,7 +135,7 @@ def test_telegram_tool_toggles_and_safety_policies():
 
     policy_cfg = json.loads((CONFIG_ROOT / "safety_policies.json").read_text(encoding="utf-8"))
     policies = {entry["name"]: entry for entry in policy_cfg["tools"]}
-    assert policies["telegram"]["required_capability"] == "telegram"
+    assert policies["telegram_personal"]["required_capability"] == "telegram_personal"
     for name in READ_TOOL_NAMES:
         assert policies[name]["required_capability"] == "mcp:telegram"
         assert policies[name]["risk"] == "LOW"

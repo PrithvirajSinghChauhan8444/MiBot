@@ -1155,8 +1155,8 @@
       "risk": "MEDIUM"
     },
     {
-      "name": "telegram",
-      "required_capability": "telegram",
+      "name": "telegram_personal",
+      "required_capability": "telegram_personal",
       "requires_interactive": false,
       "risk": "LOW"
     },

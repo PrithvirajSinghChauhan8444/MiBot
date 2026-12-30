@@ -157,7 +157,7 @@ def test_create_agent_propagates_nickname_across_all_workers() -> None:
         "research": "Sniff",
         "summarizer": "Shorty",
         "system": "Gremlin",
-        "telegram": "Chatty",
+        "telegram_personal": "Chatty",
     }
     config = {
         agent_id: {"enabled": True, "name": nickname}
@@ -192,7 +192,7 @@ async def test_workers_inject_nickname_into_prompt_and_context(monkeypatch: pyte
         "research": "Sniff",
         "summarizer": "Shorty",
         "system": "Gremlin",
-        "telegram": "Chatty",
+        "telegram_personal": "Chatty",
     }
     config = {
         agent_id: {"enabled": True, "name": nickname}
@@ -215,7 +215,7 @@ async def test_workers_inject_nickname_into_prompt_and_context(monkeypatch: pyte
         "src.agents.productivity.agent.run_worker_agent",
         "src.agents.summarizer.agent.run_worker_agent",
         "src.agents.system.agent.run_worker_agent",
-        "src.agents.telegram.agent.run_worker_agent",
+        "src.agents.telegram_personal.agent.run_worker_agent",
         "src.agents.Base.base.run_worker_agent",
     ):
         monkeypatch.setattr(mod, AsyncMock(side_effect=fake_run_worker_agent))

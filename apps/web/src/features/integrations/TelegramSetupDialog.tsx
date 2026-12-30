@@ -72,7 +72,7 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
         setAllowMarkRead(next.can_mark_read);
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load Telegram MCP status'));
+        if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load Telegram Personal status'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -163,7 +163,7 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
         setStatus(next);
         setAllowSend(next.can_send);
         setAllowMarkRead(next.can_mark_read);
-        setPermissionsNotice('Permissions saved. Telegram MCP tools reloaded.');
+        setPermissionsNotice('Permissions saved. Telegram Personal tools reloaded.');
         await onConnected();
       })
       .catch((err) =>
@@ -245,7 +245,7 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
         <div className="me2-telegram-dialog__head">
           <div>
             <h2 id="telegram-setup-dialog-title" className="me2-telegram-dialog__title">
-              Connect Telegram MCP
+              Connect Telegram Personal Account
             </h2>
             <p className="me2-telegram-dialog__subtitle">
               Chatty needs a one-time setup before the Telegram plugin can be enabled.
@@ -330,7 +330,7 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
                 </div>
                 <div className="me2-telegram-actions">
                   <span className="me2-connection-card__hint">
-                    Saving reloads the Telegram MCP tools immediately.
+                    Saving reloads the Telegram Personal tools immediately.
                   </span>
                   <button
                     type="button"

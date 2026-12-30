@@ -188,11 +188,18 @@ The `computer_use` agent can also drive Android and iOS phones, emulators, and s
 
 ---
 
-## 9. Telegram MCP for Personal Account Reading (`config/mcp_servers.json`)
+## 9. Telegram Personal Account MCP (`config/mcp_servers.json`)
 
-The `telegram` agent (mascot "Chatty") reads your personal Telegram account through the [`chigwell/telegram-mcp`](https://github.com/chigwell/telegram-mcp) server (Telethon/MTProto, separate from the bot adapter driven by `TELEGRAM_BOT_TOKEN`). It is scoped to **read-only tools plus `save_draft`**: it lists chats/contacts/folders, reads and searches history, transcribes voice notes, and saves reply drafts into Telegram's input field for you to send manually. It cannot send, delete, mark-read, or administer chats.
+There are **two separate Telegram integrations** with no shared credentials, tools, or code paths:
 
-Setup through the web UI: in **Connections → MCP tool plugins**, flip the **Telegram MCP** switch. If it is not configured, a dialog offers:
+| Integration | Layer / location | Credentials | Purpose |
+| --- | --- | --- | --- |
+| **Telegram Bot Gateway** | Layer 1 adapter (`backend/src/adapters/telegram/`), CLI `--telegram` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_IDS` | Inbound channel to chat with Me2 through a Telegram bot, stream progress, approve HITL, share artifacts. |
+| **Telegram Personal Account** | Layer 6 worker `telegram_personal` (`backend/src/agents/telegram_personal/`), mascot **Chatty** | `TELEGRAM_MCP_DIR`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION_STRING`, `TELEGRAM_EXPOSED_TOOLS` | Lets the assistant act on the user's own Telegram account via [`chigwell/telegram-mcp`](https://github.com/chigwell/telegram-mcp) (Telethon/MTProto). |
+
+The `telegram_personal` agent defaults to **read-only tools plus `save_draft`**: it lists chats/contacts/folders, reads and searches history, transcribes voice notes, and saves reply drafts into Telegram's input field for you to send manually. Sending and mark-as-read are optional, explicitly configured permissions.
+
+Setup through the web UI: in **Connections → MCP tool plugins**, flip the **Telegram Personal Account** switch. If not configured, a dialog offers:
 - **Automated setup**: clones `chigwell/telegram-mcp` into `<workspace_dir>/integrations/telegram-mcp` (inside the external workspace, never the assistant repository), runs `uv sync`, saves `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` (from [my.telegram.org/apps](https://my.telegram.org/apps)) in `config/.env`, then signs in with a phone login code (and 2FA prompt when enabled) or a pasted session string. It writes the session and `TELEGRAM_MCP_DIR` to `config/.env`, enables `mcpServers.telegram`, and reloads MCP tools automatically.
 - **Manual setup**: shows the exact workspace clone/sync commands, `config/.env` values, and session-generation command, with click-based **Run clone & sync**, **Save credentials**, **Run login flow**, and **Check connection & enable** actions for every step.
 
@@ -202,11 +209,11 @@ The dialog checks `git`/`uv` availability up front, validates API ID/hash and ph
 
 ### Permissions (sending and mark-as-read)
 
-The Telegram MCP plugin defaults to **read-only + draft** (`TELEGRAM_EXPOSED_TOOLS=read-only+save_draft`). Open **Connections → Telegram MCP → Configure** to toggle:
+The Telegram Personal Account plugin defaults to **read-only + draft** (`TELEGRAM_EXPOSED_TOOLS=read-only+save_draft`). Open **Connections → Telegram Personal Account → Configure** to toggle:
 - **Allow sending messages** — adds `send_message` and `reply_to_message` to `TELEGRAM_EXPOSED_TOOLS` (exposes `telegram__send_message` / `telegram__reply_to_message`; guarded as HIGH risk requiring approval in supervised mode).
 - **Allow marking chats as read** — adds `mark_as_read` and `mark_messages_read` (exposes `telegram__mark_as_read` / `telegram__mark_messages_read`; MEDIUM risk, interactive only).
 
-Saving permissions rewrites the `telegram` MCP env in `config/mcp_servers.json`, reloads the MCP hub, and `TelegramAgent` dynamically filters its available tools and prompt instructions from the same setting.
+Saving permissions rewrites the `telegram` MCP env in `config/mcp_servers.json`, reloads the MCP hub, and `TelegramPersonalAgent` dynamically filters its available tools and prompt instructions from the same setting.
 
 Manual fallback: clone and run `uv sync` into `<workspace_dir>/integrations/telegram-mcp`, add `TELEGRAM_MCP_DIR`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION_STRING` to `config/.env`, then enable `mcpServers.telegram` in `config/mcp_servers.json`. `TELEGRAM_SESSION_STRING` can be produced with `uv run telegram-mcp-generate-session` inside the checkout.
 
@@ -215,5 +222,5 @@ Optional least-privilege limits in the server's `env`:
 - `TELEGRAM_ALLOWED_FOLDERS`: comma-separated folder IDs from `telegram__list_folders`.
 - Keep `TELEGRAM_EXPOSED_TOOLS=read-only+save_draft` so even a misrouted tool call cannot send or delete messages.
 
-All curated `telegram__*` tools are enabled in `config/tools.json` and declared in `backend/src/agents/telegram/telegram_config.json`; read tools are `LOW` risk and `telegram__save_draft` is `MEDIUM` (`requires_interactive: true`, allowed only when the user is present).
+All curated `telegram__*` tools are enabled in `config/tools.json` and declared in `backend/src/agents/telegram_personal/telegram_personal_config.json`; read tools are `LOW` risk, `telegram__save_draft` is `MEDIUM` (`requires_interactive: true`), optional send tools are `HIGH`, and optional mark-read tools are `MEDIUM`.
 

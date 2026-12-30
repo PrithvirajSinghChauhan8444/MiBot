@@ -23,10 +23,11 @@ from src.agents.productivity.agent import ProductivityAgent
 from src.agents.research.agent import ResearchAgent
 from src.agents.summarizer.agent import SummarizerAgent
 from src.agents.system.agent import SystemAgent
-from src.agents.telegram.agent import TelegramAgent
+from src.agents.telegram_personal.agent import TelegramPersonalAgent
 from src.agents.engine.tool_dispatcher import ToolDispatcher
 from src.models.base import BaseLLMClient
 from src.models.factory import ModelFactory
+from src.models.provider_governance import ProviderGovernance
 from src.models.runtime_config import load_models_settings
 
 _STATIC_AGENT_CLASSES: Dict[str, type] = {
@@ -39,7 +40,7 @@ _STATIC_AGENT_CLASSES: Dict[str, type] = {
     "config": ConfigAgent,
     "github": GithubAgent,
     "computer_use": ComputerUseAgent,
-    "telegram": TelegramAgent,
+    "telegram_personal": TelegramPersonalAgent,
     "summarizer": SummarizerAgent,
 }
 
@@ -136,6 +137,7 @@ def _resolve_model_client(
     identity: AgentIdentity,
     config: Optional[Dict[str, Any]] = None,
     manifest_path: Optional[str] = None,
+    governance: Optional[ProviderGovernance] = None,
 ) -> BaseLLMClient:
     """Resolves and constructs the LLM client from manifest or config overrides."""
     manifest_file: Optional[Path] = None
@@ -162,6 +164,13 @@ def _resolve_model_client(
     temperature = float(temp_val) if temp_val is not None else default_temp
     thinking_kwargs = _extract_thinking_kwargs(agent_cfg, override_dict)
 
+    if governance is not None:
+        return ModelFactory.get_client(
+            model_id=model_name,
+            temperature=temperature,
+            governance=governance,
+            **thinking_kwargs,
+        )
     return ModelFactory.get_client(model_id=model_name, temperature=temperature, **thinking_kwargs)
 
 
@@ -206,6 +215,7 @@ def create_agent(
     model_client: Optional[BaseLLMClient] = None,
     config: Optional[Dict[str, Any]] = None,
     tool_dispatcher: Optional[ToolDispatcher] = None,
+    governance: Optional[ProviderGovernance] = None,
 ) -> Any:
     """Instantiates a specialist worker agent dynamically with configured LLM client and optional tool dispatcher."""
     identity = _resolve_identity(agent_type, config)
@@ -221,7 +231,7 @@ def create_agent(
             if isinstance(agent_cfg, dict)
             else None
         )
-        model_client = _resolve_model_client(identity, config, manifest_path)
+        model_client = _resolve_model_client(identity, config, manifest_path, governance=governance)
 
     agent_cls = _load_agent_class(identity.agent_type)
     if not agent_cls:
@@ -255,6 +265,7 @@ def create_all_agents(
     model_client: Optional[BaseLLMClient] = None,
     config_path: str = "config/agents.json",
     tool_dispatcher: Optional[ToolDispatcher] = None,
+    governance: Optional[ProviderGovernance] = None,
 ) -> Dict[Any, Any]:
     """Instantiates all active Layer 6 specialist worker agents with optional shared tool dispatcher."""
     agents_dir = Path("src/agents")
@@ -268,10 +279,12 @@ def create_all_agents(
         if identity.agent_id == "manager" or identity.agent_type == "manager":
             continue
         try:
+            create_kwargs: Dict[str, Any] = {}
             if tool_dispatcher is not None:
-                worker = create_agent(identity.agent_id, model_client, config, tool_dispatcher=tool_dispatcher)
-            else:
-                worker = create_agent(identity.agent_id, model_client, config)
+                create_kwargs["tool_dispatcher"] = tool_dispatcher
+            if governance is not None:
+                create_kwargs["governance"] = governance
+            worker = create_agent(identity.agent_id, model_client, config, **create_kwargs)
             instantiated[identity.agent_id] = worker
             try:
                 instantiated.setdefault(AgentType(identity.agent_type), worker)

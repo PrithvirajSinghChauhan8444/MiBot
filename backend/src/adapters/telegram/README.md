@@ -2,6 +2,8 @@
 
 The `telegram` package provides a production-grade Telegram Bot integration for the AI Personal Assistant backend. It functions both as an **Execution Observer** (streaming live progress and telemetry) and as a **Bidirectional Ingress Gateway Daemon** (long-polling, user authorization, interactive commands, and Human-in-the-Loop clearances).
 
+> **Boundary:** This Layer 1 adapter is the **Telegram Bot Gateway** — the channel the user chats through (`TELEGRAM_BOT_TOKEN`, `--telegram`) and the bot used for artifact sharing. It is completely separate from the **Telegram Personal Account** worker (`backend/src/agents/telegram_personal/`, agent id `telegram_personal`, MCP server `telegram-mcp`), which impersonates the user's personal Telegram account via `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` / `TELEGRAM_SESSION_STRING`. Neither uses the other's credentials, tools, or runtime state.
+
 ---
 
 ## Architecture & Responsibilities (Clean Code / SRP)

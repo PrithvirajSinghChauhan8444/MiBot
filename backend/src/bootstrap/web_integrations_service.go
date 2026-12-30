@@ -188,13 +188,13 @@ func (s *webConfigService) readRedactedTelegramAccount() web.RedactedAccount {
 		detail = "Bot token configured"
 	}
 	return web.RedactedAccount{
-		ID:         "acc-telegram",
+		ID:         "acc-telegram-bot",
 		Provider:   "Telegram",
-		Label:      "Telegram Bot Companion",
-		Identifier: "Telegram Bot API",
+		Label:      "Telegram Bot Gateway",
+		Identifier: "Bot API channel",
 		Status:     status,
 		Configured: configured,
-		Detail:     detail,
+		Detail:     detail + " (inbound assistant channel; separate from Telegram Personal Account)",
 	}
 }
 

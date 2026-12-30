@@ -123,7 +123,7 @@ export const AccountsPanel: React.FC = () => {
             <p className="me2-config-panel-desc">
               {USE_MOCKS
                 ? 'Accounts and folders Me2 can check (preview state).'
-                : 'Detected from OAuth tokens, watcher, Telegram, and workspace.'}
+                : 'Detected from OAuth tokens, watcher, Telegram bot gateway, and workspace.'}
             </p>
           </div>
           {!USE_MOCKS && (

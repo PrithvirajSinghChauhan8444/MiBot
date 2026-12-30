@@ -34,7 +34,7 @@ const PIP_SRC: Record<HelperId, string> = {
   curiosity: '/mascots/pip-base.png',
   github: '/mascots/pip-system.png',
   computer_use: '/mascots/pip-system.png',
-  telegram: '/mascots/pip-productivity.png',
+  telegram_personal: '/mascots/pip-productivity.png',
   config: '/mascots/pip-safety.svg',
   summarizer: '/mascots/pip-research.png',
 };

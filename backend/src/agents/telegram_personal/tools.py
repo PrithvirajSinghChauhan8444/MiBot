@@ -1,4 +1,4 @@
-"""Tool definitions for TelegramAgent backed by the telegram-mcp server.
+"""Tool definitions for TelegramPersonalAgent backed by the telegram-mcp server.
 
 Curated read-only + save_draft subset matching ``TELEGRAM_EXPOSED_TOOLS=read-only+save_draft``.
 Every tool is namespaced ``telegram__*`` and routed through the Go MCP hub.
