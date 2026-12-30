@@ -52,7 +52,7 @@ flowchart TD
     end
 
     subgraph L7 ["Layer 7: Model Engine (Python)"]
-        ModelFactory["Multi-Provider LLM Engine (Gemini, Claude, OpenAI, Ollama)"]
+        ModelFactory["Multi-Provider LLM Engine (Gemini, Claude, OpenAI, Ollama, OpenCode Go)"]
     end
 
     CLI & TG & Web --> GW
@@ -108,7 +108,7 @@ Decoupled into two distinct subsystems:
 - **Architectural Invariant:** The **Manager Agent is NOT in `src/agents/`**. The Manager Agent lives exclusively in Layer 2 (`src/orchestrator/manager/`).
 
 ### Layer 7: Model Engine (Python)
-- Unified LLM interface supporting Google Gemini, Anthropic Claude, OpenAI, and local Ollama models with prompt caching and token accounting.
+- Unified LLM interface supporting Google Gemini, Anthropic Claude, OpenAI, local Ollama, and OpenCode Go subscription models with prompt caching and token accounting.
 
 ---
 

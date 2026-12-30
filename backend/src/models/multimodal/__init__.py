@@ -5,6 +5,7 @@ from .formatters import (
     build_anthropic_content,
     build_google_media_parts,
     build_ollama_message_fields,
+    build_opencode_content,
     build_openai_content,
 )
 from .loader import (
@@ -24,6 +25,7 @@ __all__ = [
     "build_anthropic_content",
     "build_google_media_parts",
     "build_ollama_message_fields",
+    "build_opencode_content",
     "build_openai_content",
     "classify_media_type",
     "coerce_attachment",

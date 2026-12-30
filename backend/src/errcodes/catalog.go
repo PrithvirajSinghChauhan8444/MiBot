@@ -301,7 +301,7 @@ func ClassifyMessage(raw string) Code {
 		return CodeModelConfig
 	case strings.Contains(lower, "planning") || strings.Contains(lower, "manager") || strings.Contains(lower, "planner") || strings.Contains(lower, "plan"):
 		return CodePlanningFailed
-	case strings.Contains(lower, "gemini") || strings.Contains(lower, "openai") || strings.Contains(lower, "anthropic") || strings.Contains(lower, "ollama") || strings.Contains(lower, "provider") || strings.Contains(lower, "streaming error") || strings.Contains(lower, "invalid_argument") || strings.Contains(lower, "400"):
+	case strings.Contains(lower, "gemini") || strings.Contains(lower, "openai") || strings.Contains(lower, "anthropic") || strings.Contains(lower, "ollama") || strings.Contains(lower, "opencode") || strings.Contains(lower, "provider") || strings.Contains(lower, "streaming error") || strings.Contains(lower, "invalid_argument") || strings.Contains(lower, "400"):
 		return CodeProviderError
 	case strings.Contains(lower, "tool") || strings.Contains(lower, "subtask"):
 		return CodeSubtaskFailed

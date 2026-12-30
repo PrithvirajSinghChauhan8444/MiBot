@@ -97,8 +97,8 @@
     "name": "Gremlin",
     "thinking_budget": 256
   },
-  "telegram": {
-    "config_path": "src/agents/telegram/telegram_config.json",
+  "telegram_personal": {
+    "config_path": "src/agents/telegram_personal/telegram_personal_config.json",
     "enabled": true,
     "include_thoughts": false,
     "model_override": "google:gemini-3.1-flash-lite",

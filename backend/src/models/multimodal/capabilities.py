@@ -69,6 +69,13 @@ PROVIDER_CAPABILITIES: Dict[ModelProvider, ProviderMediaCapabilities] = {
         supported_audio_mimes=frozenset(),
         supported_video_mimes=frozenset(),
     ),
+    ModelProvider.OPENCODE: ProviderMediaCapabilities(
+        supported_media_types=frozenset({MediaType.IMAGE}),
+        supported_image_mimes=_COMMON_IMAGE_MIMES,
+        supported_document_mimes=frozenset(),
+        supported_audio_mimes=frozenset(),
+        supported_video_mimes=frozenset(),
+    ),
 }
 
 

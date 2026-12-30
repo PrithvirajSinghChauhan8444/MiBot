@@ -3,12 +3,12 @@ import type { RiskLevel } from './chat';
 
 export type SafetyMode = 'supervised' | 'read_only' | 'trusted';
 
-export type ModelProviderId = 'google' | 'openai' | 'anthropic' | 'ollama';
+export type ModelProviderId = 'google' | 'openai' | 'anthropic' | 'opencode' | 'ollama';
 
 export interface ModelProviderOption {
   id: string;
   label: string;
-  provider: 'Google' | 'Anthropic' | 'OpenAI' | 'Local (Ollama)';
+  provider: 'Google' | 'Anthropic' | 'OpenAI' | 'OpenCode Go' | 'Local (Ollama)';
   speedNote: string;
   isLocal: boolean;
 }

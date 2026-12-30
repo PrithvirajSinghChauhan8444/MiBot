@@ -8,10 +8,11 @@ const PROVIDER_LABELS: Record<ModelProviderId, ModelProviderOption['provider']> 
   google: 'Google',
   openai: 'OpenAI',
   anthropic: 'Anthropic',
+  opencode: 'OpenCode Go',
   ollama: 'Local (Ollama)',
 };
 
-const PROVIDER_ORDER: ModelProviderId[] = ['google', 'openai', 'anthropic', 'ollama'];
+const PROVIDER_ORDER: ModelProviderId[] = ['google', 'openai', 'anthropic', 'opencode', 'ollama'];
 
 export function resolveSelectedModelId(
   currentModel: string,
@@ -86,6 +87,7 @@ export function getProviderIdFromModelId(modelId: string): ModelProviderId {
   const prefix = modelId.split(':')[0]?.trim().toLowerCase() ?? '';
   if (prefix === 'openai' || prefix === 'gpt') return 'openai';
   if (prefix === 'anthropic' || prefix === 'claude') return 'anthropic';
+  if (prefix === 'opencode' || prefix === 'opencode-go' || prefix === 'opencode_go') return 'opencode';
   if (prefix === 'ollama') return 'ollama';
   return 'google';
 }

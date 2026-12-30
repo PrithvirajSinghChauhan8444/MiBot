@@ -10,9 +10,12 @@ from ..capabilities import validate_provider_media
 from ..loader import ResolvedAttachment, resolve_message_attachments
 
 
-def _attachment_to_openai_part(att: ResolvedAttachment) -> Dict[str, Any]:
-    """Serializes one resolved attachment into an OpenAI content block."""
-    media_type = validate_provider_media(ModelProvider.OPENAI, att.mime_type)
+def _attachment_to_openai_part(
+    att: ResolvedAttachment,
+    provider: ModelProvider = ModelProvider.OPENAI,
+) -> Dict[str, Any]:
+    """Serializes one resolved attachment into an OpenAI-style content block."""
+    media_type = validate_provider_media(provider, att.mime_type)
 
     if media_type == MediaType.IMAGE:
         image_url = att.url if (att.url and att.data is None and not att.path) else att.to_data_uri()
@@ -47,14 +50,14 @@ def _attachment_to_openai_part(att: ResolvedAttachment) -> Dict[str, Any]:
             "text": f"[Attached File: {att.filename}]\n{decoded}",
         }
 
-    raise UnsupportedMediaError(f"Provider 'openai' cannot serialize '{att.mime_type}'.")
+    raise UnsupportedMediaError(f"Provider '{provider.value}' cannot serialize '{att.mime_type}'.")
 
 
-def build_openai_content(
+def _build_openai_style_content(
     text: str,
     raw_attachments: Optional[List[Any]],
+    provider: ModelProvider,
 ) -> Union[str, List[Dict[str, Any]]]:
-    """Builds plain text or OpenAI multimodal content part list."""
     resolved = resolve_message_attachments(raw_attachments)
     if not resolved:
         return text
@@ -63,5 +66,21 @@ def build_openai_content(
     if text:
         parts.append({"type": "text", "text": text})
     for att in resolved:
-        parts.append(_attachment_to_openai_part(att))
+        parts.append(_attachment_to_openai_part(att, provider))
     return parts
+
+
+def build_openai_content(
+    text: str,
+    raw_attachments: Optional[List[Any]],
+) -> Union[str, List[Dict[str, Any]]]:
+    """Builds plain text or OpenAI multimodal content part list."""
+    return _build_openai_style_content(text, raw_attachments, ModelProvider.OPENAI)
+
+
+def build_opencode_content(
+    text: str,
+    raw_attachments: Optional[List[Any]],
+) -> Union[str, List[Dict[str, Any]]]:
+    """Builds plain text or OpenCode-Go multimodal content part list."""
+    return _build_openai_style_content(text, raw_attachments, ModelProvider.OPENCODE)
