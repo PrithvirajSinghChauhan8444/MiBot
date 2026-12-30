@@ -9,7 +9,7 @@ from src.agents.engine.dispatcher.router import DomainRouter
 from src.agents.factory import _STATIC_AGENT_CLASSES
 from src.agents.manifest import load_manifest
 from src.agents.telegram import TelegramAgent
-from src.agents.telegram.tools import TELEGRAM_TOOLS
+from src.agents.telegram.tools import TELEGRAM_TOOLS, get_telegram_tools
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_ROOT = BACKEND_ROOT.parent / "config"
@@ -38,6 +38,9 @@ EXPECTED_TOOL_NAMES = {
 
 DRAFT_TOOL_NAMES = {"telegram__save_draft"}
 READ_TOOL_NAMES = EXPECTED_TOOL_NAMES - DRAFT_TOOL_NAMES
+SEND_TOOL_NAMES = {"telegram__send_message", "telegram__reply_to_message"}
+MARK_READ_TOOL_NAMES = {"telegram__mark_as_read", "telegram__mark_messages_read"}
+ALL_TOOL_NAMES = EXPECTED_TOOL_NAMES | SEND_TOOL_NAMES | MARK_READ_TOOL_NAMES
 
 
 def test_telegram_agent_registered_in_contracts_and_factory():
@@ -57,11 +60,16 @@ def test_telegram_tools_and_manifest_match():
 
     manifest = load_manifest(BACKEND_ROOT / "src/agents/telegram/telegram_config.json")
     assert manifest.agent_identifier == "telegram"
-    assert {tool.name for tool in manifest.tools} == EXPECTED_TOOL_NAMES
+    assert {tool.name for tool in manifest.tools} == ALL_TOOL_NAMES
     for tool in manifest.tools:
         assert tool.execution_domain == "mcp_bridge"
         assert tool.required_capability == "mcp:telegram"
-        assert tool.risk == ("MEDIUM" if tool.name in DRAFT_TOOL_NAMES else "LOW")
+        expected_manifest_risk = (
+            "HIGH" if tool.name in SEND_TOOL_NAMES
+            else "MEDIUM" if tool.name in (DRAFT_TOOL_NAMES | MARK_READ_TOOL_NAMES)
+            else "LOW"
+        )
+        assert tool.risk == expected_manifest_risk
 
 
 def test_domain_router_routes_telegram_tools_through_mcp_bridge():
@@ -90,6 +98,23 @@ def test_telegram_agent_instantiation_and_agents_json():
     assert agents_cfg["telegram"]["name"] == "Chatty"
 
 
+def test_telegram_tools_follow_exposed_permissions(monkeypatch):
+    import src.agents.telegram.tools as telegram_tools
+
+    monkeypatch.setattr(telegram_tools, "_exposed_tools_value", lambda: "read-only+save_draft")
+    assert {t.name for t in get_telegram_tools()} == EXPECTED_TOOL_NAMES
+
+    monkeypatch.setattr(
+        telegram_tools,
+        "_exposed_tools_value",
+        lambda: "read-only+save_draft,send_message,reply_to_message,mark_as_read,mark_messages_read",
+    )
+    assert {t.name for t in get_telegram_tools()} == ALL_TOOL_NAMES
+
+    monkeypatch.setattr(telegram_tools, "_exposed_tools_value", lambda: "all")
+    assert {t.name for t in get_telegram_tools()} == ALL_TOOL_NAMES
+
+
 def test_telegram_mcp_server_config_is_read_only_draft_safe():
     for filename in ("mcp_servers.json", "mcp_servers.json.example"):
         cfg = json.loads((CONFIG_ROOT / filename).read_text(encoding="utf-8"))
@@ -100,12 +125,12 @@ def test_telegram_mcp_server_config_is_read_only_draft_safe():
         assert server["env"]["TELEGRAM_API_ID"] == "${TELEGRAM_API_ID}"
         assert server["env"]["TELEGRAM_API_HASH"] == "${TELEGRAM_API_HASH}"
         assert server["env"]["TELEGRAM_SESSION_STRING"] == "${TELEGRAM_SESSION_STRING}"
-        assert server["enabled"] is False
+        assert isinstance(server.get("enabled"), bool)
 
 
 def test_telegram_tool_toggles_and_safety_policies():
     toggles = json.loads((CONFIG_ROOT / "tools.json").read_text(encoding="utf-8"))
-    for name in EXPECTED_TOOL_NAMES:
+    for name in ALL_TOOL_NAMES:
         assert toggles.get(name) is True, f"{name} must be enabled in config/tools.json"
 
     policy_cfg = json.loads((CONFIG_ROOT / "safety_policies.json").read_text(encoding="utf-8"))
@@ -115,7 +140,11 @@ def test_telegram_tool_toggles_and_safety_policies():
         assert policies[name]["required_capability"] == "mcp:telegram"
         assert policies[name]["risk"] == "LOW"
         assert policies[name]["requires_interactive"] is False
-    for name in DRAFT_TOOL_NAMES:
+    for name in DRAFT_TOOL_NAMES | MARK_READ_TOOL_NAMES:
         assert policies[name]["required_capability"] == "mcp:telegram"
         assert policies[name]["risk"] == "MEDIUM"
+        assert policies[name]["requires_interactive"] is True
+    for name in SEND_TOOL_NAMES:
+        assert policies[name]["required_capability"] == "mcp:telegram"
+        assert policies[name]["risk"] == "HIGH"
         assert policies[name]["requires_interactive"] is True

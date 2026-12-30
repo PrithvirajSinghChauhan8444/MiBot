@@ -1273,6 +1273,30 @@
       "required_capability": "mcp:telegram",
       "requires_interactive": true,
       "risk": "MEDIUM"
+    },
+    {
+      "name": "telegram__send_message",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": true,
+      "risk": "HIGH"
+    },
+    {
+      "name": "telegram__reply_to_message",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": true,
+      "risk": "HIGH"
+    },
+    {
+      "name": "telegram__mark_as_read",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": true,
+      "risk": "MEDIUM"
+    },
+    {
+      "name": "telegram__mark_messages_read",
+      "required_capability": "mcp:telegram",
+      "requires_interactive": true,
+      "risk": "MEDIUM"
     }
   ]
 }

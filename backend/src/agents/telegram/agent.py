@@ -13,7 +13,7 @@ from src.agents.contracts import (
 from src.agents.engine.react_engine import run_worker_agent
 from src.agents.personas import build_persona_prompt_section_or_none
 from src.agents.telegram.prompts import get_telegram_prompt
-from src.agents.telegram.tools import TELEGRAM_TOOLS
+from src.agents.telegram.tools import get_telegram_tools
 from src.context.context_grounding import compose_system_prompt
 from src.models.base import BaseLLMClient
 
@@ -25,8 +25,22 @@ class TelegramAgent:
         self.model_client = model_client
         self.agent_type = AgentType.TELEGRAM
         self.agent_name = agent_name or "TelegramAgent"
-        self.system_prompt = get_telegram_prompt()
-        self.tools = TELEGRAM_TOOLS
+        self.system_prompt = ""
+        self.tools = []
+        self._refresh_capabilities()
+
+    def _refresh_capabilities(self) -> None:
+        tools = get_telegram_tools()
+        self.tools = tools
+        names = {tool.name for tool in tools}
+        self.system_prompt = get_telegram_prompt(
+            send_enabled=bool(
+                names & {"telegram__send_message", "telegram__reply_to_message"}
+            ),
+            mark_read_enabled=bool(
+                names & {"telegram__mark_as_read", "telegram__mark_messages_read"}
+            ),
+        )
 
     async def execute_turn(
         self,
@@ -42,6 +56,7 @@ class TelegramAgent:
         telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         """Runs an autonomous execution turn for the Telegram worker."""
+        self._refresh_capabilities()
         effective_prompt = compose_system_prompt(
             base_prompt=self.system_prompt,
             agent_name=self.agent_name,

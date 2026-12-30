@@ -234,5 +234,9 @@
   "telegram__search_contacts": true,
   "telegram__list_folders": true,
   "telegram__transcribe_voice": true,
-  "telegram__save_draft": true
+  "telegram__save_draft": true,
+  "telegram__send_message": true,
+  "telegram__reply_to_message": true,
+  "telegram__mark_as_read": true,
+  "telegram__mark_messages_read": true
 }

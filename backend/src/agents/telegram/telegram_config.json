@@ -16,10 +16,10 @@
     "default": "google:gemini-3.5-flash-lite",
     "temperature": 0.2
   },
-  "description": "Personal Telegram account triage and read-only messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, and saves reply drafts for manual review without sending.",
+  "description": "Personal Telegram account triage and messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, saves reply drafts for manual review, and supports optional user-enabled sending and mark-as-read permissions.",
   "routing_rules": [
-    "Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, or drafting Telegram replies.",
-    "Telegram replies are draft-first: save drafts for the user to review and send manually; never claim to have sent a message. Messages exchanged with the assistant through the Telegram bot channel are gateway traffic, not this worker."
+    "Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, drafting or sending Telegram replies, or marking Telegram chats/messages as read.",
+    "Telegram replies are draft-first by default: save drafts for user review unless the user explicitly asks to send and sending is enabled in Connections \u2192 Telegram MCP \u2192 Configure. Never claim a message was sent or mark a chat read unless the corresponding tool is enabled and called."
   ],
   "tools": [
     {
@@ -151,6 +151,34 @@
     {
       "name": "telegram__save_draft",
       "description": "Saves a draft message into a Telegram chat's input field without sending it, so the user can review and send manually.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__send_message",
+      "description": "Sends a message to a Telegram chat. Only available when the user enables Telegram sending permissions.",
+      "risk": "HIGH",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__reply_to_message",
+      "description": "Replies to a specific Telegram message. Only available when the user enables Telegram sending permissions.",
+      "risk": "HIGH",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__mark_as_read",
+      "description": "Marks all messages in a Telegram chat as read. Only available when the user enables mark-read permissions.",
+      "risk": "MEDIUM",
+      "execution_domain": "mcp_bridge",
+      "required_capability": "mcp:telegram"
+    },
+    {
+      "name": "telegram__mark_messages_read",
+      "description": "Marks specific processed messages in a Telegram chat as read. Only available when the user enables mark-read permissions.",
       "risk": "MEDIUM",
       "execution_domain": "mcp_bridge",
       "required_capability": "mcp:telegram"

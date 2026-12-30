@@ -4,9 +4,13 @@ Curated read-only + save_draft subset matching ``TELEGRAM_EXPOSED_TOOLS=read-onl
 Every tool is namespaced ``telegram__*`` and routed through the Go MCP hub.
 """
 
-from typing import Any, Dict, List, Optional
+import json
+import os
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from src.agents.contracts import ToolDefinition, ToolExecutionDomain
+from src.config_paths import resolve_config_path
 
 _ACCOUNT: Dict[str, Any] = {
     "type": "string",
@@ -255,3 +259,111 @@ TELEGRAM_TOOLS: List[ToolDefinition] = [
         tip="Draft-first action: use this instead of sending; never claim a message was sent.",
     ),
 ]
+
+_TELEGRAM_SEND_TOOLS: List[ToolDefinition] = [
+    _tool(
+        "send_message",
+        "Sends a message to a Telegram chat. Only available when the user enables Telegram sending permissions.",
+        {
+            "chat_id": _CHAT_ID,
+            "message": {"type": "string", "description": "Message text to send."},
+            "reply_to": {"type": "integer", "description": "Optional message ID to reply to."},
+            "parse_mode": {"type": "string", "description": "Optional Telegram parse mode (e.g. html, markdown)."},
+            "silent": {"type": "boolean", "description": "Send without notification.", "default": False},
+            "account": _ACCOUNT,
+        },
+        ["chat_id", "message"],
+        risk="HIGH",
+        tip="Sending action: only use when the user explicitly asks to send this message.",
+    ),
+    _tool(
+        "reply_to_message",
+        "Replies to a specific Telegram message. Only available when the user enables Telegram sending permissions.",
+        {
+            "chat_id": _CHAT_ID,
+            "message_id": _MESSAGE_ID,
+            "text": {"type": "string", "description": "Reply text."},
+            "parse_mode": {"type": "string", "description": "Optional Telegram parse mode (e.g. html, markdown)."},
+            "silent": {"type": "boolean", "description": "Send without notification.", "default": False},
+            "account": _ACCOUNT,
+        },
+        ["chat_id", "message_id", "text"],
+        risk="HIGH",
+        tip="Sending action: only use when the user explicitly asks to reply to this message.",
+    ),
+]
+
+_TELEGRAM_MARK_READ_TOOLS: List[ToolDefinition] = [
+    _tool(
+        "mark_as_read",
+        "Marks all messages in a Telegram chat as read. Only available when the user enables mark-read permissions.",
+        {"chat_id": _CHAT_ID, "account": _ACCOUNT},
+        ["chat_id"],
+        risk="MEDIUM",
+        tip="Mark-read action: only use when the user explicitly asks to mark this chat read.",
+    ),
+    _tool(
+        "mark_messages_read",
+        "Marks specific processed messages in a Telegram chat as read. Only available when the user enables mark-read permissions.",
+        {
+            "chat_id": {"type": "integer", "description": "Numeric Telegram chat ID."},
+            "message_ids": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "description": "Message IDs to mark as read.",
+            },
+            "dry_run": {"type": "boolean", "description": "Preview without changing read state.", "default": False},
+            "account": _ACCOUNT,
+        },
+        ["chat_id", "message_ids"],
+        risk="MEDIUM",
+        tip="Mark-read action: only use when the user explicitly asks to mark these messages read.",
+    ),
+]
+
+TELEGRAM_WRITE_TOOLS: List[ToolDefinition] = _TELEGRAM_SEND_TOOLS + _TELEGRAM_MARK_READ_TOOLS
+
+
+def _exposed_tools_value() -> str:
+    try:
+        config_path = resolve_config_path("config/mcp_servers.json")
+        if config_path.is_file():
+            data = json.loads(Path(config_path).read_text(encoding="utf-8"))
+            servers = data.get("mcpServers") if isinstance(data, dict) else None
+            entry = servers.get("telegram") if isinstance(servers, dict) else None
+            env = entry.get("env") if isinstance(entry, dict) else None
+            value = env.get("TELEGRAM_EXPOSED_TOOLS") if isinstance(env, dict) else None
+            if isinstance(value, str) and value.strip():
+                return value.strip().lower()
+    except (OSError, json.JSONDecodeError, AttributeError, TypeError):
+        pass
+    return os.getenv("TELEGRAM_EXPOSED_TOOLS", "read-only+save_draft").strip().lower()
+
+
+def _parse_exposed_tools(raw: str) -> Tuple[str, Set[str]]:
+    base = raw.strip().lower() or "read-only+save_draft"
+    allowlist = ""
+    if "+" in base:
+        base, allowlist = base.split("+", 1)
+    tokens = {token.strip() for token in allowlist.split(",") if token.strip()}
+    return base, tokens
+
+
+def get_telegram_tools() -> List[ToolDefinition]:
+    """Returns Telegram tools allowed by the current TELEGRAM_EXPOSED_TOOLS config."""
+    base, allowed = _parse_exposed_tools(_exposed_tools_value())
+    all_tools = TELEGRAM_TOOLS + TELEGRAM_WRITE_TOOLS
+    if base == "all":
+        return list(all_tools)
+    if base == "none":
+        return [tool for tool in all_tools if tool.name.removeprefix("telegram__") in allowed]
+    tools = [
+        tool
+        for tool in TELEGRAM_TOOLS
+        if tool.name != "telegram__save_draft" or "save_draft" in allowed
+    ]
+    if allowed & {"send_message", "reply_to_message"}:
+        tools.extend(_TELEGRAM_SEND_TOOLS)
+    if allowed & {"mark_as_read", "mark_messages_read"}:
+        tools.extend(_TELEGRAM_MARK_READ_TOOLS)
+    return tools
