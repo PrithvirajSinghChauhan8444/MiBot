@@ -7,7 +7,81 @@ from typing import Any, Dict, List
 
 from base import SimpleMCPServer
 
-ARTIFACTS_DIR = os.path.abspath("workspace/artifacts")
+def _repo_root() -> str:
+    """Returns the repository root regardless of the process working directory."""
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _resolve_path(raw: str, base_dir: str) -> str:
+    expanded = os.path.expanduser(raw.strip())
+    if os.path.isabs(expanded):
+        return os.path.abspath(expanded)
+    return os.path.abspath(os.path.join(base_dir, expanded))
+
+
+def _config_base_dir(config_dir: str, repo_root: str) -> str:
+    if os.path.basename(os.path.normpath(config_dir)) == "config":
+        return os.path.dirname(os.path.abspath(config_dir))
+    return repo_root
+
+
+def resolve_artifacts_dir() -> str:
+    """Resolves the configured artifacts directory instead of the process CWD."""
+    repo_root = _repo_root()
+    env_artifacts = os.environ.get("AI_ASSISTANT_ARTIFACTS_DIR", "").strip()
+    if env_artifacts:
+        return _resolve_path(env_artifacts, repo_root)
+
+    env_workspace = os.environ.get("AI_ASSISTANT_WORKSPACE_DIR", "").strip()
+    if env_workspace:
+        return os.path.join(_resolve_path(env_workspace, repo_root), "artifacts")
+
+    config_dirs = [
+        os.environ.get("AI_ASSISTANT_CONFIG_DIR", "").strip(),
+        os.path.join(repo_root, "config"),
+    ]
+    for raw_config_dir in config_dirs:
+        if not raw_config_dir:
+            continue
+        config_dir = _resolve_path(raw_config_dir, repo_root)
+        system_path = os.path.join(config_dir, "system.json")
+        if not os.path.isfile(system_path):
+            continue
+        try:
+            with open(system_path, "r", encoding="utf-8") as f:
+                system_cfg = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            continue
+        base_dir = _config_base_dir(config_dir, repo_root)
+        artifacts_dir = str(system_cfg.get("artifacts_dir") or "").strip()
+        if artifacts_dir:
+            return _resolve_path(artifacts_dir, base_dir)
+        workspace_dir = str(system_cfg.get("workspace_dir") or "").strip()
+        if workspace_dir:
+            return os.path.join(_resolve_path(workspace_dir, base_dir), "artifacts")
+
+    return os.path.join(repo_root, "workspace", "artifacts")
+
+
+ARTIFACTS_DIR = resolve_artifacts_dir()
+
+
+def verify_artifact_file(file_path: str) -> int:
+    """Verifies an artifact exists and is non-empty, raising on failure."""
+    if not os.path.isfile(file_path):
+        raise RuntimeError(f"Excalidraw artifact was not created at {file_path}")
+    size = os.path.getsize(file_path)
+    if size <= 0:
+        raise RuntimeError(f"Excalidraw artifact at {file_path} is empty")
+    return size
+
+
+def write_diagram_document(file_path: str, doc: Dict[str, Any]) -> int:
+    """Writes an Excalidraw document and verifies the persisted file."""
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=2)
+    return verify_artifact_file(file_path)
 
 COLOR_PALETTES = {
     "blue": {"bg": "#d0ebff", "stroke": "#1971c2"},
@@ -161,7 +235,6 @@ def make_arrow_element(
 
 def handle_create_diagram(args: Dict[str, Any]) -> str:
     """Generates an Excalidraw architectural diagram with nodes, labels, and arrows."""
-    os.makedirs(ARTIFACTS_DIR, exist_ok=True)
     name = sanitize_filename(args.get("name", "architecture_diagram"))
     title = args.get("title", "Architecture Diagram")
     nodes = args.get("nodes", [])
@@ -240,14 +313,14 @@ def handle_create_diagram(args: Dict[str, Any]) -> str:
         "files": {},
     }
 
-    file_path = os.path.join(ARTIFACTS_DIR, name)
-    with open(file_path, "w", encoding="utf-8") as f:
-        json.dump(doc, f, indent=2)
+    file_path = os.path.abspath(os.path.join(ARTIFACTS_DIR, name))
+    size_bytes = write_diagram_document(file_path, doc)
 
     return (
         f"✅ Excalidraw diagram created successfully!\n\n"
         f"📁 File: {file_path}\n"
-        f"📊 Elements: {len(elements)} items ({len(nodes)} nodes, {len(connections)} connections)\n\n"
+        f"📊 Elements: {len(elements)} items ({len(nodes)} nodes, {len(connections)} connections)\n"
+        f"📦 Size: {size_bytes} bytes\n\n"
         f"💡 How to view:\n"
         f"1. Open https://excalidraw.com in your browser.\n"
         f"2. Click the open folder icon (or press Ctrl+O) and choose {file_path}.\n"
@@ -257,7 +330,6 @@ def handle_create_diagram(args: Dict[str, Any]) -> str:
 
 def handle_create_flowchart(args: Dict[str, Any]) -> str:
     """Generates a top-down visual flowchart from sequence steps and transitions."""
-    os.makedirs(ARTIFACTS_DIR, exist_ok=True)
     name = sanitize_filename(args.get("name", "flowchart"))
     title = args.get("title", "Process Flowchart")
     steps = args.get("steps", [])
@@ -317,27 +389,27 @@ def handle_create_flowchart(args: Dict[str, Any]) -> str:
         "files": {},
     }
 
-    file_path = os.path.join(ARTIFACTS_DIR, name)
-    with open(file_path, "w", encoding="utf-8") as f:
-        json.dump(doc, f, indent=2)
+    file_path = os.path.abspath(os.path.join(ARTIFACTS_DIR, name))
+    size_bytes = write_diagram_document(file_path, doc)
 
     return (
         f"✅ Flowchart created successfully!\n\n"
         f"📁 File: {file_path}\n"
-        f"📊 Steps: {len(steps)}\n\n"
+        f"📊 Steps: {len(steps)}\n"
+        f"📦 Size: {size_bytes} bytes\n\n"
         f"💡 How to view:\n"
         f"Drop {file_path} into https://excalidraw.com to view or edit visually."
     )
 
 
 def handle_list_diagrams(args: Dict[str, Any]) -> str:
-    """Lists all created Excalidraw diagrams in workspace/artifacts/."""
+    """Lists all created Excalidraw diagrams in the configured artifacts directory."""
     if not os.path.isdir(ARTIFACTS_DIR):
         return "No diagrams directory found yet."
 
     files = [f for f in os.listdir(ARTIFACTS_DIR) if f.endswith(".excalidraw")]
     if not files:
-        return "No Excalidraw diagram files found in workspace/artifacts/."
+        return "No Excalidraw diagram files found in the artifacts directory."
 
     lines = ["Available Excalidraw Diagrams:"]
     for f in sorted(files):
@@ -353,7 +425,7 @@ def main():
 
     server.register_tool(
         name="create_diagram",
-        description="Creates an Excalidraw architecture diagram or visual map with colored nodes, shapes, and arrows, saving to workspace/artifacts/.",
+        description="Creates an Excalidraw architecture diagram or visual map with colored nodes, shapes, and arrows, saving to the configured artifacts directory.",
         input_schema={
             "type": "object",
             "properties": {
@@ -421,7 +493,7 @@ def main():
 
     server.register_tool(
         name="list_diagrams",
-        description="Lists all saved Excalidraw diagram files in workspace/artifacts/.",
+        description="Lists all saved Excalidraw diagram files in the artifacts directory.",
         input_schema={"type": "object"},
         handler=handle_list_diagrams,
     )

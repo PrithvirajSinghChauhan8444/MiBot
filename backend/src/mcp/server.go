@@ -8,10 +8,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"assistant/src/tools"
@@ -32,16 +32,35 @@ type Server interface {
 
 // StdioServer runs an MCP server as a sub-process over standard I/O pipes.
 type StdioServer struct {
-	name        string
-	cfg         ServerConfig
-	mu          sync.Mutex
-	cmd         *exec.Cmd
-	stdin       io.WriteCloser
-	scanner     *bufio.Scanner
-	reqCounter  uint64
-	started     bool
-	maxAttempts int
-	retryDelay  func(int) time.Duration
+	name            string
+	cfg             ServerConfig
+	mu              sync.Mutex
+	cmd             *exec.Cmd
+	stdin           io.WriteCloser
+	scanner         *bufio.Scanner
+	reqCounter      uint64
+	started         bool
+	maxAttempts     int
+	retryDelay      func(int) time.Duration
+	malformedFrames atomic.Int64
+	protocolErrors  atomic.Int64
+	rejectedCalls   atomic.Int64
+}
+
+// ProtocolMetrics reports malformed/hostile frame and protocol error counters.
+type ProtocolMetrics struct {
+	MalformedFrames int64
+	ProtocolErrors  int64
+	RejectedCalls   int64
+}
+
+// ProtocolMetrics returns a snapshot of protocol safety counters.
+func (s *StdioServer) ProtocolMetrics() ProtocolMetrics {
+	return ProtocolMetrics{
+		MalformedFrames: s.malformedFrames.Load(),
+		ProtocolErrors:  s.protocolErrors.Load(),
+		RejectedCalls:   s.rejectedCalls.Load(),
+	}
 }
 
 // NewStdioServer creates a new StdioServer instance for the given server name and config.
@@ -89,14 +108,19 @@ func (s *StdioServer) Start(ctx context.Context) error {
 }
 
 func (s *StdioServer) startOnceLocked(ctx context.Context) (string, error) {
-	resolvedCmd := resolvePath(s.cfg.Command)
+	rootDir := s.resolveRootDir()
+	resolvedCmd := resolveServerPath(s.cfg.Command, rootDir)
 	resolvedArgs := make([]string, len(s.cfg.Args))
 	for i, arg := range s.cfg.Args {
-		resolvedArgs[i] = resolvePath(arg)
+		resolvedArgs[i] = resolveServerPath(arg, rootDir)
 	}
 
 	cmd := exec.CommandContext(ctx, resolvedCmd, resolvedArgs...)
-	cmd.Env = s.buildEnvironment()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if rootDir != "" {
+		cmd.Dir = rootDir
+	}
+	cmd.Env = s.buildEnvironment(rootDir)
 	stderr := &boundedStderr{limit: maxStartupStderrBytes}
 	cmd.Stderr = stderr
 
@@ -160,8 +184,11 @@ func (s *StdioServer) ListTools(ctx context.Context) ([]ToolInfo, error) {
 		return nil, fmt.Errorf("server %q is not running", s.name)
 	}
 
-	resp, err := s.sendRequestLocked(ctx, "tools/list", map[string]any{})
+	reqCtx, cancel := s.requestContext(ctx)
+	defer cancel()
+	resp, err := s.sendRequestLocked(reqCtx, "tools/list", map[string]any{})
 	if err != nil {
+		s.rejectedCalls.Add(1)
 		return nil, err
 	}
 
@@ -185,6 +212,7 @@ func (s *StdioServer) CallTool(ctx context.Context, toolName string, args map[st
 	startTime := time.Now()
 
 	if !s.started {
+		s.rejectedCalls.Add(1)
 		return &tools.ToolResult{
 			IsError:    true,
 			ExitCode:   1,
@@ -198,7 +226,9 @@ func (s *StdioServer) CallTool(ctx context.Context, toolName string, args map[st
 		Arguments: args,
 	}
 
-	resp, err := s.sendRequestLocked(ctx, "tools/call", params)
+	reqCtx, cancel := s.requestContext(ctx)
+	defer cancel()
+	resp, err := s.sendRequestLocked(reqCtx, "tools/call", params)
 	durationMs := time.Since(startTime).Milliseconds()
 
 	if err != nil {
@@ -211,6 +241,7 @@ func (s *StdioServer) CallTool(ctx context.Context, toolName string, args map[st
 	}
 
 	if resp.Error != nil {
+		s.rejectedCalls.Add(1)
 		return &tools.ToolResult{
 			IsError:    true,
 			ExitCode:   1,
@@ -221,6 +252,8 @@ func (s *StdioServer) CallTool(ctx context.Context, toolName string, args map[st
 
 	var callResult CallToolResult
 	if err := json.Unmarshal(resp.Result, &callResult); err != nil {
+		s.rejectedCalls.Add(1)
+		s.protocolErrors.Add(1)
 		return &tools.ToolResult{
 			IsError:    true,
 			ExitCode:   1,
@@ -290,6 +323,13 @@ func (s *StdioServer) performHandshakeLocked(ctx context.Context) error {
 	return nil
 }
 
+func (s *StdioServer) requestContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if s.cfg.TimeoutSeconds > 0 {
+		return context.WithTimeout(ctx, time.Duration(s.cfg.TimeoutSeconds)*time.Second)
+	}
+	return ctx, func() {}
+}
+
 func (s *StdioServer) sendRequestLocked(ctx context.Context, method string, params any) (*JSONRPCResponse, error) {
 	reqID := atomic.AddUint64(&s.reqCounter, 1)
 	req := JSONRPCRequest{
@@ -307,8 +347,21 @@ func (s *StdioServer) sendRequestLocked(ctx context.Context, method string, para
 	if _, err := s.stdin.Write(append(reqBytes, '\n')); err != nil {
 		return nil, fmt.Errorf("write error: %w", err)
 	}
+	proc := s.cmd
+	if proc != nil && proc.Process != nil {
+		stopWatch := context.AfterFunc(ctx, func() {
+			if err := syscall.Kill(-proc.Process.Pid, syscall.SIGKILL); err != nil {
+				_ = proc.Process.Kill()
+			}
+		})
+		defer stopWatch()
+	}
 
 	for s.scanner.Scan() {
+		if ctx.Err() != nil {
+			s.protocolErrors.Add(1)
+			return nil, fmt.Errorf("mcp request %s canceled: %w", method, ctx.Err())
+		}
 		line := strings.TrimSpace(s.scanner.Text())
 		if line == "" {
 			continue
@@ -316,6 +369,7 @@ func (s *StdioServer) sendRequestLocked(ctx context.Context, method string, para
 
 		var resp JSONRPCResponse
 		if err := json.Unmarshal([]byte(line), &resp); err != nil {
+			s.malformedFrames.Add(1)
 			// Ignore non-JSON output (like server banner / stdout logs)
 			continue
 		}
@@ -325,10 +379,15 @@ func (s *StdioServer) sendRequestLocked(ctx context.Context, method string, para
 		}
 	}
 
+	if ctx.Err() != nil {
+		s.protocolErrors.Add(1)
+		return nil, fmt.Errorf("mcp request %s canceled: %w", method, ctx.Err())
+	}
 	if err := s.scanner.Err(); err != nil {
+		s.protocolErrors.Add(1)
 		return nil, fmt.Errorf("scanner error: %w", err)
 	}
-
+	s.protocolErrors.Add(1)
 	return nil, io.ErrUnexpectedEOF
 }
 
@@ -338,6 +397,7 @@ func (s *StdioServer) stopLocked() {
 		s.stdin = nil
 	}
 	if s.cmd != nil && s.cmd.Process != nil {
+		_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL)
 		_ = s.cmd.Process.Kill()
 		_ = s.cmd.Wait()
 		s.cmd = nil
@@ -376,36 +436,20 @@ func (b *boundedStderr) String() string {
 	return text
 }
 
-func (s *StdioServer) buildEnvironment() []string {
+func (s *StdioServer) buildEnvironment(rootDir string) []string {
 	env := os.Environ()
 	for k, v := range s.cfg.Env {
 		val := v
 		if k == "PYTHONPATH" {
-			val = resolvePath(v)
+			parts := strings.Split(v, string(os.PathListSeparator))
+			for i, part := range parts {
+				parts[i] = resolveServerPath(part, rootDir)
+			}
+			val = strings.Join(parts, string(os.PathListSeparator))
 		}
 		env = append(env, fmt.Sprintf("%s=%s", k, val))
 	}
 	return env
-}
-
-func resolvePath(path string) string {
-	if filepath.IsAbs(path) || strings.HasPrefix(path, "-") {
-		return path
-	}
-	if _, err := os.Stat(path); err == nil {
-		return path
-	}
-	candidates := []string{
-		filepath.Join("..", path),
-		filepath.Join("..", "..", path),
-		filepath.Join("..", "..", "..", path),
-	}
-	for _, cand := range candidates {
-		if _, err := os.Stat(cand); err == nil {
-			return cand
-		}
-	}
-	return path
 }
 
 func btoi(b bool) int {
