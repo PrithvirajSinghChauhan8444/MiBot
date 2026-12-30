@@ -163,6 +163,24 @@ export const SPECIALIST_HELPERS: SpecialistHelper[] = [
     ],
   },
   {
+    id: 'telegram',
+    handle: '@telegram',
+    name: 'Chatty',
+    shortLabel: 'Chatty',
+    tagline: 'Triages Telegram chats and saves reply drafts',
+    description:
+      'Reads unread Telegram chats, groups, and channels, searches chat history, transcribes voice notes, and saves reply drafts for you to review and send manually.',
+    accentBg: 'bg-sky-soft',
+    accentText: 'text-sky-ink',
+    accentDot: 'bg-sky-ink',
+    enabled: true,
+    model: 'google:gemini-3.1-flash-lite',
+    sampleTasks: [
+      'Summarize my unread Telegram chats and draft replies for the important ones',
+      'Search my Telegram chats for the message about the trip plan',
+    ],
+  },
+  {
     id: 'config',
     handle: '@config',
     name: 'Tweak',

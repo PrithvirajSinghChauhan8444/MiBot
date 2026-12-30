@@ -90,6 +90,7 @@ const KNOWN_HELPERS: HelperId[] = [
   'curiosity',
   'github',
   'computer_use',
+  'telegram',
   'config',
   'summarizer',
 ];

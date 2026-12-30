@@ -85,6 +85,7 @@ export const INITIAL_APP_CONFIG: AppConfig = {
     curiosity: 'google:gemini-2.5-flash',
     github: 'google:gemini-2.5-flash',
     computer_use: 'google:gemini-2.5-flash',
+    telegram: 'google:gemini-2.5-flash',
     config: 'google:gemini-2.5-flash',
     summarizer: 'google:gemini-2.5-flash',
   },

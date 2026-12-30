@@ -3,18 +3,12 @@
 .me2-connections-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
-}
-
-@media (min-width: 1024px) {
-  .me2-connections-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  gap: 14px;
 }
 
 .me2-connection-card {
-  gap: 18px;
-  padding: 20px;
+  gap: 16px;
+  padding: 18px 20px;
 }
 
 .me2-connection-card__head {
@@ -35,17 +29,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   flex: none;
-  border: 1px solid var(--tools-border);
-  border-radius: 12px;
-  background: var(--tools-surface-muted);
+  border: 0;
+  border-radius: 10px;
+  background: var(--flat-well);
   color: var(--tools-ink);
 }
 
 .me2-connection-card__icon--iris {
-  border-color: var(--tools-iris-border);
   background: var(--tools-iris-soft);
   color: var(--tools-iris);
 }
@@ -61,7 +54,14 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.me2-connection-stt {
+  margin-top: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--flat-well);
 }
 
 .me2-connection-fields {
@@ -207,16 +207,16 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--tools-border);
-  border-radius: 12px;
-  background: var(--tools-surface-muted);
+  border: 0;
+  border-radius: 10px;
+  background: var(--flat-well);
 }
 
 .me2-connection-status__label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--tools-ink-muted);
 }
 
@@ -226,8 +226,622 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--tools-ink-secondary);
+}
+
+.me2-telegram-setup-card {
+  grid-column: 1 / -1;
+}
+
+.me2-telegram-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.me2-telegram-progress__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--flat-line);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--tools-ink-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.me2-telegram-progress__step:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.me2-telegram-progress__step[data-state="active"] {
+  border-color: var(--tools-iris);
+  background: var(--tools-iris-soft);
+  color: var(--tools-iris);
+}
+
+.me2-telegram-progress__step[data-state="done"] {
+  border-color: color-mix(in srgb, var(--tools-emerald, #1f9d7a) 40%, var(--flat-line));
+  color: var(--tools-ink);
+}
+
+.me2-telegram-progress__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--flat-well);
+  font-size: 11px;
+}
+
+.me2-telegram-progress__step[data-state="active"] .me2-telegram-progress__dot {
+  background: var(--tools-iris);
+  color: var(--tools-on-iris, #fff);
+}
+
+.me2-telegram-progress__step[data-state="done"] .me2-telegram-progress__dot {
+  background: color-mix(in srgb, var(--tools-emerald, #1f9d7a) 18%, transparent);
+  color: var(--tools-emerald, #1f9d7a);
+}
+
+.me2-telegram-step-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--flat-line);
+  border-radius: 12px;
+  background: var(--flat-well);
+}
+
+.me2-telegram-done-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-done-line svg {
+  color: var(--tools-emerald, #1f9d7a);
+}
+
+.me2-telegram-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--tools-iris);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.me2-telegram-link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.me2-telegram-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.me2-telegram-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.me2-telegram-checks--column {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.me2-telegram-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-check[data-ok="true"] {
+  color: var(--tools-emerald, #1f9d7a);
+}
+
+.me2-telegram-check[data-ok="false"] {
+  color: var(--tools-rose, #d9536a);
+}
+
+.me2-telegram-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
   color: var(--tools-ink-secondary);
+}
+
+.me2-telegram-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.me2-telegram-done__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.me2-telegram-done__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--tools-emerald, #1f9d7a) 18%, transparent);
+  color: var(--tools-emerald, #1f9d7a);
+}
+
+.me2-telegram-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.me2-telegram-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--flat-line);
+  border-radius: 12px;
+  background: var(--flat-well);
+}
+
+.me2-telegram-step[data-done="true"] {
+  border-color: color-mix(in srgb, var(--tools-iris) 35%, var(--flat-line));
+}
+
+.me2-telegram-step__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.me2-telegram-step__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--tools-iris-soft);
+  color: var(--tools-iris);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.me2-telegram-step[data-done="true"] .me2-telegram-step__index {
+  background: color-mix(in srgb, var(--tools-iris) 18%, transparent);
+}
+
+.me2-telegram-step__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--tools-ink);
+}
+
+.me2-telegram-step__desc {
+  margin-top: 2px;
+  max-width: 72ch;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-step__desc code,
+.me2-telegram-step__desc a {
+  font-size: 11.5px;
+}
+
+.me2-telegram-step__desc a {
+  color: var(--tools-iris);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.me2-telegram-step__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 34px;
+}
+
+.me2-telegram-step__body-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.me2-telegram-step__grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.me2-telegram-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.me2-telegram-step__hint {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tools-ink-secondary);
+}
+
+.me2-telegram-manual-toggle {
+  align-self: flex-start;
+}
+
+.me2-telegram-manual-session {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.me2-telegram-feedback {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.me2-telegram-feedback--error {
+  border: 1px solid color-mix(in srgb, var(--tools-rose, #e05d6f) 40%, transparent);
+  background: color-mix(in srgb, var(--tools-rose, #e05d6f) 10%, transparent);
+  color: var(--tools-ink);
+}
+
+.me2-telegram-feedback--ok {
+  border: 1px solid color-mix(in srgb, var(--tools-emerald, #1f9d7a) 40%, transparent);
+  background: color-mix(in srgb, var(--tools-emerald, #1f9d7a) 10%, transparent);
+  color: var(--tools-ink);
+}
+
+/* Guided Telegram setup dialog */
+.me2-telegram-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.me2-telegram-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(620px, 100%);
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--tools-border);
+  border-radius: 18px;
+  background: var(--tools-surface);
+  color: var(--tools-ink);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+}
+
+.me2-telegram-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.me2-telegram-dialog__title {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--tools-ink);
+}
+
+.me2-telegram-dialog__subtitle {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid var(--flat-line);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--tools-ink-muted);
+  cursor: pointer;
+}
+
+.me2-telegram-dialog__close:hover {
+  color: var(--tools-ink);
+  background: var(--flat-well);
+}
+
+.me2-telegram-choose,
+.me2-telegram-auto,
+.me2-telegram-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.me2-telegram-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .me2-telegram-choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.me2-telegram-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--flat-line);
+  border-radius: 14px;
+  background: var(--flat-well);
+  color: var(--tools-ink);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.me2-telegram-choice:hover:not(:disabled) {
+  border-color: var(--tools-iris);
+  background: var(--tools-iris-soft);
+}
+
+.me2-telegram-choice:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.me2-telegram-choice__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--tools-iris-soft);
+  color: var(--tools-iris);
+}
+
+.me2-telegram-choice__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.me2-telegram-choice__desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-login-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.me2-telegram-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.me2-telegram-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--flat-line);
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-stage[data-state="active"] {
+  border-color: var(--tools-iris);
+  background: var(--tools-iris-soft);
+  color: var(--tools-iris);
+}
+
+.me2-telegram-stage[data-state="done"] {
+  border-color: color-mix(in srgb, var(--tools-emerald, #1f9d7a) 40%, var(--flat-line));
+  color: var(--tools-ink);
+}
+
+.me2-telegram-stage__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--flat-well);
+  font-size: 10px;
+}
+
+.me2-telegram-stage[data-state="active"] .me2-telegram-stage__dot {
+  background: var(--tools-iris);
+  color: var(--tools-on-iris, #fff);
+}
+
+.me2-telegram-stage[data-state="done"] .me2-telegram-stage__dot {
+  background: color-mix(in srgb, var(--tools-emerald, #1f9d7a) 18%, transparent);
+  color: var(--tools-emerald, #1f9d7a);
+}
+
+.me2-telegram-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--flat-line);
+  border-radius: 12px;
+  background: var(--flat-well);
+}
+
+.me2-telegram-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--tools-ink);
+}
+
+.me2-telegram-desc {
+  max-width: 72ch;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-desc code,
+.me2-telegram-desc a {
+  font-size: 11.5px;
+}
+
+.me2-telegram-desc a {
+  color: var(--tools-iris);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.me2-telegram-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .me2-telegram-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.me2-telegram-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.me2-telegram-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.me2-telegram-hint {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tools-ink-secondary);
+}
+
+.me2-telegram-manual-session {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.me2-telegram-code {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--flat-line);
+  border-radius: 10px;
+  background: var(--tools-surface);
+  color: var(--tools-ink-secondary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.me2-telegram-manual-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--flat-line);
+  border-radius: 12px;
+  background: var(--flat-well);
+}
+
+.me2-telegram-manual-step__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .me2-connection-card__footer {
@@ -237,8 +851,8 @@
   justify-content: space-between;
   gap: 10px;
   margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--tools-border);
+  padding-top: 12px;
+  border-top: 1px solid var(--flat-line);
 }
 
 .me2-connection-card__hint {
@@ -250,29 +864,37 @@
 .me2-connections-plugins {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .me2-connections-section-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
 .me2-connections-section-desc {
-  margin-top: 4px;
-  max-width: 66ch;
-  font-size: 12px;
-  line-height: 1.55;
+  margin-top: 3px;
+  max-width: 64ch;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--tools-ink-secondary);
+}
+
+.me2-connections-count {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tools-ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .me2-connections-plugin-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 12px;
 }
 
 @media (min-width: 760px) {
@@ -287,81 +909,153 @@
   }
 }
 
+@media (min-width: 1440px) {
+  .me2-connections-plugin-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1760px) {
+  .me2-connections-plugin-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 .me2-plugin-card {
-  gap: 14px;
-  padding: 18px;
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+  --mcp-card-accent: var(--tools-iris);
+  gap: 8px;
+  padding: 12px 14px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.me2-plugin-card[data-enabled="true"] {
+  border-color: color-mix(in srgb, var(--mcp-card-accent) 38%, var(--tools-border));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--mcp-card-accent) 9%, transparent),
+      transparent 58%
+    ),
+    var(--tools-surface);
 }
 
 .me2-plugin-card:hover {
-  border-color: var(--tools-border-strong);
-  box-shadow: var(--tools-card-hover-shadow);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.me2-plugin-card[data-enabled="true"]:hover {
+  border-color: color-mix(in srgb, var(--mcp-card-accent) 48%, var(--tools-border));
+}
+
+:root[data-theme="light"] .me2-plugin-card:hover {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
 }
 
 .me2-plugin-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .me2-plugin-card__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
   flex: none;
-  border: 1px solid var(--tools-border);
-  border-radius: 11px;
-  background: var(--tools-surface-muted);
-  color: var(--tools-ink-secondary);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tools-ink-muted);
 }
 
 .me2-plugin-card[data-enabled="true"] .me2-plugin-card__icon {
-  border-color: var(--tools-iris-border);
-  background: var(--tools-iris-soft);
-  color: var(--tools-iris);
+  background: transparent;
+  color: var(--mcp-card-accent);
+}
+
+.me2-mcp-brand-icon {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.me2-mcp-fallback-icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.75;
 }
 
 .me2-plugin-card__body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .me2-plugin-card__name {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
   letter-spacing: -0.01em;
   color: var(--tools-ink);
 }
 
 .me2-plugin-card__runtime {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 10.5px;
+  line-height: 1.35;
   color: var(--tools-ink-muted);
 }
 
 .me2-plugin-card__desc {
+  display: -webkit-box;
   margin-top: 2px;
-  font-size: 12.5px;
-  line-height: 1.55;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.4;
   color: var(--tools-ink-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .me2-plugin-card__footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--tools-border);
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--flat-line);
+}
+
+.me2-plugin-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--tools-ink-muted);
+}
+
+.me2-plugin-card__status.is-on {
+  color: var(--mcp-card-accent, var(--tools-emerald));
+}
+
+.me2-plugin-card__status-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background: currentColor;
 }
 
 @media (prefers-reduced-motion: reduce) {

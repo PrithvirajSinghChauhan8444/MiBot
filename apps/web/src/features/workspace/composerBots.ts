@@ -14,6 +14,7 @@ export const BOT_ACCENTS: Record<HelperId, string> = {
   curiosity: '#6AB7CC',
   github: '#B8C0CC',
   computer_use: '#5BB8FF',
+  telegram: '#2AABEE',
   config: '#A58BFF',
   summarizer: '#D4D4D4',
 };
@@ -32,6 +33,7 @@ const BOT_PLACEHOLDERS: Record<HelperId, string> = {
   curiosity: 'Ask Nosy to spot a routine or shortcut...',
   github: 'Ask Hubby to inspect a repo, PR, or CI run...',
   computer_use: 'Ask Clicky to click, type, or inspect the screen...',
+  telegram: 'Ask Chatty to triage Telegram chats or draft a reply...',
   config: 'Ask Tweak to inspect or tune assistant settings...',
   summarizer: 'Ask Shorty to summarize a thread or recording...',
 };
@@ -46,6 +48,7 @@ const BOT_ACTION_HINTS: Record<HelperId, string> = {
   curiosity: 'to spot a routine or shortcut...',
   github: 'to inspect a repo, PR, or CI run...',
   computer_use: 'to click, type, or inspect the screen...',
+  telegram: 'to triage Telegram chats or draft a reply...',
   config: 'to inspect or tune assistant settings...',
   summarizer: 'to summarize a thread or recording...',
 };

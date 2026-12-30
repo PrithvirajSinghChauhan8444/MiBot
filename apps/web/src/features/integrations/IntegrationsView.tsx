@@ -1,7 +1,11 @@
-import React from 'react';
-import { Play, Plug, Send, Volume2 } from 'lucide-react';
+import React, { useCallback, useState } from 'react';
+import { Play, Plug, Volume2 } from 'lucide-react';
+import { getTelegramSetupStatus } from '../../api/integrations';
 import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import type { McpPlugin } from '../../types/memory';
+import { McpPluginIcon, getMcpPluginAccent } from './McpPluginIcon';
+import { TelegramSetupDialog } from './TelegramSetupDialog';
 import '../../styles/workspaceToolsTheme.css';
 import './connectionsTheme.css';
 
@@ -13,20 +17,47 @@ const VOICE_CHOICES = [
 
 export const IntegrationsView: React.FC = () => {
   const {
-    config,
     mcpPlugins,
     toggleMcpPlugin,
+    refreshConfig,
     speechSettings,
     updateSpeechSettings,
     synthesizeAndPlaySpeech,
     submitPrompt,
   } = useWorkspace();
+  const [telegramDialogOpen, setTelegramDialogOpen] = useState(false);
+  const [telegramCheckBusy, setTelegramCheckBusy] = useState(false);
 
-  const telegramAccount = config.connectedAccounts.find(
-    (account) => account.provider === 'Telegram'
+  const telegramConnected = Boolean(
+    mcpPlugins.find((plugin) => plugin.id === 'telegram')?.enabled
   );
-  const telegramConnected = telegramAccount?.status === 'connected';
   const enabledPlugins = mcpPlugins.filter((plugin) => plugin.enabled).length;
+
+  const closeTelegramDialog = useCallback(() => setTelegramDialogOpen(false), []);
+
+  const handlePluginToggle = (plugin: McpPlugin) => {
+    if (plugin.id !== 'telegram' || plugin.enabled) {
+      toggleMcpPlugin(plugin.id);
+      return;
+    }
+    setTelegramCheckBusy(true);
+    getTelegramSetupStatus()
+      .then((status) => {
+        const configured = Boolean(
+          status.installed &&
+            status.synced &&
+            status.credentials_configured &&
+            status.session_configured
+        );
+        if (configured) {
+          toggleMcpPlugin(plugin.id);
+        } else {
+          setTelegramDialogOpen(true);
+        }
+      })
+      .catch(() => setTelegramDialogOpen(true))
+      .finally(() => setTelegramCheckBusy(false));
+  };
 
   return (
     <section className="me2-tools-page me2-connections-page me2-scroll flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
@@ -40,7 +71,7 @@ export const IntegrationsView: React.FC = () => {
               <h1 className="me2-tools-title">Connections</h1>
               <p className="me2-tools-subtitle">
                 Manage Me2&apos;s MCP tool plugins, local neural speech, and
-                remote Telegram companion.
+                personal Telegram access.
               </p>
             </div>
           </div>
@@ -53,7 +84,7 @@ export const IntegrationsView: React.FC = () => {
                 telegramConnected ? 'safe' : 'review'
               }`}
             >
-              {telegramConnected ? 'Telegram connected' : 'Telegram setup needed'}
+              {telegramConnected ? 'Telegram MCP connected' : 'Telegram MCP setup needed'}
             </span>
           </div>
         </header>
@@ -141,7 +172,7 @@ export const IntegrationsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-card p-3">
+              <div className="me2-connection-stt flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="me2-tools-label">Voice input (STT)</div>
                   <p className="me2-tools-panel__desc">
@@ -179,63 +210,6 @@ export const IntegrationsView: React.FC = () => {
               </div>
             </div>
           </section>
-
-          <section className="me2-tools-panel me2-connection-card">
-            <div className="me2-connection-card__head">
-              <div className="me2-connection-card__identity">
-                <span className="me2-connection-card__icon" aria-hidden="true">
-                  <Send className="h-4.5 w-4.5" />
-                </span>
-                <div className="min-w-0">
-                  <div className="me2-connection-card__title-row">
-                    <h2 className="me2-tools-panel__title">
-                      Telegram Mobile Companion
-                    </h2>
-                    <span
-                      className={`me2-tools-tag me2-tools-tag--${
-                        telegramConnected ? 'emerald' : 'amber'
-                      }`}
-                    >
-                      {telegramConnected ? 'Connected' : 'Setup needed'}
-                    </span>
-                  </div>
-                  <p className="me2-tools-panel__desc">
-                    Chat with Me2 from your phone, send files straight to your
-                    PC, and approve remote HITL alerts.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="me2-connection-card__body">
-              <div className="me2-connection-status">
-                <span className="me2-connection-status__label">Last sync</span>
-                <span className="me2-connection-status__value">
-                  {telegramAccount?.lastSync || 'TELEGRAM_BOT_TOKEN not set'}
-                </span>
-              </div>
-
-              <div className="me2-connection-card__footer">
-                <span className="me2-connection-card__hint">
-                  {telegramConnected
-                    ? 'Ready for remote approvals'
-                    : 'Add your bot token in configuration'}
-                </span>
-                <button
-                  type="button"
-                  className="me2-tools-btn me2-tools-btn--secondary me2-tools-btn--sm"
-                  onClick={() =>
-                    submitPrompt(
-                      'Show me how to pair and test my Telegram mobile bot with Me2.',
-                      'system'
-                    )
-                  }
-                >
-                  Pairing guide
-                </button>
-              </div>
-            </div>
-          </section>
         </div>
 
         <section className="me2-connections-plugins">
@@ -247,7 +221,7 @@ export const IntegrationsView: React.FC = () => {
                 transcripts or Excalidraw diagrams.
               </p>
             </div>
-            <span className="me2-tools-chip me2-tools-chip--neutral">
+            <span className="me2-connections-count">
               {mcpPlugins.length} available
             </span>
           </div>
@@ -269,17 +243,23 @@ export const IntegrationsView: React.FC = () => {
                   key={plugin.id}
                   className="me2-tools-panel me2-plugin-card"
                   data-enabled={plugin.enabled}
+                  style={
+                    {
+                      '--mcp-card-accent': getMcpPluginAccent(plugin.id),
+                    } as React.CSSProperties
+                  }
                 >
                   <div className="me2-plugin-card__head">
                     <span
                       className="me2-plugin-card__icon"
                       aria-hidden="true"
                     >
-                      <Plug className="h-4 w-4" />
+                      <McpPluginIcon pluginId={plugin.id} />
                     </span>
                     <Switch
                       checked={plugin.enabled}
-                      onChange={() => toggleMcpPlugin(plugin.id)}
+                      onChange={() => handlePluginToggle(plugin)}
+                      disabled={telegramCheckBusy && plugin.id === 'telegram'}
                       label={`Enable ${plugin.name}`}
                     />
                   </div>
@@ -296,18 +276,25 @@ export const IntegrationsView: React.FC = () => {
 
                   <div className="me2-plugin-card__footer">
                     <span
-                      className={`me2-tools-tag me2-tools-tag--${
-                        plugin.enabled ? 'emerald' : 'neutral'
+                      className={`me2-plugin-card__status${
+                        plugin.enabled ? ' is-on' : ''
                       }`}
                     >
-                      {plugin.enabled ? 'Enabled' : 'Disabled'}
+                      <span
+                        className="me2-plugin-card__status-dot"
+                        aria-hidden="true"
+                      />
+                      {plugin.enabled ? 'Enabled' : 'Off'}
                     </span>
                     <button
                       type="button"
                       className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
                       disabled={!plugin.enabled}
                       onClick={() =>
-                        submitPrompt(plugin.samplePrompt, 'research')
+                        submitPrompt(
+                          plugin.samplePrompt,
+                          plugin.id === 'telegram' ? 'telegram' : 'research'
+                        )
                       }
                     >
                       <Play className="h-3 w-3" aria-hidden="true" />
@@ -320,6 +307,11 @@ export const IntegrationsView: React.FC = () => {
           )}
         </section>
       </div>
+      <TelegramSetupDialog
+        open={telegramDialogOpen}
+        onClose={closeTelegramDialog}
+        onConnected={refreshConfig}
+      />
     </section>
   );
 };

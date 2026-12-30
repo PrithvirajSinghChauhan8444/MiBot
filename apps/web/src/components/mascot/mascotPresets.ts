@@ -22,6 +22,7 @@ export const DEFAULT_AGENT_MASCOT_LOOKS: Record<HelperId, AgentLookPreset> = {
   curiosity: { shape: 'sprout', color: '#6AB7CC', eyes: 'star' },
   github: { shape: 'cat', color: '#B8C0CC', eyes: 'dot' },
   computer_use: { shape: 'pebble', color: '#5BB8FF', eyes: 'visor' },
+  telegram: { shape: 'twin', color: '#2AABEE', eyes: 'pill' },
   config: { shape: 'star', color: '#A58BFF', eyes: 'calm' },
   summarizer: { shape: 'droplet', color: '#D4D4D4', eyes: 'squint' },
 };
@@ -36,6 +37,7 @@ export const MASCOT_VARIANTS: Record<HelperId, MascotBodyShape> = {
   curiosity: DEFAULT_AGENT_MASCOT_LOOKS.curiosity.shape,
   github: DEFAULT_AGENT_MASCOT_LOOKS.github.shape,
   computer_use: DEFAULT_AGENT_MASCOT_LOOKS.computer_use.shape,
+  telegram: DEFAULT_AGENT_MASCOT_LOOKS.telegram.shape,
   config: DEFAULT_AGENT_MASCOT_LOOKS.config.shape,
   summarizer: DEFAULT_AGENT_MASCOT_LOOKS.summarizer.shape,
 };
