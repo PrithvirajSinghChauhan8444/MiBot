@@ -91,11 +91,16 @@ func (g *Gateway) sanitizeErrorEvent(ctx context.Context, ev *OutboundEvent) {
 	case EventToolResult:
 		if ev.ToolResult != nil && ev.ToolResult.IsError {
 			detail := strings.TrimSpace(ev.ToolResult.Output)
+			if detail == "" {
+				detail = firstNonEmpty(ev.ErrorDetail, ev.Error)
+			}
 			code := errcodes.ClassifyMessage(detail)
 			if code == errcodes.CodeTurnFailed {
 				code = errcodes.CodeToolFailed
 			}
 			ev.ErrorCode = string(code)
+			ev.ErrorDetail = detail
+			ev.Error = errcodes.UserMessage(code)
 			g.logErrorRecord(auditlog.ErrorRecord{
 				Code:      string(code),
 				Component: "tool",

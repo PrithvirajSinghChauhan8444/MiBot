@@ -18,6 +18,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   ERR_PLANNING_FAILED: "I couldn't build a plan for that request. Please try rephrasing it.",
   ERR_SUBTASK_FAILED: 'One of the steps failed while working on your request.',
   ERR_TOOL_FAILED: 'A tool failed while working on your request.',
+  ERR_TOOL_TIMEOUT: 'A tool timed out before returning a result. Please try again.',
+  ERR_TOOL_RESULT_TOO_LARGE: 'A tool returned too much data to deliver safely. Please try a narrower request.',
   ERR_PROVIDER_UNAVAILABLE: 'The AI model provider is temporarily unavailable. Please try again shortly.',
   ERR_PROVIDER_AUTH: 'The AI model provider rejected the configured credentials.',
   ERR_PROVIDER_TIMEOUT: 'The AI model provider timed out. Please try again.',

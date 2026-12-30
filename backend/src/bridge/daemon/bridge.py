@@ -33,6 +33,23 @@ from src.bridge.protocol.frames import (
 from src.telemetry.telemetry_bridge_emitter import BridgeTelemetryEmitter
 from src.telemetry.telemetry_recorder import NullRecorder
 
+DEFAULT_TOOL_RESULT_TIMEOUT_SECONDS = 60.0
+
+
+def resolve_tool_result_timeout_seconds(explicit: Optional[float] = None) -> float:
+    """Resolves the bridge tool-result timeout from argument or environment."""
+    if explicit is not None and explicit > 0:
+        return float(explicit)
+    raw = os.environ.get("AI_ASSISTANT_TOOL_RESULT_TIMEOUT_SECONDS", "").strip()
+    if raw:
+        try:
+            value = float(raw)
+            if value > 0:
+                return value
+        except ValueError:
+            pass
+    return DEFAULT_TOOL_RESULT_TIMEOUT_SECONDS
+
 
 AgentRunner = Callable[
     [MasterFrame, PipeEmitterProtocol, PipeReaderProtocol],
@@ -48,10 +65,14 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         transport: AsyncNDJSONTransport,
         agent_runner: Optional[AgentRunner] = None,
         memory_engine: Optional[MemoryEngineProtocol] = None,
+        tool_result_timeout_seconds: Optional[float] = None,
     ) -> None:
         self.transport = transport
         self._memory_engine = memory_engine
         self.agent_runner = agent_runner or self._default_agent_runner
+        self.tool_result_timeout_seconds = resolve_tool_result_timeout_seconds(
+            tool_result_timeout_seconds
+        )
 
         self._active_tasks: Dict[str, asyncio.Task[None]] = {}
         self._pending_tool_futures: Dict[str, asyncio.Future[ToolCallResult]] = {}
@@ -277,9 +298,23 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         if not futures:
             return []
 
-        results = await asyncio.gather(*futures)
-        for cid in target_ids:
-            self._pending_tool_futures.pop(cid, None)
+        timeout = max(0.001, float(self.tool_result_timeout_seconds))
+        try:
+            results = await asyncio.wait_for(asyncio.gather(*futures), timeout=timeout)
+        except asyncio.TimeoutError as exc:
+            for future in futures:
+                if not future.done():
+                    future.cancel()
+            calls = ", ".join(target_ids) or "unknown"
+            self.transport.log_diagnostic(
+                f"Timed out after {timeout:g}s waiting for tool result(s) for turn {turn_id} (calls: {calls})."
+            )
+            raise TimeoutError(
+                f"Timed out waiting for tool result(s) for turn {turn_id} after {timeout:g}s (calls: {calls})"
+            ) from exc
+        finally:
+            for cid in target_ids:
+                self._pending_tool_futures.pop(cid, None)
         return list(results)
 
     async def emit_autonomous_event(

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -86,14 +87,34 @@ func SpillPayload(content, artifactsDir string, thresholdBytes int) (SpilloverRe
 	return NewSpiller(artifactsDir, thresholdBytes, SpilloverPreviewLines).spill(content)
 }
 
-// GeneratePreview returns the first maxLines lines of content.
+// GeneratePreview returns a bounded preview of content: at most maxLines
+// lines and at most SpilloverPreviewBytes raw bytes. The byte cap prevents
+// a few giant lines from producing a preview that exceeds the bridge frame
+// limit once serialized as JSON.
 func GeneratePreview(content string, maxLines int) string {
-	if maxLines <= 0 {
-		return content
+	preview := content
+	if maxLines > 0 {
+		lines := strings.Split(content, "\n")
+		if len(lines) > maxLines {
+			preview = strings.Join(lines[:maxLines], "\n")
+		}
 	}
-	lines := strings.Split(content, "\n")
-	if len(lines) <= maxLines {
-		return content
+	if len(preview) > SpilloverPreviewBytes {
+		preview = truncateUTF8Bytes(preview, SpilloverPreviewBytes)
 	}
-	return strings.Join(lines[:maxLines], "\n")
+	return preview
+}
+
+func truncateUTF8Bytes(value string, maxBytes int) string {
+	if maxBytes <= 0 {
+		return ""
+	}
+	if len(value) <= maxBytes {
+		return value
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
+		cut--
+	}
+	return value[:cut]
 }

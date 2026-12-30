@@ -7,6 +7,8 @@ import time
 from typing import Any, Dict, List, Optional
 import uuid
 
+MAX_LINE_SIZE_BYTES = 1024 * 1024
+
 
 class FrameType(str, Enum):
     """Wire protocol discriminators."""
@@ -312,6 +314,8 @@ def encode_master_frame(frame: MasterFrame) -> str:
     """Encodes a MasterFrame into a single line NDJSON string with newline."""
     frame.validate()
     serialized = json.dumps(asdict(frame), separators=(",", ":"))
+    if len(serialized.encode("utf-8")) > MAX_LINE_SIZE_BYTES:
+        raise ValueError(f"frame exceeds maximum allowed size ({MAX_LINE_SIZE_BYTES} bytes)")
     return f"{serialized}\n"
 
 
@@ -320,6 +324,8 @@ def decode_master_frame(line: str) -> MasterFrame:
     stripped = line.strip()
     if not stripped:
         raise ValueError("Cannot decode empty line")
+    if len(stripped.encode("utf-8")) > MAX_LINE_SIZE_BYTES:
+        raise ValueError(f"frame exceeds maximum allowed size ({MAX_LINE_SIZE_BYTES} bytes)")
 
     data = json.loads(stripped)
     if not isinstance(data, dict):

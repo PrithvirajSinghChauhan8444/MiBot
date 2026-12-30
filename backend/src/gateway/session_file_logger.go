@@ -256,7 +256,23 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 
 	case EventToolResult:
 		if ev.ToolResult != nil {
-			fmt.Fprintf(f, "[%s] [TOOL_RESULT] Agent: %s | ToolResult CallID: %s\n", isoTime, ev.AgentName, ev.ToolResult.CallID)
+			if ev.ToolResult.IsError {
+				detail := ev.ErrorDetail
+				if strings.TrimSpace(detail) == "" {
+					detail = ev.ToolResult.Output
+				}
+				fmt.Fprintf(
+					f,
+					"[%s] [TOOL_RESULT] Agent: %s | ToolResult CallID: %s | ErrorCode: %s | Error: %s\n",
+					isoTime,
+					ev.AgentName,
+					ev.ToolResult.CallID,
+					valueOrNone(ev.ErrorCode),
+					truncateLogDetail(detail, 2048),
+				)
+			} else {
+				fmt.Fprintf(f, "[%s] [TOOL_RESULT] Agent: %s | ToolResult CallID: %s\n", isoTime, ev.AgentName, ev.ToolResult.CallID)
+			}
 		}
 
 	case EventHITLRequest:
@@ -304,6 +320,14 @@ func valueOrNone(value string) string {
 		return "none"
 	}
 	return value
+}
+
+func truncateLogDetail(value string, maxChars int) string {
+	trimmed := strings.TrimSpace(value)
+	if maxChars <= 0 || len(trimmed) <= maxChars {
+		return valueOrNone(trimmed)
+	}
+	return trimmed[:maxChars] + "...[truncated]"
 }
 
 // Close flushes and closes all underlying open session log files.

@@ -347,12 +347,14 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 				toolName = ev.ToolCall.ToolName
 			}
 			recordFailedCall(snap, FailedCallInfo{
-				CallID:    ev.ToolResult.CallID,
-				Kind:      "tool",
-				Name:      toolName,
-				ToolName:  toolName,
-				Error:     ev.ToolResult.Output,
-				Timestamp: ev.Timestamp,
+				CallID:      ev.ToolResult.CallID,
+				Kind:        "tool",
+				Name:        toolName,
+				ToolName:    toolName,
+				Error:       ev.ToolResult.Output,
+				ErrorCode:   ev.ErrorCode,
+				ErrorDetail: ev.ErrorDetail,
+				Timestamp:   ev.Timestamp,
 			})
 		}
 		if snap.ActiveAction != nil && snap.ActiveAction.Type == "TOOL" {

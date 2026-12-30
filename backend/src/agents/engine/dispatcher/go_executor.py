@@ -57,12 +57,20 @@ class GoToolExecutor:
 
     async def _execute_ipc(self, intent: ToolCallIntent, turn_id: str) -> ToolCallResult:
         await self.pipe_emitter.emit_tool_call(turn_id, intent)  # type: ignore[union-attr]
-        results = await self.pipe_reader.wait_for_tool_results(turn_id, 1)  # type: ignore[union-attr]
+        try:
+            results = await self.pipe_reader.wait_for_tool_results(turn_id, 1)  # type: ignore[union-attr]
+        except TimeoutError as exc:
+            raise TimeoutError(
+                f"Timed out waiting for tool result for '{intent.tool_name}' (call {intent.call_id}): {exc}"
+            ) from exc
         if results:
             return results[0]
         return ToolCallResult(
             call_id=intent.call_id,
-            output=f"Timeout waiting for IPC result for '{intent.tool_name}'",
+            output=(
+                f"[ERR_TOOL_TIMEOUT] Timed out waiting for tool result for '{intent.tool_name}' "
+                f"(call {intent.call_id}): IPC returned no result."
+            ),
             is_error=True,
         )
 

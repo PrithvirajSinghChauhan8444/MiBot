@@ -32,6 +32,7 @@ const (
 	MaxToolOutputChars      = 8000
 	SpilloverThresholdBytes = 102400
 	SpilloverPreviewLines   = 50
+	SpilloverPreviewBytes   = 32 * 1024
 	DefaultFetchUncompacted = 200
 )
 

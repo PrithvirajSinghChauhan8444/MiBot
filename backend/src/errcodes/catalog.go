@@ -33,6 +33,8 @@ var catalog = map[Code]Definition{
 	CodePlanningFailed:      {CodePlanningFailed, http.StatusBadGateway, "I couldn't build a plan for that request. Please try rephrasing it."},
 	CodeSubtaskFailed:       {CodeSubtaskFailed, http.StatusBadGateway, "One of the steps failed while working on your request."},
 	CodeToolFailed:          {CodeToolFailed, http.StatusBadGateway, "A tool failed while working on your request."},
+	CodeToolTimeout:         {CodeToolTimeout, http.StatusGatewayTimeout, "A tool timed out before returning a result. Please try again."},
+	CodeToolResultTooLarge:  {CodeToolResultTooLarge, http.StatusBadGateway, "A tool returned too much data to deliver safely. Please try a narrower request."},
 	CodeProviderUnavailable: {CodeProviderUnavailable, http.StatusServiceUnavailable, "The AI model provider is temporarily unavailable. Please try again shortly."},
 	CodeProviderAuth:        {CodeProviderAuth, http.StatusBadGateway, "The AI model provider rejected the configured credentials."},
 	CodeProviderTimeout:     {CodeProviderTimeout, http.StatusGatewayTimeout, "The AI model provider timed out. Please try again."},
@@ -285,7 +287,11 @@ func ClassifyMessage(raw string) Code {
 		return CodeTurnCancelled
 	case strings.Contains(lower, "429") || strings.Contains(lower, "resource_exhausted") || strings.Contains(lower, "rate limit") || strings.Contains(lower, "quota"):
 		return CodeProviderRateLimit
-	case strings.Contains(lower, "timeout") || strings.Contains(lower, "deadline exceeded"):
+	case strings.Contains(lower, "timed out waiting for tool result") || strings.Contains(lower, "tool result timeout") || strings.Contains(lower, "tool execution timed out"):
+		return CodeToolTimeout
+	case strings.Contains(lower, "exceeded bridge frame limit") || strings.Contains(lower, "tool result too large"):
+		return CodeToolResultTooLarge
+	case strings.Contains(lower, "timeout") || strings.Contains(lower, "timed out") || strings.Contains(lower, "deadline exceeded"):
 		return CodeProviderTimeout
 	case strings.Contains(lower, "503") || strings.Contains(lower, "unavailable") || strings.Contains(lower, "overloaded"):
 		return CodeProviderUnavailable

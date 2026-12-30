@@ -5,7 +5,17 @@ import os
 import sys
 from typing import AsyncIterator, Optional, TextIO
 
-from src.bridge.protocol.frames import MasterFrame, decode_master_frame, encode_master_frame
+from src.bridge.protocol.frames import (
+    MAX_LINE_SIZE_BYTES,
+    MasterFrame,
+    decode_master_frame,
+    encode_master_frame,
+)
+
+
+def create_stream_reader() -> asyncio.StreamReader:
+    """Creates a pipe reader with a line limit matching the NDJSON frame cap."""
+    return asyncio.StreamReader(limit=MAX_LINE_SIZE_BYTES + 2)
 
 
 class AsyncNDJSONTransport:
@@ -31,7 +41,7 @@ class AsyncNDJSONTransport:
         loop = asyncio.get_running_loop()
 
         if self._reader is None:
-            reader = asyncio.StreamReader()
+            reader = create_stream_reader()
             protocol = asyncio.StreamReaderProtocol(reader)
             await loop.connect_read_pipe(lambda: protocol, sys.stdin)
             self._reader = reader

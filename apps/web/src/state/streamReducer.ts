@@ -246,16 +246,17 @@ function applyToolEvent(
 
   const toolName = ev.tool_result?.tool_name;
   if (!toolName) return session;
+  const toolFailureNote = ev.tool_result?.is_error
+    ? `${toolName} failed${ev.error_code ? `: ${userMessageForCode(ev.error_code)}` : ''}`
+    : `${toolName} finished`;
   return withStreamingAssistantMessage(session, (msg) => ({
     ...msg,
-    statusNote: ev.tool_result?.is_error ? `${toolName} failed` : `${toolName} finished`,
+    statusNote: toolFailureNote,
     planSteps: msg.planSteps?.map((step) =>
       step.status === 'running'
         ? {
             ...step,
-            detail: ev.tool_result?.is_error
-              ? `${toolName} failed`
-              : `${toolName} finished`,
+            detail: toolFailureNote,
           }
         : step
     ),

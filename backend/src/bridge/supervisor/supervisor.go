@@ -419,13 +419,6 @@ func (s *Supervisor) resolveConfirmationChallenge(
 	return res, nil
 }
 
-func (s *Supervisor) publishToolResult(handle *TurnHandle, sessionID, turnID string, payload protocol.ToolResultPayload) {
-	if handle != nil {
-		handle.PushToolResult(payload)
-	}
-	s.sendToolResult(sessionID, turnID, payload)
-}
-
 func buildToolResultPayload(call protocol.ToolCallPayload, res *tools.ToolResult, err error, durationMs int64) protocol.ToolResultPayload {
 	payload := protocol.ToolResultPayload{
 		CallID:     call.CallID,
@@ -460,14 +453,6 @@ func buildToolResultPayload(call protocol.ToolCallPayload, res *tools.ToolResult
 		}
 	}
 	return payload
-}
-
-func (s *Supervisor) sendToolResult(sessionID, turnID string, res protocol.ToolResultPayload) {
-	frame, err := protocol.NewMasterFrame(sessionID, turnID, protocol.FrameTypeToolResult, res)
-	if err != nil {
-		return
-	}
-	_ = s.multiplexer.SendFrame(frame)
 }
 
 func (s *Supervisor) handleTurnCompleteFrame(frame *protocol.MasterFrame) {

@@ -24,6 +24,8 @@ const (
 	CodePlanningFailed      Code = "ERR_PLANNING_FAILED"
 	CodeSubtaskFailed       Code = "ERR_SUBTASK_FAILED"
 	CodeToolFailed          Code = "ERR_TOOL_FAILED"
+	CodeToolTimeout         Code = "ERR_TOOL_TIMEOUT"
+	CodeToolResultTooLarge  Code = "ERR_TOOL_RESULT_TOO_LARGE"
 	CodeProviderUnavailable Code = "ERR_PROVIDER_UNAVAILABLE"
 	CodeProviderAuth        Code = "ERR_PROVIDER_AUTH"
 	CodeProviderTimeout     Code = "ERR_PROVIDER_TIMEOUT"
