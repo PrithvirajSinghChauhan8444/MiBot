@@ -680,15 +680,20 @@
   background:
     radial-gradient(
       120px 84px at 86% 18%,
-      rgba(255, 168, 96, 0.2),
+      rgba(255, 255, 255, 0.1),
       transparent 70%
     ),
     radial-gradient(
       150px 100px at 10% 92%,
-      rgba(107, 147, 255, 0.18),
+      rgba(107, 147, 255, 0.1),
       transparent 72%
     ),
-    linear-gradient(135deg, #1a1c22 0%, #0f1115 55%, #171a21 100%);
+    linear-gradient(
+      135deg,
+      var(--tools-surface-muted) 0%,
+      var(--tools-surface) 55%,
+      var(--tools-surface-muted) 100%
+    );
 }
 
 :root[data-theme="light"] .me2-config-theme-stage {
@@ -1152,21 +1157,14 @@
 .me2-config-accounts-grid {
   display: grid;
   grid-template-columns: 1fr;
-  flex: 1;
   gap: var(--config-gap);
-  min-height: 0;
   align-items: stretch;
 }
 
 @media (min-width: 960px) {
   .me2-config-accounts-grid {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    grid-template-rows: minmax(0, 1fr);
   }
-}
-
-.me2-config-accounts-grid > .me2-tools-panel {
-  min-height: 0;
 }
 
 .me2-config-emails,
@@ -1174,26 +1172,10 @@
   overflow: hidden;
 }
 
-.me2-config-emails .me2-config-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 .me2-config-connections .me2-config-list {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  justify-content: flex-start;
   gap: 8px;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-@media (min-width: 960px) {
-  .me2-config-connections .me2-config-list {
-    justify-content: safe center;
-  }
 }
 
 .me2-config-connections .me2-config-account-row {
@@ -1923,8 +1905,41 @@
   }
 }
 
+/* ---------- Motion parity with shared tools controls ---------- */
+
+.me2-config-tab,
+.me2-config-pill,
+.me2-config-segment,
+.me2-config-check[data-actionable="true"],
+.me2-config-scope-toggle,
+.me2-config-persona,
+.me2-config-mode,
+.me2-config-target,
+.me2-config-model,
+.me2-config-icon-btn,
+.me2-config-token__toggle,
+.me2-config-section__head,
+.me2-config-page .me2-glass-trigger--field {
+  transition:
+    scale 220ms var(--me2-spring-snappy),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 220ms var(--me2-spring-soft),
+    opacity 160ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .me2-config-token__chevron {
     transition-duration: 1ms;
+  }
+
+  .me2-config-page button,
+  .me2-config-page a,
+  .me2-config-page input,
+  .me2-config-page select,
+  .me2-config-page textarea {
+    transition-duration: 1ms !important;
+    scale: 1 !important;
   }
 }

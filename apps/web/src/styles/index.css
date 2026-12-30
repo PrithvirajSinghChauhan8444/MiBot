@@ -426,6 +426,16 @@
 }
 
 /* Theme switch: the incoming palette blooms from the control that changed it. */
+/* Expose the live controls to hit-testing beneath the reveal snapshot; the
+   theme transition module also skips the reveal and replays the press. */
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

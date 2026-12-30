@@ -158,8 +158,8 @@ export const ThemeGlassSwitcher: React.FC = () => {
     next?.focus();
   };
 
-  const handleSelect = (next: ThemePreference) => {
-    setThemePreference(next, orbRef.current);
+  const handleSelect = (next: ThemePreference, origin: Element) => {
+    setThemePreference(next, origin);
   };
 
   return (
@@ -215,7 +215,7 @@ export const ThemeGlassSwitcher: React.FC = () => {
               data-selected={selected}
               title={option.fullLabel}
               className="me2-theme-switcher__option"
-              onClick={() => handleSelect(option.id)}
+              onClick={(event) => handleSelect(option.id, event.currentTarget)}
             >
               <OptionIcon
                 className="me2-theme-switcher__option-icon"

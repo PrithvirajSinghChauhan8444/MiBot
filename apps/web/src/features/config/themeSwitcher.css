@@ -127,21 +127,20 @@
 
 .me2-theme-switcher__options {
   position: absolute;
-  inset: 3px;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
   display: flex;
   align-items: center;
   gap: 2px;
+  width: 252px;
   opacity: 0;
-  scale: 0.92;
   pointer-events: none;
-  transition:
-    opacity 150ms ease,
-    scale 260ms var(--me2-spring, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: opacity 150ms ease;
 }
 
 .me2-theme-switcher[data-expanded="true"] .me2-theme-switcher__options {
   opacity: 1;
-  scale: 1;
   pointer-events: auto;
 }
 
@@ -231,6 +230,5 @@
   .me2-theme-switcher__options,
   .me2-theme-switcher__option {
     transition-duration: 120ms;
-    scale: 1;
   }
 }

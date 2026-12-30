@@ -8,7 +8,7 @@ export const ThemeSettingsCard: React.FC = () => {
         <div>
           <h2 className="me2-config-panel-title">Appearance &amp; theme</h2>
           <p className="me2-config-panel-desc">
-            Hover the orb to pick Light, System, or Dark.
+            Pick Light, System, or Dark for the workspace.
           </p>
         </div>
       </div>

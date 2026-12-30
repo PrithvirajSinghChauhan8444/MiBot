@@ -289,22 +289,15 @@ export const ModelSelectionCard: React.FC<ModelSelectionCardProps> = ({
                       <span className="me2-config-model__label">
                         {opt.label}
                       </span>
-                      <span
-                        className={`me2-tools-tag ${
-                          opt.isLocal
-                            ? 'me2-tools-tag--emerald'
-                            : 'me2-tools-tag--neutral'
-                        }`}
-                      >
-                        {opt.provider}
-                      </span>
                     </span>
                     <span className="me2-config-model__id me2-mono">
                       {opt.id}
                     </span>
-                    <span className="me2-config-model__note">
-                      {opt.speedNote}
-                    </span>
+                    {opt.speedNote && (
+                      <span className="me2-config-model__note">
+                        {opt.speedNote}
+                      </span>
+                    )}
                   </button>
                 );
               })}

@@ -125,7 +125,7 @@ function createModelOption(id: string): ModelProviderOption {
     label: formatModelDisplayLabel(id),
     provider: formatProviderLabel(id),
     isLocal,
-    speedNote: isLocal ? 'Local Ollama model' : 'Configured cloud model',
+    speedNote: '',
   };
 }
 
