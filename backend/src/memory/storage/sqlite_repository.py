@@ -3,8 +3,10 @@
 import json
 import os
 import sqlite3
+import threading
 import time
-from typing import Dict, List, Optional, Tuple
+from contextlib import contextmanager
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from src.memory.contracts import EpisodicRecord
 
@@ -15,24 +17,54 @@ class EpisodicSqliteRepository:
     def __init__(self, db_path: str) -> None:
         self.db_path = os.path.abspath(os.path.expanduser(db_path))
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        self._lock = threading.RLock()
+        self._conn: Optional[sqlite3.Connection] = None
         self._init_sqlite()
 
-    def get_connection(self) -> sqlite3.Connection:
-        """Returns SQLite connection configured with WAL journal mode and busy timeout."""
-        conn = sqlite3.connect(self.db_path, timeout=10.0)
+    def _open_connection(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=10.0, check_same_thread=False)
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA busy_timeout=5000;")
         return conn
 
+    def _ensure_connection(self) -> sqlite3.Connection:
+        if self._conn is None:
+            self._conn = self._open_connection()
+        return self._conn
+
+    def get_connection(self) -> sqlite3.Connection:
+        """Returns the persistent SQLite connection configured once with WAL and busy timeout."""
+        with self._lock:
+            return self._ensure_connection()
+
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Yields the shared connection under the repository lock, rolling back on error."""
+        with self._lock:
+            conn = self._ensure_connection()
+            try:
+                yield conn
+            except Exception:
+                conn.rollback()
+                raise
+
+    def close(self) -> None:
+        """Closes the persistent connection, if open."""
+        with self._lock:
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
+
     def _init_sqlite(self) -> None:
-        """Initializes episodic_memories schema with versioning and audit support."""
-        with self.get_connection() as conn:
+        """Initializes episodic_memories schema with versioning, audit, and normalized lookup support."""
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS episodic_memories (
                     auto_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     id TEXT UNIQUE NOT NULL,
                     content TEXT NOT NULL,
+                    normalized_content TEXT NOT NULL DEFAULT '',
                     category TEXT NOT NULL,
                     tags TEXT DEFAULT '[]',
                     source_session_id TEXT,
@@ -47,27 +79,41 @@ class EpisodicSqliteRepository:
                     deletion_reason TEXT
                 );
             """)
+            cursor.execute("PRAGMA table_info(episodic_memories);")
+            existing_columns = {row[1] for row in cursor}
             # Apply backward-compatible migrations
-            for col_name, col_type in [
+            migrations = [
                 ("is_active", "INTEGER DEFAULT 1"),
                 ("supersedes", "TEXT"),
                 ("version", "INTEGER DEFAULT 1"),
                 ("deletion_reason", "TEXT"),
-            ]:
-                try:
-                    cursor.execute(f"ALTER TABLE episodic_memories ADD COLUMN {col_name} {col_type};")
-                except sqlite3.OperationalError:
-                    pass
+                ("normalized_content", "TEXT NOT NULL DEFAULT ''"),
+            ]
+            added_normalized = False
+            for col_name, col_type in migrations:
+                if col_name in existing_columns:
+                    continue
+                cursor.execute(f"ALTER TABLE episodic_memories ADD COLUMN {col_name} {col_type};")
+                if col_name == "normalized_content":
+                    added_normalized = True
+            if added_normalized:
+                cursor.execute(
+                    "UPDATE episodic_memories SET normalized_content = LOWER(TRIM(content))"
+                )
 
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_memories_cat ON episodic_memories(category);")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_memories_time ON episodic_memories(created_at DESC);")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_memories_active ON episodic_memories(is_active);")
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_memories_exact_active "
+                "ON episodic_memories(category, is_active, normalized_content);"
+            )
             conn.commit()
 
     def find_exact_active_fact(self, content: str, category: str) -> Optional[Tuple[int, EpisodicRecord]]:
         """Checks if an identical active factual statement exists."""
         clean_content = content.strip().lower()
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
@@ -75,7 +121,7 @@ class EpisodicSqliteRepository:
                        source_turn_id, confidence, embedding_dim, created_at, updated_at,
                        is_active, supersedes, version
                 FROM episodic_memories
-                WHERE LOWER(TRIM(content)) = ? AND category = ? AND is_active = 1
+                WHERE normalized_content = ? AND category = ? AND is_active = 1
                 LIMIT 1
                 """,
                 (clean_content, category),
@@ -103,7 +149,7 @@ class EpisodicSqliteRepository:
 
     def update_tags(self, auto_id: int, tags: List[str], updated_at_ms: int) -> None:
         """Updates tags and timestamp for an existing memory record."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "UPDATE episodic_memories SET tags = ?, updated_at = ? WHERE auto_id = ?",
@@ -113,7 +159,7 @@ class EpisodicSqliteRepository:
 
     def get_superseded_info(self, auto_id: int) -> Optional[Tuple[str, str, int]]:
         """Returns (id, category, version) for an active record."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT id, category, version FROM episodic_memories WHERE auto_id = ? AND is_active = 1",
@@ -126,7 +172,7 @@ class EpisodicSqliteRepository:
 
     def soft_delete(self, auto_id: int, reason: str, updated_at_ms: int) -> None:
         """Marks a record as inactive with an audit reason."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "UPDATE episodic_memories SET is_active = 0, deletion_reason = ?, updated_at = ? WHERE auto_id = ?",
@@ -149,19 +195,20 @@ class EpisodicSqliteRepository:
         timestamp_ms: int,
     ) -> int:
         """Inserts a new active memory record and returns its SQLite auto_id."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
                 INSERT INTO episodic_memories (
-                    id, content, category, tags, source_session_id, source_turn_id,
+                    id, content, normalized_content, category, tags, source_session_id, source_turn_id,
                     confidence, embedding_dim, created_at, updated_at, is_active,
                     supersedes, version
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
                 """,
                 (
                     mem_id,
                     content,
+                    content.strip().lower(),
                     category,
                     json.dumps(tags),
                     source_session_id,
@@ -186,7 +233,7 @@ class EpisodicSqliteRepository:
         placeholders = ",".join("?" for _ in auto_ids)
         records: Dict[int, EpisodicRecord] = {}
 
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 f"""
@@ -198,7 +245,7 @@ class EpisodicSqliteRepository:
                 """,
                 auto_ids,
             )
-            for row in cursor.fetchall():
+            for row in cursor:
                 aid = row[0]
                 records[aid] = EpisodicRecord(
                     id=row[1],
@@ -219,7 +266,7 @@ class EpisodicSqliteRepository:
 
     def get_by_id(self, memory_id: str) -> Optional[EpisodicRecord]:
         """Fetches a single active record by string id."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
@@ -252,7 +299,7 @@ class EpisodicSqliteRepository:
 
     def find_auto_id_by_string_id(self, memory_id: str) -> Optional[int]:
         """Returns auto_id for an active memory string id."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT auto_id FROM episodic_memories WHERE id = ? AND is_active = 1",
@@ -263,16 +310,16 @@ class EpisodicSqliteRepository:
 
     def get_all_active_for_rebuild(self) -> List[Tuple[int, str]]:
         """Returns list of (auto_id, content) for all active records."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT auto_id, content FROM episodic_memories WHERE is_active = 1 ORDER BY auto_id ASC"
             )
-            return cursor.fetchall()
+            return list(cursor)
 
     def count_active(self) -> int:
         """Returns total active record count."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1")
             row = cursor.fetchone()
@@ -280,7 +327,7 @@ class EpisodicSqliteRepository:
 
     def count_unembedded_active(self) -> int:
         """Returns active record count still missing vector embeddings (embedding_dim = 0)."""
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT COUNT(*) FROM episodic_memories WHERE is_active = 1 AND COALESCE(embedding_dim, 0) = 0"
@@ -293,7 +340,7 @@ class EpisodicSqliteRepository:
         if not auto_ids or dim <= 0:
             return
         placeholders = ",".join("?" for _ in auto_ids)
-        with self.get_connection() as conn:
+        with self._connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 f"UPDATE episodic_memories SET embedding_dim = ? WHERE auto_id IN ({placeholders}) AND COALESCE(embedding_dim, 0) = 0",

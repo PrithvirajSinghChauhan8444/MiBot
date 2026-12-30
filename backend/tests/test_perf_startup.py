@@ -59,6 +59,6 @@ def test_perf_heavy_imports_cold_start() -> None:
         "WARN" if faiss_ms > 50 else "PASS",
         faiss_ms,
         "ms",
-        detail="top-level `import faiss` in src/memory/storage/faiss_index.py",
+        detail="faiss is lazily imported on first FaissIndexManager initialization",
     )
-    assert faiss_ms > 0
+    assert 0 < faiss_ms < 50

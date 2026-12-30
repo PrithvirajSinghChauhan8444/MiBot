@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SIMILARITY_THRESHOLD = 0.60
 SEMANTIC_SUPERSEDE_THRESHOLD = 0.96
+RECONCILE_INTERVAL_SECONDS = 30.0
 
 
 class EpisodicMemoryStore:
@@ -60,10 +61,15 @@ class EpisodicMemoryStore:
             dimension=self.embedder.dimension,
             lock=self._lock,
         )
-        self._reconcile_index_if_needed()
+        self._last_reconcile_monotonic = 0.0
+        self._reconcile_index_if_needed(force=True)
 
-    def _reconcile_index_if_needed(self) -> None:
-        """Reconstructs FAISS vector index from SQLite if counts or embeddings desynchronize."""
+    def _reconcile_index_if_needed(self, force: bool = False) -> None:
+        """Reconstructs FAISS vector index when dirty/throttled and SQLite counts diverge."""
+        now = time.monotonic()
+        if not force and (now - self._last_reconcile_monotonic) < RECONCILE_INTERVAL_SECONDS:
+            return
+        self._last_reconcile_monotonic = now
         active_count = self.repository.count_active()
         unembedded_count = self.repository.count_unembedded_active()
         total_vectors = self.index_manager.total_vectors

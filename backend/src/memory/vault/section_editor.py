@@ -3,15 +3,31 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Optional, Tuple
+
+
+@lru_cache(maxsize=128)
+def _section_pattern(section_name: str) -> re.Pattern[str]:
+    """Compiles and caches the markdown section regex for a section name."""
+    return re.compile(
+        rf"^##\s+{re.escape(section_name.strip())}\s*$(.*?)(?=^##\s+|\Z)",
+        re.MULTILINE | re.DOTALL | re.IGNORECASE,
+    )
+
+
+@lru_cache(maxsize=128)
+def _section_body_pattern(section_name: str) -> re.Pattern[str]:
+    """Compiles and caches the section-body regex used for entry edits."""
+    return re.compile(
+        rf"(^##\s+{re.escape(section_name.strip())}\s*$)(\n.*?)(?=^##\s+|\Z)",
+        re.MULTILINE | re.DOTALL | re.IGNORECASE,
+    )
 
 
 def extract_section(content: str, section_name: str) -> str:
     """Extracts lines belonging exclusively to a section header."""
-    pattern = re.compile(
-        rf"^##\s+{re.escape(section_name.strip())}\s*$(.*?)(?=^##\s+|\Z)",
-        re.MULTILINE | re.DOTALL | re.IGNORECASE,
-    )
+    pattern = _section_pattern(section_name)
     match = pattern.search(content)
     return match.group(1).strip() if match else f"Section '## {section_name}' not found."
 
@@ -37,10 +53,7 @@ def upsert_section_entry(
 ) -> Tuple[str, str]:
     """Inserts or replaces an entry inside a section block while preserving surrounding format."""
     clean_entry = format_bullet_entry(entry_content)
-    sec_pattern = re.compile(
-        rf"(^##\s+{re.escape(section.strip())}\s*$)(\n.*?)(?=^##\s+|\Z)",
-        re.MULTILINE | re.DOTALL | re.IGNORECASE,
-    )
+    sec_pattern = _section_body_pattern(section)
     match = sec_pattern.search(text)
 
     if not match:
@@ -66,10 +79,7 @@ def upsert_section_entry(
 
 def delete_section_entry(text: str, section: str, key: str) -> Tuple[str, bool]:
     """Deletes a matching line inside a section block."""
-    sec_pattern = re.compile(
-        rf"(^##\s+{re.escape(section.strip())}\s*$)(\n.*?)(?=^##\s+|\Z)",
-        re.MULTILINE | re.DOTALL | re.IGNORECASE,
-    )
+    sec_pattern = _section_body_pattern(section)
     match = sec_pattern.search(text)
     if not match:
         return text, False

@@ -1,16 +1,29 @@
 """FAISS Vector Index manager for memory embedding searches."""
 
+from __future__ import annotations
+
 import logging
 import os
 import tempfile
-from typing import List, Optional, Tuple
-
-import faiss
-import numpy as np
+from typing import Any, List, Optional, Tuple
 
 from src.memory.storage.process_lock import ProcessLock
 
 logger = logging.getLogger(__name__)
+
+
+def _import_faiss() -> Any:
+    """Imports FAISS lazily so process startup does not pay the native load cost."""
+    import faiss
+
+    return faiss
+
+
+def _import_numpy() -> Any:
+    """Imports NumPy lazily so module import remains cheap."""
+    import numpy
+
+    return numpy
 
 
 class FaissIndexManager:
@@ -22,7 +35,7 @@ class FaissIndexManager:
         self.lock = lock
         self._loaded_mtime_ns: Optional[int] = None
         os.makedirs(os.path.dirname(self.index_path), exist_ok=True)
-        self._index: faiss.IndexIDMap2 = self._load_or_create()
+        self._index: Any = self._load_or_create()
 
     def _current_disk_mtime_ns(self) -> Optional[int]:
         try:
@@ -30,8 +43,9 @@ class FaissIndexManager:
         except OSError:
             return None
 
-    def _load_or_create(self) -> faiss.IndexIDMap2:
+    def _load_or_create(self) -> Any:
         """Loads FAISS index from disk under lock or creates a fresh IndexFlatIP."""
+        faiss = _import_faiss()
         with self.lock.acquire():
             if os.path.isfile(self.index_path):
                 try:
@@ -60,6 +74,7 @@ class FaissIndexManager:
 
     def save(self) -> None:
         """Atomically saves FAISS index to disk under file lock."""
+        faiss = _import_faiss()
         with self.lock.acquire():
             dir_name = os.path.dirname(self.index_path)
             temp_file = tempfile.NamedTemporaryFile(dir=dir_name, delete=False, suffix=".tmp")
@@ -91,6 +106,7 @@ class FaissIndexManager:
             if self._index.ntotal == 0 or k <= 0:
                 return ([], [])
 
+            np = _import_numpy()
             np_vec = np.array([vector], dtype=np.float32)
             distances, indices = self._index.search(np_vec, k)
             return (list(distances[0]), [int(i) for i in indices[0]])
@@ -99,6 +115,7 @@ class FaissIndexManager:
         """Adds a single vector with associated auto_id under lock and persists."""
         with self.lock.acquire():
             self._reload_if_stale_locked()
+            np = _import_numpy()
             np_vector = np.array([vector], dtype=np.float32)
             id_array = np.array([auto_id], dtype=np.int64)
             self._index.add_with_ids(np_vector, id_array)
@@ -112,16 +129,19 @@ class FaissIndexManager:
             self._reload_if_stale_locked()
             if self._index.ntotal == 0:
                 return
+            np = _import_numpy()
             self._index.remove_ids(np.array(auto_ids, dtype=np.int64))
             self.save()
 
     def rebuild(self, auto_ids: List[int], vectors: List[List[float]]) -> int:
         """Rebuilds the entire index from scratch under lock."""
+        faiss = _import_faiss()
         with self.lock.acquire():
             sub_index = faiss.IndexFlatIP(self.dimension)
             fresh_index = faiss.IndexIDMap2(sub_index)
 
             if auto_ids and vectors:
+                np = _import_numpy()
                 np_vectors = np.array(vectors, dtype=np.float32)
                 id_array = np.array(auto_ids, dtype=np.int64)
                 fresh_index.add_with_ids(np_vectors, id_array)

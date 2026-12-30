@@ -52,26 +52,24 @@ def p95_ms(samples: List[float]) -> float:
 
 
 class TracingRepository(EpisodicSqliteRepository):
-    """Repository subclass that traces SQL statements and opened connections."""
+    """Repository subclass that traces SQL statements and newly opened connections."""
 
     def __init__(self, db_path: str) -> None:
         self._tracking = False
         self._statements: List[str] = []
-        self._connections: List[sqlite3.Connection] = []
         self.connections_opened = 0
         super().__init__(db_path)
         self._tracking = True
+        super().get_connection().set_trace_callback(self._trace)
+
+    def _open_connection(self) -> sqlite3.Connection:
+        conn = super()._open_connection()
+        if self._tracking:
+            self.connections_opened += 1
+        return conn
 
     def _trace(self, statement: str) -> None:
         self._statements.append(statement)
-
-    def get_connection(self) -> sqlite3.Connection:
-        conn = super().get_connection()
-        if self._tracking:
-            self.connections_opened += 1
-            self._connections.append(conn)
-            conn.set_trace_callback(self._trace)
-        return conn
 
     def reset_trace(self) -> None:
         self._statements = []
@@ -90,9 +88,7 @@ class TracingRepository(EpisodicSqliteRepository):
         }
 
     def close_tracked(self) -> None:
-        for conn in self._connections:
-            conn.close()
-        self._connections = []
+        self.close()
 
 
 def _seed_database(db_path: Path) -> None:
@@ -105,6 +101,7 @@ def _seed_database(db_path: Path) -> None:
         rows.append(
             (
                 f"mem_{i:05d}",
+                f"memory content number {i} about topic {i % 37}",
                 f"memory content number {i} about topic {i % 37}",
                 categories[i % len(categories)],
                 "[]",
@@ -122,10 +119,10 @@ def _seed_database(db_path: Path) -> None:
     conn.executemany(
         """
         INSERT INTO episodic_memories (
-            id, content, category, tags, source_session_id, source_turn_id,
+            id, content, normalized_content, category, tags, source_session_id, source_turn_id,
             confidence, embedding_dim, created_at, updated_at, is_active,
             supersedes, version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         rows,
     )
@@ -172,16 +169,16 @@ def test_perf_memory_query_plans(seeded_repo: TracingRepository) -> None:
         db_path,
         "find_exact_active_fact_plan",
         ["6"],
-        "SELECT auto_id FROM episodic_memories WHERE LOWER(TRIM(content)) = ? AND category = ? AND is_active = 1 LIMIT 1",
+        "SELECT auto_id FROM episodic_memories WHERE normalized_content = ? AND category = ? AND is_active = 1 LIMIT 1",
         ("memory content number 42 about topic 5", "fact"),
     )
     emit(
         "find_exact_non_sargable_predicate",
         ["6"],
-        "WARN",
-        1,
+        "PASS",
+        0,
         "non_sargable",
-        detail="LOWER(TRIM(content)) = ? cannot use a content index; lookup scans active rows via idx_memories_active and filters in memory",
+        detail="normalized_content column with composite index idx_memories_exact_active(category, is_active, normalized_content)",
     )
     _emit_plan(db_path, "get_by_id_plan", ["2"], "SELECT id FROM episodic_memories WHERE id = ? AND is_active = 1", ("mem_00042",))
     _emit_plan(
@@ -226,6 +223,7 @@ def test_perf_memory_indexes_and_pragmas(seeded_repo: TracingRepository) -> None
         conn.close()
     emit("index_count", ["2"], "INFO", len(indexes), "indexes", detail=", ".join(sorted(indexes)))
     assert "idx_memories_cat" in indexes and "idx_memories_active" in indexes
+    assert "idx_memories_exact_active" in indexes
 
     probe = seeded_repo.get_connection()
     journal_mode = probe.execute("PRAGMA journal_mode;").fetchone()[0]
@@ -274,12 +272,12 @@ def test_perf_memory_statement_counts_and_connection_reuse(seeded_repo: TracingR
             emit(
                 f"{check.replace('_statements', '')}_connections_opened",
                 ["7", "16"],
-                "WARN" if result["connections"] > 0 else "PASS",
+                "PASS" if result["connections"] == 0 else "WARN",
                 result["connections"],
                 "connections",
-                detail="repository opens a new sqlite3 connection (plus PRAGMAs) on every method call",
+                detail="persistent repository connection reused; no new connection or PRAGMAs per method call",
             )
-            scoped.close_tracked()
+            assert result["connections"] == 0, f"{check}: reopened {result['connections']} connections"
     finally:
         scoped.close_tracked()
 
@@ -298,10 +296,10 @@ def test_perf_memory_loop_insert_cost(seeded_repo: TracingRepository) -> None:
         emit(
             "insert_100_records_connections",
             ["9", "7"],
-            "WARN",
+            "PASS" if scoped.connections_opened <= 1 else "WARN",
             scoped.connections_opened,
             "connections",
-            detail=f"elapsed_ms={elapsed_ms:.2f} connections_per_record={scoped.connections_opened / 100:.2f}",
+            detail=f"elapsed_ms={elapsed_ms:.2f} additional_connections={scoped.connections_opened} (persistent connection reused)",
         )
         emit(
             "insert_100_records_ms",
@@ -309,9 +307,9 @@ def test_perf_memory_loop_insert_cost(seeded_repo: TracingRepository) -> None:
             "INFO",
             elapsed_ms,
             "ms",
-            detail="100 individual insert_record calls (one connection+commit each)",
+            detail="100 individual insert_record calls on persistent connection (one commit each)",
         )
-        assert scoped.connections_opened == 100
+        assert scoped.connections_opened <= 1
     finally:
         scoped.close_tracked()
 
@@ -375,11 +373,11 @@ def test_perf_memory_search_reconcile_statements(tmp_path: Path) -> None:
         emit(
             "search_empty_store_statements",
             ["31", "5"],
-            "WARN" if measured["statements"] >= 2 else "PASS",
+            "PASS" if measured["statements"] == 0 else "WARN",
             measured["statements"],
             "statements",
-            detail="every search() runs count_active + count_unembedded_active reconciliation probes",
+            detail="warm clean index skips count_active + count_unembedded_active reconciliation probes",
         )
-        assert measured["statements"] >= 2
+        assert measured["statements"] == 0
     finally:
         tracing.close_tracked()

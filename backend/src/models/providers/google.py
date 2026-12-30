@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import random
 import sys
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional
@@ -151,7 +152,7 @@ class GoogleClient(BaseLLMClient):
                         f"[GoogleClient] Model '{candidate_model}' returned transient error ({exc}). "
                         f"Auto-falling back to '{next_model}'...\n"
                     )
-                    await asyncio.sleep(0.5)
+                    await asyncio.sleep(_fallback_delay_seconds(attempt_idx))
                     continue
 
                 self._handle_exception(exc)
@@ -222,7 +223,7 @@ class GoogleClient(BaseLLMClient):
                             f"[GoogleClient] Model '{candidate_model}' failed during generation ({exc}). "
                             f"Discarding partial output and falling back to '{next_model}'...\n"
                         )
-                        await asyncio.sleep(0.5)
+                        await asyncio.sleep(_fallback_delay_seconds(attempt_idx))
                         continue
                     self._handle_exception(exc)
             return ""
@@ -508,6 +509,12 @@ class GoogleClient(BaseLLMClient):
         if "401" in err_msg or "403" in err_msg or "api_key" in err_msg or "permission" in err_msg:
             raise AuthenticationError(f"Gemini authentication failed: {detail}") from exc
         raise ProviderConnectionError(f"Gemini streaming error: {detail}") from exc
+
+
+def _fallback_delay_seconds(attempt_index: int, base: float = 0.5, cap: float = 5.0) -> float:
+    """Returns full-jitter bounded exponential backoff for fallback model retries."""
+    exponent = max(0, min(attempt_index, 6))
+    return random.uniform(0.0, min(cap, base * (2 ** exponent)))
 
 
 def _format_empty_response_error(model_name: str, finish_reason: Any, block_reason: Any) -> str:

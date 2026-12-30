@@ -39,6 +39,14 @@ class OllamaClient(BaseLLMClient):
         self.host = (host or os.environ.get("OLLAMA_HOST") or self.DEFAULT_HOST).rstrip("/")
         self.think = self._resolve_think(think)
         self.response_format = format
+        self._http_client = httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+        )
+
+    async def close(self) -> None:
+        """Closes the shared HTTP connection pool."""
+        await self._http_client.aclose()
 
     @staticmethod
     def _resolve_think(think: Optional[bool]) -> Optional[bool]:
@@ -62,11 +70,10 @@ class OllamaClient(BaseLLMClient):
         payload = self._build_payload(system_prompt, messages, tools)
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                async for chunk in iter_stream_with_timeout(
-                    self._stream_request(client, url, payload), self.timeout_seconds
-                ):
-                    yield chunk
+            async for chunk in iter_stream_with_timeout(
+                self._stream_request(self._http_client, url, payload), self.timeout_seconds
+            ):
+                yield chunk
         except ModelEngineError:
             raise
         except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as exc:

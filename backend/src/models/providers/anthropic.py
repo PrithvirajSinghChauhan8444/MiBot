@@ -39,6 +39,14 @@ class AnthropicClient(BaseLLMClient):
         if not self.api_key:
             raise AuthenticationError("ANTHROPIC_API_KEY is not configured in environment or client.")
         self.max_tokens = max_tokens
+        self._http_client = httpx.AsyncClient(
+            timeout=self.timeout_seconds,
+            limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+        )
+
+    async def close(self) -> None:
+        """Closes the shared HTTP connection pool."""
+        await self._http_client.aclose()
 
     async def stream_chat(
         self,
@@ -56,21 +64,19 @@ class AnthropicClient(BaseLLMClient):
         payload = self._build_payload(system_prompt, messages, tools)
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                async with client.stream("POST", self.API_URL, headers=headers, json=payload) as response:
-                    if response.status_code == 401 or response.status_code == 403:
-                        err_text = await response.aread()
-                        raise AuthenticationError(f"Anthropic authentication failed: {err_text.decode('utf-8', 'ignore')}")
-                    if response.status_code == 429:
-                        err_text = await response.aread()
-                        raise QuotaExceededError(f"Anthropic rate limit/quota error: {err_text.decode('utf-8', 'ignore')}")
-                    if response.status_code != 200:
-                        err_text = await response.aread()
-                        raise ProviderConnectionError(f"Anthropic API error (status {response.status_code}): {err_text.decode('utf-8', 'ignore')}")
+            async with self._http_client.stream("POST", self.API_URL, headers=headers, json=payload) as response:
+                if response.status_code == 401 or response.status_code == 403:
+                    err_text = await response.aread()
+                    raise AuthenticationError(f"Anthropic authentication failed: {err_text.decode('utf-8', 'ignore')}")
+                if response.status_code == 429:
+                    err_text = await response.aread()
+                    raise QuotaExceededError(f"Anthropic rate limit/quota error: {err_text.decode('utf-8', 'ignore')}")
+                if response.status_code != 200:
+                    err_text = await response.aread()
+                    raise ProviderConnectionError(f"Anthropic API error (status {response.status_code}): {err_text.decode('utf-8', 'ignore')}")
 
-                    async for chunk in iter_stream_with_timeout(self._parse_sse_stream(response), self.timeout_seconds):
-                        yield chunk
-
+                async for chunk in iter_stream_with_timeout(self._parse_sse_stream(response), self.timeout_seconds):
+                    yield chunk
         except ModelEngineError:
             raise
         except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as exc:

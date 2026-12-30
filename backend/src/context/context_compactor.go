@@ -131,12 +131,14 @@ func appendUniqueCapped(base, extra []string, capLimit int) []string {
 	return out
 }
 
+var defaultArtifactPathRegex = regexp.MustCompile(DefaultConfig().WorkingState.ArtifactPathPattern)
+
 func artifactRegexFor(pattern string) *regexp.Regexp {
 	compiled, err := regexp.Compile(pattern)
 	if err != nil {
 		// A malformed configured pattern falls back to the spec default
 		// rather than panicking inside a turn.
-		compiled = regexp.MustCompile(DefaultConfig().WorkingState.ArtifactPathPattern)
+		return defaultArtifactPathRegex
 	}
 	return compiled
 }

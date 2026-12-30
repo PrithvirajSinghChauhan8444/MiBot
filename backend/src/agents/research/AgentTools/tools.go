@@ -177,6 +177,7 @@ func (t *NetSearchTool) searchSearx(ctx context.Context, baseURL, query string, 
 var (
 	titleRegex   = regexp.MustCompile(`<a class="result__url"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>`)
 	snippetRegex = regexp.MustCompile(`<a class="result__snippet"[^>]*>([\s\S]*?)</a>`)
+	htmlTagRegex = regexp.MustCompile(`<[^>]*>`)
 )
 
 func parseDuckDuckGoHTML(html string, limit int) []SearchResultItem {
@@ -227,8 +228,7 @@ func cleanDuckDuckGoURL(rawURL string) string {
 }
 
 func stripHTML(input string) string {
-	re := regexp.MustCompile(`<[^>]*>`)
-	cleaned := re.ReplaceAllString(input, "")
+	cleaned := htmlTagRegex.ReplaceAllString(input, "")
 	cleaned = strings.ReplaceAll(cleaned, "&amp;", "&")
 	cleaned = strings.ReplaceAll(cleaned, "&quot;", "\"")
 	cleaned = strings.ReplaceAll(cleaned, "&#39;", "'")

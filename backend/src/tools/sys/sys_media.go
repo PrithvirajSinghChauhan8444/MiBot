@@ -13,6 +13,8 @@ import (
 	"assistant/src/tools"
 )
 
+var volumePercentRegex = regexp.MustCompile(`\[(\d+)%\]`)
+
 // SysVolumeSetArgs defines arguments for setting volume.
 type SysVolumeSetArgs struct {
 	Level int `json:"level"`
@@ -65,8 +67,7 @@ func (t *SysVolumeGetTool) Execute(ctx context.Context, _ string) (*tools.ToolRe
 
 	// Fallback to amixer
 	if out, err := executeCommand(ctx, "amixer", "sget", "Master"); err == nil {
-		re := regexp.MustCompile(`\[(\d+)%\]`)
-		matches := re.FindStringSubmatch(out)
+		matches := volumePercentRegex.FindStringSubmatch(out)
 		if len(matches) > 1 {
 			return &tools.ToolResult{Stdout: fmt.Sprintf("Volume: %s%%", matches[1])}, nil
 		}
