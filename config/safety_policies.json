@@ -3,1155 +3,1156 @@
   "tools": [
     {
       "name": "system",
-      "risk": "LOW",
+      "required_capability": "system",
       "requires_interactive": false,
-      "required_capability": "system"
+      "risk": "LOW"
     },
     {
       "name": "browser",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_navigate",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_snapshot",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_read_content",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_find",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_click",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_type",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_fill_form",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_select_option",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_press_key",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_hover",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_scroll",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_wait_for",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_take_screenshot",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_evaluate",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_handle_dialog",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_file_upload",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "browser_tabs",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_console_messages",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_navigate_back",
-      "risk": "LOW",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "LOW"
     },
     {
       "name": "browser_close",
-      "risk": "MEDIUM",
+      "required_capability": "browser",
       "requires_interactive": false,
-      "required_capability": "browser"
+      "risk": "MEDIUM"
     },
     {
       "name": "computer_use",
-      "risk": "LOW",
+      "required_capability": "computer_use",
       "requires_interactive": false,
-      "required_capability": "computer_use"
+      "risk": "LOW"
     },
     {
       "name": "research",
-      "risk": "LOW",
+      "required_capability": "research",
       "requires_interactive": false,
-      "required_capability": "research"
+      "risk": "LOW"
     },
     {
       "name": "productivity",
-      "risk": "LOW",
+      "required_capability": "productivity",
       "requires_interactive": false,
-      "required_capability": "productivity"
+      "risk": "LOW"
     },
     {
       "name": "memory",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "curiosity",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "config",
-      "risk": "LOW",
+      "required_capability": "config",
       "requires_interactive": false,
-      "required_capability": "config"
+      "risk": "LOW"
     },
     {
       "name": "github",
-      "risk": "LOW",
+      "required_capability": "github",
       "requires_interactive": false,
-      "required_capability": "github"
+      "risk": "LOW"
     },
     {
       "name": "config_list_agents",
-      "risk": "LOW",
+      "required_capability": "config",
       "requires_interactive": false,
-      "required_capability": "config"
+      "risk": "LOW"
     },
     {
       "name": "config_list_models",
-      "risk": "LOW",
+      "required_capability": "config",
       "requires_interactive": false,
-      "required_capability": "config"
+      "risk": "LOW"
     },
     {
       "name": "config_list_tools",
-      "risk": "LOW",
+      "required_capability": "config",
       "requires_interactive": false,
-      "required_capability": "config"
+      "risk": "LOW"
     },
     {
       "name": "config_get_system",
-      "risk": "LOW",
+      "required_capability": "config",
       "requires_interactive": false,
-      "required_capability": "config"
+      "risk": "LOW"
     },
     {
       "name": "config_get_speech",
-      "risk": "LOW",
+      "required_capability": "config",
       "requires_interactive": false,
-      "required_capability": "config"
+      "risk": "LOW"
     },
     {
       "name": "audio_speak",
-      "risk": "LOW",
+      "required_capability": "system:hardware",
       "requires_interactive": false,
-      "required_capability": "system:hardware"
+      "risk": "LOW"
     },
     {
       "name": "config_set_agent_status",
-      "risk": "MEDIUM",
+      "required_capability": "config",
       "requires_interactive": true,
-      "required_capability": "config"
+      "risk": "MEDIUM"
     },
     {
       "name": "config_set_agent_name",
-      "risk": "MEDIUM",
+      "required_capability": "config",
       "requires_interactive": true,
-      "required_capability": "config"
+      "risk": "MEDIUM"
     },
     {
       "name": "config_set_agent_model",
-      "risk": "MEDIUM",
+      "required_capability": "config",
       "requires_interactive": true,
-      "required_capability": "config"
+      "risk": "MEDIUM"
     },
     {
       "name": "config_set_tool_status",
-      "risk": "MEDIUM",
+      "required_capability": "config",
       "requires_interactive": true,
-      "required_capability": "config"
+      "risk": "MEDIUM"
     },
     {
       "name": "config_set_system",
-      "risk": "MEDIUM",
+      "required_capability": "config",
       "requires_interactive": true,
-      "required_capability": "config"
+      "risk": "MEDIUM"
     },
     {
       "name": "config_set_speech",
-      "risk": "MEDIUM",
+      "required_capability": "config",
       "requires_interactive": true,
-      "required_capability": "config"
+      "risk": "MEDIUM"
     },
     {
       "name": "curiosity_scan_system",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_scan_directories",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_scan_apps",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_scan_bindings",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_save_audit",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_profile_gap_check",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_get_questions",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_ask_question",
-      "risk": "LOW",
+      "required_capability": "curiosity",
       "requires_interactive": false,
-      "required_capability": "curiosity"
+      "risk": "LOW"
     },
     {
       "name": "curiosity_remember_fact",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "memory_read",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "consult_memory",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "manager",
-      "risk": "LOW",
+      "required_capability": "manager",
       "requires_interactive": false,
-      "required_capability": "manager"
+      "risk": "LOW"
     },
     {
       "name": "fs_read",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "media_read",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "fs_list",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "fs_ripgrep",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "git_status",
-      "risk": "LOW",
+      "required_capability": "git",
       "requires_interactive": false,
-      "required_capability": "git"
+      "risk": "LOW"
     },
     {
       "name": "git_diff",
-      "risk": "LOW",
+      "required_capability": "git",
       "requires_interactive": false,
-      "required_capability": "git"
+      "risk": "LOW"
     },
     {
       "name": "net_search",
-      "risk": "LOW",
+      "required_capability": "network",
       "requires_interactive": false,
-      "required_capability": "network"
+      "risk": "LOW"
     },
     {
       "name": "net_fetch",
-      "risk": "LOW",
+      "required_capability": "network",
       "requires_interactive": false,
-      "required_capability": "network"
+      "risk": "LOW"
     },
     {
       "name": "gmail_list",
-      "risk": "LOW",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "LOW"
     },
     {
       "name": "gmail_read",
-      "risk": "LOW",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "LOW"
     },
     {
       "name": "calendar_list",
-      "risk": "LOW",
+      "required_capability": "calendar",
       "requires_interactive": false,
-      "required_capability": "calendar"
+      "risk": "LOW"
     },
     {
       "name": "memory_search",
-      "risk": "LOW",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "LOW"
     },
     {
       "name": "fs_write",
-      "risk": "MEDIUM",
+      "required_capability": "fs_write",
       "requires_interactive": false,
-      "required_capability": "fs_write"
+      "risk": "MEDIUM"
     },
     {
       "name": "gmail_send_draft",
-      "risk": "MEDIUM",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "MEDIUM"
     },
     {
       "name": "memory_store_fact",
-      "risk": "MEDIUM",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "MEDIUM"
     },
     {
       "name": "memory_update_profile",
-      "risk": "MEDIUM",
+      "required_capability": "memory",
       "requires_interactive": false,
-      "required_capability": "memory"
+      "risk": "MEDIUM"
     },
     {
       "name": "sys_exec",
-      "risk": "HIGH",
+      "required_capability": "system_exec",
       "requires_interactive": true,
-      "required_capability": "system_exec"
+      "risk": "HIGH"
     },
     {
       "name": "sys_kill",
-      "risk": "HIGH",
+      "required_capability": "system_kill",
       "requires_interactive": true,
-      "required_capability": "system_kill"
+      "risk": "HIGH"
     },
     {
       "name": "fs_delete",
-      "risk": "HIGH",
+      "required_capability": "fs_delete",
       "requires_interactive": true,
-      "required_capability": "fs_delete"
+      "risk": "HIGH"
     },
     {
       "name": "git_commit",
-      "risk": "HIGH",
+      "required_capability": "git",
       "requires_interactive": true,
-      "required_capability": "git"
+      "risk": "HIGH"
     },
     {
       "name": "git_push",
-      "risk": "HIGH",
+      "required_capability": "git",
       "requires_interactive": true,
-      "required_capability": "git"
+      "risk": "HIGH"
     },
     {
       "name": "memory_delete",
-      "risk": "HIGH",
+      "required_capability": "memory",
       "requires_interactive": true,
-      "required_capability": "memory"
+      "risk": "HIGH"
     },
     {
       "name": "github_auth_status",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_get_profile",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_list_repos",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_get_recent_activity",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_get_contribution_calendar",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_list_commits",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_list_branches",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_get_file_content",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "github_search_code",
-      "risk": "LOW",
+      "required_capability": "github:read",
       "requires_interactive": false,
-      "required_capability": "github:read"
+      "risk": "LOW"
     },
     {
       "name": "google_auth_login",
-      "risk": "LOW",
+      "required_capability": "workspace",
       "requires_interactive": false,
-      "required_capability": "workspace"
+      "risk": "LOW"
     },
     {
       "name": "gmail_check_unread",
-      "risk": "LOW",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "LOW"
     },
     {
       "name": "gmail_download_attachment",
-      "risk": "MEDIUM",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "MEDIUM"
     },
     {
       "name": "gmail_reply",
-      "risk": "MEDIUM",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "MEDIUM"
     },
     {
       "name": "gmail_send",
-      "risk": "HIGH",
+      "required_capability": "email",
       "requires_interactive": true,
-      "required_capability": "email"
+      "risk": "HIGH"
     },
     {
       "name": "gmail_labels_list",
-      "risk": "LOW",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "LOW"
     },
     {
       "name": "gmail_label_create",
-      "risk": "MEDIUM",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "MEDIUM"
     },
     {
       "name": "gmail_label_edit",
-      "risk": "MEDIUM",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "MEDIUM"
     },
     {
       "name": "gmail_label_delete",
-      "risk": "HIGH",
+      "required_capability": "email",
       "requires_interactive": true,
-      "required_capability": "email"
+      "risk": "HIGH"
     },
     {
       "name": "gmail_message_labels",
-      "risk": "MEDIUM",
+      "required_capability": "email",
       "requires_interactive": false,
-      "required_capability": "email"
+      "risk": "MEDIUM"
     },
     {
       "name": "calendar_create_event",
-      "risk": "MEDIUM",
+      "required_capability": "calendar",
       "requires_interactive": false,
-      "required_capability": "calendar"
+      "risk": "MEDIUM"
     },
     {
       "name": "calendar_edit_event",
-      "risk": "MEDIUM",
+      "required_capability": "calendar",
       "requires_interactive": false,
-      "required_capability": "calendar"
+      "risk": "MEDIUM"
     },
     {
       "name": "calendar_delete_event",
-      "risk": "HIGH",
+      "required_capability": "calendar",
+      "requires_hitl": false,
       "requires_interactive": true,
-      "required_capability": "calendar"
+      "risk": "HIGH"
     },
     {
       "name": "calendar_list_colors",
-      "risk": "LOW",
+      "required_capability": "calendar",
       "requires_interactive": false,
-      "required_capability": "calendar"
+      "risk": "LOW"
     },
     {
       "name": "calendar_set_event_color",
-      "risk": "MEDIUM",
+      "required_capability": "calendar",
       "requires_interactive": false,
-      "required_capability": "calendar"
+      "risk": "MEDIUM"
     },
     {
       "name": "tasks_list",
-      "risk": "LOW",
+      "required_capability": "workspace",
       "requires_interactive": false,
-      "required_capability": "workspace"
+      "risk": "LOW"
     },
     {
       "name": "tasks_create",
-      "risk": "MEDIUM",
+      "required_capability": "workspace",
       "requires_interactive": false,
-      "required_capability": "workspace"
+      "risk": "MEDIUM"
     },
     {
       "name": "drive_list",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "drive_get_about",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "drive_download",
-      "risk": "MEDIUM",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "MEDIUM"
     },
     {
       "name": "drive_upload",
-      "risk": "MEDIUM",
+      "required_capability": "workspace:write",
       "requires_interactive": false,
-      "required_capability": "workspace:write"
+      "risk": "MEDIUM"
     },
     {
       "name": "drive_create_folder",
-      "risk": "MEDIUM",
+      "required_capability": "workspace:write",
       "requires_interactive": false,
-      "required_capability": "workspace:write"
+      "risk": "MEDIUM"
     },
     {
       "name": "drive_delete",
-      "risk": "HIGH",
+      "required_capability": "workspace:write",
       "requires_interactive": true,
-      "required_capability": "workspace:write"
+      "risk": "HIGH"
     },
     {
       "name": "classroom_list_courses",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "classroom_list_posts",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "classroom_list_assignments",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "classroom_get_assignment",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "classroom_list_announcements",
-      "risk": "LOW",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "LOW"
     },
     {
       "name": "classroom_download_materials",
-      "risk": "MEDIUM",
+      "required_capability": "workspace:read",
       "requires_interactive": false,
-      "required_capability": "workspace:read"
+      "risk": "MEDIUM"
     },
     {
       "name": "classroom_submit_assignment",
-      "risk": "HIGH",
+      "required_capability": "workspace:write",
       "requires_interactive": true,
-      "required_capability": "workspace:write"
+      "risk": "HIGH"
     },
     {
       "name": "sys_notify",
-      "risk": "LOW",
+      "required_capability": "notify",
       "requires_interactive": false,
-      "required_capability": "notify"
+      "risk": "LOW"
     },
     {
       "name": "sys_alarm_ring",
-      "risk": "LOW",
+      "required_capability": "notify",
       "requires_interactive": false,
-      "required_capability": "notify"
+      "risk": "LOW"
     },
     {
       "name": "schedule_list",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "schedule_history",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "schedule_presets",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "schedule_snooze",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "schedule_dismiss",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "schedule_create",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "schedule_update",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "schedule_delete",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "schedule_trigger_now",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "schedule_functions",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "schedule_emit_event",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "signal_task_create",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "signal_task_list",
-      "risk": "LOW",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "LOW"
     },
     {
       "name": "signal_task_update",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "signal_task_delete",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "signal_emit",
-      "risk": "MEDIUM",
+      "required_capability": "scheduler",
       "requires_interactive": false,
-      "required_capability": "scheduler"
+      "risk": "MEDIUM"
     },
     {
       "name": "logs_list_sessions",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "logs_read_session",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "logs_read_turn",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "logs_diagnose_failures",
-      "risk": "LOW",
+      "required_capability": "fs_read",
       "requires_interactive": false,
-      "required_capability": "fs_read"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_status",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_list_displays",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_list_apps",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_list_windows",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_snapshot",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_find",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_get",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_screenshot",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_clipboard_get",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_wait",
-      "risk": "LOW",
+      "required_capability": "mcp:desktop",
       "requires_interactive": false,
-      "required_capability": "mcp:desktop"
+      "risk": "LOW"
     },
     {
       "name": "desktop__desktop_click",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_type",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_set_value",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_clear",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_select",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_toggle",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_scroll_to",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_scroll",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_press",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_mouse_click",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_focus_window",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_clipboard_set",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "desktop__desktop_launch",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:desktop",
       "requires_interactive": true,
-      "required_capability": "mcp:desktop"
+      "risk": "MEDIUM"
     },
     {
       "name": "hypr_pointer_move",
-      "risk": "MEDIUM",
+      "required_capability": "hyprland",
       "requires_interactive": true,
-      "required_capability": "hyprland"
+      "risk": "MEDIUM"
     },
     {
       "name": "hypr_pointer_click",
-      "risk": "MEDIUM",
+      "required_capability": "hyprland",
       "requires_interactive": true,
-      "required_capability": "hyprland"
+      "risk": "MEDIUM"
     },
     {
       "name": "hypr_pointer_scroll",
-      "risk": "MEDIUM",
+      "required_capability": "hyprland",
       "requires_interactive": true,
-      "required_capability": "hyprland"
+      "risk": "MEDIUM"
     },
     {
       "name": "hypr_keyboard_type",
-      "risk": "MEDIUM",
+      "required_capability": "hyprland",
       "requires_interactive": true,
-      "required_capability": "hyprland"
+      "risk": "MEDIUM"
     },
     {
       "name": "hypr_keyboard_key",
-      "risk": "MEDIUM",
+      "required_capability": "hyprland",
       "requires_interactive": true,
-      "required_capability": "hyprland"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_list_available_devices",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_get_foreground_app",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_list_apps",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_get_screen_size",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_get_orientation",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_list_elements_on_screen",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_take_screenshot",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_save_screenshot",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_get_device_logs",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_list_crashes",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_get_crash",
-      "risk": "LOW",
+      "required_capability": "mcp:mobile",
       "requires_interactive": false,
-      "required_capability": "mcp:mobile"
+      "risk": "LOW"
     },
     {
       "name": "mobile__mobile_launch_app",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_click_on_screen_at_coordinates",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_double_tap_on_screen",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_drag_on_screen",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_long_press_on_screen_at_coordinates",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_swipe_on_screen",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_type_keys",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_fill_text",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_press_button",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_open_url",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_set_orientation",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_fold_device",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_set_location",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile__mobile_clipboard",
-      "risk": "MEDIUM",
+      "required_capability": "mcp:mobile",
       "requires_interactive": true,
-      "required_capability": "mcp:mobile"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile_wireless_status",
-      "risk": "LOW",
+      "required_capability": "mobile:adb",
       "requires_interactive": false,
-      "required_capability": "mobile:adb"
+      "risk": "LOW"
     },
     {
       "name": "mobile_connect_wireless",
-      "risk": "MEDIUM",
+      "required_capability": "mobile:adb",
       "requires_interactive": true,
-      "required_capability": "mobile:adb"
+      "risk": "MEDIUM"
     },
     {
       "name": "mobile_pair_wireless",
-      "risk": "MEDIUM",
+      "required_capability": "mobile:adb",
       "requires_interactive": true,
-      "required_capability": "mobile:adb"
+      "risk": "MEDIUM"
     }
   ]
 }

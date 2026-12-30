@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"assistant/src/errcodes"
 )
 
 const (
@@ -63,14 +66,16 @@ func (a *WebAdapter) buildHandlerChain(next http.Handler) http.Handler {
 	h = a.bodyLimitMiddleware(h)
 	h = a.authMiddleware(h)
 	h = a.corsAndOriginMiddleware(h)
-	return recoverMiddleware(h)
+	h = a.apiErrorMiddleware(h)
+	return a.recoverMiddleware(h)
 }
 
-func recoverMiddleware(next http.Handler) http.Handler {
+func (a *WebAdapter) recoverMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				writeAPIError(w, http.StatusInternalServerError, "internal_error", "internal server error")
+				a.logServerError(r, http.StatusInternalServerError, string(errcodes.CodeInternal), fmt.Sprintf("panic: %v", rec))
+				writeAPIError(w, http.StatusInternalServerError, string(errcodes.CodeInternal), errcodes.UserMessage(errcodes.CodeInternal))
 			}
 		}()
 		next.ServeHTTP(w, r)

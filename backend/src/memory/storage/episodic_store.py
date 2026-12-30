@@ -19,6 +19,16 @@ from src.memory.storage.temporal_ranker import (
     RECENCY_HALF_LIFE_DAYS,
     rank_and_package_results,
 )
+from src.memory.telemetry.models import (
+    STATUS_ERROR,
+    STATUS_OK,
+    RagIndexEvent,
+    RagRetrievalEvent,
+)
+from src.memory.telemetry.recorder import (
+    NullRagTelemetryRecorder,
+    RagTelemetryRecorder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -35,11 +45,13 @@ class EpisodicMemoryStore:
         index_path: str,
         embedder: Optional[EmbeddingEngineProtocol] = None,
         min_relevance_score: float = DEFAULT_SIMILARITY_THRESHOLD,
+        telemetry: Optional[RagTelemetryRecorder] = None,
     ) -> None:
         self.db_path = db_path
         self.index_path = index_path
         self.min_relevance_score = min_relevance_score
         self.embedder = embedder or create_embedder()
+        self.telemetry: RagTelemetryRecorder = telemetry or NullRagTelemetryRecorder()
 
         self._lock = ProcessLock(f"{self.index_path}.lock")
         self.repository = EpisodicSqliteRepository(self.db_path)
@@ -66,19 +78,111 @@ class EpisodicMemoryStore:
 
     def rebuild_index_from_sqlite(self) -> int:
         """Rebuilds the entire FAISS index directly from active records in SQLite."""
-        active_rows = self.repository.get_all_active_for_rebuild()
-        if not active_rows:
-            return self.index_manager.rebuild([], [])
+        started = time.perf_counter()
+        status = STATUS_OK
+        error = ""
+        rebuilt = 0
+        try:
+            active_rows = self.repository.get_all_active_for_rebuild()
+            if active_rows:
+                auto_ids = [r[0] for r in active_rows]
+                texts = [r[1] for r in active_rows]
+                vectors = self.embedder.embed_batch(texts)
+                rebuilt = self.index_manager.rebuild(auto_ids, vectors)
+                if vectors:
+                    self.repository.update_embedding_dimensions(auto_ids, len(vectors[0]))
+            else:
+                rebuilt = self.index_manager.rebuild([], [])
+            return rebuilt
+        except Exception as exc:
+            status = STATUS_ERROR
+            error = str(exc)
+            raise
+        finally:
+            self._record_index_event(
+                operation="rebuild_index",
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                index_size=rebuilt,
+                status=status,
+                error=error,
+            )
 
-        auto_ids = [r[0] for r in active_rows]
-        texts = [r[1] for r in active_rows]
-        vectors = self.embedder.embed_batch(texts)
-        rebuilt = self.index_manager.rebuild(auto_ids, vectors)
-        if vectors:
-            self.repository.update_embedding_dimensions(auto_ids, len(vectors[0]))
-        return rebuilt
+    def _record_index_event(
+        self,
+        *,
+        operation: str,
+        duration_ms: float,
+        index_size: int,
+        category: str = "",
+        record_id: str = "",
+        status: str = STATUS_OK,
+        error: str = "",
+    ) -> None:
+        try:
+            self.telemetry.record_index(
+                RagIndexEvent(
+                    operation=operation,
+                    category=category,
+                    record_id=record_id,
+                    duration_ms=duration_ms,
+                    index_size=index_size,
+                    status=status,
+                    error=error,
+                )
+            )
+        except Exception as exc:
+            logger.warning("Failed to record RAG index telemetry: %s", exc)
+
+    def _safe_index_size(self) -> int:
+        """Reads index size for telemetry without letting observability break memory writes."""
+        try:
+            return self.index_manager.total_vectors
+        except Exception as exc:
+            logger.warning("Could not read FAISS index size for telemetry: %s", exc)
+            return 0
 
     def store_fact(
+        self,
+        content: str,
+        category: str = "note",
+        tags: Optional[List[str]] = None,
+        source_session_id: Optional[str] = None,
+        source_turn_id: Optional[str] = None,
+        confidence: float = 1.0,
+    ) -> EpisodicRecord:
+        """Embeds and persists an atomic factual memory while recording index telemetry."""
+        started = time.perf_counter()
+        status = STATUS_OK
+        error = ""
+        record_id = ""
+        clean_category = category.strip().lower() or "note"
+        try:
+            record = self._store_fact_impl(
+                content=content,
+                category=category,
+                tags=tags,
+                source_session_id=source_session_id,
+                source_turn_id=source_turn_id,
+                confidence=confidence,
+            )
+            record_id = record.id
+            return record
+        except Exception as exc:
+            status = STATUS_ERROR
+            error = str(exc)
+            raise
+        finally:
+            self._record_index_event(
+                operation="store_fact",
+                category=clean_category,
+                record_id=record_id,
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                index_size=self._safe_index_size(),
+                status=status,
+                error=error,
+            )
+
+    def _store_fact_impl(
         self,
         content: str,
         category: str = "note",
@@ -173,8 +277,72 @@ class EpisodicMemoryStore:
         category: Optional[str] = None,
         top_k: int = 3,
     ) -> MemorySearchResponse:
-        """Retrieves memories using semantic vector similarity and temporal recency decay."""
-        self._reconcile_index_if_needed()
+        """Retrieves memories using semantic vector similarity and records retrieval telemetry."""
+        started = time.perf_counter()
+        status = STATUS_OK
+        error = ""
+        reconcile_latency_ms = 0.0
+        embed_latency_ms = 0.0
+        index_latency_ms = 0.0
+        rank_latency_ms = 0.0
+        probe_k = 0
+        candidate_count = 0
+        response: Optional[MemorySearchResponse] = None
+        try:
+            reconcile_started = time.perf_counter()
+            self._reconcile_index_if_needed()
+            reconcile_latency_ms = (time.perf_counter() - reconcile_started) * 1000.0
+            response, probe_k, candidate_count, latencies = self._search_impl(
+                query=query,
+                category=category,
+                top_k=top_k,
+            )
+            embed_latency_ms, index_latency_ms, rank_latency_ms = latencies
+            return response
+        except Exception as exc:
+            status = STATUS_ERROR
+            error = str(exc)
+            raise
+        finally:
+            if response is None:
+                response = MemorySearchResponse(
+                    results=[],
+                    telemetry=RetrievalTelemetry(
+                        embed_latency_ms=embed_latency_ms,
+                        index_latency_ms=index_latency_ms,
+                        top_score=0.0,
+                        chunks_returned=0,
+                    ),
+                )
+            event = RagRetrievalEvent.from_response(
+                query=query,
+                category=category or "",
+                top_k=top_k,
+                probe_k=probe_k,
+                index_size=self._safe_index_size(),
+                candidate_count=candidate_count,
+                min_relevance_score=self.min_relevance_score,
+                reconcile_latency_ms=reconcile_latency_ms,
+                embed_latency_ms=embed_latency_ms,
+                index_latency_ms=index_latency_ms,
+                rank_latency_ms=rank_latency_ms,
+                total_latency_ms=(time.perf_counter() - started) * 1000.0,
+                telemetry=response.telemetry,
+                status=status,
+                error=error,
+            )
+            try:
+                self.telemetry.record_retrieval(event)
+            except Exception as exc:
+                logger.warning("Failed to record RAG retrieval telemetry: %s", exc)
+
+    def _search_impl(
+        self,
+        query: str,
+        category: Optional[str],
+        top_k: int,
+    ) -> Tuple[MemorySearchResponse, int, int, Tuple[float, float, float]]:
+        """Runs the retrieval pipeline and returns response plus measured probe and latency details."""
         clean_query = query.strip()
         if not clean_query or self.index_manager.total_vectors == 0:
             telemetry = RetrievalTelemetry(
@@ -183,7 +351,7 @@ class EpisodicMemoryStore:
                 top_score=0.0,
                 chunks_returned=0,
             )
-            return MemorySearchResponse(results=[], telemetry=telemetry)
+            return MemorySearchResponse(results=[], telemetry=telemetry), 0, 0, (0.0, 0.0, 0.0)
 
         # 1. Embed query
         t0 = time.perf_counter()
@@ -213,9 +381,15 @@ class EpisodicMemoryStore:
                 top_score=float(raw_scores[0]) if raw_scores else 0.0,
                 chunks_returned=0,
             )
-            return MemorySearchResponse(results=[], telemetry=telemetry)
+            return (
+                MemorySearchResponse(results=[], telemetry=telemetry),
+                probe_k,
+                0,
+                (embed_latency_ms, index_latency_ms, 0.0),
+            )
 
         # 4. Hydrate & Rank
+        rank_started = time.perf_counter()
         target_ids = [c[0] for c in candidates]
         records_by_auto_id = self.repository.hydrate_records(target_ids)
         now_ms = int(time.time() * 1000)
@@ -227,6 +401,7 @@ class EpisodicMemoryStore:
             top_k=top_k,
             now_ms=now_ms,
         )
+        rank_latency_ms = (time.perf_counter() - rank_started) * 1000.0
 
         top_score = matched_results[0].score if matched_results else (candidates[0][1] if candidates else 0.0)
         telemetry = RetrievalTelemetry(
@@ -236,18 +411,40 @@ class EpisodicMemoryStore:
             chunks_returned=len(matched_results),
         )
 
-        return MemorySearchResponse(results=matched_results, telemetry=telemetry)
+        return (
+            MemorySearchResponse(results=matched_results, telemetry=telemetry),
+            probe_k,
+            len(candidates),
+            (embed_latency_ms, index_latency_ms, rank_latency_ms),
+        )
 
     def delete(self, memory_id: str, reason: Optional[str] = None) -> bool:
         """Deletes a memory record with audit trail, updating SQLite and FAISS."""
-        auto_id = self.repository.find_auto_id_by_string_id(memory_id)
-        if auto_id is None:
-            return False
+        started = time.perf_counter()
+        status = STATUS_OK
+        error = ""
+        try:
+            auto_id = self.repository.find_auto_id_by_string_id(memory_id)
+            if auto_id is None:
+                return False
 
-        now_ms = int(time.time() * 1000)
-        self.repository.soft_delete(auto_id, reason or "user_deleted", now_ms)
-        self.index_manager.remove_ids([auto_id])
-        return True
+            now_ms = int(time.time() * 1000)
+            self.repository.soft_delete(auto_id, reason or "user_deleted", now_ms)
+            self.index_manager.remove_ids([auto_id])
+            return True
+        except Exception as exc:
+            status = STATUS_ERROR
+            error = str(exc)
+            raise
+        finally:
+            self._record_index_event(
+                operation="delete_fact",
+                record_id=memory_id,
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                index_size=self._safe_index_size(),
+                status=status,
+                error=error,
+            )
 
     def get_by_id(self, memory_id: str) -> Optional[EpisodicRecord]:
         """Fetches a single active memory record by its string ID."""

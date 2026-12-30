@@ -138,6 +138,7 @@ class ResearchAgent(BaseAgent):
         metadata: Optional[Dict[str, Any]] = None,
         tool_dispatcher: Optional[ToolDispatcher] = None,
         attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         """Executes a research turn, dispatching by resolved ResearchMode."""
         mode, cleaned_prompt, extra_params = resolve_research_mode(prompt, metadata)
@@ -233,6 +234,7 @@ class ResearchAgent(BaseAgent):
                     metadata=effective_metadata,
                     tool_dispatcher=tool_dispatcher,
                     attachments=attachments,
+                    telemetry_recorder=telemetry_recorder,
                 )
             finally:
                 reset_swarm_launcher(token)
@@ -260,4 +262,5 @@ class ResearchAgent(BaseAgent):
             metadata=effective_metadata,
             tool_dispatcher=tool_dispatcher,
             attachments=attachments,
+            telemetry_recorder=telemetry_recorder,
         )

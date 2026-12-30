@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +28,7 @@ const (
 	FrameTypeToken           FrameType = "token"
 	FrameTypeTurnComplete    FrameType = "turn_complete"
 	FrameTypeAutonomousEvent FrameType = "autonomous_event"
+	FrameTypeTelemetry       FrameType = "telemetry"
 
 	// Bidirectional Diagnostic
 	FrameTypeError FrameType = "error"
@@ -123,9 +125,9 @@ type TokenUsage struct {
 
 // TurnCompletePayload marks the conclusion of an agent reasoning turn.
 type TurnCompletePayload struct {
-	Status        string      `json:"status"`
-	FinalResponse string      `json:"final_response,omitempty"`
-	Usage         TokenUsage  `json:"usage"`
+	Status        string     `json:"status"`
+	FinalResponse string     `json:"final_response,omitempty"`
+	Usage         TokenUsage `json:"usage"`
 }
 
 // AutonomousEventPayload represents an unsolicited background event.
@@ -148,12 +150,64 @@ type ErrorPayload struct {
 	Details string `json:"details,omitempty"`
 }
 
+// TelemetryPayload carries one Python-side measured telemetry record over the bridge.
+// Token fields remain pointers so missing provider usage is explicitly null.
+type TelemetryPayload struct {
+	Kind             string         `json:"kind"`
+	SpanKind         string         `json:"span_kind,omitempty"`
+	SpanID           string         `json:"span_id,omitempty"`
+	ParentSpanID     string         `json:"parent_span_id,omitempty"`
+	TraceID          string         `json:"trace_id,omitempty"`
+	SessionID        string         `json:"session_id,omitempty"`
+	TurnID           string         `json:"turn_id,omitempty"`
+	SubtaskID        string         `json:"subtask_id,omitempty"`
+	CallID           string         `json:"call_id,omitempty"`
+	Component        string         `json:"component,omitempty"`
+	Agent            string         `json:"agent,omitempty"`
+	Operation        string         `json:"operation,omitempty"`
+	Provider         string         `json:"provider,omitempty"`
+	RequestedModel   string         `json:"requested_model,omitempty"`
+	ActualModel      string         `json:"actual_model,omitempty"`
+	FallbackCount    int            `json:"fallback_count,omitempty"`
+	PromptTokens     *int64         `json:"prompt_tokens"`
+	CompletionTokens *int64         `json:"completion_tokens"`
+	ThinkingTokens   *int64         `json:"thinking_tokens"`
+	CachedTokens     *int64         `json:"cached_tokens"`
+	TTFTMs           *int64         `json:"ttft_ms"`
+	TotalMs          int64          `json:"total_ms,omitempty"`
+	DurationMs       int64          `json:"duration_ms,omitempty"`
+	StartedAtMs      int64          `json:"started_at_ms,omitempty"`
+	UsageSource      string         `json:"usage_source,omitempty"`
+	Status           string         `json:"status,omitempty"`
+	Error            string         `json:"error,omitempty"`
+	Attributes       map[string]any `json:"attributes,omitempty"`
+	SchemaVersion    int            `json:"schema_version,omitempty"`
+}
+
+// ValidateTelemetryPayload checks essential telemetry payload invariants.
+func (p *TelemetryPayload) ValidateTelemetryPayload() error {
+	if p == nil {
+		return ErrNilPayload
+	}
+	if p.Kind == "" {
+		return ErrInvalidTelemetryPayload
+	}
+	switch p.Kind {
+	case "model_call", "model_call_start", "span", "tool", "turn_usage":
+		return nil
+	default:
+		return fmt.Errorf("%w: unsupported kind %q", ErrInvalidTelemetryPayload, p.Kind)
+	}
+}
+
 // Validation errors.
 var (
-	ErrEmptyFrameID   = errors.New("frame_id cannot be empty")
-	ErrEmptyTurnID    = errors.New("turn_id cannot be empty")
-	ErrEmptyFrameType = errors.New("frame type cannot be empty")
-	ErrNilPayload     = errors.New("frame payload cannot be nil")
+	ErrEmptyFrameID            = errors.New("frame_id cannot be empty")
+	ErrEmptyTurnID             = errors.New("turn_id cannot be empty")
+	ErrEmptyFrameType          = errors.New("frame type cannot be empty")
+	ErrNilPayload              = errors.New("frame payload cannot be nil")
+	ErrInvalidPayload          = errors.New("invalid frame payload")
+	ErrInvalidTelemetryPayload = errors.New("invalid telemetry payload")
 )
 
 // Validate checks essential envelope invariants.
@@ -169,6 +223,10 @@ func (f *MasterFrame) Validate() error {
 	}
 	if len(f.Payload) == 0 {
 		return ErrNilPayload
+	}
+	trimmed := bytes.TrimSpace(f.Payload)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return fmt.Errorf("%w: payload must be a JSON object", ErrInvalidPayload)
 	}
 	return nil
 }

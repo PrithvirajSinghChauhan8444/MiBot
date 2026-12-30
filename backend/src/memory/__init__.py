@@ -25,6 +25,12 @@ from src.memory.storage import (
     RECENCY_HALF_LIFE_DAYS,
     EpisodicMemoryStore,
 )
+from src.memory.telemetry import (
+    RagIndexEvent,
+    RagRetrievalEvent,
+    RagTelemetryRecorder,
+    create_rag_telemetry_recorder,
+)
 from src.memory.tools import MEMORY_TOOLS, MemoryToolExecutor
 
 __all__ = [
@@ -44,11 +50,15 @@ __all__ = [
     "MemorySearchResult",
     "MemoryToolExecutor",
     "MEMORY_TOOLS",
+    "RagIndexEvent",
+    "RagRetrievalEvent",
+    "RagTelemetryRecorder",
     "RECENCY_HALF_LIFE_DAYS",
     "ReflectionAction",
     "RetrievedFactSnapshot",
     "SentenceTransformerEmbedder",
     "UserProfileManager",
     "create_embedder",
+    "create_rag_telemetry_recorder",
     "resolve_memory_base_dir",
 ]

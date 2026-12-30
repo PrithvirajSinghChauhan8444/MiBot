@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/errcodes"
 	"assistant/src/gateway"
 	voicelive "assistant/src/voice/live"
 	"github.com/google/uuid"
@@ -59,8 +60,16 @@ func (a *WebAdapter) handleVoiceLive(w http.ResponseWriter, r *http.Request) {
 		}
 		return writeMessage(websocket.TextMessage, encoded)
 	}
-	sendError := func(message string) {
-		_ = writeJSON(map[string]any{"type": "error", "message": message})
+	sendError := func(code errcodes.Code, detail string) {
+		if code == "" {
+			code = errcodes.ClassifyMessage(detail)
+		}
+		a.logServerError(r, 0, string(code), detail)
+		_ = writeJSON(map[string]any{
+			"type":    "error",
+			"code":    string(code),
+			"message": errcodes.UserMessage(code),
+		})
 	}
 	closeConnection := func() {
 		writeMu.Lock()
@@ -70,16 +79,20 @@ func (a *WebAdapter) handleVoiceLive(w http.ResponseWriter, r *http.Request) {
 
 	cfg, err := a.gw.GetSpeechConfig()
 	if err != nil {
-		sendError("failed to load speech config: " + err.Error())
+		sendError(errcodes.CodeConfigError, "failed to load speech config: "+err.Error())
+		return
+	}
+	if !cfg.STTEnabled {
+		sendError(errcodes.CodeSTTDisabled, "voice input (STT) is turned off; enable stt_enabled to use live voice")
 		return
 	}
 	if !cfg.LiveEnabled || strings.EqualFold(cfg.LiveProvider, "local") {
-		sendError("live voice is disabled in config/speech.json (live_enabled=false or live_provider=local)")
+		sendError(errcodes.CodeLiveUnavailable, "live voice is disabled in config/speech.json (live_enabled=false or live_provider=local)")
 		return
 	}
 	apiKey := a.gw.ResolveGenAIAPIKey()
 	if strings.TrimSpace(apiKey) == "" {
-		sendError("GEMINI_API_KEY is not configured for Gemini Live voice")
+		sendError(errcodes.CodeProviderAuth, "GEMINI_API_KEY is not configured for Gemini Live voice")
 		return
 	}
 
@@ -122,7 +135,7 @@ func (a *WebAdapter) handleVoiceLive(w http.ResponseWriter, r *http.Request) {
 				_ = writeJSON(map[string]any{"type": "status", "status": status})
 			},
 			OnError: func(err error) {
-				sendError(err.Error())
+				sendError("", err.Error())
 				closeConnection()
 			},
 			RunAssistantTask: func(taskCtx context.Context, prompt string) (string, error) {
@@ -131,7 +144,7 @@ func (a *WebAdapter) handleVoiceLive(w http.ResponseWriter, r *http.Request) {
 		},
 	})
 	if err != nil {
-		sendError(err.Error())
+		sendError("", err.Error())
 		return
 	}
 	defer liveSession.Close()
@@ -155,7 +168,7 @@ func (a *WebAdapter) handleVoiceLive(w http.ResponseWriter, r *http.Request) {
 		case websocket.BinaryMessage:
 			if sendErr := liveSession.SendAudio(ctx, data); sendErr != nil {
 				if ctx.Err() == nil {
-					sendError(sendErr.Error())
+					sendError("", sendErr.Error())
 				}
 				return
 			}

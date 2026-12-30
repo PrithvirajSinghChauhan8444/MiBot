@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -310,13 +312,17 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 			h.updateSubtaskInSnapshot(snap, ev.Subtask.SubtaskID, func(item *SubtaskItemInfo) {
 				item.Status = "FAILED"
 				item.Error = ev.Subtask.Error
+				item.ErrorCode = ev.Subtask.ErrorCode
+				item.ErrorDetail = ev.Subtask.ErrorDetail
 			})
 			recordFailedCall(snap, FailedCallInfo{
-				Kind:      "subtask",
-				Name:      ev.Subtask.Worker,
-				SubtaskID: ev.Subtask.SubtaskID,
-				Error:     ev.Subtask.Error,
-				Timestamp: ev.Timestamp,
+				Kind:        "subtask",
+				Name:        ev.Subtask.Worker,
+				SubtaskID:   ev.Subtask.SubtaskID,
+				Error:       ev.Subtask.Error,
+				ErrorCode:   ev.Subtask.ErrorCode,
+				ErrorDetail: ev.Subtask.ErrorDetail,
+				Timestamp:   ev.Timestamp,
 			})
 			if snap.ActiveAction != nil && snap.ActiveAction.SubtaskID == ev.Subtask.SubtaskID {
 				snap.ActiveAction = nil
@@ -394,10 +400,12 @@ func (h *ObserverHub) applyEventToSnapshot(snap *TurnSnapshot, ev OutboundEvent)
 			recordFailedCall(snap, call)
 		}
 		recordFailedCall(snap, FailedCallInfo{
-			Kind:      "api",
-			Name:      ev.AgentName,
-			Error:     ev.Error,
-			Timestamp: ev.Timestamp,
+			Kind:        "api",
+			Name:        ev.AgentName,
+			Error:       ev.Error,
+			ErrorCode:   ev.ErrorCode,
+			ErrorDetail: ev.ErrorDetail,
+			Timestamp:   ev.Timestamp,
 		})
 		snap.Retryable = ev.Retryable || len(snap.FailedCalls) > 0
 
@@ -501,13 +509,38 @@ func (h *ObserverHub) recordLogEntry(snap *TurnSnapshot, ev OutboundEvent) {
 			TurnID:    snap.TurnID,
 		}
 
+	case EventConfigChanged:
+		message := ev.StatusMsg
+		if ev.ConfigChange != nil {
+			message = fmt.Sprintf(
+				"Configuration changed: %s.%s (%s -> %s) by %s",
+				ev.ConfigChange.Target,
+				ev.ConfigChange.Field,
+				valueOrNone(ev.ConfigChange.OldValue),
+				valueOrNone(ev.ConfigChange.NewValue),
+				ev.ConfigChange.Actor,
+			)
+		}
+		entry = LogEntry{
+			Timestamp: ev.Timestamp,
+			Severity:  LogSeverityInfo,
+			Component: "config",
+			Message:   message,
+			TurnID:    snap.TurnID,
+		}
+
 	case EventTurnError:
+		detail := ev.ErrorDetail
+		if strings.TrimSpace(detail) == "" {
+			detail = ev.Error
+		}
 		entry = LogEntry{
 			Timestamp: ev.Timestamp,
 			Severity:  LogSeverityError,
 			Component: ev.AgentName,
-			Message:   ev.Error,
+			Message:   detail,
 			TurnID:    snap.TurnID,
+			ErrorCode: ev.ErrorCode,
 		}
 
 	case EventTurnCancelled:

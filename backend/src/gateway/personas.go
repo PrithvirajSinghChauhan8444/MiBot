@@ -51,6 +51,7 @@ func (g *Gateway) SetActivePersona(personaID string) (PersonaInfo, error) {
 	catalogMu.Lock()
 	personasDir := manifest.ResolvePath("config/personas")
 	sysPath := manifest.ResolvePath("config/system.json")
+	oldPersona := readActivePersonaID(sysPath)
 
 	items, _, err := listPersonasUnlocked(personasDir, sysPath)
 	if err != nil {
@@ -87,13 +88,16 @@ func (g *Gateway) SetActivePersona(personaID string) (PersonaInfo, error) {
 	}
 	catalogMu.Unlock()
 
-	if g != nil && g.hub != nil {
-		g.hub.ProcessEvent(context.Background(), OutboundEvent{
-			Type:      EventStatusUpdate,
-			AgentName: "config",
-			Timestamp: time.Now().UTC(),
-			StatusMsg: fmt.Sprintf("Active persona switched to %q (live for next turn)", cleanID),
-		})
+	if g != nil {
+		g.logConfigChange(context.Background(), "user", "system", "persona", oldPersona, cleanID)
+		if g.hub != nil {
+			g.hub.ProcessEvent(context.Background(), OutboundEvent{
+				Type:      EventStatusUpdate,
+				AgentName: "config",
+				Timestamp: time.Now().UTC(),
+				StatusMsg: fmt.Sprintf("Active persona switched to %q (live for next turn)", cleanID),
+			})
+		}
 	}
 
 	return *matched, nil

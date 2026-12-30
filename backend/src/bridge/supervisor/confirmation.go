@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"assistant/src/bridge/protocol"
 	"assistant/src/tools"
 )
 
@@ -33,10 +34,14 @@ type ToolConfirmationDecision struct {
 // ToolConfirmationHandler requests human approval for a challenged tool call.
 type ToolConfirmationHandler func(ctx context.Context, req ToolConfirmationRequest) (ToolConfirmationDecision, error)
 
+// TelemetryHandler receives decoded Python telemetry payloads for a turn.
+type TelemetryHandler func(payload *protocol.TelemetryPayload)
+
 // TurnOptions configures per-turn execution hooks on the supervisor.
 type TurnOptions struct {
 	ConfirmationHandler   ToolConfirmationHandler
 	ManagerConsultHandler ManagerConsultHandler
+	TelemetryHandler      TelemetryHandler
 }
 
 type confirmationChallenge struct {

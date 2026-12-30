@@ -11,23 +11,31 @@ import (
 
 	"assistant/src/adapters/web"
 	"assistant/src/bridge/supervisor"
+	"assistant/src/telemetry"
 	"github.com/google/uuid"
 )
+
+const defaultEvalCommandTimeout = 45 * time.Second
 
 type registeredEvalSpec struct {
 	Suite   web.WebEvalSuite
 	Command []string
+	Timeout time.Duration
 }
 
 type webEvalsService struct {
-	mu          sync.Mutex
-	historyPath string
-	workDir     string
-	running     bool
-	specs       []registeredEvalSpec
-	runs        map[string]*web.WebEvalRunStatus
-	persisted   map[string]web.WebEvalSuite
-	trend       []web.WebEvalTrendPoint
+	mu                 sync.Mutex
+	historyPath        string
+	workDir            string
+	running            bool
+	specs              []registeredEvalSpec
+	runs               map[string]*web.WebEvalRunStatus
+	persisted          map[string]web.WebEvalSuite
+	trend              []web.WebEvalTrendPoint
+	telemetryQuery     telemetry.Query
+	telemetryActive    bool
+	ragTelemetryDir    string
+	ragTelemetryActive bool
 }
 
 func newWebEvalsService(stack *Stack) *webEvalsService {
@@ -41,6 +49,13 @@ func newWebEvalsService(stack *Stack) *webEvalsService {
 		runs:        make(map[string]*web.WebEvalRunStatus),
 		persisted:   make(map[string]web.WebEvalSuite),
 	}
+	if stack.Telemetry != nil {
+		svc.telemetryQuery = stack.Telemetry.Query
+		svc.telemetryActive = stack.Telemetry.Config.IsEnabled()
+	}
+	tcfg := NormalizeTelemetryConfig(stack.Config.Telemetry, stack.Config.WorkspaceDir)
+	svc.ragTelemetryDir = filepath.Join(tcfg.Dir, "rag")
+	svc.ragTelemetryActive = tcfg.IsEnabled()
 	svc.loadPersisted()
 	return svc
 }
@@ -59,7 +74,7 @@ func resolveBackendWorkDir() string {
 }
 
 func defaultEvalSpecs() []registeredEvalSpec {
-	return []registeredEvalSpec{
+	specs := []registeredEvalSpec{
 		{
 			Command: []string{"go", "test", "./src/orchestrator/safety/...", "./src/adapters/web/..."},
 			Suite: web.WebEvalSuite{
@@ -217,6 +232,11 @@ func defaultEvalSpecs() []registeredEvalSpec {
 			},
 		},
 	}
+	specs = append(specs, telemetryEvalSpecs()...)
+	specs = append(specs, ragEvalSpecs()...)
+	specs = append(specs, simulationEvalSpecs()...)
+	specs = append(specs, liveScenarioEvalSpecs()...)
+	return specs
 }
 
 func cloneEvalSuite(suite web.WebEvalSuite) web.WebEvalSuite {
@@ -234,6 +254,9 @@ func cloneEvalSuite(suite web.WebEvalSuite) web.WebEvalSuite {
 }
 
 func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, error) {
+	telemetrySummary := buildEvalTelemetry(s.telemetryQuery, s.telemetryActive)
+	telemetrySummary.Rag = buildEvalRagTelemetry(s.ragTelemetryDir, s.ragTelemetryActive)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -257,6 +280,7 @@ func (s *webEvalsService) ListSuites(_ context.Context) (*web.WebEvalDashboard, 
 		Suites:      suites,
 		Trend:       trend,
 		ModelScores: make([]web.WebModelEvalScore, 0),
+		Telemetry:   telemetrySummary,
 	}, nil
 }
 
@@ -305,7 +329,11 @@ func (s *webEvalsService) GetRunStatus(_ context.Context, runID string) (*web.We
 }
 
 func (s *webEvalsService) executeSpec(runID string, spec registeredEvalSpec) {
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	timeout := spec.Timeout
+	if timeout <= 0 {
+		timeout = defaultEvalCommandTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	start := time.Now()

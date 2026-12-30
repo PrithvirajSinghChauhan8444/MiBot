@@ -35,6 +35,7 @@ type Config struct {
 	ProcessConfig          ProcessConfig
 	ToolExecutor           ToolExecutor
 	AutonomousEventHandler AutonomousEventHandler
+	TelemetryHandler       TelemetryHandler
 	ReadyTimeout           time.Duration
 	GracePeriod            time.Duration
 	StderrLogger           *log.Logger
@@ -211,6 +212,7 @@ func (s *Supervisor) registerFrameHandlers() {
 	s.multiplexer.On(protocol.FrameTypeToolCall, s.handleToolCallFrame)
 	s.multiplexer.On(protocol.FrameTypeTurnComplete, s.handleTurnCompleteFrame)
 	s.multiplexer.On(protocol.FrameTypeAutonomousEvent, s.handleAutonomousEventFrame)
+	s.multiplexer.On(protocol.FrameTypeTelemetry, s.handleTelemetryFrame)
 	s.multiplexer.On(protocol.FrameTypeError, s.handleErrorFrame)
 }
 
@@ -277,7 +279,71 @@ func (s *Supervisor) executeToolCallConcurrently(sessionID, turnID string, call 
 	}
 	duration := time.Since(startTime).Milliseconds()
 
+	s.emitTelemetry(handle, &protocol.TelemetryPayload{
+		Kind:        "tool",
+		SpanKind:    "tool",
+		SessionID:   sessionID,
+		TurnID:      turnID,
+		CallID:      call.CallID,
+		Agent:       call.ToolName,
+		Component:   "tool",
+		Operation:   call.ToolName,
+		StartedAtMs: startTime.UnixMilli(),
+		DurationMs:  duration,
+		Status:      toolTelemetryStatus(res, execErr),
+		Error:       toolTelemetryError(res, execErr),
+	})
 	s.publishToolResult(handle, sessionID, turnID, buildToolResultPayload(call, res, execErr, duration))
+}
+
+func toolTelemetryStatus(res *tools.ToolResult, err error) string {
+	if err != nil || (res != nil && res.IsError) {
+		return "error"
+	}
+	return "ok"
+}
+
+func toolTelemetryError(res *tools.ToolResult, err error) string {
+	if err != nil {
+		return err.Error()
+	}
+	if res != nil && res.IsError {
+		if res.Stderr != "" {
+			return res.Stderr
+		}
+		return res.Stdout
+	}
+	return ""
+}
+
+func (s *Supervisor) emitTelemetry(handle *TurnHandle, payload *protocol.TelemetryPayload) {
+	if payload == nil {
+		return
+	}
+	handler := s.cfg.TelemetryHandler
+	if handle != nil {
+		if turnHandler := handle.TelemetryHandler(); turnHandler != nil {
+			handler = turnHandler
+		}
+	}
+	if handler != nil {
+		handler(payload)
+	}
+}
+
+func (s *Supervisor) handleTelemetryFrame(frame *protocol.MasterFrame) {
+	var payload protocol.TelemetryPayload
+	if err := frame.UnmarshalPayload(&payload); err != nil {
+		return
+	}
+	if err := payload.ValidateTelemetryPayload(); err != nil {
+		return
+	}
+	handle := s.getTurn(frame.TurnID)
+	if handle == nil {
+		return
+	}
+	s.emitTelemetry(handle, &payload)
 }
 
 func (s *Supervisor) executeToolWithConfirmation(

@@ -71,7 +71,7 @@ def shorten_context(
         "[Prior Conversation Reference — READ ONLY. Do NOT repeat, mimic, or re-answer "
         "previous turns. Use this context to resolve references for the Current Subtask below.]\n"
         + "\n".join(reference_lines)
-        + "\n\n[Current Subtask — Complete this end-to-end before replying]\n"
+        + "\n\n[Current Subtask — Break this into clear steps, work through them one at a time, verify as you go, checkpoint progress, then give a concise final answer.]\n"
         + current_prompt
     )
     return [build_user_turn_message(packaged_prompt, attachments)]

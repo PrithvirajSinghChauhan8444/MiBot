@@ -52,7 +52,13 @@ func (b *BridgeTurnExecutor) buildManagerConsultHandler(input TurnExecutionInput
 
 		consultCtx, cancel := context.WithTimeout(ctx, managerConsultTimeout)
 		defer cancel()
-		handle, err := b.bridge.StartTurnWithOptions(consultCtx, input.SessionID, managerInput.TurnID, b.buildStartTurnPayload(managerInput), supervisor.TurnOptions{})
+		handle, err := b.bridge.StartTurnWithOptions(
+			consultCtx,
+			input.SessionID,
+			managerInput.TurnID,
+			b.buildStartTurnPayload(managerInput),
+			supervisor.TurnOptions{TelemetryHandler: b.buildTurnTelemetryHandler(ctx, managerInput)},
+		)
 		if err != nil {
 			return "", fmt.Errorf("start manager turn: %w", err)
 		}

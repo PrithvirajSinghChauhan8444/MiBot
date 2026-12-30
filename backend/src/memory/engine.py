@@ -27,6 +27,10 @@ from src.memory.embeddings import EmbeddingEngineProtocol, create_embedder
 from src.memory.profiles import AccountsContextManager, UserProfileManager
 from src.memory.reflection import MemoryReflectionAgent
 from src.memory.storage import EpisodicMemoryStore
+from src.memory.telemetry import (
+    RagTelemetryRecorder,
+    create_rag_telemetry_recorder,
+)
 from src.memory.tools import MemoryToolExecutor
 from src.models.base import BaseLLMClient
 
@@ -72,9 +76,15 @@ class MemoryEngine(MemoryEngineProtocol):
         base_dir: Optional[str] = None,
         embedder: Optional[EmbeddingEngineProtocol] = None,
         reflection_client: Optional[BaseLLMClient] = None,
+        rag_telemetry: Optional[RagTelemetryRecorder] = None,
     ) -> None:
         self.config = load_memory_config()
         self.base_dir = resolve_memory_base_dir(base_dir)
+        workspace_dir = self.config.get("workspace_dir")
+        self.rag_telemetry = rag_telemetry or create_rag_telemetry_recorder(
+            workspace_dir=str(workspace_dir) if workspace_dir else None,
+            config=self.config,
+        )
 
         from src.memory.vault.vault_manager import VaultManager
         self.vault = VaultManager(self.base_dir)
@@ -96,6 +106,7 @@ class MemoryEngine(MemoryEngineProtocol):
             index_path=index_path,
             embedder=self.embedder,
             min_relevance_score=min_score,
+            telemetry=self.rag_telemetry,
         )
         self.reflector = MemoryReflectionAgent(model_client=reflection_client)
         self._observers: List[MemoryObserver] = []

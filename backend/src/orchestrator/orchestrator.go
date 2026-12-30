@@ -10,6 +10,7 @@ import (
 	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/safety"
 	"assistant/src/orchestrator/session"
+	"assistant/src/telemetry"
 )
 
 var (
@@ -33,6 +34,7 @@ type Config struct {
 	AgentsConfigPath  string
 	WorkspaceDir      string
 	ContextConfigPath string
+	Telemetry         telemetry.Recorder
 }
 
 // New creates and wires the Host (Part 1) with the Controller (Part 2).
@@ -63,6 +65,7 @@ func New(cfg Config) (*Host, error) {
 		Spillover:        spill,
 		PromptFilePath:   cfg.PromptFilePath,
 		AgentsConfigPath: cfg.AgentsConfigPath,
+		Telemetry:        cfg.Telemetry,
 	})
 
 	// Part 1: Host (SQLite Session Store, Message History, Checkpoints)

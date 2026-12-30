@@ -43,7 +43,7 @@ func (s *webConfigService) ListMCPServers(_ context.Context) ([]web.MCPServerSta
 	return mapMCPServersToStatus(serversMap), nil
 }
 
-func (s *webConfigService) ToggleMCPServer(_ context.Context, id string, enabled bool) (*web.MCPServerStatus, error) {
+func (s *webConfigService) ToggleMCPServer(ctx context.Context, id string, enabled bool) (*web.MCPServerStatus, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -56,6 +56,10 @@ func (s *webConfigService) ToggleMCPServer(_ context.Context, id string, enabled
 	if !ok {
 		return nil, fmt.Errorf("%w: mcp server %q", web.ErrConfigItemNotFound, cleanID)
 	}
+	oldEnabled := true
+	if val, ok := entry["enabled"].(bool); ok {
+		oldEnabled = val
+	}
 	entry["enabled"] = enabled
 	serversMap[cleanID] = entry
 	root["mcpServers"] = serversMap
@@ -65,6 +69,9 @@ func (s *webConfigService) ToggleMCPServer(_ context.Context, id string, enabled
 		return nil, err
 	}
 	s.reloadMCPToolsLocked(context.Background())
+	if oldEnabled != enabled {
+		s.recordChange(ctx, "mcp_server:"+cleanID, "enabled", fmt.Sprintf("%v", oldEnabled), fmt.Sprintf("%v", enabled))
+	}
 
 	status := toMCPServerStatus(cleanID, entry, true)
 	return &status, nil

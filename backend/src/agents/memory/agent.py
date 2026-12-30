@@ -60,6 +60,7 @@ class MemoryAgent:
         memory_engine: Optional[MemoryEngineProtocol] = None,
         max_iterations: int = 0,
         attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         """Runs an autonomous execution turn for the memory worker."""
         active_memory = memory_engine or self.memory_engine
@@ -95,6 +96,7 @@ class MemoryAgent:
             memory_engine=active_memory,
             pipe_emitter=pipe_emitter,
             pipe_reader=pipe_reader,
+            telemetry_recorder=telemetry_recorder,
         )
 
     async def run_standalone(

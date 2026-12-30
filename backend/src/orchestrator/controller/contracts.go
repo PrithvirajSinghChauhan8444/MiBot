@@ -10,6 +10,7 @@ import (
 	"assistant/src/orchestrator/router"
 	"assistant/src/orchestrator/safety"
 	"assistant/src/orchestrator/session"
+	"assistant/src/telemetry"
 )
 
 // ErrNoActiveDAG is returned when a session has no currently executing DAG.
@@ -133,6 +134,7 @@ type Config struct {
 	HITLRequester    HITLRequester
 	PromptFilePath   string
 	AgentsConfigPath string
+	Telemetry        telemetry.Recorder
 }
 
 // StringAccumulator provides a thread-safe buffer for streamed turn text.

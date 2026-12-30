@@ -12,7 +12,7 @@
   ],
   "fallback_capability": "system",
   "model": {
-    "default": "google:gemini-3.5-flash",
+    "default": "google:gemini-3.5-flash-lite",
     "temperature": 0.2
   },
   "description": "Read-only system discovery, directory & app auditing, keybinding parsing (Hyprland/DMS/Zsh/Kitty), user personality/expectations calibration, and tailored PC workflow suggestions persisted into the Memory Vault.",

@@ -205,6 +205,7 @@ class BaseAgent:
         metadata: Optional[Dict[str, Any]] = None,
         tool_dispatcher: Optional[ToolDispatcher] = None,
         attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         """Executes an autonomous turn delegating to the ReAct engine."""
         ctx = self.create_context(
@@ -235,6 +236,7 @@ class BaseAgent:
                 pipe_emitter=effective_emitter,
                 pipe_reader=effective_reader,
                 tool_dispatcher=active_dispatcher,
+                telemetry_recorder=telemetry_recorder,
             )
             return self.after_turn(result, ctx)
         except Exception as exc:

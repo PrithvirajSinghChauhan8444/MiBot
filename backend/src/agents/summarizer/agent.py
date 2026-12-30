@@ -39,6 +39,7 @@ class SummarizerAgent:
         memory_engine: Optional[MemoryEngineProtocol] = None,
         max_iterations: int = 0,
         attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         """Executes a cognitive turn to synthesize task outputs into a human-readable final message."""
         effective_prompt = compose_system_prompt(
@@ -72,4 +73,5 @@ class SummarizerAgent:
             memory_engine=memory_engine,
             pipe_emitter=pipe_emitter,
             pipe_reader=pipe_reader,
+            telemetry_recorder=telemetry_recorder,
         )

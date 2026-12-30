@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"assistant/src/telemetry"
 )
 
 // SubTaskStatus represents the lifecycle state of an individual step in the DAG.
@@ -47,6 +49,8 @@ type TaskPlan struct {
 	PlanID      string    `json:"plan_id,omitempty"`
 	PrimaryGoal string    `json:"primary_goal"`
 	SubTasks    []SubTask `json:"subtasks"`
+	// Telemetry carries manager subprocess model-call measurements; never serialized.
+	Telemetry []telemetry.ModelCallRecord `json:"-"`
 }
 
 // EntityReference accepts a JSON string, a JSON array of strings, or null.

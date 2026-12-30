@@ -13,6 +13,7 @@ import (
 	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/router"
 	"assistant/src/orchestrator/scheduler"
+	"assistant/src/telemetry"
 )
 
 func (c *Controller) executeSubTask(
@@ -24,6 +25,7 @@ func (c *Controller) executeSubTask(
 	eventCh chan<- gateway.OutboundEvent,
 ) {
 	subtaskStart := time.Now()
+	subtaskStartUTC := subtaskStart.UTC()
 	_ = sched.MarkInProgress(t.ID)
 	targetWorker := strings.ToLower(strings.TrimSpace(t.GetWorker()))
 
@@ -35,7 +37,26 @@ func (c *Controller) executeSubTask(
 	untrack := c.trackInFlightTask(turn.SessionID, t.ID, targetWorker, t.InputContext)
 	defer untrack()
 
+	recordSpan := func(status telemetry.SpanStatus, errMsg string) {
+		trace := telemetry.TurnTraceFromContext(ctx)
+		if trace == nil {
+			return
+		}
+		trace.RecordSpan(telemetry.Span{
+			Kind:       telemetry.SpanKindSubtask,
+			Component:  "controller",
+			Agent:      targetWorker,
+			Operation:  "subtask",
+			SubtaskID:  t.ID,
+			StartedAt:  subtaskStartUTC,
+			DurationMs: time.Since(subtaskStart).Milliseconds(),
+			Status:     status,
+			Error:      errMsg,
+		})
+	}
+
 	if err := c.validateSubtaskPreflight(ctx, sched, t, turn, subtaskTurnID, targetWorker, eventCh); err != nil {
+		recordSpan(telemetry.SpanStatusError, err.Error())
 		return
 	}
 
@@ -48,11 +69,13 @@ func (c *Controller) executeSubTask(
 	if err != nil {
 		_ = sched.MarkFailed(t.ID, err.Error())
 		emitSubtaskFailed(turn, subtaskTurnID, targetWorker, t, durationMs, "", err.Error(), eventCh)
+		recordSpan(telemetry.SpanStatusError, err.Error())
 		c.runAfterInterceptors(ctx, t, SubtaskResult{Output: output, DurationMs: durationMs, Error: err})
 		return
 	}
 
 	artifactPath := c.finalizeSubTaskOutput(t, output, sched, eventCh, turn.SessionID, subtaskTurnID, durationMs)
+	recordSpan(telemetry.SpanStatusOK, "")
 	c.runAfterInterceptors(ctx, t, SubtaskResult{Output: output, ArtifactPath: artifactPath, DurationMs: durationMs})
 }
 

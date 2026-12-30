@@ -11,7 +11,7 @@
   ],
   "fallback_capability": "system",
   "model": {
-    "default": "google:gemini-2.5-flash",
+    "default": "google:gemini-3.5-flash-lite",
     "temperature": 0.1
   },
   "description": "Assistant self-configuration and control plane: inspecting and toggling specialist agents, changing agent LLM models/parameters, toggling registered tools, and updating safe runtime settings in config/system.json.",

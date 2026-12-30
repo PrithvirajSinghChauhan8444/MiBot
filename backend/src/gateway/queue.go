@@ -6,6 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"assistant/src/telemetry"
 )
 
 // TurnPriority defines scheduling precedence for turn execution.
@@ -203,6 +205,22 @@ func (pq *PriorityTurnQueue) cancelQueuedLocked(turn *QueuedTurn) {
 	if turn.cancel != nil {
 		turn.cancel()
 	}
+	if trace := telemetry.TurnTraceFromContext(turn.Ctx); trace != nil {
+		trace.RecordSpan(telemetry.Span{
+			Kind:       telemetry.SpanKindQueue,
+			Component:  "gateway",
+			Operation:  "queue_wait",
+			StartedAt:  turn.EnqueuedAt,
+			DurationMs: time.Since(turn.EnqueuedAt).Milliseconds(),
+			Status:     telemetry.SpanStatusCancelled,
+		})
+		trace.Finish(telemetry.TurnFinish{
+			FinishedAt: time.Now().UTC(),
+			Status:     telemetry.SpanStatusCancelled,
+			Error:      "cancelled while queued",
+			Route:      turn.Request.TargetAgent,
+		})
+	}
 	turn.EventCh <- OutboundEvent{
 		SessionID: turn.Request.SessionID,
 		TraceID:   turn.Request.TraceID,
@@ -374,6 +392,16 @@ func (pq *PriorityTurnQueue) forwardEvent(turn *QueuedTurn, consumerChan chan Ou
 }
 
 func (pq *PriorityTurnQueue) executeTurn(turn *QueuedTurn) {
+	if trace := telemetry.TurnTraceFromContext(turn.Ctx); trace != nil {
+		trace.RecordSpan(telemetry.Span{
+			Kind:       telemetry.SpanKindQueue,
+			Component:  "gateway",
+			Operation:  "queue_wait",
+			StartedAt:  turn.EnqueuedAt,
+			DurationMs: time.Since(turn.EnqueuedAt).Milliseconds(),
+			Status:     telemetry.SpanStatusOK,
+		})
+	}
 	consumerChan := pq.startAutonomousConsumer(turn)
 	defer func() {
 		close(turn.EventCh)

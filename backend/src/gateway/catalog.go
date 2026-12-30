@@ -145,36 +145,58 @@ func (g *Gateway) ResolveAgentID(raw string) (string, error) {
 	return "", ErrAgentNotFound
 }
 
+// fieldChange records one audited configuration field transition.
+type fieldChange struct {
+	field    string
+	oldValue string
+	newValue string
+}
+
 // SetAgentStatus enables or disables a specialist agent and persists the update atomically.
 func (g *Gateway) SetAgentStatus(agentID string, enabled bool) error {
-	catalogMu.Lock()
-	defer catalogMu.Unlock()
+	return g.SetAgentStatusBy("user", agentID, enabled)
+}
 
+// SetAgentStatusBy is SetAgentStatus attributed to an explicit audit actor.
+func (g *Gateway) SetAgentStatusBy(actor, agentID string, enabled bool) error {
+	catalogMu.Lock()
 	cfgPath := manifest.ResolvePath("config/agents.json")
 	agentsDir := manifest.ResolvePath("src/agents")
 	rawRegistry, err := readRawAgentRegistry(cfgPath)
 	if err != nil {
+		catalogMu.Unlock()
 		return err
 	}
 
 	cleanID, exists := resolveCatalogEntryID(rawRegistry, agentsDir, agentID)
 	if !exists {
+		catalogMu.Unlock()
 		return ErrAgentNotFound
 	}
 	if cleanID == "manager" && !enabled {
+		catalogMu.Unlock()
 		return ErrCannotDisableManager
 	}
 	if cleanID == "config" && !enabled {
+		catalogMu.Unlock()
 		return ErrCannotDisableConfig
 	}
 
 	entry := rawRegistry[cleanID]
+	oldEnabled := true
+	if val, ok := entry["enabled"].(bool); ok {
+		oldEnabled = val
+	}
 	entry["enabled"] = enabled
 	rawRegistry[cleanID] = entry
 
 	if err := validateAndWriteRegistry(cfgPath, agentsDir, rawRegistry); err != nil {
+		catalogMu.Unlock()
 		return err
 	}
+	catalogMu.Unlock()
+
+	g.logConfigChange(context.Background(), actor, cleanID, "enabled", fmt.Sprintf("%v", oldEnabled), fmt.Sprintf("%v", enabled))
 
 	// Broadcast status change event to observers
 	if g.hub != nil {
@@ -191,57 +213,79 @@ func (g *Gateway) SetAgentStatus(agentID string, enabled bool) error {
 
 // RenameAgent updates an agent's unique human-facing name after validating registry uniqueness.
 func (g *Gateway) RenameAgent(agentID string, newName string) error {
-	return g.UpdateAgentConfig(agentID, AgentConfigUpdate{
+	return g.RenameAgentBy("user", agentID, newName)
+}
+
+// RenameAgentBy is RenameAgent attributed to an explicit audit actor.
+func (g *Gateway) RenameAgentBy(actor, agentID, newName string) error {
+	return g.UpdateAgentConfigBy(actor, agentID, AgentConfigUpdate{
 		Name: &newName,
 	})
 }
 
 // UpdateAgentConfig modifies runtime parameters such as name, model override, or temperature.
 func (g *Gateway) UpdateAgentConfig(agentID string, update AgentConfigUpdate) error {
-	catalogMu.Lock()
-	defer catalogMu.Unlock()
+	return g.UpdateAgentConfigBy("user", agentID, update)
+}
 
+// UpdateAgentConfigBy is UpdateAgentConfig attributed to an explicit audit actor.
+func (g *Gateway) UpdateAgentConfigBy(actor, agentID string, update AgentConfigUpdate) error {
+	catalogMu.Lock()
 	cfgPath := manifest.ResolvePath("config/agents.json")
 	agentsDir := manifest.ResolvePath("src/agents")
 	rawRegistry, err := readRawAgentRegistry(cfgPath)
 	if err != nil {
+		catalogMu.Unlock()
 		return err
 	}
 
 	cleanID, exists := resolveCatalogEntryID(rawRegistry, agentsDir, agentID)
 	if !exists {
+		catalogMu.Unlock()
 		return ErrAgentNotFound
 	}
 
 	entry := rawRegistry[cleanID]
+	changes := make([]fieldChange, 0, 4)
 	if update.Name != nil {
 		trimmedName := strings.TrimSpace(*update.Name)
 		if _, err := manifest.NormalizeAgentName(trimmedName); err != nil {
+			catalogMu.Unlock()
 			return err
 		}
+		changes = append(changes, fieldChange{"name", auditlogString(entry["name"]), trimmedName})
 		entry["name"] = trimmedName
 	}
 
 	if update.ModelOverride != nil {
+		modelField := "model_override"
 		if cleanID == "manager" {
-			entry["model"] = *update.ModelOverride
-		} else {
-			entry["model_override"] = *update.ModelOverride
+			modelField = "model"
 		}
+		changes = append(changes, fieldChange{modelField, auditlogString(entry[modelField]), *update.ModelOverride})
+		entry[modelField] = *update.ModelOverride
 	}
 
 	if update.Temperature != nil {
+		changes = append(changes, fieldChange{"temperature", auditlogString(entry["temperature"]), fmt.Sprintf("%v", *update.Temperature)})
 		entry["temperature"] = *update.Temperature
 	}
 
 	if update.MaxIterations != nil {
+		changes = append(changes, fieldChange{"max_iterations", auditlogString(entry["max_iterations"]), fmt.Sprintf("%d", *update.MaxIterations)})
 		entry["max_iterations"] = *update.MaxIterations
 	}
 
 	rawRegistry[cleanID] = entry
 
 	if err := validateAndWriteRegistry(cfgPath, agentsDir, rawRegistry); err != nil {
+		catalogMu.Unlock()
 		return err
+	}
+	catalogMu.Unlock()
+
+	for _, change := range changes {
+		g.logConfigChange(context.Background(), actor, cleanID, change.field, change.oldValue, change.newValue)
 	}
 
 	if g.hub != nil {
@@ -254,6 +298,22 @@ func (g *Gateway) UpdateAgentConfig(agentID string, update AgentConfigUpdate) er
 	}
 
 	return nil
+}
+
+func auditlogString(value interface{}) string {
+	switch typed := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return typed
+	case bool:
+		if typed {
+			return "true"
+		}
+		return "false"
+	default:
+		return fmt.Sprintf("%v", typed)
+	}
 }
 
 func resolveCatalogManifestPath(cfgPathStr, agentsDir, agentType string) string {
@@ -344,16 +404,82 @@ func validateAndWriteRegistry(cfgPath, agentsDir string, rawRegistry map[string]
 
 // UpdateAgentModel modifies the assigned model for a specific agent in config/agents.json.
 func (g *Gateway) UpdateAgentModel(agentID string, modelName string) error {
+	return g.UpdateAgentModelBy("user", agentID, modelName)
+}
+
+// UpdateAgentModelBy is UpdateAgentModel attributed to an explicit audit actor.
+func (g *Gateway) UpdateAgentModelBy(actor, agentID string, modelName string) error {
+	cleanModel, err := normalizeAgentModelName(modelName)
+	if err != nil {
+		return err
+	}
+	return g.UpdateAgentConfigBy(actor, agentID, AgentConfigUpdate{
+		ModelOverride: &cleanModel,
+	})
+}
+
+// UpdateAllAgentModels assigns the same model to every registered agent and persists atomically.
+func (g *Gateway) UpdateAllAgentModels(modelName string) error {
+	return g.UpdateAllAgentModelsBy("user", modelName)
+}
+
+// UpdateAllAgentModelsBy is UpdateAllAgentModels attributed to an explicit audit actor.
+func (g *Gateway) UpdateAllAgentModelsBy(actor string, modelName string) error {
+	cleanModel, err := normalizeAgentModelName(modelName)
+	if err != nil {
+		return err
+	}
+
+	catalogMu.Lock()
+	cfgPath := manifest.ResolvePath("config/agents.json")
+	agentsDir := manifest.ResolvePath("src/agents")
+	rawRegistry, err := readRawAgentRegistry(cfgPath)
+	if err != nil {
+		catalogMu.Unlock()
+		return err
+	}
+
+	changes := make(map[string]fieldChange, len(rawRegistry))
+	for id, entry := range rawRegistry {
+		modelField := "model_override"
+		if strings.EqualFold(strings.TrimSpace(id), "manager") {
+			modelField = "model"
+		}
+		changes[id] = fieldChange{modelField, auditlogString(entry[modelField]), cleanModel}
+		entry[modelField] = cleanModel
+		rawRegistry[id] = entry
+	}
+
+	if err := validateAndWriteRegistry(cfgPath, agentsDir, rawRegistry); err != nil {
+		catalogMu.Unlock()
+		return err
+	}
+	catalogMu.Unlock()
+
+	for id, change := range changes {
+		g.logConfigChange(context.Background(), actor, id, change.field, change.oldValue, change.newValue)
+	}
+
+	if g.hub != nil {
+		g.hub.ProcessEvent(context.Background(), OutboundEvent{
+			Type:      EventAgentStatusChanged,
+			AgentName: "all",
+			Timestamp: time.Now().UTC(),
+			StatusMsg: fmt.Sprintf("All agent models updated to %q", cleanModel),
+		})
+	}
+	return nil
+}
+
+func normalizeAgentModelName(modelName string) (string, error) {
 	cleanModel := strings.TrimSpace(modelName)
 	if cleanModel == "" {
-		return errors.New("model name cannot be empty")
+		return "", errors.New("model name cannot be empty")
 	}
 	if !strings.Contains(cleanModel, ":") {
 		cleanModel = "google:" + cleanModel
 	}
-	return g.UpdateAgentConfig(agentID, AgentConfigUpdate{
-		ModelOverride: &cleanModel,
-	})
+	return cleanModel, nil
 }
 
 // writeAtomicJSON writes indented JSON data to a temporary file before atomically replacing target.

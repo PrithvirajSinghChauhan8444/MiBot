@@ -70,7 +70,7 @@ func (t *ConfigSetSystemTool) Metadata() tools.ToolMetadata {
 	}
 }
 
-func (t *ConfigSetSystemTool) Execute(_ context.Context, argsJSON string) (*tools.ToolResult, error) {
+func (t *ConfigSetSystemTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
 	var args struct {
 		Timezone                  *string  `json:"timezone"`
 		LogLevel                  *string  `json:"log_level"`
@@ -92,6 +92,7 @@ func (t *ConfigSetSystemTool) Execute(_ context.Context, argsJSON string) (*tool
 	if err != nil {
 		return toolError(fmt.Sprintf("failed to read %s: %v", sysPath, err)), nil
 	}
+	before := cloneConfigMap(cfg)
 
 	var updated []string
 	if args.Timezone != nil {
@@ -180,6 +181,23 @@ func (t *ConfigSetSystemTool) Execute(_ context.Context, argsJSON string) (*tool
 
 	if err := writeJSONAtomic(sysPath, cfg); err != nil {
 		return toolError(fmt.Sprintf("failed to write %s: %v", sysPath, err)), nil
+	}
+
+	auditedPaths := [][]string{
+		{"timezone"},
+		{"log_level"},
+		{"max_turn_iterations"},
+		{"artifact_spillover_threshold_bytes"},
+		{"memory_similarity_threshold"},
+		{"enable_mail_watcher"},
+		{"models", "default_model"},
+		{"models", "active_model"},
+		{"models", "auto_fallback_on_quota"},
+		{"tmux", "headless"},
+	}
+	for _, path := range auditedPaths {
+		field := strings.Join(path, ".")
+		recordAuditChange(t.deps, ctx, "system", field, lookupConfigValue(before, path...), lookupConfigValue(cfg, path...))
 	}
 
 	return toolJSON(map[string]interface{}{

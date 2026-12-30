@@ -49,6 +49,10 @@ class StreamChunk:
     finish_reason: Optional[str] = None
     prompt_tokens: Optional[int] = None
     completion_tokens: Optional[int] = None
+    thinking_tokens: Optional[int] = None
+    cached_tokens: Optional[int] = None
+    actual_model: Optional[str] = None
+    fallback_count: Optional[int] = None
 
 
 @dataclass

@@ -24,6 +24,7 @@ import (
 func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	adapter := web.NewWebAdapter(stack.Gateway)
 	if stack != nil {
+		adapter.SetAuditLogger(stack.AuditLog)
 		adapter.SetTTSTool(fs.NewAudioSpeakToolWithConfig(stack.Config.ConfigDir))
 		adapter.SetSTTTool(fs.NewAudioTranscribeTool())
 	}
@@ -46,6 +47,9 @@ func NewWebAdapter(stack *Stack) *web.WebAdapter {
 	adapter.SetEvalService(newWebEvalsService(stack))
 	if stack != nil {
 		adapter.SetWorkspaceSyncService(workspacesync.NewService(stack.Config.ConfigDir))
+		if stack.Telemetry != nil && stack.Telemetry.Query != nil {
+			adapter.SetMetricsService(stack.Telemetry.Query)
+		}
 	}
 
 	webCfg := NormalizeWebConfig(stack.Config.Web)

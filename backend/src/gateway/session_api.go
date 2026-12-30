@@ -479,6 +479,7 @@ func (g *Gateway) SaveSessionState(ctx context.Context, sessionID string, update
 	if !ok {
 		return nil, ErrSessionManagementUnavailable
 	}
+	oldAgent := g.resolveSessionActiveAgent(ctx, sessionID)
 	info, err := sp.SaveSessionState(ctx, sessionID, update)
 	if err != nil {
 		return nil, err
@@ -486,6 +487,13 @@ func (g *Gateway) SaveSessionState(ctx context.Context, sessionID string, update
 	if update.ActiveAgent != nil {
 		if cleanAgent, normErr := normalizeAgentTarget(*update.ActiveAgent); normErr == nil {
 			g.setCachedActiveAgent(sessionID, cleanAgent)
+			newAgent := cleanAgent
+			if newAgent == "" {
+				newAgent = "auto"
+			}
+			if oldAgent != newAgent {
+				g.RecordConfigChange(ctx, auditlogChange(sessionID, "selected_agent", oldAgent, newAgent))
+			}
 		}
 	}
 	info.HasInFlightTurn = g.IsSessionBusy(info.SessionID)
@@ -555,6 +563,7 @@ func (g *Gateway) streamCheckpointResume(
 		if ev.Timestamp.IsZero() {
 			ev.Timestamp = time.Now().UTC()
 		}
+		g.sanitizeErrorEvent(ctx, &ev)
 		g.hub.ProcessEvent(ctx, ev)
 		clientEventCh <- ev
 	}

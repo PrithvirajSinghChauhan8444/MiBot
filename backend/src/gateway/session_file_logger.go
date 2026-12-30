@@ -12,7 +12,10 @@ import (
 	"time"
 )
 
-var safeSessionIDRegex = regexp.MustCompile(`[^a-zA-Z0-9_\-]`)
+var (
+	safeSessionIDRegex = regexp.MustCompile(`[^a-zA-Z0-9_\-]`)
+	rootTurnIDRegex    = regexp.MustCompile(`^(turn_[0-9]+_[0-9a-fA-F]+)`)
+)
 
 // SessionFileLogger automatically appends formatted chronological operational logs
 // for every active session into dedicated files on disk (e.g., <workspace_dir>/logs/sessions/<session_id>.log).
@@ -84,6 +87,9 @@ func rootTurnID(turnID string) string {
 	if trimmed == "" {
 		return ""
 	}
+	if match := rootTurnIDRegex.FindString(trimmed); match != "" {
+		return match
+	}
 	if idx := strings.Index(trimmed, "_task_"); idx > 0 {
 		return trimmed[:idx]
 	}
@@ -138,6 +144,50 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 	case EventPhaseChange:
 		fmt.Fprintf(f, "[%s] [PHASE_CHANGE] Phase: %s | Status: %s\n", isoTime, ev.Phase, ev.StatusMsg)
 
+	case EventSystemLog:
+		if ev.Log != nil {
+			fmt.Fprintf(
+				f,
+				"[%s] [SYSTEM_LOG] Component: %s | Severity: %s | Code: %s | Message: %s\n",
+				isoTime,
+				ev.Log.Component,
+				ev.Log.Severity,
+				valueOrNone(ev.Log.ErrorCode),
+				ev.Log.Message,
+			)
+		} else if strings.TrimSpace(ev.StatusMsg) != "" {
+			fmt.Fprintf(f, "[%s] [SYSTEM_LOG] Agent: %s | Message: %s\n", isoTime, ev.AgentName, ev.StatusMsg)
+		}
+
+	case EventStatusUpdate:
+		if strings.TrimSpace(ev.StatusMsg) != "" {
+			fmt.Fprintf(f, "[%s] [STATUS_UPDATE] Agent: %s | Status: %s\n", isoTime, ev.AgentName, ev.StatusMsg)
+		}
+
+	case EventAgentStatusChanged:
+		if strings.TrimSpace(ev.StatusMsg) != "" {
+			fmt.Fprintf(f, "[%s] [AGENT_STATUS_CHANGED] Agent: %s | Status: %s\n", isoTime, ev.AgentName, ev.StatusMsg)
+		}
+
+	case EventConfigChanged:
+		change := ev.ConfigChange
+		if change != nil {
+			fmt.Fprintf(
+				f,
+				"[%s] [CONFIG_CHANGE] Actor: %s | Session: %s | Target: %s | Field: %s | Old: %s | New: %s | Status: %s | ErrorCode: %s | Detail: %s\n",
+				isoTime,
+				valueOrEmpty(change.Actor),
+				valueOrEmpty(change.SessionID),
+				valueOrEmpty(change.Target),
+				valueOrEmpty(change.Field),
+				valueOrEmpty(change.OldValue),
+				valueOrEmpty(change.NewValue),
+				valueOrEmpty(change.Status),
+				valueOrEmpty(change.ErrorCode),
+				valueOrEmpty(change.Detail),
+			)
+		}
+
 	case EventPlanCreated:
 		if ev.Plan != nil {
 			fmt.Fprintf(f, "[%s] [PLAN_CREATED] Goal: %s | Subtasks: %d\n", isoTime, ev.Plan.PrimaryGoal, len(ev.Plan.SubTasks))
@@ -148,7 +198,15 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 
 	case EventPlanDiagnostic:
 		if ev.Diagnostic != nil {
-			fmt.Fprintf(f, "[%s] [PLAN_DIAGNOSTIC] Goal: %s | Reason: %s | Error: %s\n", isoTime, ev.Diagnostic.Goal, ev.Diagnostic.Reason, ev.Diagnostic.Error)
+			fmt.Fprintf(
+				f,
+				"[%s] [PLAN_DIAGNOSTIC] Goal: %s | Reason: %s | ErrorCode: %s | Error: %s\n",
+				isoTime,
+				ev.Diagnostic.Goal,
+				ev.Diagnostic.Reason,
+				valueOrNone(ev.Diagnostic.ErrorCode),
+				valueOrNone(ev.Diagnostic.ErrorDetail),
+			)
 		}
 
 	case EventSubtaskStart:
@@ -166,7 +224,19 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 
 	case EventSubtaskFailed:
 		if ev.Subtask != nil {
-			fmt.Fprintf(f, "[%s] [SUBTASK_FAILED] Subtask: %s | Worker: %s | Error: %s\n", isoTime, ev.Subtask.SubtaskID, ev.Subtask.Worker, ev.Subtask.Error)
+			detail := ev.Subtask.ErrorDetail
+			if strings.TrimSpace(detail) == "" {
+				detail = ev.Subtask.Error
+			}
+			fmt.Fprintf(
+				f,
+				"[%s] [SUBTASK_FAILED] Subtask: %s | Worker: %s | ErrorCode: %s | Error: %s\n",
+				isoTime,
+				ev.Subtask.SubtaskID,
+				ev.Subtask.Worker,
+				valueOrNone(ev.Subtask.ErrorCode),
+				detail,
+			)
 		}
 
 	case EventThoughtChunk:
@@ -197,19 +267,43 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 	case EventTurnComplete:
 		metricsStr := "none"
 		if ev.Metrics != nil {
-			metricsStr = fmt.Sprintf("duration=%dms, in_tokens=%d, out_tokens=%d", ev.Metrics.TotalDurationMs, ev.Metrics.PromptTokens, ev.Metrics.CompletionTokens)
+			metricsStr = fmt.Sprintf(
+				"duration=%dms, in_tokens=%d, out_tokens=%d, model=%s",
+				ev.Metrics.TotalDurationMs,
+				ev.Metrics.PromptTokens,
+				ev.Metrics.CompletionTokens,
+				valueOrNone(ev.Metrics.ModelName),
+			)
 		}
 		fmt.Fprintf(f, "[%s] [TURN_COMPLETE] TurnID: %s | Metrics: %s\n", isoTime, ev.TurnID, metricsStr)
 		l.flushTokenBufferLocked(f, sessionID, isoTime, "[FINAL_RESPONSE]")
 		delete(l.activeTurnIDs, sessionID)
 
 	case EventTurnError:
-		fmt.Fprintf(f, "[%s] [TURN_ERROR] TurnID: %s | Error: %s\n", isoTime, ev.TurnID, ev.Error)
+		detail := ev.ErrorDetail
+		if strings.TrimSpace(detail) == "" {
+			detail = ev.Error
+		}
+		fmt.Fprintf(
+			f,
+			"[%s] [TURN_ERROR] TurnID: %s | ErrorCode: %s | Error: %s\n",
+			isoTime,
+			ev.TurnID,
+			valueOrNone(ev.ErrorCode),
+			detail,
+		)
 		if ev.TurnID == "" || ev.TurnID == turnKey {
 			l.flushTokenBufferLocked(f, sessionID, isoTime, "[PARTIAL_RESPONSE]")
 			delete(l.activeTurnIDs, sessionID)
 		}
 	}
+}
+
+func valueOrNone(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return "none"
+	}
+	return value
 }
 
 // Close flushes and closes all underlying open session log files.
@@ -253,4 +347,3 @@ func sanitizeSessionID(raw string) string {
 	}
 	return cleaned
 }
-

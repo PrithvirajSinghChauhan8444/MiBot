@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/auditlog"
 	"assistant/src/connectors/google_connector"
+	"assistant/src/errcodes"
 	"assistant/src/gateway"
 	"assistant/src/tools"
 	"github.com/google/uuid"
@@ -36,6 +38,8 @@ type WebAdapter struct {
 	evalSvc          EvalService
 	workspaceSyncSvc WorkspaceSyncService
 	mascotSvc        MascotService
+	metricsSvc       MetricsQuery
+	auditLog         *auditlog.Logger
 	security         SecurityConfig
 	staticHandler    http.Handler
 	notifMu          sync.RWMutex
@@ -106,6 +110,7 @@ func NewWebAdapter(gw *gateway.Gateway) *WebAdapter {
 	adapter.registerEvalRoutes()
 	adapter.registerGoogleAuthRoutes()
 	adapter.registerMascotRoutes()
+	adapter.registerMetricsRoutes()
 	_ = gw.RegisterObserver("web_adapter", adapter)
 
 	return adapter
@@ -206,10 +211,11 @@ func (a *WebAdapter) handleTurn(w http.ResponseWriter, r *http.Request) {
 		googleconnector.UnregisterSessionAuthHandler(sessionID)
 		var gwErr *gateway.GatewayError
 		if errors.As(err, &gwErr) {
-			http.Error(w, fmt.Sprintf("%s: %s", gwErr.Code, gwErr.Message), http.StatusBadRequest)
+			writeAPIError(w, http.StatusBadRequest, gwErr.Code, gwErr.Message)
 			return
 		}
-		http.Error(w, fmt.Sprintf("failed to submit turn: %v", err), http.StatusInternalServerError)
+		a.logServerError(r, http.StatusInternalServerError, string(errcodes.CodeInternal), err.Error())
+		writeAPIError(w, http.StatusInternalServerError, string(errcodes.CodeInternal), errcodes.UserMessage(errcodes.CodeInternal))
 		return
 	}
 

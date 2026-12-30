@@ -165,7 +165,7 @@ def handle_create_diagram(args: Dict[str, Any]) -> str:
     name = sanitize_filename(args.get("name", "architecture_diagram"))
     title = args.get("title", "Architecture Diagram")
     nodes = args.get("nodes", [])
-    connections = args.get("connections", [])
+    connections = args.get("connections") or args.get("edges") or []
 
     elements = []
     # Add title at top

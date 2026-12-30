@@ -79,7 +79,7 @@ func (t *ConfigSetSpeechTool) Metadata() tools.ToolMetadata {
 	}
 }
 
-func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tools.ToolResult, error) {
+func (t *ConfigSetSpeechTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
 	var args struct {
 		Engine         *string  `json:"engine"`
 		Speed          *float64 `json:"speed"`
@@ -109,6 +109,7 @@ func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tool
 		}
 		cfg = defaultSpeechConfigMap()
 	}
+	before := cloneConfigMap(cfg)
 
 	var updated []string
 	if args.Engine != nil {
@@ -215,6 +216,9 @@ func (t *ConfigSetSpeechTool) Execute(_ context.Context, argsJSON string) (*tool
 
 	if err := writeJSONAtomic(speechPath, cfg); err != nil {
 		return toolError(fmt.Sprintf("failed to write %s: %v", speechPath, err)), nil
+	}
+	for _, key := range updated {
+		recordAuditChange(t.deps, ctx, "speech", key, before[key], cfg[key])
 	}
 
 	return toolJSON(map[string]interface{}{

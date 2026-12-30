@@ -1,6 +1,8 @@
 """Python Resident Daemon bridge implementation for Layer 4."""
 
 import asyncio
+import json
+import os
 from typing import Any, Callable, Coroutine, Dict, List, Optional
 
 from src.agents.contracts import (
@@ -28,6 +30,8 @@ from src.bridge.protocol.frames import (
     TurnCompletePayload,
     create_master_frame,
 )
+from src.telemetry.telemetry_bridge_emitter import BridgeTelemetryEmitter
+from src.telemetry.telemetry_recorder import NullRecorder
 
 
 AgentRunner = Callable[
@@ -53,6 +57,16 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         self._pending_tool_futures: Dict[str, asyncio.Future[ToolCallResult]] = {}
         self._turn_tool_call_ids: Dict[str, List[str]] = {}
         self._active_sessions: Dict[str, str] = {}
+        self._turn_telemetry: Dict[str, BridgeTelemetryEmitter] = {}
+        from src.orchestrator.manager.manager_runtime import ManagerRuntime
+
+        self._manager_runtime = ManagerRuntime()
+        self._telemetry_enabled = os.environ.get("AI_ASSISTANT_TELEMETRY_ENABLED", "1").strip().lower() not in (
+            "0",
+            "false",
+            "no",
+            "off",
+        )
         self._is_running = False
         self.is_remote_bridge = True
 
@@ -118,8 +132,24 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         turn_id = frame.turn_id
         session_id = frame.session_id
 
+        async def send_telemetry(payload: Dict[str, Any]) -> None:
+            out_frame = create_master_frame(
+                session_id=session_id,
+                turn_id=turn_id,
+                frame_type=FrameType.TELEMETRY,
+                payload=payload,
+            )
+            await self.transport.write_frame(out_frame)
+
+        emitter: Optional[BridgeTelemetryEmitter] = None
+        if self._telemetry_enabled:
+            emitter = BridgeTelemetryEmitter(send_telemetry)
+            self._turn_telemetry[turn_id] = emitter
+
         try:
             result = await self.agent_runner(frame, self, self)
+            if emitter is not None:
+                await emitter.flush()
             payload = TurnCompletePayload(
                 status=result.status if result else "success",
                 final_response=result.final_response if result else "",
@@ -151,6 +181,8 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
 
         except asyncio.CancelledError:
             self.transport.log_diagnostic(f"Turn {turn_id} was cancelled.")
+            if emitter is not None:
+                await emitter.flush()
             payload = TurnCompletePayload(status="cancelled").to_dict()
             out_frame = create_master_frame(
                 session_id=session_id,
@@ -162,6 +194,8 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
 
         except Exception as exc:
             self.transport.log_diagnostic(f"Turn {turn_id} failed with error: {exc}")
+            if emitter is not None:
+                await emitter.flush()
             err_payload = ErrorPayload(code="TURN_ERROR", message=str(exc)).to_dict()
             err_frame = create_master_frame(
                 session_id=session_id,
@@ -268,6 +302,7 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
     def _cleanup_turn(self, turn_id: str) -> None:
         self._active_tasks.pop(turn_id, None)
         self._active_sessions.pop(turn_id, None)
+        self._turn_telemetry.pop(turn_id, None)
         call_ids = self._turn_tool_call_ids.pop(turn_id, [])
         for cid in call_ids:
             self._pending_tool_futures.pop(cid, None)
@@ -296,6 +331,8 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         turn_context = raw_context if isinstance(raw_context, dict) else {}
         channel = turn_context.get("channel")
 
+        telemetry_recorder = self._turn_telemetry.get(frame.turn_id) or NullRecorder()
+
         if target_agent == "echo":
             await emitter.emit_thought(frame.turn_id, "echo", f"Processing echo prompt: {prompt}")
 
@@ -304,7 +341,6 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
                 # Format: call_tool:<tool_name>:<args_json>
                 parts = prompt.split("call_tool:", 1)[1].split(":", 1)
                 tool_name = parts[0]
-                import json
                 tool_args = json.loads(parts[1]) if len(parts) > 1 else {}
 
                 intent = ToolCallIntent(
@@ -321,26 +357,45 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
             return AgentTurnResult(
                 status="success",
                 final_response=final_output,
-                prompt_tokens=len(prompt.split()),
-                completion_tokens=len(final_output.split()),
+                prompt_tokens=0,
+                completion_tokens=0,
             )
 
-        if target_agent == "manager":
+        if target_agent == "manager_stream":
             from src.context.context_grounding import turn_channel_scope
-            from src.orchestrator.manager.manager import ManagerAgent
 
-            mgr = ManagerAgent()
+            async def emit_manager_text(delta: str) -> None:
+                await emitter.emit_token(frame.turn_id, "manager", delta)
+
             with turn_channel_scope(channel):
-                plan = await mgr.plan(
+                result = await self._manager_runtime.stream_response(
                     goal=prompt,
                     context_data=turn_context or None,
                     conversation_history=history,
                     attachments=attachments,
+                    telemetry_recorder=telemetry_recorder,
+                    session_id=frame.session_id,
+                    turn_id=frame.turn_id,
+                    trace_id=str(turn_context.get("trace_id") or ""),
+                    on_text=emit_manager_text,
                 )
-            import json
+            return AgentTurnResult(status="success", final_response=json.dumps(result))
 
-            plan_str = json.dumps(plan)
-            return AgentTurnResult(status="success", final_response=plan_str)
+        if target_agent == "manager":
+            from src.context.context_grounding import turn_channel_scope
+
+            with turn_channel_scope(channel):
+                plan = await self._manager_runtime.legacy_plan(
+                    goal=prompt,
+                    context_data=turn_context or None,
+                    conversation_history=history,
+                    attachments=attachments,
+                    telemetry_recorder=telemetry_recorder,
+                    session_id=frame.session_id,
+                    turn_id=frame.turn_id,
+                    trace_id=str(turn_context.get("trace_id") or ""),
+                )
+            return AgentTurnResult(status="success", final_response=json.dumps(plan))
 
         from src.agents.agent_registry import AgentRegistry
         from src.agents.factory import create_agent, load_agents_config
@@ -378,4 +433,5 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
                 pipe_reader=reader,
                 memory_engine=self.memory_engine,
                 attachments=attachments,
+                telemetry_recorder=telemetry_recorder,
             )

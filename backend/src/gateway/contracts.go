@@ -50,6 +50,9 @@ type InboundTurnRequest struct {
 	// Content
 	Prompt      string            `json:"prompt"`                // Cleaned user prompt (stripped of @agent prefix)
 	Attachments []MediaAttachment `json:"attachments,omitempty"` // Optional multimodal attachments
+
+	// Audit attribution for configuration mutations initiated through a turn.
+	Actor string `json:"actor,omitempty"`
 }
 
 // ExecutionPhase represents the active operational stage of the cognitive core.
@@ -83,6 +86,7 @@ const (
 	EventToolCall           EventType = "TOOL_CALL"            // Tool execution start
 	EventToolResult         EventType = "TOOL_RESULT"          // Tool execution result
 	EventSystemLog          EventType = "SYSTEM_LOG"           // Live operational log entry
+	EventConfigChanged      EventType = "CONFIG_CHANGED"       // Audited configuration mutation
 	EventHITLRequest        EventType = "HITL_REQUEST"         // Interactive human approval prompt
 	EventAuthRequired       EventType = "AUTH_REQUIRED"        // Provider OAuth verification requested
 	EventAuthSuccess        EventType = "AUTH_SUCCESS"         // Provider OAuth verification completed
@@ -141,6 +145,20 @@ type LogEntry struct {
 	Component string      `json:"component"`
 	Message   string      `json:"message"`
 	TurnID    string      `json:"turn_id,omitempty"`
+	ErrorCode string      `json:"error_code,omitempty"`
+}
+
+// ConfigChangeInfo describes one configuration mutation emitted to observers and logs.
+type ConfigChangeInfo struct {
+	Actor     string `json:"actor"`
+	SessionID string `json:"session_id,omitempty"`
+	Target    string `json:"target"`
+	Field     string `json:"field"`
+	OldValue  string `json:"old_value,omitempty"`
+	NewValue  string `json:"new_value,omitempty"`
+	Status    string `json:"status,omitempty"`
+	ErrorCode string `json:"error_code,omitempty"`
+	Detail    string `json:"detail,omitempty"`
 }
 
 // SubtaskItemInfo represents an individual subtask specification within a DAG plan.
@@ -155,6 +173,8 @@ type SubtaskItemInfo struct {
 	InputContext     map[string]interface{} `json:"input_context,omitempty"`
 	Output           string                 `json:"output,omitempty"`
 	Error            string                 `json:"error,omitempty"`
+	ErrorCode        string                 `json:"error_code,omitempty"`
+	ErrorDetail      string                 `json:"-"`
 	ArtifactPath     string                 `json:"artifact_path,omitempty"`
 	DurationMs       int64                  `json:"duration_ms,omitempty"`
 }
@@ -172,6 +192,8 @@ type PlanDiagnosticInfo struct {
 	Reason            string `json:"reason"`
 	FallbackTriggered bool   `json:"fallback_triggered"`
 	Error             string `json:"error,omitempty"`
+	ErrorCode         string `json:"error_code,omitempty"`
+	ErrorDetail       string `json:"-"`
 }
 
 // SubtaskEventInfo encapsulates detailed telemetry for subtask lifecycle events.
@@ -187,6 +209,8 @@ type SubtaskEventInfo struct {
 	ArtifactPath string                 `json:"artifact_path,omitempty"`
 	DurationMs   int64                  `json:"duration_ms,omitempty"`
 	Error        string                 `json:"error,omitempty"`
+	ErrorCode    string                 `json:"error_code,omitempty"`
+	ErrorDetail  string                 `json:"-"`
 }
 
 // ActiveActionInfo describes a tool or subtask currently running in-flight.
@@ -202,13 +226,15 @@ type ActiveActionInfo struct {
 
 // FailedCallInfo captures a failed tool, subtask, or provider API call for UI diagnostics and retry.
 type FailedCallInfo struct {
-	CallID    string    `json:"call_id,omitempty"`
-	Kind      string    `json:"kind"` // "tool", "subtask", or "api"
-	Name      string    `json:"name"`
-	ToolName  string    `json:"tool_name,omitempty"`
-	SubtaskID string    `json:"subtask_id,omitempty"`
-	Error     string    `json:"error,omitempty"`
-	Timestamp time.Time `json:"timestamp,omitempty"`
+	CallID      string    `json:"call_id,omitempty"`
+	Kind        string    `json:"kind"` // "tool", "subtask", or "api"
+	Name        string    `json:"name"`
+	ToolName    string    `json:"tool_name,omitempty"`
+	SubtaskID   string    `json:"subtask_id,omitempty"`
+	Error       string    `json:"error,omitempty"`
+	ErrorCode   string    `json:"error_code,omitempty"`
+	ErrorDetail string    `json:"-"`
+	Timestamp   time.Time `json:"timestamp,omitempty"`
 }
 
 // TurnSnapshot provides a complete, point-in-time snapshot of the execution state.
@@ -270,9 +296,14 @@ type OutboundEvent struct {
 	HITL        *HITLApprovalPrompt `json:"hitl,omitempty"`         // For approval requests
 	Auth        *AuthInfo           `json:"auth,omitempty"`         // For provider OAuth verification events
 	Metrics     *TurnMetrics        `json:"metrics,omitempty"`      // For turn completion
-	Error       string              `json:"error,omitempty"`        // For errors
+	Error       string              `json:"error,omitempty"`        // Safe user-facing error message (raw detail stays server-side)
+	ErrorCode   string              `json:"error_code,omitempty"`   // Stable machine-readable error code
+	ErrorDetail string              `json:"-"`                      // Internal diagnostic detail, never serialized to clients
 	Retryable   bool                `json:"retryable,omitempty"`    // Failed work can be retried without replanning
 	FailedCalls []FailedCallInfo    `json:"failed_calls,omitempty"` // Failed tool/subtask/API calls on terminal events
+
+	// Configuration audit fields
+	ConfigChange *ConfigChangeInfo `json:"config_change,omitempty"` // Populated when Type == EventConfigChanged
 
 	// Tool execution fields
 	ToolCall   *ToolCallInfo   `json:"tool_call,omitempty"`   // Populated when Type == EventToolCall
@@ -318,6 +349,8 @@ type HITLResponse struct {
 }
 
 // TurnMetrics reports token and latency telemetry upon turn completion.
+// Token fields are populated only from provider-reported usage; UsageSource
+// explicitly labels unavailable data instead of fabricating estimates.
 type TurnMetrics struct {
 	ModelName         string `json:"model_name"`
 	PromptTokens      int32  `json:"prompt_tokens"`
@@ -325,6 +358,17 @@ type TurnMetrics struct {
 	CachedTokens      int32  `json:"cached_tokens"`
 	TimeToFirstByteMs int64  `json:"ttft_ms"`
 	TotalDurationMs   int64  `json:"total_duration_ms"`
+
+	// Additive real telemetry fields (nullable metrics are omitted when not measured).
+	ThinkingTokens      int32  `json:"thinking_tokens,omitempty"`
+	UsageSource         string `json:"usage_source,omitempty"`
+	ModelCallCount      int    `json:"model_calls,omitempty"`
+	ToolCallCount       int    `json:"tool_calls,omitempty"`
+	QueueWaitMs         *int64 `json:"queue_wait_ms,omitempty"`
+	PlanningMs          *int64 `json:"planning_ms,omitempty"`
+	ExecutionMs         *int64 `json:"execution_ms,omitempty"`
+	FirstStatusMs       *int64 `json:"first_status_ms,omitempty"`
+	FirstVisibleTokenMs *int64 `json:"first_visible_token_ms,omitempty"`
 }
 
 // TTFTMs returns TimeToFirstByteMs for developer ergonomics and compatibility.

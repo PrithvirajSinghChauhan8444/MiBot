@@ -32,6 +32,22 @@ from src.context.context_trimmer import (
 )
 from src.models.base import BaseLLMClient
 from src.models.types import ToolCallChunk
+from src.telemetry.model_call_instrumentation import (
+    ModelCallContext,
+    instrument_stream_chat,
+    resolve_provider,
+    resolve_requested_model,
+)
+from src.telemetry.telemetry_models import (
+    SPAN_STATUS_ERROR,
+    SPAN_STATUS_OK,
+    SpanRecord,
+)
+from src.telemetry.telemetry_recorder import (
+    AggregatingRecorder,
+    NullRecorder,
+    TelemetryRecorder,
+)
 
 _active_workers: Dict[str, Dict[str, Any]] = {}
 _global_observers: List[ReActObserver] = []
@@ -41,6 +57,16 @@ WORKER_SCOPE_RULE = (
     "- Focus strictly on your assigned subtask and only perform actions supported by your available tools.\n"
     "- Ignore any part of the `Original User Request` that is outside your capabilities or assigned to another worker—do not attempt it, mention it, or apologize for lacking tools for it.\n"
     "- If your assigned subtask is blocked by missing information, unclear scope, or a capability you don't have, call `ask_manager` with the specific question and what you tried, then follow the manager's guidance within your subtask. Only if it still cannot be completed after that, state that concisely."
+)
+
+STEPWISE_REACT_POLICY = (
+    "### Stepwise ReAct & Progress Checkpoints\n"
+    "- For non-trivial tasks, first outline 2–5 short outcome-focused steps and work through them one at a time, rather than attempting everything in one pass.\n"
+    "- Use a think → act → observe → verify loop: pick the single most informative next action, run it, inspect the result, and decide whether to continue, adjust, or stop. Do not batch uncertain actions or assume a step succeeded without observing evidence.\n"
+    "- Start with the cheapest probe that reduces uncertainty. Prefer the simplest, most direct tool or approach that can reach the outcome. Observe before mutating; verify after mutating.\n"
+    "- Checkpoint progress for the user at meaningful milestones (finishing a step, starting a new phase, or changing approach): write one brief plain-language status line such as `Step 2/3: …` before continuing. Keep it concise; do not narrate every tiny tool call.\n"
+    "- If an action fails twice or the result contradicts your expectation, stop repeating it: diagnose the cause, try a genuinely different approach, re-plan the remaining steps, or call `ask_manager`. Never claim completion without verifying the requested outcome actually happened.\n"
+    "- Finish with a concise summary of what was done and what was verified."
 )
 
 
@@ -99,6 +125,7 @@ class ReActEngine:
         pipe_emitter: Optional[PipeEmitterProtocol] = None,
         pipe_reader: Optional[PipeReaderProtocol] = None,
         tool_dispatcher: Optional[ToolDispatcher] = None,
+        telemetry_recorder: Optional[TelemetryRecorder] = None,
     ) -> None:
         self.model_client = model_client
         self.memory_engine = memory_engine
@@ -109,6 +136,7 @@ class ReActEngine:
             pipe_reader=pipe_reader,
             memory_engine=memory_engine,
         )
+        self.telemetry_recorder = telemetry_recorder or NullRecorder()
         self._observers: List[ReActObserver] = []
 
     def register_react_observer(self, observer: ReActObserver) -> None:
@@ -233,10 +261,22 @@ class ReActEngine:
         merged = f"{base}\n\n{WORKER_SCOPE_RULE}" if base else WORKER_SCOPE_RULE
         return dataclasses.replace(ctx, system_prompt=merged)
 
+    @staticmethod
+    def _apply_stepwise_policy(ctx: AgentContext, worker_id: str) -> AgentContext:
+        """Injects the shared stepwise ReAct and progress-checkpoint policy."""
+        if worker_id == "summarizer":
+            return ctx
+        base = (ctx.system_prompt or "").strip()
+        if "### Stepwise ReAct & Progress Checkpoints" in base:
+            return ctx
+        merged = f"{base}\n\n{STEPWISE_REACT_POLICY}" if base else STEPWISE_REACT_POLICY
+        return dataclasses.replace(ctx, system_prompt=merged)
+
     async def run(self, ctx: AgentContext) -> AgentTurnResult:
         """Executes the autonomous reasoning and action loop for a given context."""
         worker_id = (ctx.agent_type.value if hasattr(ctx.agent_type, "value") else str(ctx.agent_type)).lower()
         ctx = self._apply_worker_scope_rule(ctx, worker_id)
+        ctx = self._apply_stepwise_policy(ctx, worker_id)
         ctx, effective_tools, skills_used = self._prepare_skills(ctx, worker_id)
         self._attach_manager_tool(effective_tools, worker_id)
         if skills_used and hasattr(self.pipe_emitter, "emit_thought"):
@@ -249,6 +289,9 @@ class ReActEngine:
             except Exception:
                 pass
         effective_max_iterations = resolve_max_iterations(ctx.max_iterations)
+        recorder: Optional[AggregatingRecorder] = None
+        if not isinstance(self.telemetry_recorder, NullRecorder):
+            recorder = AggregatingRecorder(self.telemetry_recorder)
         _active_workers[worker_id] = {
             "turn_id": ctx.turn_id,
             "is_running": True,
@@ -287,7 +330,7 @@ class ReActEngine:
                 if len(messages) > window_limit:
                     messages = trim_message_window(messages, max_messages=window_limit, config=context_config)
 
-                step_text, tool_chunks = await self._stream_model_turn(ctx, messages, tool_schemas)
+                step_text, tool_chunks = await self._stream_model_turn(ctx, messages, tool_schemas, recorder)
                 if step_text:
                     latest_text = step_text
 
@@ -301,27 +344,36 @@ class ReActEngine:
                     if not latest_text.strip():
                         if executed_tools:
                             summary = f"Completed tool execution ({', '.join(dict.fromkeys(executed_tools))})."
-                            return AgentTurnResult(
-                                status="success",
-                                final_response=summary,
+                            return self._attach_usage(
+                                AgentTurnResult(
+                                    status="success",
+                                    final_response=summary,
+                                    iterations_used=iterations,
+                                    tool_calls_executed=total_tool_calls,
+                                    skills_used=skills_used,
+                                ),
+                                recorder,
+                            )
+                        return self._attach_usage(
+                            AgentTurnResult(
+                                status="error",
+                                final_response="Execution error: model returned an empty response with no text or tool calls.",
                                 iterations_used=iterations,
                                 tool_calls_executed=total_tool_calls,
                                 skills_used=skills_used,
-                            )
-                        return AgentTurnResult(
-                            status="error",
-                            final_response="Execution error: model returned an empty response with no text or tool calls.",
+                            ),
+                            recorder,
+                        )
+
+                    return self._attach_usage(
+                        AgentTurnResult(
+                            status="success",
+                            final_response=latest_text,
                             iterations_used=iterations,
                             tool_calls_executed=total_tool_calls,
                             skills_used=skills_used,
-                        )
-
-                    return AgentTurnResult(
-                        status="success",
-                        final_response=latest_text,
-                        iterations_used=iterations,
-                        tool_calls_executed=total_tool_calls,
-                        skills_used=skills_used,
+                        ),
+                        recorder,
                     )
 
                 tool_intents = self._parse_tool_intents(tool_chunks)
@@ -330,21 +382,29 @@ class ReActEngine:
 
                 self._record_assistant_turn(messages, step_text, tool_intents)
                 challenge = await self._execute_and_record_tools(
-                    ctx, messages, tool_intents, skills_used=skills_used, tracker=tracker
+                    ctx,
+                    messages,
+                    tool_intents,
+                    skills_used=skills_used,
+                    tracker=tracker,
+                    telemetry_recorder=recorder,
                 )
 
                 # 2A: Human-in-the-Loop (HITL) Termination Guardrail
                 if challenge:
-                    return AgentTurnResult(
-                        status="waiting_for_user_confirmation",
-                        final_response=(
-                            f"Action requires user confirmation: {challenge.get('command', 'destructive command')}\n"
-                            f"Reason: {challenge.get('reason', 'Potentially destructive operation')}\n"
-                            f"Please confirm to proceed."
+                    return self._attach_usage(
+                        AgentTurnResult(
+                            status="waiting_for_user_confirmation",
+                            final_response=(
+                                f"Action requires user confirmation: {challenge.get('command', 'destructive command')}\n"
+                                f"Reason: {challenge.get('reason', 'Potentially destructive operation')}\n"
+                                f"Please confirm to proceed."
+                            ),
+                            iterations_used=iterations,
+                            tool_calls_executed=total_tool_calls,
+                            skills_used=skills_used,
                         ),
-                        iterations_used=iterations,
-                        tool_calls_executed=total_tool_calls,
-                        skills_used=skills_used,
+                        recorder,
                     )
 
                 for obs in self._get_observers():
@@ -358,33 +418,49 @@ class ReActEngine:
                 "The agent hit the iteration limit before finishing the task."
             )
             final_msg = f"{incomplete_notice}\n\n{latest_text}" if latest_text.strip() else incomplete_notice
-            return AgentTurnResult(
-                status="max_iterations_reached",
-                final_response=final_msg,
-                iterations_used=iterations,
-                tool_calls_executed=total_tool_calls,
-                skills_used=skills_used,
+            return self._attach_usage(
+                AgentTurnResult(
+                    status="max_iterations_reached",
+                    final_response=final_msg,
+                    iterations_used=iterations,
+                    tool_calls_executed=total_tool_calls,
+                    skills_used=skills_used,
+                ),
+                recorder,
             )
 
         except asyncio.CancelledError:
-            return AgentTurnResult(
-                status="cancelled",
-                final_response=latest_text,
-                iterations_used=iterations,
-                tool_calls_executed=total_tool_calls,
-                skills_used=skills_used,
+            return self._attach_usage(
+                AgentTurnResult(
+                    status="cancelled",
+                    final_response=latest_text,
+                    iterations_used=iterations,
+                    tool_calls_executed=total_tool_calls,
+                    skills_used=skills_used,
+                ),
+                recorder,
             )
         except Exception as exc:
-            return AgentTurnResult(
-                status="error",
-                final_response=f"Execution error: {exc}",
-                iterations_used=iterations,
-                tool_calls_executed=total_tool_calls,
-                skills_used=skills_used,
+            return self._attach_usage(
+                AgentTurnResult(
+                    status="error",
+                    final_response=f"Execution error: {exc}",
+                    iterations_used=iterations,
+                    tool_calls_executed=total_tool_calls,
+                    skills_used=skills_used,
+                ),
+                recorder,
             )
         finally:
             if worker_id in _active_workers:
                 _active_workers[worker_id]["is_running"] = False
+
+    @staticmethod
+    def _attach_usage(result: AgentTurnResult, recorder: Optional[AggregatingRecorder]) -> AgentTurnResult:
+        if recorder is not None:
+            result.prompt_tokens = recorder.prompt_tokens or 0
+            result.completion_tokens = recorder.completion_tokens or 0
+        return result
 
     @staticmethod
     def _is_transient_stream_error(exc: Exception) -> bool:
@@ -407,23 +483,47 @@ class ReActEngine:
         return any(marker in err_msg for marker in transient_markers)
 
     async def _stream_model_turn(
-        self, ctx: AgentContext, messages: List[Dict[str, Any]], tools: Optional[List[Dict[str, Any]]]
+        self,
+        ctx: AgentContext,
+        messages: List[Dict[str, Any]],
+        tools: Optional[List[Dict[str, Any]]],
+        telemetry_recorder: Optional[TelemetryRecorder] = None,
     ) -> tuple[str, List[ToolCallChunk]]:
         text_parts: List[str] = []
         tool_chunks: List[ToolCallChunk] = []
         agent_name = ctx.agent_type.value if hasattr(ctx.agent_type, "value") else str(ctx.agent_type)
         worker_id = agent_name.lower()
+        recorder = telemetry_recorder
 
         for attempt in range(3):
             text_parts.clear()
             tool_chunks.clear()
             has_streamed_output = False
             try:
-                stream = self.model_client.stream_chat(
-                    system_prompt=ctx.system_prompt,
-                    messages=messages,
-                    tools=tools,
-                )
+                if recorder is None:
+                    stream = self.model_client.stream_chat(
+                        system_prompt=ctx.system_prompt,
+                        messages=messages,
+                        tools=tools,
+                    )
+                else:
+                    model_context = ModelCallContext(
+                        agent=agent_name,
+                        session_id=ctx.session_id,
+                        turn_id=ctx.turn_id,
+                        provider=resolve_provider(self.model_client),
+                        requested_model=resolve_requested_model(self.model_client),
+                    )
+                    stream = instrument_stream_chat(
+                        lambda: self.model_client.stream_chat(
+                            system_prompt=ctx.system_prompt,
+                            messages=messages,
+                            tools=tools,
+                        ),
+                        self.model_client,
+                        recorder,
+                        model_context,
+                    )
 
                 async for chunk in stream:
                     if chunk.thought:
@@ -439,10 +539,10 @@ class ReActEngine:
                     if chunk.text_delta:
                         has_streamed_output = True
                         text_parts.append(chunk.text_delta)
-                        if worker_id in _active_workers:
-                            _active_workers[worker_id]["tokens_streamed"] += max(1, len(chunk.text_delta) // 4)
                         if self.pipe_emitter:
                             await self.pipe_emitter.emit_token(ctx.turn_id, agent_name, chunk.text_delta)
+                    if getattr(chunk, "completion_tokens", None) is not None and worker_id in _active_workers:
+                        _active_workers[worker_id]["tokens_streamed"] = chunk.completion_tokens
 
                     if chunk.tool_calls:
                         has_streamed_output = True
@@ -493,9 +593,11 @@ class ReActEngine:
         intents: List[ToolCallIntent],
         skills_used: Optional[List[str]] = None,
         tracker: Optional[LoopFailureTracker] = None,
+        telemetry_recorder: Optional[TelemetryRecorder] = None,
     ) -> Optional[Dict[str, Any]]:
         worker_id = (ctx.agent_type.value if hasattr(ctx.agent_type, "value") else str(ctx.agent_type)).lower()
         pending_challenge: Optional[Dict[str, Any]] = None
+        recorder = telemetry_recorder
 
         for intent in intents:
             if worker_id in _active_workers:
@@ -508,6 +610,8 @@ class ReActEngine:
                 except Exception:
                     pass
 
+            duration_ms = 0
+            is_local = False
             if tracker is not None and tracker.is_repeat_blocked(intent.tool_name, intent.arguments):
                 block_msg = (
                     f"[LOOP BREAKER] Blocked repeated call to '{intent.tool_name}' with identical arguments. "
@@ -540,6 +644,29 @@ class ReActEngine:
 
             if worker_id in _active_workers:
                 _active_workers[worker_id]["active_tool"] = None
+
+            # Remote tools are measured by the Go bridge supervisor telemetry; only
+            # Python-local tools need a Python-side tool span to avoid double counting.
+            if recorder is not None and is_local:
+                try:
+                    span_duration = duration_ms
+                    recorder.record_span(
+                        SpanRecord(
+                            kind="tool",
+                            operation=intent.tool_name,
+                            component="worker",
+                            agent=worker_id,
+                            status=SPAN_STATUS_ERROR if tool_res.is_error else SPAN_STATUS_OK,
+                            duration_ms=span_duration,
+                            error=str(tool_res.output or "") if tool_res.is_error else "",
+                            session_id=ctx.session_id,
+                            turn_id=ctx.turn_id,
+                            attributes={"call_id": intent.call_id},
+                        )
+                    )
+                except Exception as telemetry_err:
+                    import sys
+                    sys.stderr.write(f"[ReActEngine] telemetry span failed: {telemetry_err}\n")
 
             if (
                 intent.tool_name == "skill_load"
@@ -626,6 +753,7 @@ async def run_worker_agent(
     pipe_emitter: Optional[PipeEmitterProtocol] = None,
     pipe_reader: Optional[PipeReaderProtocol] = None,
     tool_dispatcher: Optional[ToolDispatcher] = None,
+    telemetry_recorder: Optional[TelemetryRecorder] = None,
 ) -> AgentTurnResult:
     """Convenience functional entrypoint to execute a worker agent turn."""
     engine = ReActEngine(
@@ -634,5 +762,6 @@ async def run_worker_agent(
         pipe_emitter=pipe_emitter,
         pipe_reader=pipe_reader,
         tool_dispatcher=tool_dispatcher,
+        telemetry_recorder=telemetry_recorder,
     )
     return await engine.run(ctx)

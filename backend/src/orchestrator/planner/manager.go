@@ -10,13 +10,23 @@ import (
 	appctx "assistant/src/context"
 	"assistant/src/orchestrator/manifest"
 	"assistant/src/orchestrator/session"
+	"assistant/src/telemetry"
 
 	"github.com/google/uuid"
 )
 
+const legacyPlanJSONInstruction = "Respond ONLY with a raw, valid JSON object matching the Task Plan Schema above (no markdown fences, no preamble, no postscript; start with `{` and end with `}`)."
+
 // LLMCaller defines the interface required by the Manager Agent to perform cognitive reasoning.
 type LLMCaller interface {
 	Generate(ctx context.Context, systemPrompt, userPrompt string) (string, error)
+}
+
+// ManagerResponse is the outcome of one manager turn: either a plan or a direct chat reply.
+type ManagerResponse struct {
+	Plan      *TaskPlan
+	Reply     string
+	Telemetry []telemetry.ModelCallRecord
 }
 
 // ManagerAgent is the SOLE agent residing in Layer 2, responsible strictly for planning and task decomposition.
@@ -42,6 +52,64 @@ func NewManagerAgent(llm LLMCaller, workers []WorkerCapability, promptFilePath s
 		llm:            llm,
 		promptFilePath: promptFilePath,
 	}
+}
+
+// SetTelemetryEnabled toggles manager subprocess telemetry emission.
+func (m *ManagerAgent) SetTelemetryEnabled(enabled bool) {
+	if m == nil {
+		return
+	}
+	if bridge, ok := m.llm.(*PythonManagerBridge); ok {
+		bridge.SetTelemetryEnabled(enabled)
+	}
+}
+
+// SetResidentRunner injects the resident bridge-backed streaming manager runner.
+func (m *ManagerAgent) SetResidentRunner(runner ResidentManagerRunner) {
+	if m == nil {
+		return
+	}
+	if bridge, ok := m.llm.(*PythonManagerBridge); ok {
+		bridge.SetResidentRunner(runner)
+	}
+}
+
+// Respond runs one manager turn, streaming visible text via onText and returning
+// either a direct conversational reply or a validated task plan.
+func (m *ManagerAgent) Respond(
+	ctx context.Context,
+	sessionID, turnID, goal string,
+	contextData map[string]interface{},
+	history []session.ChatMessage,
+	onText func(string),
+) (*ManagerResponse, error) {
+	goal = strings.TrimSpace(goal)
+	if goal == "" {
+		return nil, errors.New("cannot respond with an empty goal")
+	}
+	if len(m.workers) == 0 {
+		return nil, errors.New("cannot plan tasks: no specialist worker agents are currently enabled in config/agents.json. Please enable the required workers in config/agents.json to proceed")
+	}
+	if m.llm == nil {
+		return nil, errors.New("manager planner has no LLM caller or bridge attached")
+	}
+	if bridge, ok := m.llm.(*PythonManagerBridge); ok {
+		response, err := bridge.StreamResponse(ctx, sessionID, turnID, goal, contextData, history, onText)
+		if err != nil {
+			return nil, fmt.Errorf("manager planning failed: %w", err)
+		}
+		if response.Plan != nil {
+			if normErr := m.validateAndNormalizePlan(response.Plan, goal); normErr != nil {
+				return nil, normErr
+			}
+		}
+		return response, nil
+	}
+	plan, err := m.Plan(ctx, goal, contextData, history)
+	if err != nil {
+		return nil, err
+	}
+	return &ManagerResponse{Plan: plan}, nil
 }
 
 // Plan decomposes a primary user goal into an actionable TaskPlan DAG.
@@ -106,7 +174,7 @@ func (m *ManagerAgent) Plan(ctx context.Context, goal string, contextData map[st
 		userPrompt = fmt.Sprintf("User Core Profile & Requirements:\n%s\n\n%s", coreProfile, userPrompt)
 	}
 
-	rawOutput, err := m.llm.Generate(ctx, sysPrompt, userPrompt)
+	rawOutput, err := m.llm.Generate(ctx, sysPrompt+"\n\n"+legacyPlanJSONInstruction, userPrompt)
 	if err != nil {
 		return nil, fmt.Errorf("manager planning failed: %w", err)
 	}

@@ -97,6 +97,7 @@ class CuriosityAgent(BaseAgent):
         metadata: Optional[Dict[str, Any]] = None,
         tool_dispatcher: Optional[ToolDispatcher] = None,
         attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         if memory_engine is not None and self._memory_engine is None:
             self._memory_engine = memory_engine
@@ -114,6 +115,7 @@ class CuriosityAgent(BaseAgent):
             metadata=metadata,
             tool_dispatcher=tool_dispatcher,
             attachments=attachments,
+            telemetry_recorder=telemetry_recorder,
         )
 
     async def run_standalone(

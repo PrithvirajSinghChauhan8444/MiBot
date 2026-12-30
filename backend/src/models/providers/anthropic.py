@@ -190,9 +190,9 @@ class AnthropicClient(BaseLLMClient):
 
                 # Handle Claude internal reasoning / thinking deltas
                 if delta_type == "thinking_delta":
-                    yield StreamChunk(thought=delta.get("thinking", ""))
+                    yield StreamChunk(thought=delta.get("thinking", ""), actual_model=self.model_name)
                 elif delta_type == "text_delta":
-                    yield StreamChunk(text_delta=delta.get("text", ""))
+                    yield StreamChunk(text_delta=delta.get("text", ""), actual_model=self.model_name)
                 elif delta_type == "input_json_delta":
                     active_tool_input_json += delta.get("partial_json", "")
 
@@ -205,7 +205,8 @@ class AnthropicClient(BaseLLMClient):
                                 tool_name=active_tool_name,
                                 arguments_json=active_tool_input_json or "{}",
                             )
-                        ]
+                        ],
+                        actual_model=self.model_name,
                     )
                     active_tool_id = None
                     active_tool_name = None
@@ -215,12 +216,19 @@ class AnthropicClient(BaseLLMClient):
                 msg = event.get("message", {})
                 usage = msg.get("usage", {})
                 if usage:
-                    yield StreamChunk(prompt_tokens=usage.get("input_tokens", 0))
+                    yield StreamChunk(
+                        prompt_tokens=usage.get("input_tokens"),
+                        cached_tokens=usage.get("cache_read_input_tokens"),
+                        actual_model=msg.get("model") or self.model_name,
+                    )
 
             elif event_type == "message_delta":
                 usage = event.get("usage", {})
                 if usage:
-                    yield StreamChunk(completion_tokens=usage.get("output_tokens", 0))
+                    yield StreamChunk(
+                        completion_tokens=usage.get("output_tokens"),
+                        actual_model=self.model_name,
+                    )
                 stop_reason = event.get("delta", {}).get("stop_reason")
                 if stop_reason:
-                    yield StreamChunk(finish_reason=stop_reason)
+                    yield StreamChunk(finish_reason=stop_reason, actual_model=self.model_name)

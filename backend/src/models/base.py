@@ -1,6 +1,7 @@
 """Base abstract interface for all LLM providers in Layer 7 Model Engine."""
 
 import asyncio
+import time
 from abc import ABC, abstractmethod
 from typing import Any, AsyncIterator, Dict, List, Optional
 
@@ -25,6 +26,7 @@ class BaseLLMClient(ABC):
         self.temperature = temperature
         self.timeout_seconds = timeout_seconds
         self.extra_kwargs = kwargs
+        self.last_call_metrics: Dict[str, Any] = {}
 
     @abstractmethod
     async def stream_chat(
@@ -53,10 +55,30 @@ class BaseLLMClient(ABC):
             user_message["attachments"] = attachments
         messages = [user_message]
         text_parts: List[str] = []
-        async for chunk in self.stream_chat(system_prompt, messages, tools):
-            if chunk.text_delta:
-                text_parts.append(chunk.text_delta)
-        return "".join(text_parts)
+        start = time.perf_counter()
+        first_chunk_at: Optional[float] = None
+        metrics: Dict[str, Any] = {}
+        try:
+            async for chunk in self.stream_chat(system_prompt, messages, tools):
+                if first_chunk_at is None:
+                    first_chunk_at = time.perf_counter()
+                for field in ("prompt_tokens", "completion_tokens", "thinking_tokens", "cached_tokens"):
+                    value = getattr(chunk, field, None)
+                    if value is not None:
+                        metrics[field] = value
+                if getattr(chunk, "actual_model", None):
+                    metrics["actual_model"] = chunk.actual_model
+                if getattr(chunk, "fallback_count", None) is not None:
+                    metrics["fallback_count"] = chunk.fallback_count
+                if chunk.text_delta:
+                    text_parts.append(chunk.text_delta)
+            return "".join(text_parts)
+        finally:
+            end = time.perf_counter()
+            metrics["total_ms"] = int(round((end - start) * 1000))
+            if first_chunk_at is not None:
+                metrics["ttft_ms"] = int(round((first_chunk_at - start) * 1000))
+            self.last_call_metrics = metrics
 
     def normalize_tools(self, tools: Optional[List[Dict[str, Any]]]) -> Any:
         """Converts generic JSON schemas into provider-specific tool representations."""

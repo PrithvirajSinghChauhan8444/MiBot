@@ -53,19 +53,19 @@ func (a *configControlAdapter) ResolveAgentID(raw string) (string, error) {
 }
 
 func (a *configControlAdapter) SetAgentStatus(agentID string, enabled bool) error {
-	return a.gw.SetAgentStatus(agentID, enabled)
+	return a.gw.SetAgentStatusBy("agent", agentID, enabled)
 }
 
 func (a *configControlAdapter) RenameAgent(agentID string, newName string) error {
-	return a.gw.RenameAgent(agentID, newName)
+	return a.gw.RenameAgentBy("agent", agentID, newName)
 }
 
 func (a *configControlAdapter) UpdateAgentModel(agentID string, modelName string) error {
-	return a.gw.UpdateAgentModel(agentID, modelName)
+	return a.gw.UpdateAgentModelBy("agent", agentID, modelName)
 }
 
 func (a *configControlAdapter) UpdateAgentParams(agentID string, temperature *float64, maxIterations *int) error {
-	return a.gw.UpdateAgentConfig(agentID, gateway.AgentConfigUpdate{
+	return a.gw.UpdateAgentConfigBy("agent", agentID, gateway.AgentConfigUpdate{
 		Temperature:   temperature,
 		MaxIterations: maxIterations,
 	})

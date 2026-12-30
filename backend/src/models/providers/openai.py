@@ -54,9 +54,17 @@ class OpenAIClient(BaseLLMClient):
             )
             async for chunk in iter_stream_with_timeout(stream, self.timeout_seconds):
                 if chunk.usage:
+                    usage = chunk.usage
+                    prompt_details = getattr(usage, "prompt_tokens_details", None)
+                    completion_details = getattr(usage, "completion_tokens_details", None)
+                    cached = getattr(prompt_details, "cached_tokens", None) if prompt_details else None
+                    reasoning = getattr(completion_details, "reasoning_tokens", None) if completion_details else None
                     yield StreamChunk(
-                        prompt_tokens=chunk.usage.prompt_tokens,
-                        completion_tokens=chunk.usage.completion_tokens,
+                        prompt_tokens=usage.prompt_tokens,
+                        completion_tokens=usage.completion_tokens,
+                        thinking_tokens=reasoning,
+                        cached_tokens=cached,
+                        actual_model=self.model_name,
                     )
 
                 if not chunk.choices:
@@ -66,7 +74,7 @@ class OpenAIClient(BaseLLMClient):
                 delta = choice.delta
 
                 if getattr(delta, "content", None):
-                    yield StreamChunk(text_delta=delta.content)
+                    yield StreamChunk(text_delta=delta.content, actual_model=self.model_name)
 
                 if getattr(delta, "tool_calls", None):
                     for tc in delta.tool_calls:
@@ -80,11 +88,12 @@ class OpenAIClient(BaseLLMClient):
                                         tool_name=fn.name,
                                         arguments_json=fn.arguments or "{}",
                                     )
-                                ]
+                                ],
+                                actual_model=self.model_name,
                             )
 
                 if choice.finish_reason:
-                    yield StreamChunk(finish_reason=choice.finish_reason)
+                    yield StreamChunk(finish_reason=choice.finish_reason, actual_model=self.model_name)
 
         except Exception as exc:
             self._handle_exception(exc)

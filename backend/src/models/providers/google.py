@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 from uuid import uuid4
 
@@ -76,6 +77,7 @@ class GoogleClient(BaseLLMClient):
                 )
 
                 async for chunk in iter_stream_with_timeout(response_stream, self.timeout_seconds):
+                    model_meta = {"actual_model": candidate_model, "fallback_count": attempt_idx}
                     pf = getattr(chunk, "prompt_feedback", None)
                     if pf and getattr(pf, "block_reason", None):
                         block_reason = getattr(pf, "block_reason", None)
@@ -92,11 +94,11 @@ class GoogleClient(BaseLLMClient):
                             # Extract reasoning thought delta if present
                             if getattr(part, "thought", False) and getattr(part, "text", None):
                                 streamed_any_chunks = True
-                                yield StreamChunk(thought=part.text)
+                                yield StreamChunk(thought=part.text, **model_meta)
                             elif getattr(part, "text", None):
                                 streamed_any_chunks = True
                                 emitted_payload = True
-                                yield StreamChunk(text_delta=part.text)
+                                yield StreamChunk(text_delta=part.text, **model_meta)
 
                             # Extract function/tool call intents
                             function_call = getattr(part, "function_call", None)
@@ -115,7 +117,8 @@ class GoogleClient(BaseLLMClient):
                                             arguments_json=json.dumps(args_dict),
                                             thought_signature=thought_sig,
                                         )
-                                    ]
+                                    ],
+                                    **model_meta,
                                 )
 
                     # Track token usage if reported in chunk metadata
@@ -123,10 +126,15 @@ class GoogleClient(BaseLLMClient):
                     if usage:
                         prompt_tokens = getattr(usage, "prompt_token_count", None)
                         completion_tokens = getattr(usage, "candidates_token_count", None)
-                        if prompt_tokens or completion_tokens:
+                        thinking_tokens = getattr(usage, "thoughts_token_count", None)
+                        cached_tokens = getattr(usage, "cached_content_token_count", None)
+                        if any(v is not None for v in (prompt_tokens, completion_tokens, thinking_tokens, cached_tokens)):
                             yield StreamChunk(
                                 prompt_tokens=prompt_tokens,
                                 completion_tokens=completion_tokens,
+                                thinking_tokens=thinking_tokens,
+                                cached_tokens=cached_tokens,
+                                **model_meta,
                             )
 
                 if emitted_payload:
@@ -164,37 +172,68 @@ class GoogleClient(BaseLLMClient):
         messages = [user_message]
         formatted_contents = await self._format_messages_async(types, messages)
         models_to_try = self._candidate_models()
-
-        for attempt_idx, candidate_model in enumerate(models_to_try):
-            text_parts: List[str] = []
-            try:
-                response_stream = await asyncio.wait_for(
-                    self._open_model_stream(
-                        types, candidate_model, formatted_contents, system_prompt, tools
-                    ),
-                    timeout=self.timeout_seconds,
-                )
-                async for chunk in iter_stream_with_timeout(response_stream, self.timeout_seconds):
-                    for candidate in getattr(chunk, "candidates", []) or []:
-                        content = getattr(candidate, "content", None)
-                        if not content or not getattr(content, "parts", None):
-                            continue
-                        for part in content.parts:
-                            if not getattr(part, "thought", False) and getattr(part, "text", None):
-                                text_parts.append(part.text)
-                return "".join(text_parts)
-            except Exception as exc:
-                self._reset_client_if_connection_error(exc)
-                if self._is_recoverable_error(exc) and attempt_idx + 1 < len(models_to_try):
-                    next_model = models_to_try[attempt_idx + 1]
-                    sys.stderr.write(
-                        f"[GoogleClient] Model '{candidate_model}' failed during generation ({exc}). "
-                        f"Discarding partial output and falling back to '{next_model}'...\n"
+        start_time = time.perf_counter()
+        first_chunk_at: Optional[float] = None
+        metrics: Dict[str, Any] = {}
+        succeeded = False
+        try:
+            for attempt_idx, candidate_model in enumerate(models_to_try):
+                text_parts: List[str] = []
+                try:
+                    response_stream = await asyncio.wait_for(
+                        self._open_model_stream(
+                            types, candidate_model, formatted_contents, system_prompt, tools
+                        ),
+                        timeout=self.timeout_seconds,
                     )
-                    await asyncio.sleep(0.5)
-                    continue
-                self._handle_exception(exc)
-        return ""
+                    async for chunk in iter_stream_with_timeout(response_stream, self.timeout_seconds):
+                        if first_chunk_at is None:
+                            first_chunk_at = time.perf_counter()
+                        metrics["actual_model"] = candidate_model
+                        metrics["fallback_count"] = attempt_idx
+                        usage = getattr(chunk, "usage_metadata", None)
+                        if usage:
+                            prompt_tokens = getattr(usage, "prompt_token_count", None)
+                            completion_tokens = getattr(usage, "candidates_token_count", None)
+                            thinking_tokens = getattr(usage, "thoughts_token_count", None)
+                            cached_tokens = getattr(usage, "cached_content_token_count", None)
+                            if prompt_tokens is not None:
+                                metrics["prompt_tokens"] = prompt_tokens
+                            if completion_tokens is not None:
+                                metrics["completion_tokens"] = completion_tokens
+                            if thinking_tokens is not None:
+                                metrics["thinking_tokens"] = thinking_tokens
+                            if cached_tokens is not None:
+                                metrics["cached_tokens"] = cached_tokens
+                        for candidate in getattr(chunk, "candidates", []) or []:
+                            content = getattr(candidate, "content", None)
+                            if not content or not getattr(content, "parts", None):
+                                continue
+                            for part in content.parts:
+                                if not getattr(part, "thought", False) and getattr(part, "text", None):
+                                    text_parts.append(part.text)
+                    succeeded = True
+                    return "".join(text_parts)
+                except Exception as exc:
+                    self._reset_client_if_connection_error(exc)
+                    if self._is_recoverable_error(exc) and attempt_idx + 1 < len(models_to_try):
+                        next_model = models_to_try[attempt_idx + 1]
+                        sys.stderr.write(
+                            f"[GoogleClient] Model '{candidate_model}' failed during generation ({exc}). "
+                            f"Discarding partial output and falling back to '{next_model}'...\n"
+                        )
+                        await asyncio.sleep(0.5)
+                        continue
+                    self._handle_exception(exc)
+            return ""
+        finally:
+            end_time = time.perf_counter()
+            metrics["total_ms"] = int(round((end_time - start_time) * 1000))
+            if first_chunk_at is not None:
+                metrics["ttft_ms"] = int(round((first_chunk_at - start_time) * 1000))
+            if not succeeded and "actual_model" not in metrics:
+                metrics["actual_model"] = self.model_name
+            self.last_call_metrics = metrics
 
     def _build_client(self) -> Any:
         """Constructs a Gemini SDK client configured with request timeouts."""

@@ -8,8 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/auditlog"
 	"assistant/src/models/genai"
 	"assistant/src/models/ollama"
+	"assistant/src/telemetry"
 	"assistant/src/tools"
 	"assistant/src/tools/fs"
 )
@@ -37,6 +39,15 @@ type Gateway struct {
 	speechMu      sync.Mutex
 	speechTool    tools.Tool
 	sttTool       tools.Tool
+	telemetry     telemetry.Recorder
+	audit         *auditlog.Logger
+}
+
+// SetTelemetryRecorder injects the turn telemetry recorder at the composition root.
+func (g *Gateway) SetTelemetryRecorder(recorder telemetry.Recorder) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.telemetry = recorder
 }
 
 // NewGateway creates a verified Gateway backed by a downstream TurnHandler and an ObserverHub.
@@ -81,9 +92,33 @@ func (g *Gateway) SetActiveAgent(sessionID, agentID string) error {
 		return err
 	}
 
+	oldAgent := "auto"
+	if g != nil && strings.TrimSpace(sessionID) != "" {
+		oldAgent = g.resolveSessionActiveAgent(context.Background(), sessionID)
+	}
+	newAgent := cleanID
+	if newAgent == "" {
+		newAgent = "auto"
+	}
+
 	g.setCachedActiveAgent(sessionID, cleanID)
 	g.persistActiveAgent(sessionID, cleanID)
+	if oldAgent != newAgent {
+		g.RecordConfigChange(context.Background(), auditlogChange(sessionID, "selected_agent", oldAgent, newAgent))
+	}
 	return nil
+}
+
+func auditlogChange(sessionID, field, oldValue, newValue string) auditlog.ConfigChange {
+	return auditlog.ConfigChange{
+		Actor:     "user",
+		SessionID: sessionID,
+		Target:    "session",
+		Field:     field,
+		OldValue:  oldValue,
+		NewValue:  newValue,
+		Status:    "applied",
+	}
 }
 
 func normalizeAgentTarget(agentID string) (string, error) {
@@ -186,7 +221,17 @@ func (g *Gateway) ListAvailableOllamaModels(ctx context.Context, forceRefresh bo
 	return g.ollamaService.ListModels(ctx, forceRefresh)
 }
 
-// ListAvailableModels retrieves available models from Google GenAI and local Ollama.
+// curatedProviderModels exposes common models for providers without a remote catalog endpoint.
+var curatedProviderModels = []genai.ModelInfo{
+	{Name: "openai:gpt-4o", DisplayName: "GPT-4o", Description: "OpenAI flagship multimodal model"},
+	{Name: "openai:gpt-4o-mini", DisplayName: "GPT-4o mini", Description: "Fast, affordable OpenAI model"},
+	{Name: "openai:o3-mini", DisplayName: "o3-mini", Description: "OpenAI reasoning model"},
+	{Name: "anthropic:claude-sonnet-4-20250514", DisplayName: "Claude Sonnet 4", Description: "Anthropic balanced reasoning model"},
+	{Name: "anthropic:claude-3-7-sonnet-20250219", DisplayName: "Claude 3.7 Sonnet", Description: "Anthropic prior Sonnet model"},
+	{Name: "anthropic:claude-3-5-haiku-20241022", DisplayName: "Claude 3.5 Haiku", Description: "Anthropic fast lightweight model"},
+}
+
+// ListAvailableModels retrieves provider-prefixed models from Google GenAI, curated cloud providers, and local Ollama.
 func (g *Gateway) ListAvailableModels(ctx context.Context, forceRefresh bool) ([]genai.ModelInfo, error) {
 	var combined []genai.ModelInfo
 	var errs []error
@@ -196,9 +241,18 @@ func (g *Gateway) ListAvailableModels(ctx context.Context, forceRefresh bool) ([
 		if err != nil {
 			errs = append(errs, fmt.Errorf("genai: %w", err))
 		} else {
-			combined = append(combined, genaiModels...)
+			for _, gm := range genaiModels {
+				name := gm.Name
+				if !strings.Contains(name, ":") {
+					name = "google:" + name
+				}
+				gm.Name = name
+				combined = append(combined, gm)
+			}
 		}
 	}
+
+	combined = append(combined, curatedProviderModels...)
 
 	if g.ollamaService != nil {
 		ollamaModels, err := g.ollamaService.ListModels(ctx, forceRefresh)
@@ -332,7 +386,10 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 	if err != nil {
 		return nil, InboundTurnRequest{}, fmt.Errorf("normalization failed: %w", err)
 	}
+	normalizedAt := time.Now().UTC()
 	g.emitAutonomousActivityLog(ctx, req)
+
+	ctx = g.startTurnTelemetry(ctx, req, normalizedAt)
 
 	priority := PriorityInteractive
 	if req.Trigger == TriggerAutonomous || req.Channel == ClientTypeInternal {
@@ -342,6 +399,9 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 	if g.queue != nil {
 		eventCh, err := g.queue.Enqueue(ctx, req, priority)
 		if err != nil {
+			if trace := telemetry.TurnTraceFromContext(ctx); trace != nil {
+				trace.Finish(telemetry.TurnFinish{Status: telemetry.SpanStatusError, Error: err.Error(), Route: req.TargetAgent})
+			}
 			return nil, req, fmt.Errorf("failed to enqueue turn: %w", err)
 		}
 		return eventCh, req, nil
@@ -351,6 +411,28 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 	go g.runTurnPipeline(ctx, req, eventCh)
 
 	return eventCh, req, nil
+}
+
+func (g *Gateway) startTurnTelemetry(ctx context.Context, req InboundTurnRequest, normalizedAt time.Time) context.Context {
+	g.mu.RLock()
+	recorder := g.telemetry
+	g.mu.RUnlock()
+	if recorder == nil {
+		return ctx
+	}
+	trace := recorder.StartTurn(ctx, telemetry.TurnStart{
+		TraceID:       req.TraceID,
+		SessionID:     req.SessionID,
+		Channel:       string(req.Channel),
+		Route:         req.TargetAgent,
+		PromptPreview: promptPreview(req.Prompt),
+		StartedAt:     req.ReceivedAt,
+	})
+	if trace == nil {
+		return ctx
+	}
+	trace.MarkIngressEnded(normalizedAt)
+	return telemetry.ContextWithTurnTrace(ctx, trace)
 }
 
 func (g *Gateway) emitAutonomousActivityLog(ctx context.Context, req InboundTurnRequest) {
@@ -429,6 +511,21 @@ func (g *Gateway) RespondHITL(ctx context.Context, resp HITLResponse) error {
 func (g *Gateway) runTurnPipeline(ctx context.Context, req InboundTurnRequest, clientEventCh chan OutboundEvent) {
 	defer close(clientEventCh)
 
+	trace := telemetry.TurnTraceFromContext(ctx)
+	if trace != nil {
+		ingressEndedAt := trace.IngressEndedAt()
+		trace.RecordSpan(telemetry.Span{
+			Kind:       telemetry.SpanKindTurn,
+			Component:  "gateway",
+			Operation:  "ingress_to_dispatch",
+			StartedAt:  ingressEndedAt,
+			DurationMs: time.Since(ingressEndedAt).Milliseconds(),
+			Status:     telemetry.SpanStatusOK,
+		})
+	}
+
+	g.emitTurnContextLog(ctx, req)
+
 	internalEventCh := make(chan OutboundEvent, 64)
 	go func() {
 		defer close(internalEventCh)
@@ -449,6 +546,10 @@ func (g *Gateway) runTurnPipeline(ctx context.Context, req InboundTurnRequest, c
 		if ctx.Err() != nil {
 			ev = normalizeCancelledEvent(ev)
 		}
+		if trace != nil {
+			ev = applyGatewayTelemetry(trace, ev, req)
+		}
+		g.sanitizeErrorEvent(ctx, &ev)
 		g.hub.ProcessEvent(ctx, ev)
 		clientEventCh <- ev
 	}

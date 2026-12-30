@@ -49,6 +49,36 @@ func (l *TerminalLogger) OnEvent(ctx context.Context, ev OutboundEvent) {
 	case EventPhaseChange:
 		fmt.Fprintf(l.writer, "[%s] [%s] 🔄 PHASE: %s — %s\n", timeStr, sessID, ev.Phase, ev.StatusMsg)
 
+	case EventSystemLog:
+		if ev.Log != nil {
+			fmt.Fprintf(l.writer, "[%s] [%s] 📝 [%s] %s\n", timeStr, sessID, ev.Log.Component, ev.Log.Message)
+		} else if strings.TrimSpace(ev.StatusMsg) != "" {
+			fmt.Fprintf(l.writer, "[%s] [%s] 📝 %s\n", timeStr, sessID, ev.StatusMsg)
+		}
+
+	case EventStatusUpdate:
+		if strings.TrimSpace(ev.StatusMsg) != "" {
+			fmt.Fprintf(l.writer, "[%s] [%s] ℹ️  [%s] %s\n", timeStr, sessID, ev.AgentName, ev.StatusMsg)
+		}
+
+	case EventAgentStatusChanged:
+		fmt.Fprintf(l.writer, "[%s] [%s] 🔁 %s\n", timeStr, sessID, ev.StatusMsg)
+
+	case EventConfigChanged:
+		if ev.ConfigChange != nil {
+			fmt.Fprintf(
+				l.writer,
+				"[%s] [%s] ⚙️  CONFIG: %s.%s (%s -> %s) by %s\n",
+				timeStr,
+				sessID,
+				ev.ConfigChange.Target,
+				ev.ConfigChange.Field,
+				valueOrNone(ev.ConfigChange.OldValue),
+				valueOrNone(ev.ConfigChange.NewValue),
+				ev.ConfigChange.Actor,
+			)
+		}
+
 	case EventPlanCreated:
 		if ev.Plan != nil {
 			fmt.Fprintf(l.writer, "[%s] [%s] 📋 PLAN: %s (%d subtasks planned)\n", timeStr, sessID, ev.Plan.PrimaryGoal, len(ev.Plan.SubTasks))
@@ -69,7 +99,11 @@ func (l *TerminalLogger) OnEvent(ctx context.Context, ev OutboundEvent) {
 
 	case EventSubtaskFailed:
 		if ev.Subtask != nil {
-			fmt.Fprintf(l.writer, "[%s] [%s] ❌ SUBTASK FAILED: %s: %s\n", timeStr, sessID, ev.Subtask.SubtaskID, ev.Subtask.Error)
+			detail := ev.Subtask.ErrorDetail
+			if strings.TrimSpace(detail) == "" {
+				detail = ev.Subtask.Error
+			}
+			fmt.Fprintf(l.writer, "[%s] [%s] ❌ SUBTASK FAILED: %s [%s]: %s\n", timeStr, sessID, ev.Subtask.SubtaskID, ev.Subtask.ErrorCode, detail)
 		}
 
 	case EventThoughtChunk:
@@ -108,7 +142,11 @@ func (l *TerminalLogger) OnEvent(ctx context.Context, ev OutboundEvent) {
 		fmt.Fprintf(l.writer, "[%s] [%s] 🏁 TURN COMPLETE%s\n", timeStr, sessID, metricsInfo)
 
 	case EventTurnError:
-		fmt.Fprintf(l.writer, "[%s] [%s] ⚠️  TURN ERROR: %s\n", timeStr, sessID, ev.Error)
+		detail := ev.ErrorDetail
+		if strings.TrimSpace(detail) == "" {
+			detail = ev.Error
+		}
+		fmt.Fprintf(l.writer, "[%s] [%s] ⚠️  TURN ERROR [%s]: %s\n", timeStr, sessID, ev.ErrorCode, detail)
 	}
 }
 

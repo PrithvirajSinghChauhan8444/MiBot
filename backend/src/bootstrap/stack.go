@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"assistant/src/auditlog"
 	"assistant/src/bridge/supervisor"
 	"assistant/src/connectors/google_connector"
 	"assistant/src/gateway"
@@ -18,10 +19,12 @@ import (
 	"assistant/src/notify"
 	"assistant/src/orchestrator"
 	"assistant/src/orchestrator/manifest"
+	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/safety"
 	"assistant/src/orchestrator/session"
 	"assistant/src/scheduler"
 	"assistant/src/signals"
+	"assistant/src/telemetry"
 	"assistant/src/tools"
 	configtools "assistant/src/tools/config"
 	"assistant/src/tools/dispatcher"
@@ -38,22 +41,23 @@ type ModelsConfig struct {
 
 // Config defines the unified runtime configuration for the assistant application.
 type Config struct {
-	WorkspaceDir               string       `json:"workspace_dir"`
-	ArtifactsDir               string       `json:"artifacts_dir"`
-	DatabasePath               string       `json:"database_path"`
-	NotesDir                   string       `json:"notes_dir"`
-	AllowedAccessRoots         []string     `json:"allowed_access_roots"`
-	Timezone                   string       `json:"timezone"`
-	LogLevel                   string       `json:"log_level"`
-	MaxTurnIterations          int          `json:"max_turn_iterations"`
-	ArtifactSpilloverThreshold int64        `json:"artifact_spillover_threshold_bytes"`
-	ConfigDir                  string       `json:"config_dir"`
-	Standalone                 bool         `json:"standalone"`
-	EnableMailWatcher          bool         `json:"enable_mail_watcher"`
-	EnableScheduler            bool         `json:"enable_scheduler"`
-	SafetyMode                 string       `json:"safety_mode"`
-	Web                        WebConfig    `json:"web"`
-	Models                     ModelsConfig `json:"models"`
+	WorkspaceDir               string          `json:"workspace_dir"`
+	ArtifactsDir               string          `json:"artifacts_dir"`
+	DatabasePath               string          `json:"database_path"`
+	NotesDir                   string          `json:"notes_dir"`
+	AllowedAccessRoots         []string        `json:"allowed_access_roots"`
+	Timezone                   string          `json:"timezone"`
+	LogLevel                   string          `json:"log_level"`
+	MaxTurnIterations          int             `json:"max_turn_iterations"`
+	ArtifactSpilloverThreshold int64           `json:"artifact_spillover_threshold_bytes"`
+	ConfigDir                  string          `json:"config_dir"`
+	Standalone                 bool            `json:"standalone"`
+	EnableMailWatcher          bool            `json:"enable_mail_watcher"`
+	EnableScheduler            bool            `json:"enable_scheduler"`
+	SafetyMode                 string          `json:"safety_mode"`
+	Web                        WebConfig       `json:"web"`
+	Models                     ModelsConfig    `json:"models"`
+	Telemetry                  TelemetryConfig `json:"telemetry"`
 	ReadyTimeout               time.Duration
 	GracePeriod                time.Duration
 }
@@ -73,6 +77,8 @@ type Stack struct {
 	Scheduler    *scheduler.SchedulerDaemon
 	Signals      *signals.SignalDispatcher
 	MCPHub       *mcp.Hub
+	Telemetry    *TelemetryRuntime
+	AuditLog     *auditlog.Logger
 	mcpMu        sync.Mutex
 }
 
@@ -237,6 +243,10 @@ func DefaultConfig() Config {
 		EnableMailWatcher:  true,
 		EnableScheduler:    true,
 		Web:                DefaultWebConfig(),
+		Telemetry: TelemetryConfig{
+			Enabled:      boolPtr(true),
+			MaxLiveTurns: telemetry.DefaultLiveCapacity,
+		},
 		Models: ModelsConfig{
 			Provider:     "google",
 			DefaultModel: "google:gemini-3.5-flash-lite",
@@ -265,6 +275,8 @@ func LoadConfig(path string) Config {
 	return cfg
 }
 
+func boolPtr(value bool) *bool { return &value }
+
 // BuildStack initializes the full end-to-end production architecture:
 // Layer 1 (Gateway) -> Layer 2 (Orchestrator + SQLite Store + Gatekeeper) ->
 // Layer 3 (Tool Engine + Native Registry) -> Layer 4 (IPC Bridge Supervisor) -> Layer 6 (Cognitive Agents).
@@ -282,6 +294,10 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 	_ = os.MkdirAll(cfg.WorkspaceDir, 0755)
 	_ = os.MkdirAll(cfg.ArtifactsDir, 0755)
 	_ = os.MkdirAll(filepath.Dir(cfg.DatabasePath), 0755)
+
+	// 1.5 Initialize the neutral telemetry layer (disabled config performs zero writes).
+	telemetryRuntime := NewTelemetryRuntime(cfg)
+	cfg.Telemetry = telemetryRuntime.Config
 
 	// 2. Initialize Layer 2 Persistent SQLite Store
 	store, err := session.NewSQLiteStore(cfg.DatabasePath)
@@ -371,20 +387,30 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		turnExecutor = orchestrator.NewStandaloneExecutor()
 	}
 
+	// 4.5 Route manager turns through the resident Python bridge when available.
+	var managerAgent *planner.ManagerAgent
+	if bridgeSup != nil {
+		managerAgent = planner.NewManagerAgent(nil, nil, "")
+		managerAgent.SetResidentRunner(orchestrator.NewResidentManagerBridge(bridgeSup))
+	}
+
 	// 5. Initialize Layer 2 Orchestrator
 	orch, err := orchestrator.New(orchestrator.Config{
 		Store:             store,
 		Gatekeeper:        gk,
+		Manager:           managerAgent,
 		Executor:          turnExecutor,
 		ArtifactsDir:      cfg.ArtifactsDir,
 		AgentsConfigPath:  agentsConfigPath,
 		WorkspaceDir:      cfg.WorkspaceDir,
 		ContextConfigPath: filepath.Join(cfg.ConfigDir, "context.json"),
+		Telemetry:         telemetryRuntime.Recorder,
 	})
 	if err != nil {
 		if bridgeSup != nil {
 			_ = bridgeSup.Stop()
 		}
+		_ = telemetryRuntime.Close()
 		store.Close()
 		return nil, nil, fmt.Errorf("failed to initialize orchestrator: %w", err)
 	}
@@ -395,8 +421,19 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		if bridgeSup != nil {
 			_ = bridgeSup.Stop()
 		}
+		_ = telemetryRuntime.Close()
 		store.Close()
 		return nil, nil, fmt.Errorf("failed to initialize gateway: %w", err)
+	}
+	gw.SetTelemetryRecorder(telemetryRuntime.Recorder)
+
+	// 6.1 Attach structured server-side configuration and error audit logging.
+	var auditLogger *auditlog.Logger
+	if initializedAudit, auditErr := auditlog.NewLogger(filepath.Join(cfg.WorkspaceDir, "logs")); auditErr != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to initialize audit logger: %v\n", auditErr)
+	} else {
+		auditLogger = initializedAudit
+		gw.SetAuditLogger(auditLogger)
 	}
 
 	// 6.5 Initialize OS Notifier and Scheduler Daemon
@@ -455,6 +492,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 			Agents:    adapter,
 			Tools:     toolRegistry,
 			Router:    adapter,
+			Audit:     gw,
 		}); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to register config tools: %v\n", err)
 		}
@@ -512,6 +550,8 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		Scheduler:    schedDaemon,
 		Signals:      signalDispatcher,
 		MCPHub:       hubSnapshot,
+		Telemetry:    telemetryRuntime,
+		AuditLog:     auditLogger,
 	}
 
 	// Ensure async MCP completion populates stack.MCPHub if it finishes after BuildStack returns.
@@ -562,6 +602,12 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 			if hub != nil {
 				hub.Close()
 			}
+			if orch != nil {
+				orch.Close()
+			}
+			if telemetryRuntime != nil {
+				_ = telemetryRuntime.Close()
+			}
 			store.Close()
 		}()
 
@@ -592,5 +638,11 @@ func buildBridgeEnv(cfg Config) []string {
 	}
 	setIfUnset("AI_ASSISTANT_CONFIG_DIR", cfg.ConfigDir)
 	setIfUnset("AI_ASSISTANT_WORKSPACE_DIR", cfg.WorkspaceDir)
+	telemetryFlag := "true"
+	if !cfg.Telemetry.IsEnabled() {
+		telemetryFlag = "false"
+	}
+	env = append(env, "AI_ASSISTANT_TELEMETRY_ENABLED="+telemetryFlag)
+	setIfUnset("AI_ASSISTANT_TELEMETRY_DIR", cfg.Telemetry.Dir)
 	return env
 }

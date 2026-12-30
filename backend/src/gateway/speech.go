@@ -105,6 +105,7 @@ func (g *Gateway) UpdateSpeechConfig(patch SpeechConfigUpdate) (SpeechConfig, er
 		catalogMu.Unlock()
 		return SpeechConfig{}, err
 	}
+	oldCfg := cfg
 
 	changed := false
 	if patch.Enabled != nil {
@@ -248,16 +249,53 @@ func (g *Gateway) UpdateSpeechConfig(patch SpeechConfigUpdate) (SpeechConfig, er
 	}
 	catalogMu.Unlock()
 
-	if g != nil && g.hub != nil {
-		g.hub.ProcessEvent(context.Background(), OutboundEvent{
-			Type:      EventStatusUpdate,
-			AgentName: "config",
-			Timestamp: time.Now().UTC(),
-			StatusMsg: fmt.Sprintf("Speech config updated (engine=%s, speed=%.1fx)", cfg.Engine, cfg.Speed),
-		})
+	if g != nil {
+		for _, change := range diffSpeechConfig(oldCfg, cfg) {
+			g.logConfigChange(context.Background(), "user", "speech", change.field, change.oldValue, change.newValue)
+		}
+		if g.hub != nil {
+			g.hub.ProcessEvent(context.Background(), OutboundEvent{
+				Type:      EventStatusUpdate,
+				AgentName: "config",
+				Timestamp: time.Now().UTC(),
+				StatusMsg: fmt.Sprintf("Speech config updated (engine=%s, speed=%.1fx)", cfg.Engine, cfg.Speed),
+			})
+		}
 	}
 
 	return cfg, nil
+}
+
+func diffSpeechConfig(oldCfg, newCfg SpeechConfig) []fieldChange {
+	changes := make([]fieldChange, 0, 8)
+	add := func(field, oldValue, newValue string) {
+		if oldValue != newValue {
+			changes = append(changes, fieldChange{field: field, oldValue: oldValue, newValue: newValue})
+		}
+	}
+	add("enabled", fmt.Sprintf("%v", oldCfg.Enabled), fmt.Sprintf("%v", newCfg.Enabled))
+	add("engine", oldCfg.Engine, newCfg.Engine)
+	add("speed", fmt.Sprintf("%v", oldCfg.Speed), fmt.Sprintf("%v", newCfg.Speed))
+	add("voice_kokoro", oldCfg.VoiceKokoro, newCfg.VoiceKokoro)
+	add("voice_piper", oldCfg.VoicePiper, newCfg.VoicePiper)
+	add("voice_piper_hi", oldCfg.VoicePiperHi, newCfg.VoicePiperHi)
+	add("voice_piper_en", oldCfg.VoicePiperEn, newCfg.VoicePiperEn)
+	add("sample_rate_hz", fmt.Sprintf("%d", oldCfg.SampleRateHz), fmt.Sprintf("%d", newCfg.SampleRateHz))
+	add("speaker_id", formatOptionalInt(oldCfg.SpeakerID), formatOptionalInt(newCfg.SpeakerID))
+	add("stt_enabled", fmt.Sprintf("%v", oldCfg.STTEnabled), fmt.Sprintf("%v", newCfg.STTEnabled))
+	add("stt_model", oldCfg.STTModel, newCfg.STTModel)
+	add("live_enabled", fmt.Sprintf("%v", oldCfg.LiveEnabled), fmt.Sprintf("%v", newCfg.LiveEnabled))
+	add("live_provider", oldCfg.LiveProvider, newCfg.LiveProvider)
+	add("live_model", oldCfg.LiveModel, newCfg.LiveModel)
+	add("live_voice", oldCfg.LiveVoice, newCfg.LiveVoice)
+	return changes
+}
+
+func formatOptionalInt(value *int) string {
+	if value == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d", *value)
 }
 
 func readSpeechConfigFile(speechPath string) (SpeechConfig, error) {

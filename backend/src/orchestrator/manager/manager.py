@@ -15,7 +15,7 @@ import re
 import sys
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 # Ensure backend root is on sys.path for direct module execution
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -103,10 +103,11 @@ DEFAULT_WORKER_SPECS = [
     },
     {
         "name": "computer_use",
-        "description": "Native Linux desktop control through the agent-desktop MCP server and local Hyprland uinput fallback: inspects accessibility trees and screenshots, clicks/types/scrolls in GUI apps, launches apps with accessibility flags, and falls back to Hyprland window/pointer/keyboard tools.",
+        "description": "Native Linux desktop control through the agent-desktop MCP server plus Android/iOS phone control through the mobile-mcp MCP server, including automatic Android wireless-debugging mDNS discovery, pairing, and connection: inspects accessibility trees and screenshots, clicks/taps/types/scrolls/swipes in desktop and mobile apps, launches apps, and falls back to local Hyprland window/pointer/keyboard tools.",
         "routing_rules": [
             "Assign when the user asks to control or inspect the native desktop screen, click/type/scroll in a GUI app, launch an app, or operate an application through its accessibility interface.",
-            "Prefer Browser Agent for browser-only web automation unless native screen control is explicitly required.",
+            "Assign when the user asks to operate a phone, Android or iOS device, simulator, or emulator: pair or connect over wireless debugging, list/tap/type/swipe in mobile apps, launch mobile apps, open URLs, or inspect mobile screens/logs/crashes.",
+            "Prefer Browser Agent for browser-only web automation unless native screen or mobile device control is explicitly required.",
         ],
     },
 ]
@@ -282,23 +283,26 @@ class ManagerAgent:
 
         return load_active_terminals()
 
-    async def plan(
+    def model_client_kwargs(self) -> Dict[str, Any]:
+        """Builds provider kwargs including manager-specific thinking overrides."""
+        kwargs: Dict[str, Any] = {}
+        if self._is_ollama_model():
+            kwargs["think"] = False
+            kwargs["format"] = "json"
+            return kwargs
+        for key in ("thinking", "thinking_budget", "thinking_level", "include_thoughts", "thinking_enabled"):
+            if key in self.agent_config:
+                kwargs[key] = self.agent_config[key]
+        return kwargs
+
+    def build_planner_user_content(
         self,
         goal: str,
         context_data: Optional[Dict[str, Any]] = None,
         conversation_history: Optional[List[Dict[str, Any]]] = None,
         attachments: Optional[List[Dict[str, Any]]] = None,
-    ) -> Dict[str, Any]:
-        """Asynchronously decomposes the goal into a validated TaskPlan DAG."""
-        goal = (goal or "").strip()
-        if not goal:
-            raise ValueError("cannot plan with an empty goal")
-
-        if not self.workers:
-            raise ValueError("Cannot plan tasks: no specialist worker agents are currently enabled in config/agents.json. Please enable the required workers in config/agents.json to proceed.")
-
-        # Neutral context layer assembles persona/env/profile/terminals/history;
-        # channel (when the bridge supplied one) now reaches the env block.
+    ) -> str:
+        """Assembles the grounded planner user prompt for one request."""
         from src.context.context_config import load_context_config
         from src.context.context_grounding import build_runtime_environment
         from src.context.context_packer import build_planner_context
@@ -345,22 +349,141 @@ class ManagerAgent:
                     + "\n\n[Attached media/files available for this request]: "
                     + ", ".join(names)
                 )
+        return user_content
 
-        client_kwargs: Dict[str, Any] = {}
-        if self._is_ollama_model():
-            client_kwargs["think"] = False
-            client_kwargs["format"] = "json"
+    def build_stream_system_prompt(self) -> str:
+        """Builds the compact routing prompt used by the streaming manager path."""
+        from src.orchestrator.manager.manager_compact_context import build_compact_system_prompt
+
+        return build_compact_system_prompt(self)
+
+    def build_stream_user_content(
+        self,
+        goal: str,
+        context_data: Optional[Dict[str, Any]] = None,
+        conversation_history: Optional[List[Dict[str, Any]]] = None,
+        attachments: Optional[List[Dict[str, Any]]] = None,
+        profile_digest: Optional[str] = None,
+        persona_section: Optional[str] = None,
+    ) -> str:
+        """Builds the compact manager context used by the streaming manager path."""
+        from src.orchestrator.manager.manager_compact_context import build_compact_user_content
+
+        return build_compact_user_content(
+            self,
+            goal=goal,
+            context_data=context_data,
+            conversation_history=conversation_history,
+            attachments=attachments,
+            profile_digest=profile_digest,
+            persona_section=persona_section,
+        )
+
+    async def stream_response(
+        self,
+        goal: str,
+        context_data: Optional[Dict[str, Any]] = None,
+        conversation_history: Optional[List[Dict[str, Any]]] = None,
+        attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
+        session_id: str = "",
+        turn_id: str = "",
+        trace_id: str = "",
+        on_text: Optional[Callable[[str], None]] = None,
+    ) -> Dict[str, Any]:
+        """Single streaming manager call returning either a direct reply or a plan."""
+        goal = (goal or "").strip()
+        if not goal:
+            raise ValueError("cannot respond with an empty goal")
+        if not self.workers:
+            raise ValueError("Cannot plan tasks: no specialist worker agents are currently enabled in config/agents.json. Please enable the required workers in config/agents.json to proceed.")
+        from src.orchestrator.manager.manager_stream import run_stream_response
+
+        return await run_stream_response(
+            self,
+            goal=goal,
+            context_data=context_data,
+            conversation_history=conversation_history,
+            attachments=attachments,
+            telemetry_recorder=telemetry_recorder,
+            session_id=session_id,
+            turn_id=turn_id,
+            trace_id=trace_id,
+            on_text=on_text or (lambda _delta: None),
+        )
+
+    async def plan(
+        self,
+        goal: str,
+        context_data: Optional[Dict[str, Any]] = None,
+        conversation_history: Optional[List[Dict[str, Any]]] = None,
+        attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
+        session_id: str = "",
+        turn_id: str = "",
+        trace_id: str = "",
+    ) -> Dict[str, Any]:
+        """Asynchronously decomposes the goal into a validated TaskPlan DAG."""
+        goal = (goal or "").strip()
+        if not goal:
+            raise ValueError("cannot plan with an empty goal")
+
+        if not self.workers:
+            raise ValueError("Cannot plan tasks: no specialist worker agents are currently enabled in config/agents.json. Please enable the required workers in config/agents.json to proceed.")
+
+        user_content = self.build_planner_user_content(
+            goal=goal,
+            context_data=context_data,
+            conversation_history=conversation_history,
+            attachments=attachments,
+        )
 
         client = ModelFactory.get_client(
             model_id=self.model_id,
             temperature=self.temperature,
-            **client_kwargs,
+            **self.model_client_kwargs(),
         )
-        raw_output = await client.generate(
-            system_prompt=self._system_prompt,
-            user_prompt=user_content,
-            attachments=list(attachments) if attachments else None,
+        from src.orchestrator.manager.manager_stream import build_legacy_system_prompt
+        from src.telemetry.manager_telemetry import emit_sidecar_if_configured, resolve_telemetry_path
+        from src.telemetry.model_call_instrumentation import (
+            ModelCallContext,
+            instrument_generate,
+            resolve_provider,
+            resolve_requested_model,
         )
+        from src.telemetry.telemetry_recorder import CollectingRecorder
+
+        def _generate():
+            return client.generate(
+                system_prompt=build_legacy_system_prompt(self._system_prompt),
+                user_prompt=user_content,
+                attachments=list(attachments) if attachments else None,
+            )
+
+        sidecar_path = resolve_telemetry_path() if telemetry_recorder is None else ""
+        if telemetry_recorder is None and not sidecar_path:
+            raw_output = await _generate()
+        else:
+            sidecar_recorder = CollectingRecorder() if telemetry_recorder is None else None
+            active_recorder = telemetry_recorder or sidecar_recorder
+            call_context = ModelCallContext(
+                agent="manager",
+                session_id=session_id,
+                turn_id=turn_id,
+                trace_id=trace_id,
+                provider=resolve_provider(client),
+                requested_model=resolve_requested_model(client),
+            )
+            try:
+                raw_output = await instrument_generate(
+                    client,
+                    active_recorder,
+                    call_context,
+                    _generate,
+                )
+            finally:
+                if sidecar_recorder is not None:
+                    emit_sidecar_if_configured(sidecar_recorder)
         parsed_plan = self._extract_and_validate_json(raw_output, goal)
         return parsed_plan
 
@@ -518,10 +641,55 @@ def main() -> None:
     parser.add_argument("--model", type=str, default=None, help="Model override (e.g. google:gemini-3.5-flash-lite)")
     parser.add_argument("--temperature", type=float, default=None, help="Sampling temperature")
     parser.add_argument("--raw-llm", action="store_true", help="Raw LLM generation mode")
+    parser.add_argument("--stream-response", action="store_true", help="Stream a manager reply or submit_task_plan call as NDJSON")
     parser.add_argument("--system", type=str, default="", help="System prompt in raw LLM mode")
     parser.add_argument("--user", type=str, default="", help="User prompt in raw LLM mode")
 
     args = parser.parse_args()
+
+    if args.stream_response:
+        goal = args.goal
+        ctx_data: Optional[Dict[str, Any]] = None
+        conv_history: Optional[List[Dict[str, Any]]] = None
+        attachments: Optional[List[Dict[str, Any]]] = None
+        if not sys.stdin.isatty():
+            try:
+                stdin_data = json.load(sys.stdin)
+                goal = goal or stdin_data.get("goal") or stdin_data.get("prompt")
+                ctx_data = stdin_data.get("context")
+                conv_history = stdin_data.get("history") or stdin_data.get("conversation_history")
+                attachments = stdin_data.get("attachments")
+            except Exception as err:
+                sys.stderr.write(f"[Manager] Failed to read JSON from stdin: {err}\n")
+        if not goal:
+            sys.stderr.write("Error: --goal or stdin JSON containing 'goal' is required.\n")
+            sys.exit(1)
+        from src.orchestrator.manager.manager_stream import emit_stream_line
+
+        async def run_stream() -> None:
+            manager = ManagerAgent(model_override=args.model, temperature_override=args.temperature)
+            try:
+                result = await manager.stream_response(
+                    goal=goal,
+                    context_data=ctx_data,
+                    conversation_history=conv_history,
+                    attachments=attachments,
+                    on_text=lambda delta: emit_stream_line({"type": "text", "delta": delta}),
+                )
+                if result.get("kind") == "plan":
+                    emit_stream_line({"type": "result", "kind": "plan", "plan": result["plan"]})
+                else:
+                    emit_stream_line({"type": "result", "kind": "reply", "reply": result.get("reply", "")})
+            except Exception as exc:
+                sys.stderr.write(f"[Manager] stream response failed: {exc}\n")
+                emit_stream_line({"type": "error", "message": str(exc)})
+                raise
+
+        try:
+            asyncio.run(run_stream())
+        except Exception:
+            sys.exit(1)
+        return
 
     if args.raw_llm:
         sys_prompt = args.system
@@ -535,7 +703,11 @@ def main() -> None:
                 pass
 
         async def run_raw() -> None:
-            client = ModelFactory.get_client(model_id=args.model, temperature=args.temperature or 0.0)
+            manager = ManagerAgent(
+                model_override=args.model,
+                temperature_override=args.temperature,
+            )
+            client = ModelFactory.get_client(model_id=manager.model_id, temperature=manager.temperature)
             res = await client.generate(system_prompt=sys_prompt, user_prompt=usr_prompt)
             sys.stdout.write(res)
             sys.stdout.flush()

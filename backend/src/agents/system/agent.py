@@ -40,6 +40,7 @@ class SystemAgent:
         memory_engine: Optional[MemoryEngineProtocol] = None,
         max_iterations: int = 0,
         attachments: Optional[List[Dict[str, Any]]] = None,
+        telemetry_recorder: Optional[Any] = None,
     ) -> AgentTurnResult:
         """Runs an autonomous execution turn for the system worker with request-specific session context."""
         model_name = (
@@ -106,6 +107,7 @@ class SystemAgent:
             memory_engine=active_memory,
             pipe_emitter=pipe_emitter,
             pipe_reader=pipe_reader,
+            telemetry_recorder=telemetry_recorder,
         )
 
 

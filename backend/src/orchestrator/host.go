@@ -16,6 +16,7 @@ import (
 	"assistant/src/orchestrator/safety"
 	"assistant/src/orchestrator/session"
 	"assistant/src/sessiontitle"
+	"assistant/src/telemetry"
 
 	"github.com/google/uuid"
 )
@@ -113,6 +114,14 @@ func (h *Host) ReloadRouter() error {
 	return h.controller.ReloadRouter()
 }
 
+// SafetyMode exposes the active safety mode to the gateway turn-context logger.
+func (h *Host) SafetyMode() string {
+	if h == nil || h.controller == nil {
+		return "supervised"
+	}
+	return h.controller.SafetyMode()
+}
+
 // ExecuteTurn handles the inbound turn lifecycle: session resolution, SQLite recording, and controller delegation.
 func (h *Host) ExecuteTurn(
 	ctx context.Context,
@@ -120,6 +129,10 @@ func (h *Host) ExecuteTurn(
 	eventCh chan<- gateway.OutboundEvent,
 ) error {
 	turnID := fmt.Sprintf("turn_%d_%s", time.Now().UnixMilli(), uuid.New().String()[:6])
+	if trace := telemetry.TurnTraceFromContext(ctx); trace != nil {
+		trace.SetTurnID(turnID)
+		trace.UpdateLive(telemetry.LiveUpdate{At: time.Now().UTC(), Agent: "Host", Operation: "session_prepare"})
+	}
 
 	// 1. Resolve or create persistent session and assign its instant unique title.
 	sessCtx, err := h.ctxSvc.CreateContext(ctx, req.SessionID, req.UserID, string(req.Channel), req.Prompt)

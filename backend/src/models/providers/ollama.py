@@ -113,13 +113,14 @@ class OllamaClient(BaseLLMClient):
                     raise ProviderConnectionError(f"Ollama error: {item['error']}")
 
                 message = item.get("message", {})
+                actual_model = item.get("model") or self.model_name
                 thinking = message.get("thinking", "")
                 if thinking:
-                    yield StreamChunk(thought=thinking)
+                    yield StreamChunk(thought=thinking, actual_model=actual_model)
 
                 content = message.get("content", "")
                 if content:
-                    yield StreamChunk(text_delta=content)
+                    yield StreamChunk(text_delta=content, actual_model=actual_model)
 
                 tool_calls = message.get("tool_calls", [])
                 if tool_calls:
@@ -136,7 +137,7 @@ class OllamaClient(BaseLLMClient):
                                 arguments_json=args_json,
                             )
                         )
-                    yield StreamChunk(tool_calls=extracted)
+                    yield StreamChunk(tool_calls=extracted, actual_model=actual_model)
 
                 if item.get("done", False):
                     prompt_tokens = item.get("prompt_eval_count")
@@ -145,6 +146,7 @@ class OllamaClient(BaseLLMClient):
                         finish_reason="stop",
                         prompt_tokens=prompt_tokens,
                         completion_tokens=eval_tokens,
+                        actual_model=actual_model,
                     )
 
     def _build_payload(

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"assistant/src/adapters/web"
+	"assistant/src/auditlog"
 	"assistant/src/gateway"
 	"assistant/src/gateway/watchers/gmail"
 	"assistant/src/mcp"
@@ -28,11 +29,16 @@ type webConfigService struct {
 	toolRegistry *tools.ToolRegistry
 	mcpHub       *mcp.Hub
 	mcpReload    func(ctx context.Context, registry *tools.ToolRegistry, configDir string) (*mcp.Hub, error)
+	audit        auditlog.Sink
 }
 
 func newWebConfigService(stack *Stack) *webConfigService {
 	if stack == nil {
 		return nil
+	}
+	var audit auditlog.Sink
+	if stack.Gateway != nil {
+		audit = stack.Gateway
 	}
 	return &webConfigService{
 		configDir:    ResolveConfigDir(stack.Config.ConfigDir),
@@ -43,7 +49,22 @@ func newWebConfigService(stack *Stack) *webConfigService {
 		toolRegistry: stack.ToolRegistry,
 		mcpHub:       stack.MCPHub,
 		mcpReload:    dispatcher.RegisterMCPTools,
+		audit:        audit,
 	}
+}
+
+func (s *webConfigService) recordChange(ctx context.Context, target, field, oldValue, newValue string) {
+	if s == nil || s.audit == nil {
+		return
+	}
+	s.audit.RecordConfigChange(ctx, auditlog.ConfigChange{
+		Actor:    "user",
+		Target:   target,
+		Field:    field,
+		OldValue: oldValue,
+		NewValue: newValue,
+		Status:   "applied",
+	})
 }
 
 func (s *webConfigService) GetConfig(ctx context.Context) (*web.WebSystemConfig, error) {
@@ -58,6 +79,7 @@ func (s *webConfigService) UpdateConfig(ctx context.Context, patch web.WebSystem
 
 	sysPath := filepath.Join(s.configDir, "system.json")
 	raw := readJSONMapOrEmpty(sysPath)
+	before := cloneJSONMap(raw)
 
 	applySystemPatch(raw, patch)
 	if patch.SafetyMode != nil && s.gatekeeper != nil {
@@ -70,31 +92,112 @@ func (s *webConfigService) UpdateConfig(ctx context.Context, patch web.WebSystem
 		return nil, err
 	}
 
-	if s.gw != nil {
-		for agentID, modelName := range patch.HelperModels {
-			clean := strings.TrimSpace(modelName)
-			if clean == "" {
-				continue
-			}
-			_ = s.gw.UpdateAgentModel(agentID, clean)
-		}
-		if patch.ActiveModel != nil || patch.DefaultModel != nil || patch.UseLocalOllama != nil {
-			if modelsMap, ok := raw["models"].(map[string]interface{}); ok {
-				if activeModel, _ := modelsMap["active_model"].(string); strings.TrimSpace(activeModel) != "" {
-					_ = s.gw.UpdateAgentModel("manager", strings.TrimSpace(activeModel))
-				}
-			}
-		}
+	if err := s.syncModelsToGateway(raw, patch); err != nil {
+		return nil, err
 	}
 	if patch.EnableMailWatcher != nil && s.mailWatcher != nil {
 		if *patch.EnableMailWatcher {
-			_ = s.mailWatcher.Start(context.Background())
-		} else {
-			_ = s.mailWatcher.Stop()
+			if err := s.mailWatcher.Start(context.Background()); err != nil {
+				return nil, fmt.Errorf("failed to start mail watcher: %w", err)
+			}
+		} else if err := s.mailWatcher.Stop(); err != nil {
+			return nil, fmt.Errorf("failed to stop mail watcher: %w", err)
 		}
 	}
 
+	s.recordSystemConfigDiff(ctx, before, raw)
 	return s.readSystemConfigLocked(ctx)
+}
+
+func cloneJSONMap(source map[string]interface{}) map[string]interface{} {
+	if source == nil {
+		return map[string]interface{}{}
+	}
+	encoded, err := json.Marshal(source)
+	if err != nil {
+		return map[string]interface{}{}
+	}
+	var clone map[string]interface{}
+	if err := json.Unmarshal(encoded, &clone); err != nil || clone == nil {
+		return map[string]interface{}{}
+	}
+	return clone
+}
+
+func (s *webConfigService) recordSystemConfigDiff(ctx context.Context, before, after map[string]interface{}) {
+	fields := []struct {
+		path []string
+		name string
+	}{
+		{[]string{"user_name"}, "user_name"},
+		{[]string{"user_handle"}, "user_handle"},
+		{[]string{"timezone"}, "timezone"},
+		{[]string{"persona"}, "persona"},
+		{[]string{"safety_mode"}, "safety_mode"},
+		{[]string{"enable_mail_watcher"}, "enable_mail_watcher"},
+		{[]string{"models", "provider"}, "models.provider"},
+		{[]string{"models", "default_model"}, "models.default_model"},
+		{[]string{"models", "active_model"}, "models.active_model"},
+		{[]string{"models", "thinking", "budget"}, "models.thinking.budget"},
+	}
+	for _, field := range fields {
+		oldValue := auditlog.StringValue(lookupNestedValue(before, field.path...))
+		newValue := auditlog.StringValue(lookupNestedValue(after, field.path...))
+		if oldValue != newValue {
+			s.recordChange(ctx, "system", field.name, oldValue, newValue)
+		}
+	}
+}
+
+func lookupNestedValue(raw map[string]interface{}, path ...string) interface{} {
+	var current interface{} = raw
+	for _, segment := range path {
+		asMap, ok := current.(map[string]interface{})
+		if !ok {
+			return nil
+		}
+		current = asMap[segment]
+	}
+	return current
+}
+
+func (s *webConfigService) syncModelsToGateway(raw map[string]interface{}, patch web.WebSystemConfigPatch) error {
+	if s.gw == nil {
+		return nil
+	}
+	if modelChanged(patch) {
+		selectedModel := activeModelFromConfig(raw)
+		if selectedModel != "" {
+			if err := s.gw.UpdateAllAgentModels(selectedModel); err != nil {
+				return fmt.Errorf("failed to apply default model to all agents: %w", err)
+			}
+		}
+	}
+	for agentID, modelName := range patch.HelperModels {
+		clean := strings.TrimSpace(modelName)
+		if clean == "" {
+			continue
+		}
+		if err := s.gw.UpdateAgentModel(agentID, clean); err != nil {
+			return fmt.Errorf("failed to update model for agent %q: %w", agentID, err)
+		}
+	}
+	return nil
+}
+
+func modelChanged(patch web.WebSystemConfigPatch) bool {
+	return patch.DefaultModel != nil || patch.ActiveModel != nil || patch.UseLocalOllama != nil
+}
+
+func activeModelFromConfig(raw map[string]interface{}) string {
+	modelsMap, _ := raw["models"].(map[string]interface{})
+	if active, _ := modelsMap["active_model"].(string); strings.TrimSpace(active) != "" {
+		return strings.TrimSpace(active)
+	}
+	if def, _ := modelsMap["default_model"].(string); strings.TrimSpace(def) != "" {
+		return strings.TrimSpace(def)
+	}
+	return ""
 }
 
 func (s *webConfigService) GetSafetyConfig(_ context.Context) (*web.WebSafetyConfig, error) {
@@ -103,7 +206,7 @@ func (s *webConfigService) GetSafetyConfig(_ context.Context) (*web.WebSafetyCon
 	return s.buildSafetyConfigLocked(), nil
 }
 
-func (s *webConfigService) UpdateSafetyConfig(_ context.Context, patch web.WebSafetyPatch) (*web.WebSafetyConfig, error) {
+func (s *webConfigService) UpdateSafetyConfig(ctx context.Context, patch web.WebSafetyPatch) (*web.WebSafetyConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -111,14 +214,19 @@ func (s *webConfigService) UpdateSafetyConfig(_ context.Context, patch web.WebSa
 		if s.gatekeeper == nil {
 			return nil, fmt.Errorf("%w: safety gatekeeper unavailable", web.ErrInvalidConfigValue)
 		}
+		oldMode := string(s.gatekeeper.Mode())
 		if err := s.gatekeeper.SetMode(safety.SafetyMode(*patch.SafetyMode)); err != nil {
 			return nil, fmt.Errorf("%w: %v", web.ErrInvalidConfigValue, err)
 		}
+		newMode := string(s.gatekeeper.Mode())
 		sysPath := filepath.Join(s.configDir, "system.json")
 		raw := readJSONMapOrEmpty(sysPath)
-		raw["safety_mode"] = string(s.gatekeeper.Mode())
+		raw["safety_mode"] = newMode
 		if err := writeJSONAtomic(sysPath, raw); err != nil {
 			return nil, err
+		}
+		if oldMode != newMode {
+			s.recordChange(ctx, "system", "safety_mode", oldMode, newMode)
 		}
 	}
 
@@ -127,9 +235,25 @@ func (s *webConfigService) UpdateSafetyConfig(_ context.Context, patch web.WebSa
 		if toolName == "" {
 			return nil, fmt.Errorf("%w: tool_name cannot be empty", web.ErrInvalidConfigValue)
 		}
+		oldApproval := false
+		if policy, exists := s.gatekeeper.GetPolicy(toolName); exists {
+			oldApproval = policy.Risk == safety.RiskHigh
+			if policy.RequiresHITL != nil {
+				oldApproval = *policy.RequiresHITL
+			}
+		}
 		s.gatekeeper.SetToolHITL(toolName, *patch.RequireApproval)
 		if err := s.persistToolPolicyOverride(toolName, *patch.RequireApproval); err != nil {
 			return nil, err
+		}
+		if oldApproval != *patch.RequireApproval {
+			s.recordChange(
+				ctx,
+				"tool_policy:"+toolName,
+				"require_approval",
+				fmt.Sprintf("%v", oldApproval),
+				fmt.Sprintf("%v", *patch.RequireApproval),
+			)
 		}
 	}
 
@@ -324,14 +448,20 @@ func applySystemPatch(raw map[string]interface{}, patch web.WebSystemConfigPatch
 	if patch.Provider != nil && strings.TrimSpace(*patch.Provider) != "" {
 		modelsMap["provider"] = strings.TrimSpace(*patch.Provider)
 	}
+	selectedModel := ""
 	if patch.DefaultModel != nil && strings.TrimSpace(*patch.DefaultModel) != "" {
-		modelsMap["default_model"] = strings.TrimSpace(*patch.DefaultModel)
+		selectedModel = strings.TrimSpace(*patch.DefaultModel)
+		modelsMap["default_model"] = selectedModel
 		if patch.ActiveModel == nil {
-			modelsMap["active_model"] = strings.TrimSpace(*patch.DefaultModel)
+			modelsMap["active_model"] = selectedModel
 		}
 	}
 	if patch.ActiveModel != nil && strings.TrimSpace(*patch.ActiveModel) != "" {
-		modelsMap["active_model"] = strings.TrimSpace(*patch.ActiveModel)
+		selectedModel = strings.TrimSpace(*patch.ActiveModel)
+		modelsMap["active_model"] = selectedModel
+	}
+	if (patch.Provider == nil || strings.TrimSpace(*patch.Provider) == "") && selectedModel != "" {
+		modelsMap["provider"] = providerFromModelID(selectedModel)
 	}
 	if patch.UseLocalOllama != nil && *patch.UseLocalOllama {
 		modelsMap["provider"] = "ollama"
@@ -361,6 +491,26 @@ func applySystemPatch(raw map[string]interface{}, patch web.WebSystemConfigPatch
 	}
 	if len(modelsMap) > 0 {
 		raw["models"] = modelsMap
+	}
+}
+
+func providerFromModelID(modelID string) string {
+	clean := strings.TrimSpace(modelID)
+	prefix, _, hasPrefix := strings.Cut(clean, ":")
+	if !hasPrefix {
+		return "google"
+	}
+	switch strings.ToLower(strings.TrimSpace(prefix)) {
+	case "gemini", "google":
+		return "google"
+	case "gpt", "openai":
+		return "openai"
+	case "claude", "anthropic":
+		return "anthropic"
+	case "ollama":
+		return "ollama"
+	default:
+		return strings.ToLower(strings.TrimSpace(prefix))
 	}
 }
 

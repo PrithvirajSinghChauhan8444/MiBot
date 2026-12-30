@@ -1,12 +1,14 @@
 package config
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"assistant/src/auditlog"
 	"assistant/src/tools"
 )
 
@@ -62,6 +64,52 @@ func readJSONMap(path string) (map[string]interface{}, error) {
 		out = make(map[string]interface{})
 	}
 	return out, nil
+}
+
+func recordAuditChange(deps Dependencies, ctx context.Context, target, field string, oldValue, newValue interface{}) {
+	if deps.Audit == nil {
+		return
+	}
+	oldStr := auditlog.StringValue(oldValue)
+	newStr := auditlog.StringValue(newValue)
+	if oldStr == newStr {
+		return
+	}
+	deps.Audit.RecordConfigChange(ctx, auditlog.ConfigChange{
+		Actor:    "agent",
+		Target:   target,
+		Field:    field,
+		OldValue: oldStr,
+		NewValue: newStr,
+		Status:   "applied",
+	})
+}
+
+func cloneConfigMap(source map[string]interface{}) map[string]interface{} {
+	if source == nil {
+		return map[string]interface{}{}
+	}
+	encoded, err := json.Marshal(source)
+	if err != nil {
+		return map[string]interface{}{}
+	}
+	var clone map[string]interface{}
+	if err := json.Unmarshal(encoded, &clone); err != nil || clone == nil {
+		return map[string]interface{}{}
+	}
+	return clone
+}
+
+func lookupConfigValue(raw map[string]interface{}, path ...string) interface{} {
+	var current interface{} = raw
+	for _, segment := range path {
+		asMap, ok := current.(map[string]interface{})
+		if !ok {
+			return nil
+		}
+		current = asMap[segment]
+	}
+	return current
 }
 
 func writeJSONAtomic(targetPath string, value interface{}) error {

@@ -19,6 +19,7 @@ class FrameType(str, Enum):
     TOKEN = "token"
     TURN_COMPLETE = "turn_complete"
     AUTONOMOUS_EVENT = "autonomous_event"
+    TELEMETRY = "telemetry"
     ERROR = "error"
 
 
@@ -215,6 +216,76 @@ class ErrorPayload:
         if self.details:
             data["details"] = self.details
         return data
+
+
+@dataclass
+class ModelCallPayload:
+    """Telemetry payload for one completed provider model call."""
+
+    provider: str = ""
+    requested_model: str = ""
+    actual_model: str = ""
+    fallback_count: int = 0
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
+    thinking_tokens: Optional[int] = None
+    cached_tokens: Optional[int] = None
+    ttft_ms: Optional[int] = None
+    total_ms: int = 0
+    usage_source: str = "unavailable"
+    status: str = "ok"
+    error: str = ""
+    agent: str = ""
+    trace_id: str = ""
+    session_id: str = ""
+    turn_id: str = ""
+    subtask_id: str = ""
+    started_at_ms: int = 0
+    schema_version: int = 1
+    kind: str = "model_call"
+
+    def to_dict(self) -> Dict[str, Any]:
+        data = asdict(self)
+        data["duration_ms"] = self.total_ms
+        return data
+
+
+@dataclass
+class TelemetrySpanPayload:
+    """Telemetry payload for a generic measured span."""
+
+    kind: str = "span"
+    span_kind: str = ""
+    operation: str = ""
+    component: str = ""
+    agent: str = ""
+    status: str = "ok"
+    started_at_ms: int = 0
+    duration_ms: int = 0
+    error: str = ""
+    subtask_id: str = ""
+    attributes: Dict[str, Any] = field(default_factory=dict)
+    schema_version: int = 1
+
+    def to_dict(self) -> Dict[str, Any]:
+        data = asdict(self)
+        data["kind"] = "span"
+        return data
+
+
+@dataclass
+class TurnUsagePayload:
+    """Telemetry payload for provider-reported turn usage totals."""
+
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
+    thinking_tokens: Optional[int] = None
+    cached_tokens: Optional[int] = None
+    usage_source: str = "unavailable"
+    kind: str = "turn_usage"
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
 
 def create_master_frame(

@@ -91,7 +91,7 @@ func (t *ConfigSetToolStatusTool) Metadata() tools.ToolMetadata {
 	}
 }
 
-func (t *ConfigSetToolStatusTool) Execute(_ context.Context, argsJSON string) (*tools.ToolResult, error) {
+func (t *ConfigSetToolStatusTool) Execute(ctx context.Context, argsJSON string) (*tools.ToolResult, error) {
 	if t.deps.Tools == nil {
 		return toolError("tool control plane is not attached"), nil
 	}
@@ -113,6 +113,14 @@ func (t *ConfigSetToolStatusTool) Execute(_ context.Context, argsJSON string) (*
 		return toolError(fmt.Sprintf("cannot disable protected configuration tool %q", toolName)), nil
 	}
 
+	oldEnabled := true
+	for _, status := range t.deps.Tools.ListToolStatuses() {
+		if strings.EqualFold(status.Name, toolName) {
+			oldEnabled = status.Enabled
+			break
+		}
+	}
+
 	if err := t.deps.Tools.SetToolStatus(toolName, *args.Enabled); err != nil {
 		return toolError(fmt.Sprintf("failed to set tool %q status: %v", toolName, err)), nil
 	}
@@ -121,6 +129,7 @@ func (t *ConfigSetToolStatusTool) Execute(_ context.Context, argsJSON string) (*
 	if err := persistToolToggle(toolsPath, toolName, *args.Enabled); err != nil {
 		return toolError(fmt.Sprintf("updated runtime state for %q, but failed to persist %s: %v", toolName, toolsPath, err)), nil
 	}
+	recordAuditChange(t.deps, ctx, "tool:"+toolName, "enabled", oldEnabled, *args.Enabled)
 
 	return toolJSON(map[string]interface{}{
 		"tool_name":    toolName,

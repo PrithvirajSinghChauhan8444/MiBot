@@ -10,6 +10,7 @@ import (
 	"assistant/src/orchestrator/manifest"
 	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/scheduler"
+	"assistant/src/telemetry"
 )
 
 func selectFinalResponse(plan *planner.TaskPlan, accumulated string) string {
@@ -178,6 +179,7 @@ func emitTurnCompletion(
 	statusMsg string,
 	durationMs int64,
 	retryable bool,
+	summary *telemetry.TurnSummary,
 	eventCh chan<- gateway.OutboundEvent,
 ) {
 	now := time.Now().UTC()
@@ -200,13 +202,64 @@ func emitTurnCompletion(
 		AgentName: "Orchestrator",
 		Timestamp: now,
 		Retryable: retryable,
-		Metrics: &gateway.TurnMetrics{
-			ModelName:        "layer2-orchestrator",
-			PromptTokens:     int32(len(turn.Prompt) / 4),
-			CompletionTokens: int32(len(finalResponse) / 4),
-			TotalDurationMs:  durationMs,
-		},
+		Metrics:   turnMetricsFromSummary(summary, durationMs),
 	}
+}
+
+func turnMetricsFromSummary(summary *telemetry.TurnSummary, fallbackDurationMs int64) *gateway.TurnMetrics {
+	if summary == nil {
+		return nil
+	}
+	metrics := &gateway.TurnMetrics{
+		ModelName:           summary.ModelName,
+		UsageSource:         summary.UsageSource,
+		ModelCallCount:      summary.ModelCallCount,
+		ToolCallCount:       summary.ToolCallCount,
+		TotalDurationMs:     summary.TotalMs,
+		QueueWaitMs:         telemetry.Int64Ptr(summary.QueueWaitMs),
+		PlanningMs:          cloneInt64(summary.PlanningMs),
+		ExecutionMs:         cloneInt64(summary.ExecutionMs),
+		FirstStatusMs:       cloneInt64(summary.FirstStatusMs),
+		FirstVisibleTokenMs: cloneInt64(summary.FirstVisibleTokenMs),
+	}
+	if metrics.TotalDurationMs == 0 {
+		metrics.TotalDurationMs = fallbackDurationMs
+	}
+	if summary.PromptTokens != nil {
+		metrics.PromptTokens = safeInt32(*summary.PromptTokens)
+	}
+	if summary.CompletionTokens != nil {
+		metrics.CompletionTokens = safeInt32(*summary.CompletionTokens)
+	}
+	if summary.CachedTokens != nil {
+		metrics.CachedTokens = safeInt32(*summary.CachedTokens)
+	}
+	if summary.ThinkingTokens != nil {
+		metrics.ThinkingTokens = safeInt32(*summary.ThinkingTokens)
+	}
+	if summary.FirstVisibleTokenMs != nil {
+		metrics.TimeToFirstByteMs = *summary.FirstVisibleTokenMs
+	}
+	return metrics
+}
+
+func cloneInt64(src *int64) *int64 {
+	if src == nil {
+		return nil
+	}
+	v := *src
+	return &v
+}
+
+func safeInt32(value int64) int32 {
+	const maxInt32 = int64(^uint32(0) >> 1)
+	if value > maxInt32 {
+		return int32(maxInt32)
+	}
+	if value < 0 {
+		return 0
+	}
+	return int32(value)
 }
 
 // IsSummarizerEnabled verifies whether the summarizer agent is active in configuration.

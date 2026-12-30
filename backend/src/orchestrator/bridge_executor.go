@@ -15,6 +15,7 @@ import (
 	"assistant/src/orchestrator/controller"
 	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/session"
+	"assistant/src/telemetry"
 )
 
 type turnBridge interface {
@@ -37,7 +38,34 @@ func newBridgeTurnExecutorWithBridge(b turnBridge) *BridgeTurnExecutor {
 }
 
 // Execute transmits the turn to the Python cognitive plane and streams outbound gateway events.
-func (b *BridgeTurnExecutor) Execute(ctx context.Context, input TurnExecutionInput, eventCh chan<- gateway.OutboundEvent) error {
+func (b *BridgeTurnExecutor) Execute(ctx context.Context, input TurnExecutionInput, eventCh chan<- gateway.OutboundEvent) (retErr error) {
+	startedAt := time.Now().UTC()
+	trace := telemetry.TurnTraceFromContext(ctx)
+	defer func() {
+		if trace == nil {
+			return
+		}
+		status := telemetry.SpanStatusOK
+		errText := ""
+		if retErr != nil {
+			status = telemetry.SpanStatusError
+			errText = retErr.Error()
+		} else if ctx.Err() != nil {
+			status = telemetry.SpanStatusCancelled
+			errText = ctx.Err().Error()
+		}
+		trace.RecordSpan(telemetry.Span{
+			Kind:       telemetry.SpanKindBridge,
+			Component:  "bridge",
+			Agent:      input.Decision.TargetAgent,
+			Operation:  "worker_turn",
+			StartedAt:  startedAt,
+			DurationMs: time.Since(startedAt).Milliseconds(),
+			Status:     status,
+			Error:      errText,
+		})
+	}()
+
 	if b.bridge == nil {
 		return fmt.Errorf("layer 4 bridge supervisor is not configured")
 	}
@@ -46,6 +74,7 @@ func (b *BridgeTurnExecutor) Execute(ctx context.Context, input TurnExecutionInp
 	opts := supervisor.TurnOptions{
 		ConfirmationHandler:   buildToolConfirmationHandler(input, eventCh, &hitlWg),
 		ManagerConsultHandler: b.buildManagerConsultHandler(input, eventCh),
+		TelemetryHandler:      b.buildTurnTelemetryHandler(ctx, input),
 	}
 
 	payload := b.buildStartTurnPayload(input)

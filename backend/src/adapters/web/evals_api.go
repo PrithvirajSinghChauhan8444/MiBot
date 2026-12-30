@@ -35,7 +35,7 @@ type WebEvalSuite struct {
 	ID           string              `json:"id"`
 	Name         string              `json:"name"`
 	ShortName    string              `json:"short_name"`
-	Category     string              `json:"category"` // planner | workers | safety | memory | tools
+	Category     string              `json:"category"` // planner | workers | safety | memory | tools | observability | simulation
 	TargetHelper string              `json:"target_helper"`
 	Description  string              `json:"description"`
 	TotalCases   int                 `json:"total_cases"`
@@ -66,11 +66,12 @@ type WebModelEvalScore struct {
 	IsLocal             bool    `json:"is_local"`
 }
 
-// WebEvalDashboard bundles suites, trend history, and model scores.
+// WebEvalDashboard bundles suites, trend history, model scores, and real telemetry.
 type WebEvalDashboard struct {
 	Suites      []WebEvalSuite      `json:"suites"`
 	Trend       []WebEvalTrendPoint `json:"trend"`
 	ModelScores []WebModelEvalScore `json:"model_scores"`
+	Telemetry   *WebEvalTelemetry   `json:"telemetry,omitempty"`
 }
 
 // WebEvalRunStatus tracks an asynchronous bounded eval suite execution.

@@ -9,26 +9,62 @@ import (
 	"assistant/src/gateway"
 	"assistant/src/orchestrator/planner"
 	"assistant/src/orchestrator/router"
+	"assistant/src/telemetry"
 )
 
 func (c *Controller) resolvePlan(
 	ctx context.Context,
 	turn TurnContext,
 	eventCh chan<- gateway.OutboundEvent,
-) (*planner.TaskPlan, error) {
+) (*planner.TaskPlan, string, error) {
+	trace := telemetry.TurnTraceFromContext(ctx)
+	planningStart := time.Now().UTC()
+
 	if plan, ok := c.tryFastPathPlan(turn, eventCh); ok {
-		return plan, nil
+		if trace != nil {
+			trace.RecordSpan(telemetry.Span{
+				Kind:       telemetry.SpanKindPhase,
+				Component:  "controller",
+				Operation:  "planning",
+				StartedAt:  planningStart,
+				DurationMs: time.Since(planningStart).Milliseconds(),
+				Status:     telemetry.SpanStatusOK,
+				Attributes: map[string]any{"route": "fast_path"},
+			})
+		}
+		return plan, "", nil
 	}
 
 	c.emitPlanningStarted(turn, eventCh)
-	plan, err := c.planTurn(ctx, turn)
+	plan, directReply, err := c.planTurn(ctx, turn, eventCh)
 	if err != nil {
+		if trace != nil {
+			trace.RecordSpan(telemetry.Span{
+				Kind:       telemetry.SpanKindPhase,
+				Component:  "controller",
+				Operation:  "planning",
+				StartedAt:  planningStart,
+				DurationMs: time.Since(planningStart).Milliseconds(),
+				Status:     telemetry.SpanStatusError,
+				Error:      err.Error(),
+			})
+		}
 		emitPlanningFailure(turn, err, eventCh)
 		c.storePlanningRetryState(turn)
-		return nil, fmt.Errorf("manager planning failed: %w", err)
+		return nil, "", fmt.Errorf("manager planning failed: %w", err)
+	}
+	if trace != nil {
+		trace.RecordSpan(telemetry.Span{
+			Kind:       telemetry.SpanKindPhase,
+			Component:  "controller",
+			Operation:  "planning",
+			StartedAt:  planningStart,
+			DurationMs: time.Since(planningStart).Milliseconds(),
+			Status:     telemetry.SpanStatusOK,
+		})
 	}
 	c.clearRetryState(turn.SessionID)
-	return plan, nil
+	return plan, directReply, nil
 }
 
 func (c *Controller) tryFastPathPlan(turn TurnContext, eventCh chan<- gateway.OutboundEvent) (*planner.TaskPlan, bool) {
@@ -73,7 +109,11 @@ func buildFastPathPlan(decision router.RouteDecision) *planner.TaskPlan {
 	}
 }
 
-func (c *Controller) planTurn(ctx context.Context, turn TurnContext) (*planner.TaskPlan, error) {
+func (c *Controller) planTurn(
+	ctx context.Context,
+	turn TurnContext,
+	eventCh chan<- gateway.OutboundEvent,
+) (*planner.TaskPlan, string, error) {
 	contextData := make(map[string]interface{})
 	if turn.Channel != "" {
 		contextData["channel"] = string(turn.Channel)
@@ -85,11 +125,58 @@ func (c *Controller) planTurn(ctx context.Context, turn TurnContext) (*planner.T
 		contextData = nil
 	}
 
-	plan, err := c.manager.Plan(ctx, turn.Prompt, contextData, turn.History)
-	if err != nil || plan == nil {
-		return nil, fmt.Errorf("manager returned nil or error: %w", err)
+	var streamed strings.Builder
+	emitManagerText := func(delta string) {
+		if delta == "" {
+			return
+		}
+		streamed.WriteString(delta)
+		eventCh <- gateway.OutboundEvent{
+			SessionID: turn.SessionID,
+			TurnID:    turn.TurnID,
+			TraceID:   turn.TraceID,
+			Type:      gateway.EventTokenChunk,
+			AgentName: "Manager",
+			Timestamp: time.Now().UTC(),
+			TextDelta: delta,
+		}
 	}
-	return plan, nil
+	onText := emitManagerText
+
+	response, err := c.manager.Respond(ctx, turn.SessionID, turn.TurnID, turn.Prompt, contextData, turn.History, onText)
+	if err != nil || response == nil {
+		return nil, "", fmt.Errorf("manager returned nil or error: %w", err)
+	}
+	if trace := telemetry.TurnTraceFromContext(ctx); trace != nil {
+		for i := range response.Telemetry {
+			record := response.Telemetry[i]
+			if record.Agent == "" {
+				record.Agent = "manager"
+			}
+			if record.Component == "" {
+				record.Component = "manager"
+			}
+			record.Operation = "planning"
+			trace.RecordModelCall(record)
+		}
+	}
+	if response.Plan != nil {
+		ack := strings.TrimSpace(streamed.String())
+		if ack == "" {
+			emitManagerText("On it — working through the steps now.\n\n")
+		} else if !strings.HasSuffix(streamed.String(), "\n") {
+			emitManagerText("\n\n")
+		}
+		return response.Plan, "", nil
+	}
+	reply := strings.TrimSpace(streamed.String())
+	if reply == "" {
+		reply = strings.TrimSpace(response.Reply)
+	}
+	if reply == "" {
+		return nil, "", fmt.Errorf("manager returned neither a task plan nor a direct reply")
+	}
+	return nil, reply, nil
 }
 
 func (c *Controller) emitPlanningStarted(turn TurnContext, eventCh chan<- gateway.OutboundEvent) {

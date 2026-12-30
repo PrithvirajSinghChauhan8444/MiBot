@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"assistant/src/errcodes"
 )
 
 var (
@@ -67,6 +69,28 @@ type GatewayError struct {
 
 func (e *GatewayError) Error() string {
 	return e.Message
+}
+
+// ErrorCode exposes the stable machine-readable code for API and log boundaries.
+func (e *GatewayError) ErrorCode() errcodes.Code {
+	if e == nil {
+		return errcodes.CodeInternal
+	}
+	if e.Code == "" {
+		return errcodes.CodeInvalidRequest
+	}
+	if strings.HasPrefix(e.Code, "ERR_") {
+		return errcodes.Code(e.Code)
+	}
+	return errcodes.Code(e.Code)
+}
+
+// UserMessage returns the safe, user-facing message for the error code.
+func (e *GatewayError) UserMessage() string {
+	if e != nil && strings.TrimSpace(e.Message) != "" {
+		return e.Message
+	}
+	return errcodes.UserMessage(e.ErrorCode())
 }
 
 func (e *GatewayError) Is(target error) bool {

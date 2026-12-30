@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 
+	"assistant/src/auditlog"
 	"assistant/src/tools"
 )
 
@@ -56,4 +57,5 @@ type Dependencies struct {
 	Agents    AgentControlPlane
 	Tools     ToolControlPlane
 	Router    RouterReloader
+	Audit     auditlog.Sink
 }

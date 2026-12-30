@@ -9,20 +9,21 @@ import (
 
 // TurnHandle manages the streaming lifecycle of a single active turn.
 type TurnHandle struct {
-	sessionID    string
-	turnID       string
-	ctx          context.Context
-	confirmHook  ToolConfirmationHandler
-	managerHook  ManagerConsultHandler
-	tokenCh      chan string
-	thoughtCh    chan string
-	toolCallCh   chan protocol.ToolCallPayload
-	toolResultCh chan protocol.ToolResultPayload
-	completeCh   chan *protocol.TurnCompletePayload
-	errCh        chan error
-	closeOnce    sync.Once
-	closed       bool
-	closedMu     sync.RWMutex
+	sessionID     string
+	turnID        string
+	ctx           context.Context
+	confirmHook   ToolConfirmationHandler
+	managerHook   ManagerConsultHandler
+	telemetryHook TelemetryHandler
+	tokenCh       chan string
+	thoughtCh     chan string
+	toolCallCh    chan protocol.ToolCallPayload
+	toolResultCh  chan protocol.ToolResultPayload
+	completeCh    chan *protocol.TurnCompletePayload
+	errCh         chan error
+	closeOnce     sync.Once
+	closed        bool
+	closedMu      sync.RWMutex
 }
 
 // NewTurnHandle initializes an active turn stream handle with buffered channels.
@@ -36,17 +37,18 @@ func NewTurnHandleWithOptions(sessionID, turnID string, ctx context.Context, opt
 		ctx = context.Background()
 	}
 	return &TurnHandle{
-		sessionID:    sessionID,
-		turnID:       turnID,
-		ctx:          ctx,
-		confirmHook:  opts.ConfirmationHandler,
-		managerHook:  opts.ManagerConsultHandler,
-		tokenCh:      make(chan string, 128),
-		thoughtCh:    make(chan string, 64),
-		toolCallCh:   make(chan protocol.ToolCallPayload, 64),
-		toolResultCh: make(chan protocol.ToolResultPayload, 64),
-		completeCh:   make(chan *protocol.TurnCompletePayload, 1),
-		errCh:        make(chan error, 1),
+		sessionID:     sessionID,
+		turnID:        turnID,
+		ctx:           ctx,
+		confirmHook:   opts.ConfirmationHandler,
+		managerHook:   opts.ManagerConsultHandler,
+		telemetryHook: opts.TelemetryHandler,
+		tokenCh:       make(chan string, 128),
+		thoughtCh:     make(chan string, 64),
+		toolCallCh:    make(chan protocol.ToolCallPayload, 64),
+		toolResultCh:  make(chan protocol.ToolResultPayload, 64),
+		completeCh:    make(chan *protocol.TurnCompletePayload, 1),
+		errCh:         make(chan error, 1),
 	}
 }
 
@@ -72,6 +74,14 @@ func (h *TurnHandle) ManagerConsultHandler() ManagerConsultHandler {
 		return nil
 	}
 	return h.managerHook
+}
+
+// TelemetryHandler returns the optional per-turn telemetry hook.
+func (h *TurnHandle) TelemetryHandler() TelemetryHandler {
+	if h == nil {
+		return nil
+	}
+	return h.telemetryHook
 }
 
 // SessionID returns the identifier of the conversation session.
