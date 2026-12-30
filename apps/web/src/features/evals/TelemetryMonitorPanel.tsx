@@ -84,11 +84,18 @@ export const TelemetryMonitorPanel: React.FC<TelemetryMonitorPanelProps> = ({
           Icon: Activity,
         },
         {
+          id: 'first-status',
+          label: 'First feedback',
+          value: formatMs(telemetry.medianFirstStatusMs),
+          detail: `median · p95 ${formatMs(telemetry.p95FirstStatusMs)}`,
+          Icon: Zap,
+        },
+        {
           id: 'ttft',
           label: 'First visible token',
           value: formatMs(telemetry.medianTtftMs),
           detail: `median · p95 ${formatMs(telemetry.p95TtftMs)}`,
-          Icon: Zap,
+          Icon: Timer,
         },
         {
           id: 'queue',
@@ -168,8 +175,9 @@ export const TelemetryMonitorPanel: React.FC<TelemetryMonitorPanelProps> = ({
               No real telemetry captured yet
             </p>
             <p className="me2-evals-chart__empty-desc">
-              Run a chat turn with telemetry enabled. Per-turn latency, TTFT,
-              model calls, and token usage will appear here automatically.
+              Run a chat turn with telemetry enabled. Per-turn latency, first
+              feedback, TTFT, model calls, and token usage will appear here
+              automatically.
             </p>
           </div>
         ) : (
@@ -420,6 +428,7 @@ export const TelemetryMonitorPanel: React.FC<TelemetryMonitorPanelProps> = ({
                       </div>
                       <div className="me2-evals-telemetry__model-stats">
                         <span>avg {formatMs(model.avgTotalMs)}</span>
+                        <span>first {formatMs(model.medianFirstStatusMs)}</span>
                         <span>TTFT {formatMs(model.medianTtftMs)}</span>
                         <span>
                           tokens{' '}
@@ -453,7 +462,7 @@ export const TelemetryMonitorPanel: React.FC<TelemetryMonitorPanelProps> = ({
                     <span>Model</span>
                     <span>Total</span>
                     <span>Planning</span>
-                    <span>TTFT</span>
+                    <span>Feedback / TTFT</span>
                     <span>Calls</span>
                     <span>Tokens</span>
                   </div>
@@ -489,7 +498,7 @@ export const TelemetryMonitorPanel: React.FC<TelemetryMonitorPanelProps> = ({
                         {formatMs(turn.planningMs)}
                       </span>
                       <span className="me2-evals-telemetry__metric">
-                        {formatMs(turn.firstVisibleTokenMs)}
+                        {formatMs(turn.firstStatusMs)} / {formatMs(turn.firstVisibleTokenMs)}
                       </span>
                       <span className="me2-evals-telemetry__metric">
                         {turn.modelCallCount}m / {turn.toolCallCount}t

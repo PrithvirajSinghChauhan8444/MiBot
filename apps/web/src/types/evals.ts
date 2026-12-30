@@ -62,6 +62,7 @@ export interface EvalTelemetryModel {
   modelId: string;
   turns: number;
   avgTotalMs: number;
+  medianFirstStatusMs: number;
   medianTtftMs: number;
   promptTokens: number | null;
   completionTokens: number | null;
@@ -99,6 +100,7 @@ export interface EvalTelemetryTurn {
   totalMs: number;
   queueWaitMs: number;
   planningMs: number | null;
+  firstStatusMs: number | null;
   firstVisibleTokenMs: number | null;
   modelCallCount: number;
   toolCallCount: number;
@@ -161,6 +163,8 @@ export interface EvalTelemetry {
   p95QueueWaitMs: number;
   medianPlanningMs: number;
   p95PlanningMs: number;
+  medianFirstStatusMs: number;
+  p95FirstStatusMs: number;
   medianTtftMs: number;
   p95TtftMs: number;
   medianTotalMs: number;

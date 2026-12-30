@@ -396,6 +396,7 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 		priority = PriorityAutonomous
 	}
 
+	initialFeedback := g.emitImmediateFeedback(ctx, req)
 	if g.queue != nil {
 		eventCh, err := g.queue.Enqueue(ctx, req, priority)
 		if err != nil {
@@ -404,10 +405,11 @@ func (g *Gateway) SubmitTurn(ctx context.Context, raw InboundTurnRequest) (<-cha
 			}
 			return nil, req, fmt.Errorf("failed to enqueue turn: %w", err)
 		}
-		return eventCh, req, nil
+		return prependFeedbackEvent(initialFeedback, eventCh), req, nil
 	}
 
 	eventCh := make(chan OutboundEvent, 64)
+	eventCh <- initialFeedback
 	go g.runTurnPipeline(ctx, req, eventCh)
 
 	return eventCh, req, nil

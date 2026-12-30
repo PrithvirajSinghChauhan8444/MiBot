@@ -64,6 +64,7 @@ interface BackendEvalTelemetryModel {
   model_id: string;
   turns: number;
   avg_total_ms: number;
+  median_first_status_ms: number;
   median_ttft_ms: number;
   prompt_tokens: number | null;
   completion_tokens: number | null;
@@ -101,6 +102,7 @@ interface BackendEvalTelemetryTurn {
   total_ms: number;
   queue_wait_ms: number;
   planning_ms: number | null;
+  first_status_ms: number | null;
   time_to_first_token_ms: number | null;
   model_call_count: number;
   tool_call_count: number;
@@ -163,6 +165,8 @@ interface BackendEvalTelemetry {
   p95_queue_wait_ms: number;
   median_planning_ms: number;
   p95_planning_ms: number;
+  median_first_status_ms: number;
+  p95_first_status_ms: number;
   median_ttft_ms: number;
   p95_ttft_ms: number;
   median_total_ms: number;
@@ -230,6 +234,7 @@ export function mapEvalTelemetry(
     modelId: m.model_id,
     turns: m.turns,
     avgTotalMs: m.avg_total_ms,
+    medianFirstStatusMs: m.median_first_status_ms,
     medianTtftMs: m.median_ttft_ms,
     promptTokens: m.prompt_tokens,
     completionTokens: m.completion_tokens,
@@ -268,6 +273,7 @@ export function mapEvalTelemetry(
       totalMs: turn.total_ms,
       queueWaitMs: turn.queue_wait_ms,
       planningMs: turn.planning_ms,
+      firstStatusMs: turn.first_status_ms,
       firstVisibleTokenMs: turn.time_to_first_token_ms,
       modelCallCount: turn.model_call_count,
       toolCallCount: turn.tool_call_count,
@@ -287,6 +293,8 @@ export function mapEvalTelemetry(
     p95QueueWaitMs: telemetry.p95_queue_wait_ms,
     medianPlanningMs: telemetry.median_planning_ms,
     p95PlanningMs: telemetry.p95_planning_ms,
+    medianFirstStatusMs: telemetry.median_first_status_ms,
+    p95FirstStatusMs: telemetry.p95_first_status_ms,
     medianTtftMs: telemetry.median_ttft_ms,
     p95TtftMs: telemetry.p95_ttft_ms,
     medianTotalMs: telemetry.median_total_ms,

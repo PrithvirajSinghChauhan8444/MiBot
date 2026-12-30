@@ -13,6 +13,8 @@ type WebEvalTelemetry struct {
 	P95QueueWaitMs        int64                     `json:"p95_queue_wait_ms"`
 	MedianPlanningMs      int64                     `json:"median_planning_ms"`
 	P95PlanningMs         int64                     `json:"p95_planning_ms"`
+	MedianFirstStatusMs   int64                     `json:"median_first_status_ms"`
+	P95FirstStatusMs      int64                     `json:"p95_first_status_ms"`
 	MedianTTFTMs          int64                     `json:"median_ttft_ms"`
 	P95TTFTMs             int64                     `json:"p95_ttft_ms"`
 	MedianTotalMs         int64                     `json:"median_total_ms"`
@@ -77,10 +79,11 @@ type WebEvalRagRetrievalRow struct {
 
 // WebEvalTelemetryModel rolls up real telemetry by actual model name.
 type WebEvalTelemetryModel struct {
-	ModelID          string `json:"model_id"`
-	Turns            int    `json:"turns"`
-	AvgTotalMs       int64  `json:"avg_total_ms"`
-	MedianTTFTMs     int64  `json:"median_ttft_ms"`
+	ModelID              string `json:"model_id"`
+	Turns                int    `json:"turns"`
+	AvgTotalMs           int64  `json:"avg_total_ms"`
+	MedianFirstStatusMs  int64  `json:"median_first_status_ms"`
+	MedianTTFTMs         int64  `json:"median_ttft_ms"`
 	PromptTokens     *int64 `json:"prompt_tokens"`
 	CompletionTokens *int64 `json:"completion_tokens"`
 	FailedTurns      int    `json:"failed_turns"`
@@ -119,6 +122,7 @@ type WebEvalTelemetrySummary struct {
 	TotalMs             int64  `json:"total_ms"`
 	QueueWaitMs         int64  `json:"queue_wait_ms"`
 	PlanningMs          *int64 `json:"planning_ms"`
+	FirstStatusMs       *int64 `json:"first_status_ms"`
 	FirstVisibleTokenMs *int64 `json:"time_to_first_token_ms"`
 	ModelCallCount      int    `json:"model_call_count"`
 	ToolCallCount       int    `json:"tool_call_count"`

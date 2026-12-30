@@ -131,14 +131,15 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		return summary
 	}
 
-	var queueVals, planningVals, ttftVals, totalVals, modelCallVals, toolCallVals []float64
+	var queueVals, planningVals, firstStatusVals, ttftVals, totalVals, modelCallVals, toolCallVals []float64
 	var promptTotal, completionTotal int64
 	havePrompt, haveCompletion := false, false
 	type modelAccumulator struct {
-		turns      int
-		totalMs    int64
-		failed     int
-		ttfts      []float64
+		turns         int
+		totalMs       int64
+		failed        int
+		firstStatuses []float64
+		ttfts         []float64
 		prompt     int64
 		completion int64
 		hasPrompt  bool
@@ -153,6 +154,9 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		toolCallVals = append(toolCallVals, float64(turn.ToolCallCount))
 		if turn.PlanningMs != nil {
 			planningVals = append(planningVals, float64(*turn.PlanningMs))
+		}
+		if turn.FirstStatusMs != nil {
+			firstStatusVals = append(firstStatusVals, float64(*turn.FirstStatusMs))
 		}
 		if turn.FirstVisibleTokenMs != nil {
 			ttftVals = append(ttftVals, float64(*turn.FirstVisibleTokenMs))
@@ -192,6 +196,9 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 		if turn.Status != telemetry.SpanStatusOK {
 			acc.failed++
 		}
+		if turn.FirstStatusMs != nil {
+			acc.firstStatuses = append(acc.firstStatuses, float64(*turn.FirstStatusMs))
+		}
 		if turn.FirstVisibleTokenMs != nil {
 			acc.ttfts = append(acc.ttfts, float64(*turn.FirstVisibleTokenMs))
 		}
@@ -218,6 +225,7 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 				TotalMs:             turn.TotalMs,
 				QueueWaitMs:         turn.QueueWaitMs,
 				PlanningMs:          cloneTelemetryInt64(turn.PlanningMs),
+				FirstStatusMs:       cloneTelemetryInt64(turn.FirstStatusMs),
 				FirstVisibleTokenMs: cloneTelemetryInt64(turn.FirstVisibleTokenMs),
 				ModelCallCount:      turn.ModelCallCount,
 				ToolCallCount:       turn.ToolCallCount,
@@ -231,6 +239,8 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 	summary.P95QueueWaitMs = int64(telemetryPercentile(queueVals, 95))
 	summary.MedianPlanningMs = int64(telemetryPercentile(planningVals, 50))
 	summary.P95PlanningMs = int64(telemetryPercentile(planningVals, 95))
+	summary.MedianFirstStatusMs = int64(telemetryPercentile(firstStatusVals, 50))
+	summary.P95FirstStatusMs = int64(telemetryPercentile(firstStatusVals, 95))
 	summary.MedianTTFTMs = int64(telemetryPercentile(ttftVals, 50))
 	summary.P95TTFTMs = int64(telemetryPercentile(ttftVals, 95))
 	summary.MedianTotalMs = int64(telemetryPercentile(totalVals, 50))
@@ -246,11 +256,12 @@ func buildEvalTelemetry(query telemetry.Query, enabled bool) *web.WebEvalTelemet
 
 	for modelID, acc := range models {
 		modelSummary := web.WebEvalTelemetryModel{
-			ModelID:      modelID,
-			Turns:        acc.turns,
-			AvgTotalMs:   acc.totalMs / int64(max(acc.turns, 1)),
-			MedianTTFTMs: int64(telemetryPercentile(acc.ttfts, 50)),
-			FailedTurns:  acc.failed,
+			ModelID:             modelID,
+			Turns:               acc.turns,
+			AvgTotalMs:          acc.totalMs / int64(max(acc.turns, 1)),
+			MedianFirstStatusMs: int64(telemetryPercentile(acc.firstStatuses, 50)),
+			MedianTTFTMs:        int64(telemetryPercentile(acc.ttfts, 50)),
+			FailedTurns:         acc.failed,
 		}
 		if acc.hasPrompt {
 			modelSummary.PromptTokens = telemetry.Int64Ptr(acc.prompt)

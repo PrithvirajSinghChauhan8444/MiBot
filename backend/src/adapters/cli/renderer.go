@@ -405,12 +405,17 @@ func RenderTurnMetrics(metrics *gateway.TurnMetrics) string {
 		modelStr = "assistant-pipeline"
 	}
 
+	firstStatus := "—"
+	if metrics.FirstStatusMs != nil {
+		firstStatus = fmt.Sprintf("%dms", *metrics.FirstStatusMs)
+	}
 	info := fmt.Sprintf(
-		"Model: %s | Tokens: in=%d, out=%d, cached=%d | TTFT: %dms | Duration: %s",
+		"Model: %s | Tokens: in=%d, out=%d, cached=%d | First status: %s | TTFT: %dms | Duration: %s",
 		modelStr,
 		metrics.PromptTokens,
 		metrics.CompletionTokens,
 		metrics.CachedTokens,
+		firstStatus,
 		metrics.TimeToFirstByteMs,
 		durationStr,
 	)

@@ -82,15 +82,17 @@ func (g *Gateway) RetryTurn(ctx context.Context, sessionID string) (<-chan Outbo
 		g.runRetryPipeline(ctx, req, rh, eventCh)
 	}
 
+	initialFeedback := g.emitImmediateFeedback(ctx, req)
 	if g.queue != nil {
 		eventCh, err := g.queue.EnqueueWithExecutor(ctx, req, PriorityInteractive, runFn)
 		if err != nil {
 			return nil, err
 		}
-		return eventCh, nil
+		return prependFeedbackEvent(initialFeedback, eventCh), nil
 	}
 
 	eventCh := make(chan OutboundEvent, 64)
+	eventCh <- initialFeedback
 	go runFn(ctx, req, eventCh)
 	return eventCh, nil
 }
