@@ -24,10 +24,14 @@ func (a *TUIAdapter) executeSlashCommand(ctx context.Context, cmd string) bool {
 
 	case lower == "/session":
 		a.state.mu.Lock()
+		title := strings.TrimSpace(a.state.SessionTitle)
 		agent := a.state.ActiveAgent
 		model := a.state.AssignedModel
 		a.state.mu.Unlock()
-		a.state.AppendMessage(RoleSystem, fmt.Sprintf("**Active Session:** `%s` · Agent: `@%s` · Model: `%s`", a.currentSessionID(), agent, model))
+		if title == "" {
+			title = "New chat"
+		}
+		a.state.AppendMessage(RoleSystem, fmt.Sprintf("**Active Session:** %s · Agent: `@%s` · Model: `%s`", title, agent, model))
 
 	case lower == "/sessions" || strings.HasPrefix(lower, "/sessions "):
 		query := ""
@@ -44,7 +48,7 @@ func (a *TUIAdapter) executeSlashCommand(ctx context.Context, cmd string) bool {
 		a.handleResumeCommand(ctx, arg)
 
 	case lower == "/checkpoint":
-		a.state.AppendMessage(RoleSystem, "Session snapshot saved for `"+a.currentSessionID()+"`.")
+		a.state.AppendMessage(RoleSystem, "Session snapshot saved.")
 		a.state.AppendLog("SYS", "Checkpoint saved", false)
 
 	case lower == "/status":

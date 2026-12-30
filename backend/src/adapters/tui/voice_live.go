@@ -46,7 +46,7 @@ func (a *TUIAdapter) startLiveVoice(ctx context.Context) {
 	a.turnMu.Unlock()
 
 	a.setVoiceStatus("Live")
-	a.state.AppendMessage(RoleSystem, "Live voice conversation **ON**. Speak naturally. `Ctrl+R` or `/voice live off` stops.")
+	a.state.AppendMessage(RoleSystem, "Live voice conversation **ON**. Speak naturally. `Ctrl+Space` or `/voice live off` stops.")
 	a.state.AppendLog("VOICE", "Live voice loop started", false)
 	go a.dispatchLiveVoiceLoop(liveCtx, gen)
 }

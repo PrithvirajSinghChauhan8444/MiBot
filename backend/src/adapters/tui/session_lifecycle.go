@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"assistant/src/gateway"
+	"github.com/google/uuid"
 )
 
 func (a *TUIAdapter) currentSessionID() string {
@@ -33,6 +34,34 @@ func (a *TUIAdapter) isSessionEpochCurrent(epoch uint64) bool {
 	a.sessionMu.RLock()
 	defer a.sessionMu.RUnlock()
 	return a.sessionEpoch == epoch
+}
+
+func (a *TUIAdapter) isDraftSession() bool {
+	a.sessionMu.RLock()
+	defer a.sessionMu.RUnlock()
+	return a.draftSession
+}
+
+func (a *TUIAdapter) markSessionPersisted() {
+	a.sessionMu.Lock()
+	a.draftSession = false
+	a.sessionMu.Unlock()
+}
+
+// startDraftSession switches to a fresh local session that is only persisted
+// once the first prompt is submitted.
+func (a *TUIAdapter) startDraftSession() {
+	a.cancelActiveTurnForSwitch()
+	a.unbindAutonomousConsumer()
+	id := uuid.NewString()
+	a.sessionMu.Lock()
+	a.sessionID = id
+	a.sessionEpoch++
+	a.draftSession = true
+	a.sessionMu.Unlock()
+	a.state.ApplyDraftSession(id)
+	a.syncAssignedModel()
+	a.triggerRedraw()
 }
 
 func (a *TUIAdapter) bindAutonomousConsumer(ctx context.Context, sessionID string, epoch uint64) {
@@ -71,12 +100,13 @@ func (a *TUIAdapter) applySessionSwitch(ctx context.Context, res *gateway.Sessio
 	}
 	nextID := res.Session.SessionID
 	previousID, epoch := a.promoteSession(nextID)
+	a.markSessionPersisted()
 	a.bindAutonomousConsumer(ctx, nextID, epoch)
 	a.cancelActiveTurnForSwitch()
 
 	pending := resumePendingPrompt(res.PendingCheckpoints)
 	notice := buildResumeNotice(res, pending != nil)
-	a.state.ApplySessionResume(nextID, res.ActiveAgent, notice, res.History, pending)
+	a.state.ApplySessionResume(nextID, res.Session.Title, res.ActiveAgent, notice, res.History, pending)
 	a.syncAssignedModel()
 	a.state.AppendLog("SYS", fmt.Sprintf("Resumed session %s (was %s)", nextID, previousID), false)
 	a.triggerRedraw()
@@ -126,8 +156,8 @@ func buildResumeNotice(res *gateway.SessionSwitchResult, hasPending bool) string
 		agent = "manager"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "**Session Resumed** · `%s`\n", res.Session.SessionID)
-	fmt.Fprintf(&b, "**%s** · Agent: `@%s` · Messages: %d", title, agent, res.Session.MessageCount)
+	fmt.Fprintf(&b, "**Session Resumed** · %s\n", title)
+	fmt.Fprintf(&b, "Agent: `@%s` · Messages: %d", agent, res.Session.MessageCount)
 	if hasPending {
 		b.WriteString(fmt.Sprintf(" · Pending approvals: %d", len(res.PendingCheckpoints)))
 	}

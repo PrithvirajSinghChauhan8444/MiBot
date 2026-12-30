@@ -31,6 +31,24 @@ type SuggestionItem struct {
 	Kind        SuggestionKind `json:"kind"`
 }
 
+// ActivityKind identifies the type of inline agent activity shown in chat.
+type ActivityKind string
+
+const (
+	ActivityToolCall ActivityKind = "tool"
+	ActivityToolDone ActivityKind = "tool_done"
+	ActivityPlan     ActivityKind = "plan"
+	ActivityStatus   ActivityKind = "status"
+)
+
+// ActivityItem is a compact, user-facing trace of agent work in the current turn.
+type ActivityItem struct {
+	Kind    ActivityKind
+	Title   string
+	Detail  string
+	IsError bool
+}
+
 // LogEntry encapsulates timestamped operational metadata and tool traces.
 type LogEntry struct {
 	Timestamp   time.Time `json:"timestamp"`

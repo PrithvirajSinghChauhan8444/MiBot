@@ -52,8 +52,8 @@ func (a *TUIAdapter) handleSessionsCommand(ctx context.Context, query string) {
 		if sess.PendingApprovals > 0 {
 			pendingTag = fmt.Sprintf(" · %d pending", sess.PendingApprovals)
 		}
-		fmt.Fprintf(&b, "%d. **%s**%s — `%s` · `@%s` · %d msgs%s · %s\n",
-			i+1, title, currentTag, sess.SessionID, agent, sess.MessageCount,
+		fmt.Fprintf(&b, "%d. **%s**%s · `@%s` · %d msgs%s · %s\n",
+			i+1, title, currentTag, agent, sess.MessageCount,
 			pendingTag, formatSessionTimestamp(sess.UpdatedAt))
 	}
 	b.WriteString("\nUse `/resume` to open the session picker, or `/resume <id|number|title|latest>`.")
@@ -126,10 +126,22 @@ func (a *TUIAdapter) listResumeSessions(ctx context.Context, query string) ([]ga
 	if a.gw == nil {
 		return nil, gateway.ErrSessionManagementUnavailable
 	}
-	return a.gw.ListSessions(ctx, gateway.SessionListFilter{
+	all, err := a.gw.ListSessions(ctx, gateway.SessionListFilter{
 		Query: strings.TrimSpace(query),
 		Limit: tuiSessionListLimit,
 	})
+	if err != nil {
+		return nil, err
+	}
+	// Empty sessions are never surfaced or kept as tabs.
+	nonEmpty := make([]gateway.SessionInfo, 0, len(all))
+	for _, sess := range all {
+		if sess.MessageCount <= 0 && !sess.HasInFlightTurn && sess.PendingApprovals == 0 {
+			continue
+		}
+		nonEmpty = append(nonEmpty, sess)
+	}
+	return nonEmpty, nil
 }
 
 func (a *TUIAdapter) resumeTarget(ctx context.Context, target string) error {
@@ -221,7 +233,7 @@ func describeSessionMatches(matches []gateway.SessionInfo) string {
 		if title == "" {
 			title = "Untitled"
 		}
-		parts = append(parts, fmt.Sprintf("`%s` (%s)", matches[i].SessionID, title))
+		parts = append(parts, fmt.Sprintf("**%s**", title))
 	}
 	return strings.Join(parts, ", ")
 }

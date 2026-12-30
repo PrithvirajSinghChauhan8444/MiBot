@@ -25,7 +25,9 @@ type ConversationMessage struct {
 	Agent       string
 	Content     string
 	Timestamp   time.Time
+	Activities  []ActivityItem
 	cachedWidth int
+	cachedTheme string
 	cachedLines []string
 }
 
@@ -61,6 +63,8 @@ type UIState struct {
 	MaxResponseScroll int
 	IsGenerating      bool
 	SpinnerTick       int
+	TurnStartedAt     time.Time
+	Activities        []ActivityItem
 
 	// Telemetry & Logs
 	Logs          []LogEntry
@@ -86,6 +90,7 @@ type UIState struct {
 
 	// Status & Metadata
 	SessionID     string
+	SessionTitle  string
 	ActiveAgent   string
 	ActiveSkill   string
 	AssignedModel string
@@ -97,22 +102,17 @@ type UIState struct {
 
 // NewUIState initializes default state values.
 func NewUIState(sessionID string) *UIState {
-	welcome := "Ready. Ask anything, type `/` for commands, or `@` to address an agent directly."
 	return &UIState{
-		Width:        100,
-		Height:       30,
-		ShowLogsPane: true,
-		Focus:        FocusConversation,
-		Messages: []ConversationMessage{
-			{Role: RoleSystem, Content: welcome, Timestamp: time.Now()},
-		},
-		ConversationLines: []string{welcome},
-		History:           []string{},
-		HistoryIndex:      -1,
-		SessionID:         sessionID,
-		ActiveAgent:       "manager",
-		AssignedModel:     "auto",
-		LastActivity:      time.Now(),
+		Width:         100,
+		Height:        30,
+		ShowLogsPane:  true,
+		Focus:         FocusConversation,
+		History:       []string{},
+		HistoryIndex:  -1,
+		SessionID:     sessionID,
+		ActiveAgent:   "manager",
+		AssignedModel: "auto",
+		LastActivity:  time.Now(),
 	}
 }
 
@@ -169,6 +169,7 @@ func (s *UIState) ClearMessages() {
 	s.ConversationLines = nil
 	s.ResponseScroll = 0
 	s.MaxResponseScroll = 0
+	s.Activities = nil
 }
 
 // OpenResumePane switches the UI into session-selection mode (thread-safe).
@@ -217,16 +218,46 @@ func (s *UIState) MoveSessionSelection(delta int) {
 	s.SelectedSession = next
 }
 
-// ApplySessionResume hydrates the viewport from a resumed session's persisted history (thread-safe).
-func (s *UIState) ApplySessionResume(sessionID, activeAgent, notice string, history []gateway.SessionMessage, pending *gateway.HITLApprovalPrompt) {
+// ApplyDraftSession resets the UI to a fresh, unpersisted session home screen.
+func (s *UIState) ApplyDraftSession(sessionID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.applySessionResumeLocked(sessionID, activeAgent, notice, history, pending)
+	s.SessionID = sessionID
+	s.SessionTitle = ""
+	s.ActiveAgent = "manager"
+	s.ActiveSkill = ""
+	s.Messages = nil
+	s.ConversationLines = nil
+	s.ActiveResponse.Reset()
+	s.ResponseScroll = 0
+	s.MaxResponseScroll = 0
+	s.IsGenerating = false
+	s.TurnStartedAt = time.Time{}
+	s.Activities = nil
+	s.StatusMessage = ""
+	s.ErrorMessage = ""
+	s.PendingHITL = nil
+	s.ShowMailsPane = false
+	s.ShowResumePane = false
+	s.ResumeSessions = nil
+	s.SelectedSession = 0
+	s.History = loadHistory(sessionID)
+	s.HistoryIndex = -1
+	s.clearInputBufferLocked()
+	s.LastActivity = time.Now()
+}
+
+// ApplySessionResume hydrates the viewport from a resumed session's persisted history (thread-safe).
+func (s *UIState) ApplySessionResume(sessionID, sessionTitle, activeAgent, notice string, history []gateway.SessionMessage, pending *gateway.HITLApprovalPrompt) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.applySessionResumeLocked(sessionID, sessionTitle, activeAgent, notice, history, pending)
 }
 
 // applySessionResumeLocked replaces conversation state with hydrated session history.
-func (s *UIState) applySessionResumeLocked(sessionID, activeAgent, notice string, history []gateway.SessionMessage, pending *gateway.HITLApprovalPrompt) {
+func (s *UIState) applySessionResumeLocked(sessionID, sessionTitle, activeAgent, notice string, history []gateway.SessionMessage, pending *gateway.HITLApprovalPrompt) {
 	s.SessionID = sessionID
+	s.SessionTitle = strings.TrimSpace(sessionTitle)
 	agent := strings.TrimSpace(activeAgent)
 	if agent == "" || agent == "auto" {
 		agent = "manager"
@@ -238,8 +269,12 @@ func (s *UIState) applySessionResumeLocked(sessionID, activeAgent, notice string
 	s.ResponseScroll = 0
 	s.MaxResponseScroll = 0
 	s.IsGenerating = false
+	s.TurnStartedAt = time.Time{}
+	s.Activities = nil
 	s.StatusMessage = ""
 	s.ErrorMessage = ""
+	s.History = loadHistory(sessionID)
+	s.HistoryIndex = -1
 	s.PendingHITL = pending
 	s.ShowResumePane = false
 	s.ResumeSessions = nil

@@ -3,10 +3,23 @@ package tui
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"assistant/src/gateway"
 )
+
+func draftTitleFromPrompt(prompt string) string {
+	clean := strings.Join(strings.Fields(prompt), " ")
+	if clean == "" {
+		return "New chat"
+	}
+	runes := []rune(clean)
+	if len(runes) > 48 {
+		return string(runes[:47]) + "…"
+	}
+	return clean
+}
 
 func (a *TUIAdapter) tryHandleHITLHotkey(ctx context.Context, r rune) bool {
 	a.state.mu.Lock()
@@ -161,6 +174,8 @@ func (a *TUIAdapter) startTurn(ctx context.Context, prompt string, targetAgentOv
 	a.state.ResponseScroll = 0
 	a.state.IsGenerating = true
 	a.state.StatusMessage = "Connecting..."
+	a.state.TurnStartedAt = time.Now()
+	a.state.Activities = nil
 	activeAgent := a.state.ActiveAgent
 	a.state.mu.Unlock()
 
@@ -196,7 +211,28 @@ func (a *TUIAdapter) startTurn(ctx context.Context, prompt string, targetAgentOv
 		rawReq.TargetAgent = activeAgent
 	}
 
+	if a.isDraftSession() {
+		title := draftTitleFromPrompt(prompt)
+		if _, createErr := a.gw.CreateSession(turnCtx, gateway.CreateSessionRequest{
+			SessionID:   sessionID,
+			UserID:      tuiSessionUserID,
+			Channel:     gateway.ClientTypeCLI,
+			Title:       title,
+			ActiveAgent: activeAgent,
+		}); createErr == nil {
+			a.markSessionPersisted()
+			a.bindAutonomousConsumer(ctx, sessionID, epoch)
+			a.state.mu.Lock()
+			if a.state.SessionID == sessionID {
+				a.state.SessionTitle = title
+			}
+			a.state.mu.Unlock()
+		}
+	}
 	eventCh, _, err := a.gw.SubmitTurn(turnCtx, rawReq)
+	if err == nil {
+		a.markSessionPersisted()
+	}
 	if err != nil {
 		cancel()
 		a.removeTurnCancel(token)

@@ -8,24 +8,25 @@ import (
 	"io"
 	"log"
 	"os"
-	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
-	"time"
 
 	"assistant/src/gateway"
 	"assistant/src/skills"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/google/uuid"
 	"golang.org/x/term"
 )
 
-// TUIAdapter coordinates an interactive dual-pane terminal user interface.
+// TUIAdapter coordinates the single-pane Bubble Tea terminal interface.
 type TUIAdapter struct {
 	gw             *gateway.Gateway
 	sessionMu      sync.RWMutex
 	sessionID      string
 	sessionEpoch   uint64
+	draftSession   bool
 	autonomousSess string
 	in             io.Reader
 	out            io.Writer
@@ -34,14 +35,16 @@ type TUIAdapter struct {
 	demuxer        *EventDemuxer
 	daemonProvider DaemonProvider
 
-	turnMu          sync.Mutex
-	cancelActive    context.CancelFunc
-	activeToken     *tuiTurnCancel
-	activePrompt    string
-	queuedCancels   []*tuiTurnCancel
-	renderMu        sync.Mutex
-	redrawCh        chan struct{}
-	inPaste         bool
+	turnMu        sync.Mutex
+	cancelActive  context.CancelFunc
+	activeToken   *tuiTurnCancel
+	activePrompt  string
+	queuedCancels []*tuiTurnCancel
+
+	programMu     sync.Mutex
+	program       *tea.Program
+	redrawPending atomic.Bool
+
 	voiceEnabled    bool
 	speechMu        sync.Mutex
 	speechGen       uint64
@@ -87,6 +90,7 @@ func NewTUIAdapter(gw *gateway.Gateway, in io.Reader, out io.Writer, sessionID s
 	}
 
 	state := NewUIState(sessionID)
+	state.History = loadHistory(sessionID)
 	demuxer := NewEventDemuxer(state)
 
 	var agentSuggestions []AgentSuggestion
@@ -120,12 +124,12 @@ func NewTUIAdapter(gw *gateway.Gateway, in io.Reader, out io.Writer, sessionID s
 		gw:           gw,
 		sessionID:    sessionID,
 		sessionEpoch: 1,
+		draftSession: true,
 		in:           in,
 		out:          out,
 		state:        state,
 		engine:       engine,
 		demuxer:      demuxer,
-		redrawCh:     make(chan struct{}, 16),
 	}
 	a.syncAssignedModel()
 	return a
@@ -150,31 +154,21 @@ func (a *TUIAdapter) IsVoiceEnabled() bool {
 	return a.voiceEnabled
 }
 
-// StartInteractive launches raw terminal mode and runs the full reactive event loop.
+// StartInteractive launches the Bubble Tea application loop.
 func (a *TUIAdapter) StartInteractive(ctx context.Context) error {
 	file, ok := a.in.(*os.File)
 	if !ok || !term.IsTerminal(int(file.Fd())) {
 		return errors.New("tui adapter requires an interactive TTY input")
 	}
-	fd := int(file.Fd())
 
-	// Put terminal into raw mode first so we know terminal state can be managed cleanly.
-	oldState, err := term.MakeRaw(fd)
-	if err != nil {
-		return fmt.Errorf("failed to initialize raw terminal mode: %w", err)
+	cfg, cfgErr := LoadConfig()
+	if cfgErr != nil {
+		a.state.AppendLog("WARN", "TUI config ignored: "+cfgErr.Error(), true)
+		cfg = DefaultConfig()
 	}
 
-	// Enter alternate screen, clear screen, enable bracketed paste, show cursor.
-	fmt.Fprint(a.out, "\033[?1049h\033[2J\033[H\033[?2004h\033[?25h")
-
-	// Guaranteed terminal restore on every exit path.
-	defer func() {
-		fmt.Fprint(a.out, "\033[?2004l\033[?25h\033[?1049l")
-		_ = term.Restore(fd, oldState)
-	}()
-
-	// Capture stderr writes (e.g. background Gmail watcher or MCP warnings) into the Logs pane
-	// so they never corrupt the alternate screen.
+	// Capture stderr writes (e.g. background Gmail watcher or MCP warnings) into Logs
+	// so they never corrupt the terminal UI.
 	restoreStderr := a.captureStderr()
 	defer restoreStderr()
 
@@ -189,32 +183,50 @@ func (a *TUIAdapter) StartInteractive(ctx context.Context) error {
 
 	defer a.ShutdownVoice()
 
-	sigWin := make(chan os.Signal, 2)
-	signal.Notify(sigWin, syscall.SIGWINCH)
-	defer signal.Stop(sigWin)
-
 	if a.gw != nil {
 		sessionID, epoch := a.currentSessionSnapshot()
+		if detail, err := a.gw.GetSession(ctx, sessionID, 0); err == nil && detail != nil {
+			a.state.mu.Lock()
+			a.state.SessionTitle = detail.Session.Title
+			a.state.mu.Unlock()
+		}
 		a.bindAutonomousConsumer(ctx, sessionID, epoch)
 		defer a.unbindAutonomousConsumer()
 	}
 
-	a.updateTerminalSize(fd)
-	a.triggerRedraw()
+	model := newAppModel(ctx, a, cfg)
+	opts := []tea.ProgramOption{tea.WithMouseAllMotion(), tea.WithInput(file)}
+	if outFile, ok := a.out.(*os.File); ok {
+		opts = append(opts, tea.WithOutput(outFile))
+	}
+	if cfg.AltScreenEnabled() {
+		opts = append(opts, tea.WithAltScreen())
+	}
+	program := tea.NewProgram(model, opts...)
+	a.setProgram(program)
+	defer a.setProgram(nil)
 
-	redrawCtx, cancelRedraw := context.WithCancel(ctx)
-	defer cancelRedraw()
-	go a.redrawLoop(redrawCtx)
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			program.Quit()
+		case <-done:
+		}
+	}()
 
-	return a.readInputLoop(ctx, fd, sigWin)
+	_, err := program.Run()
+	return err
+}
+
+func (a *TUIAdapter) setProgram(p *tea.Program) {
+	a.programMu.Lock()
+	a.program = p
+	a.programMu.Unlock()
 }
 
 func (a *TUIAdapter) captureStderr() func() {
-	outFile, isFile := a.out.(*os.File)
-	if !isFile || outFile != os.Stdout || !term.IsTerminal(int(outFile.Fd())) {
-		return func() {}
-	}
-
 	origStderr := os.Stderr
 	origFd, err := syscall.Dup(int(origStderr.Fd()))
 	if err != nil {
@@ -289,74 +301,20 @@ func (a *TUIAdapter) syncAssignedModel() {
 	a.state.mu.Unlock()
 }
 
-func (a *TUIAdapter) updateTerminalSize(fd int) {
-	w, h, err := term.GetSize(fd)
-	if err == nil && w > 0 && h > 0 {
-		a.state.mu.Lock()
-		a.state.Width = w
-		a.state.Height = h
-		a.state.mu.Unlock()
-	}
-}
-
 func (a *TUIAdapter) triggerRedraw() {
-	select {
-	case a.redrawCh <- struct{}{}:
-	default:
+	a.programMu.Lock()
+	p := a.program
+	a.programMu.Unlock()
+	if p == nil {
+		return
 	}
-}
-
-func (a *TUIAdapter) redrawLoop(ctx context.Context) {
-	ticker := time.NewTicker(90 * time.Millisecond)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-a.redrawCh:
-			a.drawFrame()
-		case <-ticker.C:
-			a.state.mu.Lock()
-			isGen := a.state.IsGenerating
-			hasVoice := a.state.VoiceStatus != ""
-			if isGen || hasVoice {
-				a.state.SpinnerTick++
-			}
-			a.state.mu.Unlock()
-			if isGen || hasVoice {
-				a.drawFrame()
-			}
-		}
+	// Program.Send can block when invoked from inside Update; dispatch
+	// asynchronously and coalesce bursts of redraw requests.
+	if !a.redrawPending.CompareAndSwap(false, true) {
+		return
 	}
-}
-
-func formatRawFrame(result ViewResult) string {
-	normalized := strings.ReplaceAll(result.Screen, "\r\n", "\n")
-	lines := strings.Split(normalized, "\n")
-	var sb strings.Builder
-	// Synchronized output start + cursor home
-	sb.WriteString("\033[?2026h\033[H")
-	for i, line := range lines {
-		sb.WriteString(line)
-		sb.WriteString("\033[K")
-		if i < len(lines)-1 {
-			sb.WriteString("\r\n")
-		}
-	}
-	sb.WriteString(fmt.Sprintf("\033[%d;%dH\033[?2026l", result.CursorRow, result.CursorCol))
-	return sb.String()
-}
-
-func (a *TUIAdapter) drawFrame() {
-	a.renderMu.Lock()
-	defer a.renderMu.Unlock()
-
-	result := RenderScreen(a.state)
-	fmt.Fprint(a.out, formatRawFrame(result))
-}
-
-type inputChunk struct {
-	data []byte
-	err  error
+	go func() {
+		defer a.redrawPending.Store(false)
+		p.Send(refreshMsg{})
+	}()
 }

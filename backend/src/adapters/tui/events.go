@@ -44,6 +44,7 @@ func (d *EventDemuxer) Process(ev gateway.OutboundEvent) {
 			args = ev.ToolCall.ArgsJSON
 		}
 		d.state.appendLogLocked("TOOL-CALL", fmt.Sprintf("%s %s", name, args), false)
+		d.state.appendActivityLocked(ActivityItem{Kind: ActivityToolCall, Title: name, Detail: args})
 
 	case gateway.EventToolResult:
 		name := "tool"
@@ -64,6 +65,7 @@ func (d *EventDemuxer) Process(ev gateway.OutboundEvent) {
 			cat = "TOOL-ERR"
 		}
 		d.state.appendLogLocked(cat, fmt.Sprintf("%s -> %s", name, summary), isErr)
+		d.state.appendActivityLocked(ActivityItem{Kind: ActivityToolDone, Title: name, Detail: summary, IsError: isErr})
 
 	case gateway.EventPhaseChange:
 		d.state.StatusMessage = string(ev.Phase)
@@ -156,17 +158,47 @@ func (d *EventDemuxer) Process(ev gateway.OutboundEvent) {
 	}
 }
 
+// attachActivitiesToLastMessageLocked persists this turn's tool trace on its message.
+func (d *EventDemuxer) attachActivitiesToLastMessageLocked(items []ActivityItem) {
+	if len(items) == 0 || len(d.state.Messages) == 0 {
+		return
+	}
+	last := &d.state.Messages[len(d.state.Messages)-1]
+	last.Activities = items
+	last.cachedLines = nil
+}
+
+// appendActivityLocked records inline activity for the active turn.
+func (s *UIState) appendActivityLocked(item ActivityItem) {
+	if item.Kind == ActivityToolDone {
+		for i := len(s.Activities) - 1; i >= 0; i-- {
+			if s.Activities[i].Kind == ActivityToolCall && s.Activities[i].Title == item.Title {
+				s.Activities[i] = item
+				return
+			}
+		}
+	}
+	if len(s.Activities) >= 60 {
+		s.Activities = append(s.Activities[:0], s.Activities[len(s.Activities)-59:]...)
+	}
+	s.Activities = append(s.Activities, item)
+}
+
 // finalizeTurn commits the streamed response to conversation history.
 func (d *EventDemuxer) finalizeTurn() {
 	respText := strings.TrimSpace(d.state.ActiveResponse.String())
+	activities := append([]ActivityItem(nil), d.state.Activities...)
 	if respText != "" {
 		d.state.appendMessageLocked(RoleAssistant, d.state.ActiveAgent, respText)
+		d.attachActivitiesToLastMessageLocked(activities)
 	} else if d.state.ErrorMessage != "" {
 		d.state.appendMessageLocked(RoleError, d.state.ActiveAgent, d.state.ErrorMessage)
+		d.attachActivitiesToLastMessageLocked(activities)
 	}
 	d.state.ActiveResponse.Reset()
 	d.state.ErrorMessage = ""
 	d.state.ResponseScroll = 0
+	d.state.Activities = nil
 }
 
 // CancelActiveTurn flushes any partial response and clears generating state when a turn is cancelled.
@@ -187,4 +219,5 @@ func (d *EventDemuxer) CancelActiveTurn() {
 	d.state.ActiveResponse.Reset()
 	d.state.ErrorMessage = ""
 	d.state.ResponseScroll = 0
+	d.state.Activities = nil
 }
