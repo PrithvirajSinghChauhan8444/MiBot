@@ -3,13 +3,18 @@ import { Check, Copy, KeyRound, Send, X } from 'lucide-react';
 import { toUserErrorMessage } from '../../api/errors';
 import {
   getTelegramSetupStatus,
-  installTelegramMCPServer,
   saveTelegramCredentials,
   toggleMcpServer,
+  updateTelegramPermissions,
+  type TelegramInstallJob,
   type TelegramSetupStatus,
 } from '../../api/integrations';
+import { Switch } from '../../components/ui/Switch';
+import { TelegramAppFormGuide } from './TelegramAppFormGuide';
 import { TelegramAutoSetupWizard } from './TelegramAutoSetupWizard';
+import { TelegramInstallProgress } from './TelegramInstallProgress';
 import { TelegramLoginFlow } from './TelegramLoginFlow';
+import { useTelegramInstallJob } from './useTelegramInstallJob';
 
 interface TelegramSetupDialogProps {
   open: boolean;
@@ -36,6 +41,10 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
   const [apiHash, setApiHash] = useState('');
   const [showLoginFlow, setShowLoginFlow] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [allowSend, setAllowSend] = useState(false);
+  const [allowMarkRead, setAllowMarkRead] = useState(false);
+  const [permissionsSaving, setPermissionsSaving] = useState(false);
+  const [permissionsNotice, setPermissionsNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -49,11 +58,18 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
     setApiHash('');
     setShowLoginFlow(false);
     setCopiedKey(null);
+    setAllowSend(false);
+    setAllowMarkRead(false);
+    setPermissionsSaving(false);
+    setPermissionsNotice(null);
     setLoading(true);
     let cancelled = false;
     getTelegramSetupStatus()
       .then((next) => {
-        if (!cancelled) setStatus(next);
+        if (cancelled) return;
+        setStatus(next);
+        setAllowSend(next.can_send);
+        setAllowMarkRead(next.can_mark_read);
       })
       .catch((err) => {
         if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load Telegram MCP status'));
@@ -74,11 +90,25 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
     };
   }, [open, onClose]);
 
+  const manualInstall = useTelegramInstallJob(async (job: TelegramInstallJob) => {
+    if (job.error) return;
+    if (job.phase === 'cancelled') {
+      setManualNotice('Installation cancelled.');
+      return;
+    }
+    try {
+      const next = await getTelegramSetupStatus();
+      setStatus(next);
+      setManualSuccess('Clone and uv sync completed.');
+    } catch (err) {
+      setError(toUserErrorMessage(err, 'Failed to refresh setup status'));
+    }
+  });
+
   if (!open) return null;
 
   const repoPath = status?.repo_path || '<workspace>/integrations/telegram-mcp';
   const repoParent = repoPath.replace(/\/[^/]+$/, '') || '<workspace>/integrations';
-  const automateReady = Boolean(status?.git_available && status?.uv_available);
   const configured = Boolean(
     status?.installed &&
       status?.synced &&
@@ -95,20 +125,6 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
         window.setTimeout(() => setCopiedKey((current) => (current === key ? null : current)), 1500);
       })
       .catch(() => setError('Could not copy to clipboard. Select and copy the text manually.'));
-  };
-
-  const handleManualInstall = () => {
-    setManualBusy('install');
-    setError(null);
-    setManualNotice(null);
-    setManualSuccess(null);
-    installTelegramMCPServer()
-      .then((next) => {
-        setStatus(next);
-        setManualSuccess('Clone and uv sync completed.');
-      })
-      .catch((err) => setError(toUserErrorMessage(err, 'Failed to install telegram-mcp')))
-      .finally(() => setManualBusy(null));
   };
 
   const handleManualSaveCredentials = (event: React.FormEvent) => {
@@ -137,6 +153,28 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
       .catch((err) => setError(toUserErrorMessage(err, 'Failed to save API credentials')))
       .finally(() => setManualBusy(null));
   };
+
+  const handleSavePermissions = () => {
+    setPermissionsSaving(true);
+    setError(null);
+    setPermissionsNotice(null);
+    updateTelegramPermissions(allowSend, allowMarkRead)
+      .then(async (next) => {
+        setStatus(next);
+        setAllowSend(next.can_send);
+        setAllowMarkRead(next.can_mark_read);
+        setPermissionsNotice('Permissions saved. Telegram MCP tools reloaded.');
+        await onConnected();
+      })
+      .catch((err) =>
+        setError(toUserErrorMessage(err, 'Failed to save Telegram permissions'))
+      )
+      .finally(() => setPermissionsSaving(false));
+  };
+
+  const permissionsDirty = Boolean(
+    status && (allowSend !== status.can_send || allowMarkRead !== status.can_mark_read)
+  );
 
   const handleManualLoginSuccess = (next: TelegramSetupStatus) => {
     setStatus(next);
@@ -244,12 +282,79 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
               </span>
             </div>
 
+            {status && (
+              <div className="me2-telegram-permissions">
+                <div className="me2-telegram-permissions__head">
+                  <div className="min-w-0">
+                    <h3 className="me2-telegram-title">Permissions</h3>
+                    <p className="me2-telegram-desc">
+                      Reading and saving drafts are always enabled. Turn on extra Telegram write
+                      tools only if you want Chatty to send messages or clear unread state.
+                    </p>
+                  </div>
+                  <span className="me2-tools-tag me2-tools-tag--iris">Configurable</span>
+                </div>
+                <div className="me2-telegram-toggle-row">
+                  <div className="min-w-0">
+                    <div className="me2-telegram-toggle-row__label">Allow sending messages</div>
+                    <p className="me2-telegram-desc">
+                      Enables <code>telegram__send_message</code> and{' '}
+                      <code>telegram__reply_to_message</code>. Sending still requires user
+                      approval under the current safety mode.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={allowSend}
+                    onChange={setAllowSend}
+                    disabled={permissionsSaving}
+                    label="Allow sending Telegram messages"
+                  />
+                </div>
+                <div className="me2-telegram-toggle-row">
+                  <div className="min-w-0">
+                    <div className="me2-telegram-toggle-row__label">
+                      Allow marking chats as read
+                    </div>
+                    <p className="me2-telegram-desc">
+                      Enables <code>telegram__mark_as_read</code> and{' '}
+                      <code>telegram__mark_messages_read</code>. The agent will still only mark
+                      chats read when you explicitly ask.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={allowMarkRead}
+                    onChange={setAllowMarkRead}
+                    disabled={permissionsSaving}
+                    label="Allow marking Telegram chats read"
+                  />
+                </div>
+                <div className="me2-telegram-actions">
+                  <span className="me2-connection-card__hint">
+                    Saving reloads the Telegram MCP tools immediately.
+                  </span>
+                  <button
+                    type="button"
+                    className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+                    onClick={handleSavePermissions}
+                    disabled={permissionsSaving || !permissionsDirty}
+                  >
+                    {permissionsSaving ? 'Saving…' : 'Save permissions'}
+                  </button>
+                </div>
+                {permissionsNotice && (
+                  <p className="me2-telegram-feedback me2-telegram-feedback--ok" role="status">
+                    {permissionsNotice}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="me2-telegram-choice-grid">
               <button
                 type="button"
                 className="me2-telegram-choice"
                 onClick={() => setMode('auto')}
-                disabled={!status || !automateReady}
+                disabled={!status}
               >
                 <span className="me2-telegram-choice__icon" aria-hidden="true">
                   <Send className="h-4 w-4" />
@@ -279,13 +384,6 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
               </button>
             </div>
 
-            {status && !automateReady && (
-              <p className="me2-telegram-feedback me2-telegram-feedback--error" role="alert">
-                Automated setup needs {status.git_available ? '' : 'git'}
-                {!status.git_available && !status.uv_available ? ' and ' : ''}
-                {status.uv_available ? '' : 'uv'} on your PATH. Install it, or use manual setup.
-              </p>
-            )}
             {configured && (
               <p className="me2-telegram-feedback me2-telegram-feedback--ok" role="status">
                 Everything is already configured. Click the Telegram plugin switch again to enable
@@ -337,16 +435,25 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
                 <button
                   type="button"
                   className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
-                  onClick={handleManualInstall}
-                  disabled={manualBusy !== null || !automateReady}
+                  onClick={() => {
+                    setError(null);
+                    setManualNotice(null);
+                    setManualSuccess(null);
+                    void manualInstall.start();
+                  }}
+                  disabled={manualInstall.busy || manualBusy !== null}
                 >
-                  {manualBusy === 'install'
+                  {manualInstall.busy
                     ? 'Running…'
                     : status?.installed && status?.synced
                       ? 'Re-run clone & sync'
                       : 'Run clone & sync'}
                 </button>
               </div>
+              <TelegramInstallProgress
+                job={manualInstall.job}
+                onCancel={() => void manualInstall.cancel()}
+              />
             </div>
 
             <form className="me2-telegram-manual-step" onSubmit={handleManualSaveCredentials}>
@@ -367,6 +474,13 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
                 </a>
                 , then enter them below or add the values to <code>config/.env</code> yourself.
               </p>
+              <TelegramAppFormGuide
+                disabled={manualBusy !== null || manualInstall.busy}
+                onSaved={(next) => {
+                  setStatus(next);
+                  setManualSuccess('API credentials saved automatically.');
+                }}
+              />
               <div className="me2-telegram-fields">
                 <div>
                   <label htmlFor="telegram-manual-api-id" className="me2-tools-label">
@@ -496,9 +610,9 @@ export const TelegramSetupDialog: React.FC<TelegramSetupDialogProps> = ({
           </div>
         ) : null}
 
-        {error && (
+        {(error || manualInstall.error) && (
           <p className="me2-telegram-feedback me2-telegram-feedback--error" role="alert">
-            {error}
+            {error || manualInstall.error}
           </p>
         )}
         {manualNotice && (

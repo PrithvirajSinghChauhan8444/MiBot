@@ -681,10 +681,209 @@
   color: var(--tools-ink-muted);
 }
 
+.me2-telegram-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--tools-iris) 30%, var(--flat-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tools-iris) 5%, var(--flat-well));
+}
+
+.me2-telegram-guide__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.me2-telegram-guide__title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--tools-ink);
+}
+
+.me2-telegram-guide__desc {
+  margin-top: 3px;
+  max-width: 56ch;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-guide__desc a {
+  color: var(--tools-iris);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.me2-telegram-guide__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+}
+
+.me2-telegram-guide__row {
+  display: grid;
+  grid-template-columns: minmax(78px, 0.45fr) 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.me2-telegram-guide__row dt {
+  font-weight: 600;
+  color: var(--tools-ink-secondary);
+}
+
+.me2-telegram-guide__row dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-guide__row code,
+.me2-telegram-guide__note code {
+  font-size: 11px;
+  color: var(--tools-ink);
+}
+
+.me2-telegram-guide__row span {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-guide__note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--tools-ink-secondary);
+}
+
 .me2-telegram-login-flow {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.me2-telegram-install-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.me2-telegram-install-progress__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.me2-telegram-install-progress__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tools-ink-secondary);
+}
+
+.me2-telegram-install-progress__meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.me2-telegram-install-progress__pct {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tools-ink-muted);
+}
+
+.me2-telegram-install-cancel {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.me2-telegram-install-progress__bar[data-state="cancelled"] {
+  background: var(--tools-ink-muted);
+}
+
+.me2-telegram-install-progress__track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--flat-line);
+}
+
+.me2-telegram-install-progress__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tools-iris);
+  transition: width 280ms ease;
+}
+
+.me2-telegram-install-progress__bar[data-state="running"] {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, white 30%, transparent),
+    transparent
+  );
+  background-size: 80px 100%;
+  animation: me2-telegram-progress-shimmer 1.2s linear infinite;
+}
+
+.me2-telegram-install-progress__bar[data-state="error"] {
+  background: var(--tools-rose, #d9536a);
+}
+
+.me2-telegram-install-progress__bar[data-state="done"] {
+  background: var(--tools-emerald, #1f9d7a);
+}
+
+.me2-telegram-install-logs {
+  max-height: 180px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--flat-line);
+  border-radius: 10px;
+  background: var(--tools-surface);
+  color: var(--tools-ink-secondary);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@keyframes me2-telegram-progress-shimmer {
+  from {
+    background-position: -80px 0;
+  }
+  to {
+    background-position: calc(100% + 80px) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me2-telegram-install-progress__bar[data-state="running"] {
+    animation: none;
+  }
 }
 
 .me2-telegram-stages {
@@ -1025,6 +1224,49 @@
   color: var(--tools-ink-secondary);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.me2-plugin-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.me2-telegram-permissions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--flat-line);
+  border-radius: 12px;
+  background: var(--flat-well);
+}
+
+.me2-telegram-permissions__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.me2-telegram-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--flat-line);
+}
+
+.me2-telegram-toggle-row__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tools-ink);
+}
+
+.me2-telegram-toggle-row .me2-telegram-desc code {
+  font-size: 11px;
 }
 
 .me2-plugin-card__footer {

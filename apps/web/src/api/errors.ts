@@ -89,7 +89,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   stt_unavailable: 'Speech-to-text is currently unavailable.',
   telegram_not_configured: 'Telegram sharing is not configured.',
   telegram_setup_unavailable: 'Telegram MCP setup is currently unavailable.',
-  telegram_setup_failed: 'Telegram MCP setup failed. Check git, uv, and network access, then try again.',
+  telegram_setup_failed: 'Telegram MCP setup failed. Please try again.',
   telegram_login_failed: 'Telegram login failed. Check the code or password and try again.',
   telegram_login_expired: 'The Telegram login session expired. Send a new code.',
   transcription_failed: 'The audio could not be transcribed.',

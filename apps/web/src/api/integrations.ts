@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { ApiError, apiRequest } from './client';
 import type { McpPlugin } from '../types/memory';
 
 export interface BackendMcpServer {
@@ -67,6 +67,8 @@ export interface TelegramSetupStatus {
   mcp_tools_registered: boolean;
   git_available: boolean;
   uv_available: boolean;
+  can_send: boolean;
+  can_mark_read: boolean;
   ready: boolean;
 }
 
@@ -82,33 +84,151 @@ export interface TelegramLoginVerifyResponse {
   message?: string;
 }
 
+export interface TelegramInstallJob {
+  id: string;
+  running: boolean;
+  phase: string;
+  progress: number;
+  message: string;
+  logs: string[];
+  error?: string;
+  started_at?: string;
+  finished_at?: string;
+}
+
+function normalizeTelegramSetupStatus(raw: TelegramSetupStatus): TelegramSetupStatus {
+  // Older backends may not return the newer diagnostic booleans; assume ready
+  // instead of blocking setup on missing fields.
+  return {
+    ...raw,
+    git_available: raw.git_available !== false,
+    uv_available: raw.uv_available !== false,
+    mcp_tools_registered: raw.mcp_tools_registered !== false,
+    can_send: raw.can_send === true,
+    can_mark_read: raw.can_mark_read === true,
+  };
+}
+
 export async function getTelegramSetupStatus(): Promise<TelegramSetupStatus> {
-  return apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup');
+  const raw = await apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup');
+  return normalizeTelegramSetupStatus(raw);
 }
 
 export async function installTelegramMCPServer(): Promise<TelegramSetupStatus> {
-  return apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup/install', {
+  const raw = await apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup/install', {
     method: 'POST',
   });
+  return normalizeTelegramSetupStatus(raw);
+}
+
+export async function startTelegramInstall(): Promise<TelegramInstallJob> {
+  try {
+    return await apiRequest<TelegramInstallJob>(
+      '/api/integrations/telegram/setup/install/start',
+      {
+        method: 'POST',
+      }
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      await installTelegramMCPServer();
+      return {
+        id: 'legacy-sync',
+        running: false,
+        phase: 'done',
+        progress: 100,
+        message: 'Server installed and synced',
+        logs: ['Installation complete'],
+      };
+    }
+    throw err;
+  }
+}
+
+export async function getTelegramInstallJob(): Promise<TelegramInstallJob> {
+  return apiRequest<TelegramInstallJob>('/api/integrations/telegram/setup/install/status');
+}
+
+export async function startTelegramCredentialAutomation(): Promise<TelegramInstallJob> {
+  return apiRequest<TelegramInstallJob>(
+    '/api/integrations/telegram/setup/credentials/playwright/start',
+    {
+      method: 'POST',
+    }
+  );
+}
+
+export async function getTelegramCredentialAutomation(): Promise<TelegramInstallJob> {
+  return apiRequest<TelegramInstallJob>(
+    '/api/integrations/telegram/setup/credentials/playwright/status'
+  );
+}
+
+export async function cancelTelegramCredentialAutomation(): Promise<TelegramInstallJob> {
+  return apiRequest<TelegramInstallJob>(
+    '/api/integrations/telegram/setup/credentials/playwright/cancel',
+    {
+      method: 'POST',
+    }
+  );
+}
+
+export async function cancelTelegramInstall(): Promise<TelegramInstallJob> {
+  try {
+    return await apiRequest<TelegramInstallJob>(
+      '/api/integrations/telegram/setup/install/cancel',
+      {
+        method: 'POST',
+      }
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return {
+        id: 'legacy-cancel',
+        running: false,
+        phase: 'cancelled',
+        progress: 0,
+        message: 'Installation cancelled',
+        logs: [],
+      };
+    }
+    throw err;
+  }
+}
+
+export async function updateTelegramPermissions(
+  allowSend: boolean,
+  allowMarkRead: boolean
+): Promise<TelegramSetupStatus> {
+  const raw = await apiRequest<TelegramSetupStatus>('/api/integrations/telegram/permissions', {
+    method: 'PATCH',
+    body: { allow_send: allowSend, allow_mark_read: allowMarkRead },
+  });
+  return normalizeTelegramSetupStatus(raw);
 }
 
 export async function saveTelegramCredentials(
   apiId: string,
   apiHash: string
 ): Promise<TelegramSetupStatus> {
-  return apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup/credentials', {
-    method: 'POST',
-    body: { api_id: apiId, api_hash: apiHash },
-  });
+  const raw = await apiRequest<TelegramSetupStatus>(
+    '/api/integrations/telegram/setup/credentials',
+    {
+      method: 'POST',
+      body: { api_id: apiId, api_hash: apiHash },
+    }
+  );
+  return normalizeTelegramSetupStatus(raw);
 }
 
 export async function saveTelegramSessionString(
   sessionString: string
 ): Promise<TelegramSetupStatus> {
-  return apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup/session', {
+  const raw = await apiRequest<TelegramSetupStatus>('/api/integrations/telegram/setup/session', {
     method: 'POST',
     body: { session_string: sessionString },
   });
+  return normalizeTelegramSetupStatus(raw);
 }
 
 export async function startTelegramLogin(
@@ -128,13 +248,17 @@ export async function verifyTelegramLogin(
   code: string,
   password: string
 ): Promise<TelegramLoginVerifyResponse> {
-  return apiRequest<TelegramLoginVerifyResponse>(
+  const res = await apiRequest<TelegramLoginVerifyResponse>(
     '/api/integrations/telegram/setup/login/verify',
     {
       method: 'POST',
       body: { login_id: loginId, code, password },
     }
   );
+  if (res.status) {
+    res.status = normalizeTelegramSetupStatus(res.status);
+  }
+  return res;
 }
 
 function formatServerName(id: string): string {

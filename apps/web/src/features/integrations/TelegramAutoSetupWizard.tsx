@@ -3,12 +3,15 @@ import { Check, Download, KeyRound, X } from 'lucide-react';
 import { toUserErrorMessage } from '../../api/errors';
 import {
   getTelegramSetupStatus,
-  installTelegramMCPServer,
   saveTelegramCredentials,
   toggleMcpServer,
+  type TelegramInstallJob,
   type TelegramSetupStatus,
 } from '../../api/integrations';
+import { TelegramAppFormGuide } from './TelegramAppFormGuide';
+import { TelegramInstallProgress } from './TelegramInstallProgress';
 import { TelegramLoginFlow } from './TelegramLoginFlow';
+import { useTelegramInstallJob } from './useTelegramInstallJob';
 
 interface TelegramAutoSetupWizardProps {
   initialStatus: TelegramSetupStatus;
@@ -60,26 +63,43 @@ export const TelegramAutoSetupWizard: React.FC<TelegramAutoSetupWizardProps> = (
     [onStatusChange]
   );
 
-  const runInstall = useCallback(async () => {
-    setBusy('install');
+  const handleInstallFinished = useCallback(
+    async (job: TelegramInstallJob) => {
+      if (job.error) return;
+      if (job.phase === 'cancelled') {
+        setNotice('Installation cancelled.');
+        return;
+      }
+      try {
+        const next = await getTelegramSetupStatus();
+        applyStatus(next);
+        setNotice('Server cloned and synced inside your workspace.');
+      } catch (err) {
+        setError(toUserErrorMessage(err, 'Failed to refresh setup status'));
+      }
+    },
+    [applyStatus]
+  );
+
+  const {
+    job: installJob,
+    busy: installBusy,
+    error: installError,
+    start: startInstall,
+    cancel: cancelInstall,
+  } = useTelegramInstallJob(handleInstallFinished);
+
+  const handleStartInstall = useCallback(() => {
     setError(null);
     setNotice(null);
-    try {
-      const next = await installTelegramMCPServer();
-      applyStatus(next);
-      setNotice('Server cloned and synced inside your workspace.');
-    } catch (err) {
-      setError(toUserErrorMessage(err, 'Failed to install telegram-mcp'));
-    } finally {
-      setBusy(null);
-    }
-  }, [applyStatus]);
+    void startInstall();
+  }, [startInstall]);
 
   useEffect(() => {
     if (stage !== 'install' || attemptedInstall.current) return;
     attemptedInstall.current = true;
-    void runInstall();
-  }, [stage, runInstall]);
+    handleStartInstall();
+  }, [stage, handleStartInstall]);
 
   useEffect(() => {
     if (stage !== 'done' || status.mcp_enabled || enablingServer.current) return;
@@ -171,35 +191,30 @@ export const TelegramAutoSetupWizard: React.FC<TelegramAutoSetupWizardProps> = (
                 uv
               </span>
             </span>
-            {busy === 'install' && (
-              <span className="me2-connection-card__hint">Installing, this may take a moment…</span>
+            {installBusy && !installJob && (
+              <span className="me2-connection-card__hint">Starting installation…</span>
             )}
           </div>
-          {!status.git_available || !status.uv_available ? (
-            <p className="me2-telegram-feedback me2-telegram-feedback--error" role="alert">
-              Install the missing command on your PATH, then retry or use manual setup.
-            </p>
-          ) : (
-            <div className="me2-telegram-actions">
-              <button
-                type="button"
-                className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
-                onClick={onBack}
-                disabled={busy !== null}
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
-                onClick={() => void runInstall()}
-                disabled={busy !== null}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                {busy === 'install' ? 'Installing…' : 'Retry install'}
-              </button>
-            </div>
-          )}
+          <TelegramInstallProgress job={installJob} onCancel={() => void cancelInstall()} />
+          <div className="me2-telegram-actions">
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+              onClick={onBack}
+              disabled={installBusy || busy !== null}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              className="me2-tools-btn me2-tools-btn--primary me2-tools-btn--sm"
+              onClick={handleStartInstall}
+              disabled={installBusy || busy !== null}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {installBusy ? 'Installing…' : 'Retry install'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -216,6 +231,13 @@ export const TelegramAutoSetupWizard: React.FC<TelegramAutoSetupWizardProps> = (
             </a>{' '}
             and paste its API ID and API Hash. They are stored only in <code>config/.env</code>.
           </p>
+          <TelegramAppFormGuide
+            disabled={busy !== null}
+            onSaved={(next) => {
+              applyStatus(next);
+              setNotice('API credentials saved automatically.');
+            }}
+          />
           <div className="me2-telegram-fields">
             <div>
               <label htmlFor="telegram-auto-api-id" className="me2-tools-label">
@@ -347,9 +369,9 @@ export const TelegramAutoSetupWizard: React.FC<TelegramAutoSetupWizardProps> = (
         </div>
       )}
 
-      {error && (
+      {(error || installError) && (
         <p className="me2-telegram-feedback me2-telegram-feedback--error" role="alert">
-          {error}
+          {error || installError}
         </p>
       )}
       {notice && (

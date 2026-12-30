@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Play, Plug, Volume2 } from 'lucide-react';
+import { Play, Plug, Settings2, Volume2 } from 'lucide-react';
 import { getTelegramSetupStatus } from '../../api/integrations';
 import { Switch } from '../../components/ui/Switch';
 import { useWorkspace } from '../../state/WorkspaceContext';
@@ -286,20 +286,32 @@ export const IntegrationsView: React.FC = () => {
                       />
                       {plugin.enabled ? 'Enabled' : 'Off'}
                     </span>
-                    <button
-                      type="button"
-                      className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
-                      disabled={!plugin.enabled}
-                      onClick={() =>
-                        submitPrompt(
-                          plugin.samplePrompt,
-                          plugin.id === 'telegram' ? 'telegram' : 'research'
-                        )
-                      }
-                    >
-                      <Play className="h-3 w-3" aria-hidden="true" />
-                      Try
-                    </button>
+                    <div className="me2-plugin-card__actions">
+                      {plugin.id === 'telegram' && (
+                        <button
+                          type="button"
+                          className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+                          onClick={() => setTelegramDialogOpen(true)}
+                        >
+                          <Settings2 className="h-3 w-3" aria-hidden="true" />
+                          Configure
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="me2-tools-btn me2-tools-btn--ghost me2-tools-btn--sm"
+                        disabled={!plugin.enabled}
+                        onClick={() =>
+                          submitPrompt(
+                            plugin.samplePrompt,
+                            plugin.id === 'telegram' ? 'telegram' : 'research'
+                          )
+                        }
+                      >
+                        <Play className="h-3 w-3" aria-hidden="true" />
+                        Try
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
