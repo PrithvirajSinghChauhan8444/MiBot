@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"assistant/src/adapters/web"
 )
@@ -31,8 +32,8 @@ func TestTelegramSetupInstallCredentialsSessionAndStatus(t *testing.T) {
 	}
 	var calls []string
 	svc.telegramRun = func(_ context.Context, req telegramCommandRequest) (string, string, error) {
-		calls = append(calls, req.Name+" "+strings.Join(req.Args, " "))
-		if req.Name == "git" && len(req.Args) >= 2 && req.Args[0] == "clone" {
+		calls = append(calls, filepath.Base(req.Name)+" "+strings.Join(req.Args, " "))
+		if filepath.Base(req.Name) == "git" && len(req.Args) >= 2 && req.Args[0] == "clone" {
 			if err := os.MkdirAll(repoDir, 0755); err != nil {
 				return "", "", err
 			}
@@ -40,7 +41,7 @@ func TestTelegramSetupInstallCredentialsSessionAndStatus(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(repoDir, "main.py"), []byte("print('ok')\n"), 0600)
 			return "", "", nil
 		}
-		if req.Name == "uv" && len(req.Args) == 1 && req.Args[0] == "sync" {
+		if filepath.Base(req.Name) == "uv" && len(req.Args) == 1 && req.Args[0] == "sync" {
 			_ = os.MkdirAll(filepath.Join(repoDir, ".venv"), 0755)
 			return "", "", nil
 		}
@@ -111,6 +112,225 @@ func TestTelegramSetupInstallCredentialsSessionAndStatus(t *testing.T) {
 	}
 }
 
+func TestTelegramInstallJobReportsProgressAndLogs(t *testing.T) {
+	cfgDir := t.TempDir()
+	wsDir := t.TempDir()
+	svc := &webConfigService{configDir: cfgDir, workspaceDir: wsDir}
+	svc.telegramLookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
+	repoDir := svc.telegramMCPDir()
+	svc.telegramRun = func(_ context.Context, req telegramCommandRequest) (string, string, error) {
+		if filepath.Base(req.Name) == "git" && len(req.Args) >= 2 && req.Args[0] == "clone" {
+			_ = os.MkdirAll(repoDir, 0755)
+			_ = os.WriteFile(filepath.Join(repoDir, "pyproject.toml"), []byte("[project]\n"), 0600)
+			_ = os.WriteFile(filepath.Join(repoDir, "main.py"), []byte("print('ok')\n"), 0600)
+			if req.OnOutput != nil {
+				req.OnOutput("stderr", "Cloning into workspace...")
+			}
+			return "", "Cloning into workspace...", nil
+		}
+		if filepath.Base(req.Name) == "uv" && len(req.Args) == 1 && req.Args[0] == "sync" {
+			_ = os.MkdirAll(filepath.Join(repoDir, ".venv"), 0755)
+			if req.OnOutput != nil {
+				req.OnOutput("stdout", "Resolved 42 packages")
+			}
+			return "Resolved 42 packages", "", nil
+		}
+		return "", "", nil
+	}
+
+	job, err := svc.StartTelegramInstall(context.Background())
+	if err != nil {
+		t.Fatalf("StartTelegramInstall failed: %v", err)
+	}
+	if !job.Running || job.ID == "" {
+		t.Fatalf("unexpected initial job: %+v", job)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	var final *web.TelegramInstallJob
+	for time.Now().Before(deadline) {
+		final, err = svc.GetTelegramInstallJob(context.Background())
+		if err != nil {
+			t.Fatalf("GetTelegramInstallJob failed: %v", err)
+		}
+		if !final.Running {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if final == nil || final.Running || final.Phase != "done" || final.Progress != 100 {
+		t.Fatalf("unexpected final job: %+v", final)
+	}
+	joined := strings.Join(final.Logs, "\n")
+	if !strings.Contains(joined, "Cloning into workspace...") || !strings.Contains(joined, "Resolved 42 packages") {
+		t.Fatalf("job logs missing command output: %s", joined)
+	}
+	status, err := svc.GetTelegramSetupStatus(context.Background())
+	if err != nil || !status.Installed || !status.Synced {
+		t.Fatalf("status should reflect install completion: %+v err=%v", status, err)
+	}
+}
+
+func TestTelegramInstallCanBeCancelled(t *testing.T) {
+	cfgDir := t.TempDir()
+	wsDir := t.TempDir()
+	svc := &webConfigService{configDir: cfgDir, workspaceDir: wsDir}
+	svc.telegramLookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
+	started := make(chan struct{})
+	svc.telegramRun = func(ctx context.Context, req telegramCommandRequest) (string, string, error) {
+		if filepath.Base(req.Name) == "git" {
+			close(started)
+			<-ctx.Done()
+			return "", "", ctx.Err()
+		}
+		return "", "", nil
+	}
+	if _, err := svc.StartTelegramInstall(context.Background()); err != nil {
+		t.Fatalf("StartTelegramInstall failed: %v", err)
+	}
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("install command did not start")
+	}
+	cancelled, err := svc.CancelTelegramInstall(context.Background())
+	if err != nil {
+		t.Fatalf("CancelTelegramInstall failed: %v", err)
+	}
+	if cancelled.Phase != "cancelling" && cancelled.Phase != "cancelled" {
+		t.Fatalf("unexpected cancel snapshot: %+v", cancelled)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	var final *web.TelegramInstallJob
+	for time.Now().Before(deadline) {
+		final, err = svc.GetTelegramInstallJob(context.Background())
+		if err != nil {
+			t.Fatalf("GetTelegramInstallJob failed: %v", err)
+		}
+		if !final.Running {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if final == nil || final.Running || final.Phase != "cancelled" || final.Error != "" {
+		t.Fatalf("unexpected cancelled job: %+v", final)
+	}
+	if !strings.Contains(strings.Join(final.Logs, "\n"), "Installation cancelled") {
+		t.Fatalf("cancelled job logs missing cancellation message: %v", final.Logs)
+	}
+	status, err := svc.GetTelegramSetupStatus(context.Background())
+	if err != nil || status.Installed || status.Synced {
+		t.Fatalf("cancelled install must not appear installed: %+v err=%v", status, err)
+	}
+}
+
+func TestTelegramCredentialAutomationSavesCredentials(t *testing.T) {
+	cfgDir := t.TempDir()
+	wsDir := t.TempDir()
+	svc := &webConfigService{configDir: cfgDir, workspaceDir: wsDir}
+	svc.telegramLookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
+	svc.telegramPython = "/bin/sh"
+	svc.telegramRun = func(_ context.Context, req telegramCommandRequest) (string, string, error) {
+		resultPath := ""
+		for i, arg := range req.Args {
+			if arg == "--result-path" && i+1 < len(req.Args) {
+				resultPath = req.Args[i+1]
+			}
+		}
+		if req.OnOutput != nil {
+			req.OnOutput("stdout", `{"type":"phase","phase":"waiting_login","progress":25,"message":"Log in in the browser"}`)
+			req.OnOutput("stdout", `{"type":"log","message":"Browser opened"}`)
+		}
+		if resultPath == "" {
+			t.Fatal("result path argv missing")
+		}
+		if err := os.WriteFile(resultPath, []byte(`{"api_id":"1234567","api_hash":"`+strings.Repeat("d", 32)+`"}`), 0600); err != nil {
+			return "", "", err
+		}
+		return "", "", nil
+	}
+
+	job, err := svc.StartTelegramCredentialAutomation(context.Background())
+	if err != nil {
+		t.Fatalf("StartTelegramCredentialAutomation failed: %v", err)
+	}
+	if !job.Running || job.ID == "" {
+		t.Fatalf("unexpected credential job start: %+v", job)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	var final *web.TelegramInstallJob
+	for time.Now().Before(deadline) {
+		final, err = svc.GetTelegramCredentialAutomation(context.Background())
+		if err != nil {
+			t.Fatalf("GetTelegramCredentialAutomation failed: %v", err)
+		}
+		if !final.Running {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if final == nil || final.Running || final.Phase != "done" || final.Progress != 100 {
+		t.Fatalf("unexpected credential job final state: %+v", final)
+	}
+	status, err := svc.GetTelegramSetupStatus(context.Background())
+	if err != nil || !status.CredentialsConfigured {
+		t.Fatalf("credentials should be saved after automation: %+v err=%v", status, err)
+	}
+	env := readTelegramEnvFile(filepath.Join(cfgDir, ".env"))
+	if env["TELEGRAM_API_ID"] != "1234567" || env["TELEGRAM_API_HASH"] != strings.Repeat("d", 32) {
+		t.Fatalf("automation credentials not written to .env: %+v", env)
+	}
+	if !strings.Contains(strings.Join(final.Logs, "\n"), "Browser opened") {
+		t.Fatalf("automation logs missing browser message: %v", final.Logs)
+	}
+}
+
+func TestTelegramPermissionsUpdate(t *testing.T) {
+	cfgDir := t.TempDir()
+	wsDir := t.TempDir()
+	svc := &webConfigService{configDir: cfgDir, workspaceDir: wsDir}
+	if err := os.WriteFile(filepath.Join(cfgDir, "mcp_servers.json"), []byte(`{"mcpServers":{"telegram":{"command":"uv","enabled":true,"env":{"TELEGRAM_EXPOSED_TOOLS":"read-only+save_draft","TELEGRAM_ALLOWED_CHAT_IDS":"123"}},"other":{"command":"x","enabled":false}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	status, err := svc.UpdateTelegramPermissions(context.Background(), true, true)
+	if err != nil {
+		t.Fatalf("UpdateTelegramPermissions enable failed: %v", err)
+	}
+	if !status.CanSend || !status.CanMarkRead {
+		t.Fatalf("expected permissions enabled in status: %+v", status)
+	}
+	servers, _, err := svc.readMCPServersFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	envMap, _ := servers["telegram"]["env"].(map[string]interface{})
+	expected := "read-only+save_draft,send_message,reply_to_message,mark_as_read,mark_messages_read"
+	if envMap["TELEGRAM_EXPOSED_TOOLS"] != expected {
+		t.Fatalf("unexpected exposed tools: %v", envMap["TELEGRAM_EXPOSED_TOOLS"])
+	}
+	if envMap["TELEGRAM_ALLOWED_CHAT_IDS"] != "123" {
+		t.Fatalf("unrelated telegram env key was lost: %+v", envMap)
+	}
+	if servers["other"] == nil {
+		t.Fatal("unrelated MCP server entry was lost")
+	}
+
+	status, err = svc.UpdateTelegramPermissions(context.Background(), false, false)
+	if err != nil {
+		t.Fatalf("UpdateTelegramPermissions disable failed: %v", err)
+	}
+	if status.CanSend || status.CanMarkRead {
+		t.Fatalf("expected permissions disabled in status: %+v", status)
+	}
+	servers, _, err = svc.readMCPServersFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	envMap, _ = servers["telegram"]["env"].(map[string]interface{})
+	if envMap["TELEGRAM_EXPOSED_TOOLS"] != "read-only+save_draft" {
+		t.Fatalf("unexpected disabled exposed tools: %v", envMap["TELEGRAM_EXPOSED_TOOLS"])
+	}
+}
+
 func TestTelegramSetupLoginFlowWithTwoFactor(t *testing.T) {
 	cfgDir := t.TempDir()
 	wsDir := t.TempDir()
@@ -128,7 +348,7 @@ func TestTelegramSetupLoginFlowWithTwoFactor(t *testing.T) {
 	var actions []string
 	var driverPayloads []map[string]any
 	svc.telegramRun = func(_ context.Context, req telegramCommandRequest) (string, string, error) {
-		if req.Name != "uv" {
+		if filepath.Base(req.Name) != "uv" {
 			t.Fatalf("unexpected command %s %v", req.Name, req.Args)
 		}
 		if !strings.Contains(strings.Join(req.Args, " "), "run python") {

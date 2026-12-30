@@ -27,7 +27,15 @@ type TelegramSetupStatus struct {
 	McpToolsRegistered    bool   `json:"mcp_tools_registered"`
 	GitAvailable          bool   `json:"git_available"`
 	UvAvailable           bool   `json:"uv_available"`
+	CanSend               bool   `json:"can_send"`
+	CanMarkRead           bool   `json:"can_mark_read"`
 	Ready                 bool   `json:"ready"`
+}
+
+// TelegramPermissionsPatch updates optional write permissions for the Telegram MCP server.
+type TelegramPermissionsPatch struct {
+	AllowSend     bool `json:"allow_send"`
+	AllowMarkRead bool `json:"allow_mark_read"`
 }
 
 // TelegramCredentialsRequest carries Telegram developer API credentials.
@@ -67,10 +75,30 @@ type TelegramLoginVerifyResponse struct {
 	Message       string               `json:"message,omitempty"`
 }
 
+// TelegramInstallJob describes background telegram-mcp clone/sync progress and logs.
+type TelegramInstallJob struct {
+	ID         string   `json:"id"`
+	Running    bool     `json:"running"`
+	Phase      string   `json:"phase"`
+	Progress   int      `json:"progress"`
+	Message    string   `json:"message"`
+	Logs       []string `json:"logs"`
+	Error      string   `json:"error,omitempty"`
+	StartedAt  string   `json:"started_at,omitempty"`
+	FinishedAt string   `json:"finished_at,omitempty"`
+}
+
 // TelegramSetupService manages cloning, authenticating, and enabling the Telegram MCP server.
 type TelegramSetupService interface {
 	GetTelegramSetupStatus(ctx context.Context) (*TelegramSetupStatus, error)
 	InstallTelegramMCPServer(ctx context.Context) (*TelegramSetupStatus, error)
+	StartTelegramInstall(ctx context.Context) (*TelegramInstallJob, error)
+	GetTelegramInstallJob(ctx context.Context) (*TelegramInstallJob, error)
+	CancelTelegramInstall(ctx context.Context) (*TelegramInstallJob, error)
+	StartTelegramCredentialAutomation(ctx context.Context) (*TelegramInstallJob, error)
+	GetTelegramCredentialAutomation(ctx context.Context) (*TelegramInstallJob, error)
+	CancelTelegramCredentialAutomation(ctx context.Context) (*TelegramInstallJob, error)
+	UpdateTelegramPermissions(ctx context.Context, allowSend, allowMarkRead bool) (*TelegramSetupStatus, error)
 	SaveTelegramCredentials(ctx context.Context, apiID, apiHash string) (*TelegramSetupStatus, error)
 	SaveTelegramSessionString(ctx context.Context, sessionString string) (*TelegramSetupStatus, error)
 	StartTelegramLogin(ctx context.Context, phone string) (*TelegramLoginStartResponse, error)
@@ -85,7 +113,14 @@ func (a *WebAdapter) SetTelegramSetupService(svc TelegramSetupService) {
 func (a *WebAdapter) registerTelegramSetupRoutes() {
 	a.mux.HandleFunc("GET /api/integrations/telegram/setup", a.handleGetTelegramSetup)
 	a.mux.HandleFunc("POST /api/integrations/telegram/setup/install", a.handleInstallTelegramSetup)
+	a.mux.HandleFunc("POST /api/integrations/telegram/setup/install/start", a.handleStartTelegramInstall)
+	a.mux.HandleFunc("GET /api/integrations/telegram/setup/install/status", a.handleGetTelegramInstallJob)
+	a.mux.HandleFunc("POST /api/integrations/telegram/setup/install/cancel", a.handleCancelTelegramInstall)
 	a.mux.HandleFunc("POST /api/integrations/telegram/setup/credentials", a.handleSaveTelegramCredentials)
+	a.mux.HandleFunc("POST /api/integrations/telegram/setup/credentials/playwright/start", a.handleStartTelegramCredentialAutomation)
+	a.mux.HandleFunc("GET /api/integrations/telegram/setup/credentials/playwright/status", a.handleGetTelegramCredentialAutomation)
+	a.mux.HandleFunc("POST /api/integrations/telegram/setup/credentials/playwright/cancel", a.handleCancelTelegramCredentialAutomation)
+	a.mux.HandleFunc("PATCH /api/integrations/telegram/permissions", a.handleUpdateTelegramPermissions)
 	a.mux.HandleFunc("POST /api/integrations/telegram/setup/session", a.handleSaveTelegramSession)
 	a.mux.HandleFunc("POST /api/integrations/telegram/setup/login/start", a.handleStartTelegramLogin)
 	a.mux.HandleFunc("POST /api/integrations/telegram/setup/login/verify", a.handleVerifyTelegramLogin)
@@ -123,6 +158,42 @@ func (a *WebAdapter) handleInstallTelegramSetup(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, status)
 }
 
+func (a *WebAdapter) handleStartTelegramInstall(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	job, err := a.telegramSetupSvc.StartTelegramInstall(r.Context())
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, job)
+}
+
+func (a *WebAdapter) handleGetTelegramInstallJob(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	job, err := a.telegramSetupSvc.GetTelegramInstallJob(r.Context())
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
+}
+
+func (a *WebAdapter) handleCancelTelegramInstall(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	job, err := a.telegramSetupSvc.CancelTelegramInstall(r.Context())
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
+}
+
 func (a *WebAdapter) handleSaveTelegramCredentials(w http.ResponseWriter, r *http.Request) {
 	if !a.requireTelegramSetupService(w) {
 		return
@@ -133,6 +204,59 @@ func (a *WebAdapter) handleSaveTelegramCredentials(w http.ResponseWriter, r *htt
 		return
 	}
 	status, err := a.telegramSetupSvc.SaveTelegramCredentials(r.Context(), req.APIID, req.APIHash)
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
+}
+
+func (a *WebAdapter) handleStartTelegramCredentialAutomation(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	job, err := a.telegramSetupSvc.StartTelegramCredentialAutomation(r.Context())
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, job)
+}
+
+func (a *WebAdapter) handleGetTelegramCredentialAutomation(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	job, err := a.telegramSetupSvc.GetTelegramCredentialAutomation(r.Context())
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
+}
+
+func (a *WebAdapter) handleCancelTelegramCredentialAutomation(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	job, err := a.telegramSetupSvc.CancelTelegramCredentialAutomation(r.Context())
+	if err != nil {
+		writeTelegramSetupErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, job)
+}
+
+func (a *WebAdapter) handleUpdateTelegramPermissions(w http.ResponseWriter, r *http.Request) {
+	if !a.requireTelegramSetupService(w) {
+		return
+	}
+	var patch TelegramPermissionsPatch
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		writeAPIError(w, http.StatusBadRequest, "invalid_json", "invalid JSON body")
+		return
+	}
+	status, err := a.telegramSetupSvc.UpdateTelegramPermissions(r.Context(), patch.AllowSend, patch.AllowMarkRead)
 	if err != nil {
 		writeTelegramSetupErr(w, err)
 		return

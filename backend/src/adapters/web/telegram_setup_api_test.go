@@ -10,17 +10,25 @@ import (
 )
 
 type stubTelegramSetupService struct {
-	status        TelegramSetupStatus
-	installCalled bool
-	apiID         string
-	apiHash       string
-	session       string
-	phone         string
-	loginID       string
-	code          string
-	password      string
-	verifyResp    TelegramLoginVerifyResponse
-	verifyErr     error
+	status            TelegramSetupStatus
+	installCalled     bool
+	apiID             string
+	apiHash           string
+	session           string
+	phone             string
+	loginID           string
+	code              string
+	password          string
+	verifyResp        TelegramLoginVerifyResponse
+	verifyErr         error
+	installJob        TelegramInstallJob
+	startJobCalls     int
+	cancelCalls       int
+	credJob           TelegramInstallJob
+	credStartCalls    int
+	credCancelCalls   int
+	permAllowSend     bool
+	permAllowMarkRead bool
 }
 
 func (s *stubTelegramSetupService) GetTelegramSetupStatus(context.Context) (*TelegramSetupStatus, error) {
@@ -31,6 +39,66 @@ func (s *stubTelegramSetupService) GetTelegramSetupStatus(context.Context) (*Tel
 func (s *stubTelegramSetupService) InstallTelegramMCPServer(context.Context) (*TelegramSetupStatus, error) {
 	s.installCalled = true
 	s.status.Installed = true
+	c := s.status
+	return &c, nil
+}
+
+func (s *stubTelegramSetupService) StartTelegramInstall(context.Context) (*TelegramInstallJob, error) {
+	s.startJobCalls++
+	job := s.installJob
+	if !job.Running && job.Phase == "" {
+		job = TelegramInstallJob{ID: "job-1", Running: true, Phase: "cloning", Progress: 15, Message: "Cloning", Logs: []string{"clone started"}}
+	}
+	s.installJob = job
+	return &job, nil
+}
+
+func (s *stubTelegramSetupService) GetTelegramInstallJob(context.Context) (*TelegramInstallJob, error) {
+	job := s.installJob
+	if job.Phase == "" {
+		job = TelegramInstallJob{Phase: "idle", Logs: []string{}}
+	}
+	return &job, nil
+}
+
+func (s *stubTelegramSetupService) CancelTelegramInstall(context.Context) (*TelegramInstallJob, error) {
+	s.cancelCalls++
+	s.installJob.Running = false
+	s.installJob.Phase = "cancelled"
+	s.installJob.Message = "Installation cancelled"
+	return &s.installJob, nil
+}
+
+func (s *stubTelegramSetupService) StartTelegramCredentialAutomation(context.Context) (*TelegramInstallJob, error) {
+	s.credStartCalls++
+	job := s.credJob
+	if !job.Running && job.Phase == "" {
+		job = TelegramInstallJob{ID: "cred-1", Running: true, Phase: "waiting_login", Progress: 25, Message: "Log in", Logs: []string{"Browser opened"}}
+	}
+	s.credJob = job
+	return &job, nil
+}
+
+func (s *stubTelegramSetupService) GetTelegramCredentialAutomation(context.Context) (*TelegramInstallJob, error) {
+	job := s.credJob
+	if job.Phase == "" {
+		job = TelegramInstallJob{Phase: "idle", Logs: []string{}}
+	}
+	return &job, nil
+}
+
+func (s *stubTelegramSetupService) CancelTelegramCredentialAutomation(context.Context) (*TelegramInstallJob, error) {
+	s.credCancelCalls++
+	s.credJob.Running = false
+	s.credJob.Phase = "cancelled"
+	return &s.credJob, nil
+}
+
+func (s *stubTelegramSetupService) UpdateTelegramPermissions(_ context.Context, allowSend, allowMarkRead bool) (*TelegramSetupStatus, error) {
+	s.permAllowSend = allowSend
+	s.permAllowMarkRead = allowMarkRead
+	s.status.CanSend = allowSend
+	s.status.CanMarkRead = allowMarkRead
 	c := s.status
 	return &c, nil
 }
@@ -87,7 +155,47 @@ func TestTelegramSetupEndpoints(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/integrations/telegram/setup/credentials", bytes.NewBufferString(`{"api_id":"123","api_hash":"abc"}`))
+	req := httptest.NewRequest(http.MethodPatch, "/api/integrations/telegram/permissions", bytes.NewBufferString(`{"allow_send":true,"allow_mark_read":true}`))
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !svc.permAllowSend || !svc.permAllowMarkRead {
+		t.Fatalf("PATCH permissions status=%d send=%v mark=%v body=%s", rec.Code, svc.permAllowSend, svc.permAllowMarkRead, rec.Body.String())
+	}
+	var permResp TelegramSetupStatus
+	_ = json.Unmarshal(rec.Body.Bytes(), &permResp)
+	if !permResp.CanSend || !permResp.CanMarkRead {
+		t.Fatalf("unexpected permissions response: %+v", permResp)
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/integrations/telegram/setup/install/start", nil))
+	if rec.Code != http.StatusAccepted || svc.startJobCalls != 1 {
+		t.Fatalf("POST install start status=%d calls=%d body=%s", rec.Code, svc.startJobCalls, rec.Body.String())
+	}
+	var jobResp TelegramInstallJob
+	_ = json.Unmarshal(rec.Body.Bytes(), &jobResp)
+	if !jobResp.Running || jobResp.Phase != "cloning" {
+		t.Fatalf("unexpected start job response: %+v", jobResp)
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/integrations/telegram/setup/install/status", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET install status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/integrations/telegram/setup/install/cancel", nil))
+	if rec.Code != http.StatusOK || svc.cancelCalls != 1 {
+		t.Fatalf("POST install cancel status=%d calls=%d body=%s", rec.Code, svc.cancelCalls, rec.Body.String())
+	}
+	var cancelledResp TelegramInstallJob
+	_ = json.Unmarshal(rec.Body.Bytes(), &cancelledResp)
+	if cancelledResp.Running || cancelledResp.Phase != "cancelled" {
+		t.Fatalf("unexpected cancel response: %+v", cancelledResp)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/integrations/telegram/setup/credentials", bytes.NewBufferString(`{"api_id":"123","api_hash":"abc"}`))
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || svc.apiID != "123" || svc.apiHash != "abc" {
 		t.Fatalf("POST credentials status=%d id=%q hash=%q", rec.Code, svc.apiID, svc.apiHash)

@@ -196,7 +196,17 @@ Setup through the web UI: in **Connections → MCP tool plugins**, flip the **Te
 - **Automated setup**: clones `chigwell/telegram-mcp` into `<workspace_dir>/integrations/telegram-mcp` (inside the external workspace, never the assistant repository), runs `uv sync`, saves `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` (from [my.telegram.org/apps](https://my.telegram.org/apps)) in `config/.env`, then signs in with a phone login code (and 2FA prompt when enabled) or a pasted session string. It writes the session and `TELEGRAM_MCP_DIR` to `config/.env`, enables `mcpServers.telegram`, and reloads MCP tools automatically.
 - **Manual setup**: shows the exact workspace clone/sync commands, `config/.env` values, and session-generation command, with click-based **Run clone & sync**, **Save credentials**, **Run login flow**, and **Check connection & enable** actions for every step.
 
+The credentials step includes a fill-in guide for Telegram's **Create new application** form (App title `Me2 Assistant`, Short name `me2assistant`, URL blank, Platform Desktop, Description placeholder) and a **Use Playwright to fill automatically** option. Playwright opens a browser using the workspace profile, waits for Telegram login, fills and submits the app form (or reads an existing app's credentials), then saves `TELEGRAM_API_ID` / `TELEGRAM_API_HASH` automatically.
+
 The dialog checks `git`/`uv` availability up front, validates API ID/hash and phone formatting, and only enables the plugin after the server, credentials, and session are all present.
+
+### Permissions (sending and mark-as-read)
+
+The Telegram MCP plugin defaults to **read-only + draft** (`TELEGRAM_EXPOSED_TOOLS=read-only+save_draft`). Open **Connections → Telegram MCP → Configure** to toggle:
+- **Allow sending messages** — adds `send_message` and `reply_to_message` to `TELEGRAM_EXPOSED_TOOLS` (exposes `telegram__send_message` / `telegram__reply_to_message`; guarded as HIGH risk requiring approval in supervised mode).
+- **Allow marking chats as read** — adds `mark_as_read` and `mark_messages_read` (exposes `telegram__mark_as_read` / `telegram__mark_messages_read`; MEDIUM risk, interactive only).
+
+Saving permissions rewrites the `telegram` MCP env in `config/mcp_servers.json`, reloads the MCP hub, and `TelegramAgent` dynamically filters its available tools and prompt instructions from the same setting.
 
 Manual fallback: clone and run `uv sync` into `<workspace_dir>/integrations/telegram-mcp`, add `TELEGRAM_MCP_DIR`, `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION_STRING` to `config/.env`, then enable `mcpServers.telegram` in `config/mcp_servers.json`. `TELEGRAM_SESSION_STRING` can be produced with `uv run telegram-mcp-generate-session` inside the checkout.
 

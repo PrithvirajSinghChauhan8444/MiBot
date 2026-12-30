@@ -220,8 +220,12 @@ func (s *webConfigService) runTelegramDriver(ctx context.Context, payload map[st
 		"TELEGRAM_API_ID":   apiID,
 		"TELEGRAM_API_HASH": apiHash,
 	})
+	uvPath, err := s.findTelegramBinary("uv")
+	if err != nil {
+		return nil, fmt.Errorf("%w: uv was not found", web.ErrInvalidConfigValue)
+	}
 	stdout, stderr, runErr := s.runTelegramCommand(ctx, telegramCommandRequest{
-		Name:    "uv",
+		Name:    uvPath,
 		Args:    []string{"--directory", repoDir, "run", "python", driverPath},
 		Dir:     repoDir,
 		Env:     env,
