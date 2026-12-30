@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, Moon, Save, Sun, Users } from 'lucide-react';
-import { fetchHelpersCatalog } from '../../api/helpers';
+import { fetchHelpersCatalog, renameAgent } from '../../api/helpers';
 import { fetchMascotsConfig, saveMascotsConfig } from '../../api/mascots';
 import {
   buildAgentCustomDesignId,
@@ -11,12 +11,15 @@ import {
   resolveAgentMascotDesign,
   resolveDefaultAgentLook,
 } from '../../components/mascot/mascotPresets';
-import { Button } from '../../components/ui/Button';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
 import { HELPER_MAP, SPECIALIST_HELPERS } from '../../data/helpers';
 import { INITIAL_APP_CONFIG } from '../../data/mockConfig';
-import { springOrInstant, SPRING_SMOOTH, SPRING_SNAPPY } from '../../lib/motion';
-import { ROUTE_THEMES, routeThemeStyle } from '../../lib/routeThemes';
+import {
+  springOrInstant,
+  SPRING_LAYOUT,
+  SPRING_SMOOTH,
+  SPRING_SNAPPY,
+} from '../../lib/motion';
 import {
   loadStoredAgentAppearance,
   saveStoredAgentAppearance,
@@ -33,6 +36,7 @@ import {
 } from './AgentSelectionPanel';
 import { MascotDesignerPanel } from './MascotDesignerPanel';
 import { MascotReviewPanel } from './MascotReviewPanel';
+import './mascotLabTheme.css';
 
 type LabStep = 1 | 2 | 3;
 
@@ -43,9 +47,9 @@ interface AgentLookDraft {
 }
 
 const STEPS: { id: LabStep; code: string; label: string }[] = [
-  { id: 1, code: '01', label: 'Agent' },
-  { id: 2, code: '02', label: 'Customize' },
-  { id: 3, code: '03', label: 'Finish' },
+  { id: 1, code: '1', label: 'Agents' },
+  { id: 2, code: '2', label: 'Customize' },
+  { id: 3, code: '3', label: 'Lineup' },
 ];
 
 function formatAgentRow(
@@ -321,6 +325,12 @@ export function MascotLab() {
     };
   };
 
+  const goToStep = (nextStep: LabStep) => {
+    if (nextStep === step) return;
+    setStepDirection(nextStep > step ? 'forward' : 'back');
+    setStep(nextStep);
+  };
+
   const saveAgentLook = async (advanceToStep?: LabStep) => {
     if (!isDirty) {
       if (advanceToStep) goToStep(advanceToStep);
@@ -349,15 +359,40 @@ export function MascotLab() {
     await commitMascotsToBackend(nextDesigns, nextAssignments);
   };
 
-  const goToStep = (nextStep: LabStep) => {
-    if (nextStep === step) return;
-    setStepDirection(nextStep > step ? 'forward' : 'back');
-    setStep(nextStep);
+  const handleRenameAgent = async (
+    agentId: string,
+    nextName: string
+  ): Promise<boolean> => {
+    const trimmed = nextName.trim();
+    if (!trimmed) {
+      setErrorMessage('Agent name cannot be empty.');
+      return false;
+    }
+    try {
+      const saved = await renameAgent(agentId, trimmed);
+      setAgents((prev) =>
+        sortBackendAgents(
+          prev.map((agent) =>
+            agent.identifier === agentId
+              ? { ...agent, displayName: saved.display_name || trimmed }
+              : agent
+          )
+        )
+      );
+      setErrorMessage(null);
+      return true;
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? `Could not rename agent: ${err.message}`
+          : 'Could not rename agent.'
+      );
+      return false;
+    }
   };
 
   const { resolvedTheme, setThemePreference } = useThemeMode();
   const prefersReducedMotion = useReducedMotion();
-  const labThemeStyle = routeThemeStyle(ROUTE_THEMES.home, resolvedTheme);
 
   const handleRandomize = () => {
     const picked = pickRandomMascotTraits(currentDraft);
@@ -369,63 +404,100 @@ export function MascotLab() {
     setRandomPulseKey((k) => k + 1);
   };
 
+  const customizedCount = Object.keys(assignments).length;
+  const activeCount = agents.filter((agent) => agent.enabled).length;
+  const stepDirectionNumber = stepDirection === 'forward' ? 1 : -1;
+  const stepTransition = prefersReducedMotion
+    ? { duration: 0.12, ease: 'easeOut' as const }
+    : SPRING_SMOOTH;
+  const stepMotionVariants = prefersReducedMotion
+    ? {
+        enter: { opacity: 0 },
+        center: { opacity: 1, transition: stepTransition },
+        exit: { opacity: 0, transition: stepTransition },
+      }
+    : {
+        enter: (direction: number) => ({
+          opacity: 0,
+          x: direction * 26,
+          scale: 0.972,
+          filter: 'blur(10px)',
+        }),
+        center: {
+          opacity: 1,
+          x: 0,
+          scale: 1,
+          filter: 'blur(0px)',
+          transition: stepTransition,
+        },
+        exit: (direction: number) => ({
+          opacity: 0,
+          x: direction * -18,
+          scale: 1.012,
+          filter: 'blur(8px)',
+          transition: stepTransition,
+        }),
+      };
+
+  const handleAdvanceStep = () => {
+    if (step === 1) {
+      goToStep(2);
+      return;
+    }
+    if (step === 2) {
+      void saveAgentLook(3);
+    }
+  };
+
   return (
-    <div
-      className="me2-route-root me2-scroll flex min-h-dvh flex-col text-ink lg:h-dvh lg:overflow-hidden"
-      style={labThemeStyle}
-    >
-      <header className="shrink-0 border-b border-line bg-surface-inset backdrop-blur-xl">
-        <div className="flex h-14 w-full flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
-          <a
-            href="/"
-            className="flex items-center gap-2 text-sm font-semibold text-ink hover:opacity-90"
-          >
-            <Me2Emblem variant="mark" className="h-6 w-6" />
-            <span>Mascot Lab</span>
+    <div className="me2-mascot-lab me2-scroll flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      <header className="me2-lab-header shrink-0">
+        <div className="me2-lab-topbar flex w-full flex-wrap items-center gap-3">
+          <a href="/" className="me2-lab-brand">
+            <span className="me2-lab-mark" aria-hidden="true">
+              <Me2Emblem variant="mark" className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="me2-lab-brand__title block truncate">
+                Mascot Lab
+              </span>
+              <span className="me2-lab-brand__sub block truncate">
+                Agent appearance studio
+              </span>
+            </span>
           </a>
 
-          {/* Centered Pill Stepper Bar inside Header */}
-          <nav
-            aria-label="Mascot studio steps"
-            className="flex items-center justify-center"
-          >
-            <div className="me2-inset-highlight inline-flex items-center rounded-full border border-line bg-surface-card p-1">
-              {STEPS.map((item, idx) => {
+          <nav className="me2-lab-steps mx-auto" aria-label="Mascot studio steps">
+            <div className="me2-lab-steps__track">
+              {STEPS.map((item) => {
                 const isActive = step === item.id;
                 const isDone = step > item.id;
                 return (
-                  <Fragment key={item.id}>
-                    {idx > 0 && (
-                      <span
-                        className={`mx-1 h-px w-4 transition-colors sm:w-8 ${
-                          step >= item.id
-                            ? 'bg-[var(--route-accent)]/60'
-                            : 'bg-line'
-                        }`}
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => goToStep(item.id)}
+                    aria-current={isActive ? 'step' : undefined}
+                    className="me2-lab-step"
+                    data-active={isActive ? 'true' : 'false'}
+                    data-done={isDone ? 'true' : 'false'}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="mascot-lab-step-pill"
+                        className="me2-lab-step__pill"
+                        transition={springOrInstant(prefersReducedMotion, SPRING_LAYOUT)}
                       />
                     )}
-                    <button
-                      type="button"
-                      onClick={() => goToStep(item.id)}
-                      aria-current={isActive ? 'step' : undefined}
-                      className={`me2-pressable inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-medium cursor-pointer ${
-                        isActive
-                          ? 'me2-inset-highlight bg-[var(--route-accent)] text-white'
-                          : isDone
-                            ? 'text-ink-secondary hover:bg-surface-muted'
-                            : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
-                      }`}
-                    >
+                    <span className="me2-lab-step__code">
                       {isDone ? (
-                        <Check className="h-3 w-3 text-emerald-ink" aria-hidden="true" />
-                      ) : isActive ? (
-                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                      ) : null}
-                      <span>
-                        {item.code} {item.label}
-                      </span>
-                    </button>
-                  </Fragment>
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        item.code
+                      )}
+                    </span>
+                    <span className="me2-lab-step__label">{item.label}</span>
+                  </button>
                 );
               })}
             </div>
@@ -444,7 +516,7 @@ export function MascotLab() {
               title={`Switch to ${resolvedTheme === 'light' ? 'dark' : 'light'} mode`}
               whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
               transition={springOrInstant(prefersReducedMotion, SPRING_SNAPPY)}
-              className="me2-inset-highlight relative inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface text-ink-secondary hover:border-line-strong hover:bg-surface-muted hover:text-ink cursor-pointer"
+              className="me2-lab-icon-btn"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -452,30 +524,27 @@ export function MascotLab() {
                   initial={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.4, rotate: -90 }
+                      : { opacity: 0, scale: 0.5, rotate: -90, filter: 'blur(8px)' }
                   }
-                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0, filter: 'blur(0px)' }}
                   exit={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.4, rotate: 90 }
+                      : { opacity: 0, scale: 0.5, rotate: 90, filter: 'blur(8px)' }
                   }
                   transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
                   className="inline-flex"
                 >
                   {resolvedTheme === 'light' ? (
-                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Moon className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Sun className="h-4 w-4" aria-hidden="true" />
                   )}
                 </motion.span>
               </AnimatePresence>
             </motion.button>
 
-            <a
-              href="/"
-              className="me2-pressable me2-inset-highlight inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:border-line-strong hover:bg-surface-muted"
-            >
+            <a href="/" className="me2-lab-btn me2-lab-btn--secondary me2-lab-btn--sm">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Workspace
             </a>
@@ -483,145 +552,153 @@ export function MascotLab() {
         </div>
       </header>
 
-      <main className="flex w-full flex-1 min-h-0 flex-col px-4 py-4 sm:px-6">
+      <main className="me2-lab-main flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-3 sm:px-6 sm:pb-5 sm:pt-4">
         {errorMessage && (
-          <div
-            role="alert"
-            className="mb-3 shrink-0 rounded-xl border border-rose-border bg-rose-soft px-3.5 py-2.5 text-xs text-rose-ink"
-          >
+          <div role="alert" className="me2-lab-alert mb-4 shrink-0">
             {errorMessage}
           </div>
         )}
 
-        {/* Full-Space Modern Wizard Dialog Box */}
-        <section className="me2-wizard-dialog flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl">
-          <div
-            key={step}
-            className={`flex flex-1 min-h-0 flex-col p-5 sm:p-6 ${
-              stepDirection === 'forward' ? 'me2-step-forward' : 'me2-step-back'
-            }`}
-          >
-            {step === 1 && (
-              <AgentSelectionPanel
-                agents={agents}
-                selectedAgentId={selectedAgent.identifier}
-                customDesigns={customDesigns}
-                assignments={assignments}
-                isLoadingAgents={isLoadingAgents}
-                isSaving={isSaving}
-                onSelectAgent={setSelectedAgentId}
-                onCustomizeAgent={(agentId) => {
-                  setSelectedAgentId(agentId);
-                  goToStep(2);
-                }}
-                onResetAgent={(agentId) => void handleResetAgent(agentId)}
-              />
-            )}
+        <section className="me2-lab-shell flex min-h-0 flex-1 flex-col">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <AnimatePresence mode="popLayout" initial={false} custom={stepDirectionNumber}>
+              <motion.div
+                key={step}
+                custom={stepDirectionNumber}
+                variants={stepMotionVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="me2-lab-step-body flex min-h-0 flex-1 flex-col"
+              >
+                {step === 1 && (
+                  <AgentSelectionPanel
+                    agents={agents}
+                    selectedAgentId={selectedAgent.identifier}
+                    customDesigns={customDesigns}
+                    assignments={assignments}
+                    isLoadingAgents={isLoadingAgents}
+                    isSaving={isSaving}
+                    onSelectAgent={setSelectedAgentId}
+                    onCustomizeAgent={(agentId) => {
+                      setSelectedAgentId(agentId);
+                      goToStep(2);
+                    }}
+                    onResetAgent={(agentId) => void handleResetAgent(agentId)}
+                    onRenameAgent={handleRenameAgent}
+                  />
+                )}
 
-            {step === 2 && (
-              <MascotDesignerPanel
-                agent={selectedAgent}
-                draftShape={currentDraft.shape}
-                draftColor={currentDraft.color}
-                draftEyes={currentDraft.eyes}
-                isDirty={isDirty}
-                isCustomized={selectedAgent.identifier in assignments}
-                isSaving={isSaving}
-                randomPulseKey={randomPulseKey}
-                onRandomize={handleRandomize}
-                onApplyStarterPreset={(preset) =>
-                  updateCurrentDraft({
-                    shape: preset.shape,
-                    color: preset.color,
-                    eyes: preset.eyes,
-                  })
-                }
-                onChangeShape={(shape) => updateCurrentDraft({ shape })}
-                onChangeColor={(color) => updateCurrentDraft({ color })}
-                onChangeEyes={(eyes) => updateCurrentDraft({ eyes })}
-                onResetToDefault={() => void handleResetAgent(selectedAgent.identifier)}
-              />
-            )}
+                {step === 2 && (
+                  <MascotDesignerPanel
+                    agent={selectedAgent}
+                    draftShape={currentDraft.shape}
+                    draftColor={currentDraft.color}
+                    draftEyes={currentDraft.eyes}
+                    isDirty={isDirty}
+                    isCustomized={selectedAgent.identifier in assignments}
+                    isSaving={isSaving}
+                    randomPulseKey={randomPulseKey}
+                    onRandomize={handleRandomize}
+                    onApplyStarterPreset={(preset) =>
+                      updateCurrentDraft({
+                        shape: preset.shape,
+                        color: preset.color,
+                        eyes: preset.eyes,
+                      })
+                    }
+                    onChangeShape={(shape) => updateCurrentDraft({ shape })}
+                    onChangeColor={(color) => updateCurrentDraft({ color })}
+                    onChangeEyes={(eyes) => updateCurrentDraft({ eyes })}
+                    onResetToDefault={() => void handleResetAgent(selectedAgent.identifier)}
+                    onRenameAgent={handleRenameAgent}
+                  />
+                )}
 
-            {step === 3 && (
-              <MascotReviewPanel
-                agents={agents}
-                customDesigns={customDesigns}
-                assignments={assignments}
-              />
-            )}
+                {step === 3 && (
+                  <MascotReviewPanel
+                    agents={agents}
+                    customDesigns={customDesigns}
+                    assignments={assignments}
+                    activeCount={activeCount}
+                    customizedCount={customizedCount}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
 
-          {/* Dialog Footer Bar */}
-          <footer className="flex shrink-0 items-center justify-between border-t border-line-subtle bg-surface-inset px-5 py-3.5 sm:px-6">
-            <div>
+          <footer className="me2-lab-footer flex shrink-0 flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               {step > 1 ? (
-                <Button
-                  variant="ghost"
-                  size="md"
+                <button
+                  type="button"
+                  className="me2-lab-btn me2-lab-btn--ghost me2-lab-btn--sm"
                   disabled={isSaving}
                   onClick={() => goToStep((step - 1) as LabStep)}
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   Back
-                </Button>
+                </button>
               ) : (
-                <span className="font-mono text-xs text-ink-faint">
-                  {selectedAgent.displayName} ({selectedAgent.handle})
+                <span className="me2-lab-footer__context">
+                  Selected: {selectedAgent.displayName}
+                  <span className="me2-lab-footer__handle">
+                    {selectedAgent.handle}
+                  </span>
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs text-ink-muted">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="me2-lab-step-count">
                 Step {step} of 3
               </span>
 
-              {step === 1 && (
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => goToStep(2)}
+              {step === 2 && isDirty && (
+                <button
+                  type="button"
+                  className="me2-lab-btn me2-lab-btn--secondary"
+                  disabled={isSaving}
+                  onClick={() => void saveAgentLook()}
                 >
-                  Customize Look
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isSaving ? 'Saving…' : 'Save'}
+                </button>
               )}
 
-              {step === 2 && (
-                <>
-                  {isDirty && (
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      disabled={isSaving}
-                      onClick={() => void saveAgentLook()}
-                    >
-                      <Save className="h-4 w-4" aria-hidden="true" />
-                      {isSaving ? 'Saving…' : 'Save'}
-                    </Button>
-                  )}
-                  <Button
-                    variant="primary"
-                    size="md"
-                    disabled={isSaving}
-                    onClick={() => void saveAgentLook(3)}
-                  >
-                    {isDirty ? (isSaving ? 'Saving…' : 'Save & Finish') : 'Review Lineup'}
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </>
+              {step < 3 && (
+                <button
+                  type="button"
+                  className="me2-lab-next-btn"
+                  disabled={isSaving}
+                  onClick={handleAdvanceStep}
+                  aria-label={
+                    step === 1
+                      ? 'Move to Customize step'
+                      : 'Move to Lineup step'
+                  }
+                  title={
+                    step === 1
+                      ? 'Next: Customize'
+                      : isDirty
+                        ? 'Save & review lineup'
+                        : 'Next: Lineup'
+                  }
+                >
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
               )}
 
               {step === 3 && (
-                <Button
-                  variant="secondary"
-                  size="md"
+                <button
+                  type="button"
+                  className="me2-lab-btn me2-lab-btn--secondary"
                   onClick={() => goToStep(1)}
                 >
-                  <Users className="h-4 w-4" aria-hidden="true" />
-                  Update Another Agent
-                </Button>
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  Update another agent
+                </button>
               )}
             </div>
           </footer>

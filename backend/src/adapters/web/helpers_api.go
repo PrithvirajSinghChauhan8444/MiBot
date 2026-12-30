@@ -1,10 +1,14 @@
 package web
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
+	"strings"
 
 	"assistant/src/gateway"
+	"assistant/src/orchestrator/manifest"
 )
 
 // SkillMetadata describes a discovered SKILL.md entry for web UI display.
@@ -27,7 +31,39 @@ func (a *WebAdapter) SetSkillCatalogService(svc SkillCatalogService) {
 func (a *WebAdapter) registerHelperRoutes() {
 	a.mux.HandleFunc("GET /api/helpers", a.handleHelpersCatalog)
 	a.mux.HandleFunc("GET /api/agents", a.handleHelpersCatalog)
+	a.mux.HandleFunc("PATCH /api/agents/{id}", a.handleRenameAgent)
 	a.mux.HandleFunc("GET /api/skills", a.handleSkillsCatalog)
+}
+
+type renameAgentPayload struct {
+	Name string `json:"name"`
+}
+
+func (a *WebAdapter) handleRenameAgent(w http.ResponseWriter, r *http.Request) {
+	agentID := strings.TrimSpace(r.PathValue("id"))
+	var payload renameAgentPayload
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeAPIError(w, http.StatusBadRequest, "invalid_json", "invalid JSON body")
+		return
+	}
+	name := strings.TrimSpace(payload.Name)
+	if err := a.gw.RenameAgent(agentID, name); err != nil {
+		switch {
+		case errors.Is(err, gateway.ErrAgentNotFound):
+			writeAPIError(w, http.StatusNotFound, "agent_not_found", err.Error())
+		case errors.Is(err, manifest.ErrInvalidAgentName):
+			writeAPIError(w, http.StatusBadRequest, "invalid_agent_name", err.Error())
+		case errors.Is(err, manifest.ErrAgentNameConflict):
+			writeAPIError(w, http.StatusConflict, "agent_name_conflict", err.Error())
+		default:
+			writeAPIError(w, http.StatusInternalServerError, "agent_rename_error", err.Error())
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"identifier":   strings.ToLower(agentID),
+		"display_name": name,
+	})
 }
 
 func (a *WebAdapter) handleHelpersCatalog(w http.ResponseWriter, _ *http.Request) {

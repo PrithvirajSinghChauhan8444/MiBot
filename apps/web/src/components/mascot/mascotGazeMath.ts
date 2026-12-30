@@ -10,8 +10,11 @@ export interface GazeRect {
   height: number;
 }
 
-const MAX_GAZE_X = 9;
-const MAX_GAZE_Y = 7;
+// Eyes can roll toward the outer corners left/right/up; downward travel is
+// limited so they stop just above the mouth instead of covering it.
+const MAX_GAZE_X = 26;
+const MAX_GAZE_Y_UP = 20;
+const MAX_GAZE_Y_DOWN = 10.5;
 const MIN_LOOK_RADIUS = 150;
 const FACE_VERTICAL_ANCHOR = 0.44;
 
@@ -36,8 +39,9 @@ export function computeCursorGaze(
 
   const lookRadius = Math.max(rect.width * 1.35, MIN_LOOK_RADIUS);
   const strength = Math.min(1, distance / lookRadius);
+  const maxGazeY = dy >= 0 ? MAX_GAZE_Y_DOWN : MAX_GAZE_Y_UP;
   return {
     x: (dx / distance) * strength * MAX_GAZE_X,
-    y: (dy / distance) * strength * MAX_GAZE_Y,
+    y: (dy / distance) * strength * maxGazeY,
   };
 }

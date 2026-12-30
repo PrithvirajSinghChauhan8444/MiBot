@@ -218,8 +218,8 @@ export function MascotCharacter({
     let timeoutId = 0;
     const pickPose = () => {
       setPose({
-        eyesX: randomBetween(-9, 9),
-        eyesY: randomBetween(-7, 7),
+        eyesX: randomBetween(-24, 24),
+        eyesY: randomBetween(-18, 9.5),
         limbsX: randomBetween(-2, 2),
         limbsY: randomBetween(-3, 2),
         limbsRotation: randomBetween(-3, 3),

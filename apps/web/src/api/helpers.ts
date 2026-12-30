@@ -19,3 +19,21 @@ export interface HelpersCatalogResponse {
 export async function fetchHelpersCatalog(): Promise<HelpersCatalogResponse> {
   return apiRequest<HelpersCatalogResponse>('/api/helpers');
 }
+
+export interface RenameAgentResponse {
+  identifier: string;
+  display_name: string;
+}
+
+export async function renameAgent(
+  identifier: string,
+  name: string
+): Promise<RenameAgentResponse> {
+  return apiRequest<RenameAgentResponse>(
+    `/api/agents/${encodeURIComponent(identifier)}`,
+    {
+      method: 'PATCH',
+      body: { name },
+    }
+  );
+}

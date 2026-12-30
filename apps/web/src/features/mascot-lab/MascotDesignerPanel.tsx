@@ -1,5 +1,7 @@
 import React from 'react';
-import { RotateCcw, Shuffle } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Check, RotateCcw, Shuffle } from 'lucide-react';
+import { springOrInstant, SPRING_SMOOTH } from '../../lib/motion';
 import {
   MascotCharacter,
   MascotEyeGlyph,
@@ -11,14 +13,13 @@ import {
   MASCOT_SHAPE_OPTIONS,
   STARTER_MASCOT_PRESETS,
 } from '../../components/mascot/mascotPresets';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import type {
   MascotBodyShape,
   MascotDesign,
   MascotEyeStyle,
 } from '../../types/agent';
 import type { BackendAgentRow } from './AgentSelectionPanel';
+import { AgentNameHeading } from './AgentNameHeading';
 
 interface MascotDesignerPanelProps {
   agent: BackendAgentRow;
@@ -35,6 +36,7 @@ interface MascotDesignerPanelProps {
   onChangeColor: (color: string) => void;
   onChangeEyes: (eyes: MascotEyeStyle) => void;
   onResetToDefault: () => void;
+  onRenameAgent: (agentId: string, name: string) => Promise<boolean>;
 }
 
 export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
@@ -52,117 +54,145 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
   onChangeColor,
   onChangeEyes,
   onResetToDefault,
+  onRenameAgent,
 }) => {
+  const activeShape = MASCOT_SHAPE_OPTIONS.find((option) => option.id === draftShape);
+  const activeEyes = MASCOT_EYE_OPTIONS.find((option) => option.id === draftEyes);
+  const prefersReducedMotion = useReducedMotion();
+
   return (
-    <div className="grid flex-1 min-h-0 grid-cols-1 gap-6 lg:grid-cols-[44%_minmax(0,1fr)]">
-      {/* Left: Full-Height Preview Stage for the Selected Agent */}
-      <div className="me2-stage-grid me2-inset-highlight flex h-full min-h-[340px] flex-col justify-between rounded-xl border border-line-subtle p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: draftColor }}
-            />
-            <span className="truncate text-sm font-semibold text-ink">
-              {agent.displayName}
-            </span>
-            <span className="font-mono text-xs text-ink-muted">
-              {agent.handle}
-            </span>
-            {isDirty && <Badge tone="amber">Unsaved</Badge>}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {(isCustomized || isDirty) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={isSaving}
-                onClick={onResetToDefault}
-                title="Reset to default look"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Reset
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onRandomize}
-              className="me2-inset-highlight"
-            >
-              <Shuffle
-                key={randomPulseKey}
-                className={`h-3.5 w-3.5 ${randomPulseKey > 0 ? 'me2-spell-dice' : ''}`}
-                aria-hidden="true"
-              />
-              Random
-            </Button>
-          </div>
-        </div>
-
-        <div
-          key={randomPulseKey}
-          className={`my-auto flex items-center justify-center py-4 ${
-            randomPulseKey > 0 ? 'me2-spell-pop' : ''
-          }`}
-        >
-          <MascotCharacter
-            variant={draftShape}
-            color={draftColor}
-            eyes={draftEyes}
-            motionEnabled
-            isActive
-            alt={`${agent.displayName} mascot preview`}
-            className="h-56 w-56 sm:h-72 sm:w-72 xl:h-80 xl:w-80"
-          />
-        </div>
-
-        {/* Starter Look Quick-Pick Pills */}
-        <div
-          className="flex flex-wrap items-center gap-1.5 border-t border-line-subtle pt-3"
-          role="group"
-          aria-label="Starter looks"
-        >
-          <span className="mr-1 font-mono text-[10px] tracking-wider text-ink-muted uppercase">
-            Presets
-          </span>
-          {STARTER_MASCOT_PRESETS.map((preset) => {
-            const isMatching =
-              draftShape === preset.shape &&
-              draftColor.toUpperCase() === preset.color.toUpperCase() &&
-              draftEyes === preset.eyes;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={isMatching}
-                onClick={() => onApplyStarterPreset(preset)}
-                className={`me2-trait-tile inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer ${
-                  isMatching
-                    ? 'border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-ink'
-                    : 'border-line-subtle bg-surface-input text-ink-muted hover:border-line-strong hover:text-ink'
-                }`}
-              >
+    <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)]">
+      <motion.section
+        layoutId="mascot-step-preview"
+        layout
+        transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
+        className="me2-lab-panel me2-lab-preview flex min-h-0 flex-col overflow-hidden"
+      >
+        <div className="me2-lab-stage me2-lab-preview__stage flex min-h-0 flex-1 flex-col">
+          <div className="me2-lab-preview__overlay flex flex-wrap items-start justify-between gap-3">
+            <AgentNameHeading
+              name={agent.displayName}
+              handle={agent.handle}
+              leading={
                 <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: preset.color }}
+                  className="me2-lab-swatch-dot h-2.5 w-2.5"
+                  style={{ backgroundColor: draftColor }}
+                  aria-hidden="true"
                 />
-                <span>{preset.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              }
+              trailing={
+                isDirty ? (
+                  <span className="me2-lab-badge" data-tone="amber">
+                    Unsaved
+                  </span>
+                ) : undefined
+              }
+              isBusy={isSaving}
+              onRename={(name) => onRenameAgent(agent.identifier, name)}
+              className="min-w-0 flex-1"
+            />
 
-      {/* Right: Full-Height Balanced Trait Controls */}
-      <div className="flex h-full flex-col justify-evenly gap-5 py-2">
-        {/* Shape (silhouette-only glyphs) */}
-        <div>
-          <span className="block font-mono text-[11px] tracking-wider text-ink-muted uppercase">
-            Shape
-          </span>
-          <div className="mt-2.5 grid grid-cols-4 gap-2.5 sm:grid-cols-6">
+            <div className="flex items-center gap-1.5">
+              {(isCustomized || isDirty) && (
+                <button
+                  type="button"
+                  className="me2-lab-btn me2-lab-btn--ghost me2-lab-btn--sm"
+                  disabled={isSaving}
+                  onClick={onResetToDefault}
+                  title="Reset to default look"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                className="me2-lab-btn me2-lab-btn--secondary me2-lab-btn--sm"
+                onClick={onRandomize}
+              >
+                <Shuffle
+                  key={randomPulseKey}
+                  className={`h-3.5 w-3.5 ${randomPulseKey > 0 ? 'me2-spell-dice' : ''}`}
+                  aria-hidden="true"
+                />
+                Random
+              </button>
+            </div>
+          </div>
+
+          <div
+            key={randomPulseKey}
+            className="relative flex min-h-[200px] flex-1 items-center justify-center px-4 pb-5 pt-2"
+          >
+            <span
+              className="me2-lab-stage__glow"
+              style={{ backgroundColor: draftColor }}
+              aria-hidden="true"
+            />
+            <div
+              className={`relative z-10 flex items-center justify-center ${
+                randomPulseKey > 0 ? 'me2-spell-pop' : ''
+              }`}
+            >
+              <MascotCharacter
+                variant={draftShape}
+                color={draftColor}
+                eyes={draftEyes}
+                motionEnabled
+                isActive
+                followCursor
+                alt={`${agent.displayName} mascot preview`}
+                className="h-48 w-48 sm:h-64 sm:w-64 2xl:h-72 2xl:w-72"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="me2-lab-presets">
+          <span className="me2-lab-kicker">Starter looks</span>
+          <div
+            className="mt-2.5 flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Starter looks"
+          >
+            {STARTER_MASCOT_PRESETS.map((preset) => {
+              const isMatching =
+                draftShape === preset.shape &&
+                draftColor.toUpperCase() === preset.color.toUpperCase() &&
+                draftEyes === preset.eyes;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isMatching}
+                  onClick={() => onApplyStarterPreset(preset)}
+                  className="me2-lab-preset"
+                  data-active={isMatching ? 'true' : 'false'}
+                >
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: preset.color }}
+                  />
+                  {preset.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </motion.section>
+
+      <section className="me2-lab-controls me2-scroll flex min-h-0 flex-col gap-3 overflow-y-auto">
+        <div className="me2-lab-panel me2-lab-control">
+          <div className="me2-lab-control__head">
+            <div>
+              <h3 className="me2-lab-control__title">Shape</h3>
+              <p className="me2-lab-control__desc">
+                {activeShape?.descriptor ?? 'Pick a silhouette'}
+              </p>
+            </div>
+            <span className="me2-lab-control__value">{activeShape?.label}</span>
+          </div>
+          <div className="me2-lab-options me2-lab-options--shapes">
             {MASCOT_SHAPE_OPTIONS.map((option) => {
               const active = draftShape === option.id;
               return (
@@ -170,31 +200,33 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
                   key={option.id}
                   type="button"
                   aria-pressed={active}
+                  title={option.descriptor}
                   onClick={() => onChangeShape(option.id)}
-                  className={`me2-trait-tile flex flex-col items-center gap-2 rounded-xl border py-4 px-2 text-xs font-medium cursor-pointer ${
-                    active
-                      ? 'me2-inset-highlight border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-ink'
-                      : 'border-line-subtle bg-surface-inset text-ink-muted hover:border-line-strong hover:text-ink'
-                  }`}
+                  className="me2-lab-option"
+                  data-active={active ? 'true' : 'false'}
                 >
-                  <span style={{ color: active ? draftColor : 'var(--me2-ink-muted)' }}>
-                    <MascotShapeGlyph variant={option.id} className="h-8 w-8" />
+                  <span
+                    className="me2-lab-option__glyph"
+                    style={{ color: active ? draftColor : undefined }}
+                  >
+                    <MascotShapeGlyph variant={option.id} className="h-7 w-7" />
                   </span>
-                  <span className="max-w-full truncate text-[11px]">
-                    {option.label}
-                  </span>
+                  <span className="me2-lab-option__label">{option.label}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Color (clean circular swatches) */}
-        <div>
-          <span className="block font-mono text-[11px] tracking-wider text-ink-muted uppercase">
-            Color
-          </span>
-          <div className="mt-3 flex flex-wrap items-center gap-3.5">
+        <div className="me2-lab-panel me2-lab-control">
+          <div className="me2-lab-control__head">
+            <div>
+              <h3 className="me2-lab-control__title">Color</h3>
+              <p className="me2-lab-control__desc">Body fill for the mascot</p>
+            </div>
+            <span className="me2-lab-control__value font-mono">{draftColor}</span>
+          </div>
+          <div className="me2-lab-swatches" role="group" aria-label="Mascot color">
             {MASCOT_COLOR_SWATCHES.map((swatch) => {
               const active = draftColor.toUpperCase() === swatch.toUpperCase();
               return (
@@ -205,23 +237,33 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
                   aria-pressed={active}
                   onClick={() => onChangeColor(swatch)}
                   style={{ backgroundColor: swatch }}
-                  className={`me2-trait-tile h-10 w-10 rounded-full transition-all cursor-pointer ${
-                    active
-                      ? 'scale-110 ring-2 ring-[var(--route-accent)] ring-offset-2 ring-offset-surface-card'
-                      : 'opacity-85 hover:opacity-100'
-                  }`}
-                />
+                  className="me2-lab-color-swatch"
+                  data-active={active ? 'true' : 'false'}
+                >
+                  {active && (
+                    <Check
+                      className="h-4 w-4"
+                      style={{ color: '#fff', filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.45))' }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Eyes (eyes-only glyphs) */}
-        <div>
-          <span className="block font-mono text-[11px] tracking-wider text-ink-muted uppercase">
-            Eyes
-          </span>
-          <div className="mt-2.5 grid grid-cols-4 gap-2.5 sm:grid-cols-7">
+        <div className="me2-lab-panel me2-lab-control">
+          <div className="me2-lab-control__head">
+            <div>
+              <h3 className="me2-lab-control__title">Eyes</h3>
+              <p className="me2-lab-control__desc">
+                {activeEyes?.descriptor ?? 'Pick an expression'}
+              </p>
+            </div>
+            <span className="me2-lab-control__value">{activeEyes?.label}</span>
+          </div>
+          <div className="me2-lab-options me2-lab-options--eyes">
             {MASCOT_EYE_OPTIONS.map((option) => {
               const active = draftEyes === option.id;
               return (
@@ -229,15 +271,13 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
                   key={option.id}
                   type="button"
                   aria-pressed={active}
+                  title={option.descriptor}
                   onClick={() => onChangeEyes(option.id)}
-                  className={`me2-trait-tile flex flex-col items-center gap-2 rounded-xl border py-4 px-2 text-xs font-medium cursor-pointer ${
-                    active
-                      ? 'me2-inset-highlight border-[var(--route-accent)] bg-[var(--route-accent-soft)] text-ink'
-                      : 'border-line-subtle bg-surface-inset text-ink-muted hover:border-line-strong hover:text-ink'
-                  }`}
+                  className="me2-lab-option"
+                  data-active={active ? 'true' : 'false'}
                 >
                   <MascotEyeGlyph eyes={option.id} className="h-7 w-10" />
-                  <span className="max-w-full truncate text-[11px]">
+                  <span className="me2-lab-option__label">
                     {option.label.split(' ').slice(-1)[0]}
                   </span>
                 </button>
@@ -245,7 +285,7 @@ export const MascotDesignerPanel: React.FC<MascotDesignerPanelProps> = ({
             })}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
