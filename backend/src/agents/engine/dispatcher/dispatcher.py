@@ -24,6 +24,7 @@ from src.agents.engine.dispatcher.types import (
     MCPClientProtocol,
     ToolTurnExecutionResult,
 )
+from src.agents.engine.idempotency import IdempotencyCache
 
 
 class ToolDispatcher:
@@ -45,6 +46,8 @@ class ToolDispatcher:
         python_executor: Optional[PythonToolExecutor] = None,
         go_executor: Optional[GoToolExecutor] = None,
         mcp_executor: Optional[MCPToolExecutor] = None,
+        idempotency_cache: Optional[IdempotencyCache] = None,
+        idempotency_db_path: Optional[str] = None,
     ) -> None:
         merged_tools: Dict[str, ToolDefinition] = dict(tool_definitions or {})
         if tools:
@@ -67,6 +70,9 @@ class ToolDispatcher:
         )
         self.mcp_executor = mcp_executor or MCPToolExecutor(
             mcp_client=mcp_client,
+        )
+        self.idempotency_cache = idempotency_cache or IdempotencyCache(
+            db_path=idempotency_db_path
         )
 
     # Delegation properties for backward compatibility
@@ -164,7 +170,22 @@ class ToolDispatcher:
     async def execute_intent(
         self, intent: ToolCallIntent, ctx: Optional[AgentContext] = None
     ) -> ToolCallResult:
-        """Executes a single tool intent via its optimal domain path."""
+        """Executes a single tool intent via its optimal domain path.
+
+        Non-empty ``idempotency_key`` values deduplicate side effects across
+        duplicate delivery, concurrent retry, and timeout replay.
+        """
+        if intent.idempotency_key:
+            return await self.idempotency_cache.execute_once(
+                intent.idempotency_key,
+                lambda: self._execute_intent_uncached(intent, ctx),
+                call_id=intent.call_id,
+            )
+        return await self._execute_intent_uncached(intent, ctx)
+
+    async def _execute_intent_uncached(
+        self, intent: ToolCallIntent, ctx: Optional[AgentContext] = None
+    ) -> ToolCallResult:
         domain = self.determine_domain(intent.tool_name, ctx)
         if domain == ToolExecutionDomain.PYTHON_LOCAL:
             return await self.python_executor.execute(intent, ctx)

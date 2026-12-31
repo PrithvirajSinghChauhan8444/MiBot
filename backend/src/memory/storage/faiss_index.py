@@ -99,6 +99,18 @@ class FaissIndexManager:
             self._reload_if_stale_locked()
             return self._index.ntotal
 
+    def indexed_ids(self) -> List[int]:
+        """Returns the vector IDs currently stored in the FAISS index."""
+        with self.lock.acquire():
+            self._reload_if_stale_locked()
+            if self._index.ntotal == 0:
+                return []
+            faiss = _import_faiss()
+            try:
+                return [int(item) for item in faiss.vector_to_array(self._index.id_map)]
+            except Exception:
+                return []
+
     def search_nearest(self, vector: List[float], k: int) -> Tuple[List[float], List[int]]:
         """Searches index for nearest k vectors. Returns (scores, ids)."""
         with self.lock.acquire():

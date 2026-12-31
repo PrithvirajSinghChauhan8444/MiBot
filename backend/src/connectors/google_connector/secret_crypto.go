@@ -76,24 +76,22 @@ func DecryptFernet(cipherTextBase64 string, fernetKeyBase64 string) ([]byte, err
 }
 
 // GetDerivedFernetKey computes the 32-byte urlsafe-base64 key matching auth_utils.py.
-func GetDerivedFernetKey() string {
+// It fails closed when no secret is configured instead of using a public fallback.
+func GetDerivedFernetKey() (string, error) {
 	tryLoadDotEnv()
 
 	keyStr := os.Getenv("TOKEN_ENCRYPTION_KEY")
 	if keyStr == "" {
-		sysPw := os.Getenv("SYSTEM_PASSWORD")
-		if sysPw == "" {
-			sysPw = os.Getenv("AGENT_PASSWORD")
+		keyStr = os.Getenv("SYSTEM_PASSWORD")
+		if keyStr == "" {
+			keyStr = os.Getenv("AGENT_PASSWORD")
 		}
-		if sysPw == "" {
-			sysPw = "default_secret_fallback_password"
-		}
-		keyHash := sha256.Sum256([]byte(sysPw))
-		return base64.URLEncoding.EncodeToString(keyHash[:])
 	}
-
+	if strings.TrimSpace(keyStr) == "" {
+		return "", fmt.Errorf("no token encryption key configured (set TOKEN_ENCRYPTION_KEY or SYSTEM_PASSWORD)")
+	}
 	keyHash := sha256.Sum256([]byte(keyStr))
-	return base64.URLEncoding.EncodeToString(keyHash[:])
+	return base64.URLEncoding.EncodeToString(keyHash[:]), nil
 }
 
 func tryLoadDotEnv() {
@@ -121,8 +119,19 @@ func tryLoadDotEnv() {
 	}
 }
 
-// LoadTokenFile reads a token JSON file, decrypting via Fernet if encrypted.
+// LoadTokenFile reads a token JSON file, enforcing owner-only permissions and
+// decrypting via Fernet when the file is not plaintext JSON.
 func LoadTokenFile(filePath string) ([]byte, error) {
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("token file %q is a directory", filePath)
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("token file %q has insecure permissions %04o; require owner-only (0600)", filePath, info.Mode().Perm())
+	}
 	raw, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, err
@@ -138,7 +147,10 @@ func LoadTokenFile(filePath string) ([]byte, error) {
 		return trimmed, nil
 	}
 
-	key := GetDerivedFernetKey()
+	key, err := GetDerivedFernetKey()
+	if err != nil {
+		return nil, err
+	}
 	return DecryptFernet(string(trimmed), key)
 }
 

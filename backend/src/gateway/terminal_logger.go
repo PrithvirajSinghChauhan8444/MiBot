@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"assistant/src/redaction"
 )
 
 // TerminalLogger renders live execution events directly to a terminal writer.
@@ -103,6 +105,7 @@ func (l *TerminalLogger) OnEvent(ctx context.Context, ev OutboundEvent) {
 			if strings.TrimSpace(detail) == "" {
 				detail = ev.Subtask.Error
 			}
+			detail = redaction.RedactSecrets(detail)
 			fmt.Fprintf(l.writer, "[%s] [%s] ❌ SUBTASK FAILED: %s [%s]: %s\n", timeStr, sessID, ev.Subtask.SubtaskID, ev.Subtask.ErrorCode, detail)
 		}
 
@@ -121,7 +124,7 @@ func (l *TerminalLogger) OnEvent(ctx context.Context, ev OutboundEvent) {
 			if len(args) > 120 {
 				args = args[:117] + "..."
 			}
-			fmt.Fprintf(l.writer, "[%s] [%s] 🛠️  TOOL CALL: [@%s] %s(%s)\n", timeStr, sessID, ev.AgentName, ev.ToolCall.ToolName, args)
+			fmt.Fprintf(l.writer, "[%s] [%s] 🛠️  TOOL CALL: [@%s] %s(%s)\n", timeStr, sessID, ev.AgentName, ev.ToolCall.ToolName, redaction.RedactSecrets(args))
 		}
 
 	case EventToolResult:
@@ -146,7 +149,7 @@ func (l *TerminalLogger) OnEvent(ctx context.Context, ev OutboundEvent) {
 		if strings.TrimSpace(detail) == "" {
 			detail = ev.Error
 		}
-		fmt.Fprintf(l.writer, "[%s] [%s] ⚠️  TURN ERROR [%s]: %s\n", timeStr, sessID, ev.ErrorCode, detail)
+		fmt.Fprintf(l.writer, "[%s] [%s] ⚠️  TURN ERROR [%s]: %s\n", timeStr, sessID, ev.ErrorCode, redaction.RedactSecrets(detail))
 	}
 }
 

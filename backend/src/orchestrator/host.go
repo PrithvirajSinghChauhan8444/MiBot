@@ -464,21 +464,40 @@ func (h *Host) ResumeFromCheckpoint(
 	state.TurnContext.PreApprovedSubtaskID = state.SubtaskID
 	state.TurnContext.PreApprovedTool = state.ToolName
 
-	if eventCh == nil {
-		discardCh := make(chan gateway.OutboundEvent, 64)
-		eventCh = discardCh
-		go func() {
-			for range discardCh {
-			}
-		}()
+	type resumeResult struct {
+		reply string
+		err   error
 	}
+	// Hold terminal completion until the resumed assistant reply is persisted so
+	// observers reacting to EventTurnComplete never race ahead of SQLite history.
+	localCh := make(chan gateway.OutboundEvent, 64)
+	resultCh := make(chan resumeResult, 1)
+	go func() {
+		reply, err := h.controller.ResumeDAG(ctx, state, localCh)
+		close(localCh)
+		resultCh <- resumeResult{reply: reply, err: err}
+	}()
 
-	assistantReply, err := h.controller.ResumeDAG(ctx, state, eventCh)
-	if err != nil {
-		return err
+	var heldComplete *gateway.OutboundEvent
+	for ev := range localCh {
+		if ev.Type == gateway.EventTurnComplete {
+			copied := ev
+			heldComplete = &copied
+			continue
+		}
+		if eventCh != nil {
+			eventCh <- ev
+		}
 	}
-
-	return h.persistAssistantResponse(ctx, cp.SessionID, state.TurnID, assistantReply)
+	result := <-resultCh
+	if result.err != nil {
+		return result.err
+	}
+	persistErr := h.persistAssistantResponse(ctx, cp.SessionID, state.TurnID, result.reply)
+	if heldComplete != nil && eventCh != nil {
+		eventCh <- *heldComplete
+	}
+	return persistErr
 }
 
 // SubmitHITLResponse resolves a pending approval and resumes execution.

@@ -6,6 +6,7 @@ import (
 
 	"assistant/src/auditlog"
 	"assistant/src/errcodes"
+	"assistant/src/redaction"
 )
 
 // sanitizeErrorEvent converts internal error details into a stable error code and
@@ -16,7 +17,7 @@ func (g *Gateway) sanitizeErrorEvent(ctx context.Context, ev *OutboundEvent) {
 	}
 	switch ev.Type {
 	case EventTurnError:
-		detail := firstNonEmpty(ev.ErrorDetail, ev.Error)
+		detail := redaction.RedactSecrets(firstNonEmpty(ev.ErrorDetail, ev.Error))
 		code := errcodes.Code(ev.ErrorCode)
 		if code == "" {
 			code = errcodes.ClassifyMessage(detail)
@@ -36,7 +37,7 @@ func (g *Gateway) sanitizeErrorEvent(ctx context.Context, ev *OutboundEvent) {
 
 	case EventSubtaskFailed:
 		if ev.Subtask != nil {
-			detail := firstNonEmpty(ev.Subtask.ErrorDetail, ev.Subtask.Error, ev.ErrorDetail, ev.Error)
+			detail := redaction.RedactSecrets(firstNonEmpty(ev.Subtask.ErrorDetail, ev.Subtask.Error, ev.ErrorDetail, ev.Error))
 			code := errcodes.Code(ev.Subtask.ErrorCode)
 			if code == "" {
 				code = errcodes.ClassifyMessage(detail)
@@ -63,7 +64,7 @@ func (g *Gateway) sanitizeErrorEvent(ctx context.Context, ev *OutboundEvent) {
 
 	case EventPlanDiagnostic:
 		if ev.Diagnostic != nil {
-			detail := firstNonEmpty(ev.Diagnostic.ErrorDetail, ev.Diagnostic.Error, ev.ErrorDetail, ev.Error)
+			detail := redaction.RedactSecrets(firstNonEmpty(ev.Diagnostic.ErrorDetail, ev.Diagnostic.Error, ev.ErrorDetail, ev.Error))
 			code := errcodes.Code(ev.Diagnostic.ErrorCode)
 			if code == "" {
 				code = errcodes.ClassifyMessage(detail)
@@ -94,6 +95,7 @@ func (g *Gateway) sanitizeErrorEvent(ctx context.Context, ev *OutboundEvent) {
 			if detail == "" {
 				detail = firstNonEmpty(ev.ErrorDetail, ev.Error)
 			}
+			detail = redaction.RedactSecrets(detail)
 			code := errcodes.ClassifyMessage(detail)
 			if code == errcodes.CodeTurnFailed {
 				code = errcodes.CodeToolFailed
@@ -117,7 +119,7 @@ func (g *Gateway) sanitizeFailedCalls(calls []FailedCallInfo) {
 		if strings.TrimSpace(calls[i].ErrorCode) != "" {
 			continue
 		}
-		raw := strings.TrimSpace(calls[i].Error)
+		raw := redaction.RedactSecrets(strings.TrimSpace(calls[i].Error))
 		if raw == "" {
 			continue
 		}

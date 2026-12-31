@@ -50,6 +50,12 @@ class MCPToolExecutor:
                 return self._error_result(
                     intent.call_id, f"Invalid MCP client type: {type(self.mcp_client).__name__}"
                 )
+            if not isinstance(result, ToolCallResult):
+                result = ToolCallResult(
+                    call_id=intent.call_id,
+                    output=str(result),
+                    is_error=False,
+                )
             return self._apply_post_hooks(intent, result)
         except Exception as exc:
             return self._error_result(

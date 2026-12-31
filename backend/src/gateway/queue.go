@@ -29,6 +29,13 @@ const (
 )
 
 // ErrQueueFull is returned when a lane has reached its pending capacity bound.
+//
+// Producer admission policy: bounded queue overflow is an explicit rejection.
+// Enqueue returns ErrQueueFull to the producer, which must surface the failure
+// (or decide to retry at a higher layer); accepted turns are never silently
+// dropped, coalesced, or deferred by the queue itself. QueueStats exposes
+// rejected/dropped/coalesced/retried/deferred counters so callers and tests can
+// verify loss accounting: Accepted + Rejected = Attempted, Dropped = 0.
 var ErrQueueFull = errors.New("turn queue is full")
 
 // QueueConfig bounds pending work and worker concurrency per lane.
@@ -81,6 +88,11 @@ type PriorityTurnQueue struct {
 	config       QueueConfig
 	rejectedInt  atomic.Int64
 	rejectedAuto atomic.Int64
+	admitted     atomic.Int64
+	dropped      atomic.Int64
+	coalesced    atomic.Int64
+	retried      atomic.Int64
+	deferred     atomic.Int64
 
 	consumerMu sync.RWMutex
 	consumers  map[string]AutonomousConsumerFunc
@@ -137,7 +149,8 @@ func (pq *PriorityTurnQueue) Start(ctx context.Context) {
 	}
 }
 
-// Stop cleanly terminates the queue worker and cancels pending items.
+// Stop cleanly terminates the queue worker and cancels pending items with an
+// explicit EventTurnCancelled so shutdown never silently loses queued work.
 func (pq *PriorityTurnQueue) Stop() {
 	pq.mu.Lock()
 	if !pq.running || pq.closed {
@@ -146,6 +159,14 @@ func (pq *PriorityTurnQueue) Stop() {
 	}
 	pq.closed = true
 	pq.running = false
+	pending := make([]*QueuedTurn, 0, len(pq.interactive)+len(pq.autonomous))
+	pending = append(pending, pq.interactive...)
+	pending = append(pending, pq.autonomous...)
+	pq.interactive = nil
+	pq.autonomous = nil
+	for _, turn := range pending {
+		pq.cancelQueuedLocked(turn)
+	}
 	pq.cond.Broadcast()
 	pq.mu.Unlock()
 }
@@ -212,6 +233,7 @@ func (pq *PriorityTurnQueue) enqueue(
 	} else {
 		pq.autonomous = append(pq.autonomous, qt)
 	}
+	pq.admitted.Add(1)
 
 	pq.cond.Broadcast()
 	return eventCh, nil
@@ -352,16 +374,21 @@ func (pq *PriorityTurnQueue) PendingCount() (interactive int, autonomous int) {
 	return len(pq.interactive), len(pq.autonomous)
 }
 
-// QueueStats summarizes bounded queue pressure for observability.
+// QueueStats summarizes bounded queue pressure and producer admission outcomes.
 type QueueStats struct {
 	PendingInteractive  int
 	PendingAutonomous   int
 	Active              int
+	Admitted            int64
 	RejectedInteractive int64
 	RejectedAutonomous  int64
+	Dropped             int64
+	Coalesced           int64
+	Retried             int64
+	Deferred            int64
 }
 
-// Stats returns current queue depth, active turns, and rejection counters.
+// Stats returns current queue depth, active turns, and admission outcome counters.
 func (pq *PriorityTurnQueue) Stats() QueueStats {
 	pq.mu.Lock()
 	defer pq.mu.Unlock()
@@ -369,8 +396,13 @@ func (pq *PriorityTurnQueue) Stats() QueueStats {
 		PendingInteractive:  len(pq.interactive),
 		PendingAutonomous:   len(pq.autonomous),
 		Active:              len(pq.activeTurns),
+		Admitted:            pq.admitted.Load(),
 		RejectedInteractive: pq.rejectedInt.Load(),
 		RejectedAutonomous:  pq.rejectedAuto.Load(),
+		Dropped:             pq.dropped.Load(),
+		Coalesced:           pq.coalesced.Load(),
+		Retried:             pq.retried.Load(),
+		Deferred:            pq.deferred.Load(),
 	}
 }
 

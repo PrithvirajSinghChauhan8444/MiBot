@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"assistant/src/redaction"
 )
 
 // ConfigChange describes one auditable configuration mutation.
@@ -95,6 +97,9 @@ func (l *Logger) LogConfigChange(entry ConfigChange) error {
 	if strings.TrimSpace(entry.Status) == "" {
 		entry.Status = "applied"
 	}
+	entry.OldValue = redaction.RedactSecrets(entry.OldValue)
+	entry.NewValue = redaction.RedactSecrets(entry.NewValue)
+	entry.Detail = redaction.RedactSecrets(entry.Detail)
 	return l.appendJSON(l.configPath, entry)
 }
 
@@ -114,6 +119,7 @@ func (l *Logger) LogError(record ErrorRecord) error {
 	if strings.TrimSpace(record.Component) == "" {
 		record.Component = "server"
 	}
+	record.Detail = redaction.RedactSecrets(record.Detail)
 	return l.appendJSON(l.errorPath, record)
 }
 

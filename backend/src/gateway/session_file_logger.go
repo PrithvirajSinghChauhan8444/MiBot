@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"assistant/src/redaction"
 )
 
 var (
@@ -220,7 +222,7 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 				ev.Diagnostic.Goal,
 				ev.Diagnostic.Reason,
 				valueOrNone(ev.Diagnostic.ErrorCode),
-				valueOrNone(ev.Diagnostic.ErrorDetail),
+				redaction.RedactSecrets(valueOrNone(ev.Diagnostic.ErrorDetail)),
 			)
 		}
 
@@ -243,6 +245,7 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 			if strings.TrimSpace(detail) == "" {
 				detail = ev.Subtask.Error
 			}
+			detail = redaction.RedactSecrets(detail)
 			fmt.Fprintf(
 				f,
 				"[%s] [SUBTASK_FAILED] Subtask: %s | Worker: %s | ErrorCode: %s | Error: %s\n",
@@ -266,7 +269,7 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 				b, _ := json.Marshal(ev.ToolCall.Arguments)
 				args = string(b)
 			}
-			fmt.Fprintf(f, "[%s] [TOOL_CALL] Agent: %s | Tool: %s | CallID: %s | Args: %s\n", isoTime, ev.AgentName, ev.ToolCall.ToolName, ev.ToolCall.CallID, args)
+			fmt.Fprintf(f, "[%s] [TOOL_CALL] Agent: %s | Tool: %s | CallID: %s | Args: %s\n", isoTime, ev.AgentName, ev.ToolCall.ToolName, ev.ToolCall.CallID, redaction.RedactSecrets(args))
 		}
 
 	case EventToolResult:
@@ -283,7 +286,7 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 					ev.AgentName,
 					ev.ToolResult.CallID,
 					valueOrNone(ev.ErrorCode),
-					truncateLogDetail(detail, 2048),
+					truncateLogDetail(redaction.RedactSecrets(detail), 2048),
 				)
 			} else {
 				fmt.Fprintf(f, "[%s] [TOOL_RESULT] Agent: %s | ToolResult CallID: %s\n", isoTime, ev.AgentName, ev.ToolResult.CallID)
@@ -321,7 +324,7 @@ func (l *SessionFileLogger) writeEventLocked(f *os.File, sessionID, isoTime, tur
 			isoTime,
 			ev.TurnID,
 			valueOrNone(ev.ErrorCode),
-			detail,
+			redaction.RedactSecrets(detail),
 		)
 		if ev.TurnID == "" || ev.TurnID == turnKey {
 			l.flushTokenBufferLocked(f, sessionID, isoTime, "[PARTIAL_RESPONSE]")

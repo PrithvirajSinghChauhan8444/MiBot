@@ -1,6 +1,7 @@
 """Episodic Memory Storage engine backed by SQLite repository and FAISS vector index."""
 
 import logging
+import os
 import time
 import uuid
 from typing import List, Optional, Tuple
@@ -62,25 +63,96 @@ class EpisodicMemoryStore:
             lock=self._lock,
         )
         self._last_reconcile_monotonic = 0.0
+        self._embedding_model = self._embedding_signature()
+        self._last_reconcile_duration_ms = 0.0
+        self._last_drift_count = 0
+        self._embedding_mismatch_detected = False
+        self._ensure_embedding_metadata()
         self._reconcile_index_if_needed(force=True)
 
+    def _embedding_signature(self) -> str:
+        model_name = getattr(self.embedder, "model_name", "") or type(self.embedder).__name__
+        return f"{type(self.embedder).__name__}:{model_name}:dim{getattr(self.embedder, 'dimension', 0)}"
+
+    def _ensure_embedding_metadata(self) -> None:
+        stored = self.repository.get_metadata("embedding_model")
+        if stored is None:
+            self.repository.set_metadata("embedding_model", self._embedding_model)
+            return
+        if stored != self._embedding_model:
+            self._embedding_mismatch_detected = True
+            logger.info(
+                "Embedding model mismatch detected (stored=%s current=%s); rebuilding index.",
+                stored,
+                self._embedding_model,
+            )
+            self.rebuild_index_from_sqlite()
+            self.repository.set_metadata("embedding_model", self._embedding_model)
+
+    def _index_drift(self) -> Tuple[int, int, int]:
+        """Returns (active_ids, stale_ids, missing_ids) comparing SQLite to FAISS IDs."""
+        active_ids = set(self.repository.list_active_auto_ids())
+        indexed_ids = set(self.index_manager.indexed_ids()) if self.index_manager.total_vectors > 0 else set()
+        stale_ids = indexed_ids - active_ids
+        missing_ids = active_ids - indexed_ids
+        return len(active_ids), len(stale_ids), len(missing_ids)
+
+    def consistency_snapshot(self) -> dict:
+        """Returns measured SQLite->FAISS drift, model version, and index-size metrics."""
+        active_count, stale_count, missing_count = self._index_drift()
+        index_size = self.index_manager.total_vectors
+        drift = stale_count + missing_count
+        denominator = max(active_count, index_size, 1)
+        stored_model = self.repository.get_metadata("embedding_model")
+        return {
+            "sqlite_active_vectors": active_count,
+            "faiss_index_size": index_size,
+            "missing_vector_ids": missing_count,
+            "stale_vector_ids": stale_count,
+            "drift_count": drift,
+            "drift_rate": round(drift / denominator, 4),
+            "embedding_model_stored": stored_model or "",
+            "embedding_model_current": self._embedding_model,
+            "embedding_model_match": stored_model == self._embedding_model,
+            "embedding_mismatch_detected": self._embedding_mismatch_detected,
+            "index_file_exists": os.path.isfile(self.index_path),
+            "last_reconcile_duration_ms": round(self._last_reconcile_duration_ms, 3),
+        }
+
+    def reconcile_now(self) -> dict:
+        """Forces reconciliation and returns post-reconcile consistency metrics."""
+        self._reconcile_index_if_needed(force=True)
+        return self.consistency_snapshot()
+
     def _reconcile_index_if_needed(self, force: bool = False) -> None:
-        """Reconstructs FAISS vector index when dirty/throttled and SQLite counts diverge."""
+        """Reconstructs FAISS vector index when model version or SQLite/FAISS IDs diverge."""
         now = time.monotonic()
         if not force and (now - self._last_reconcile_monotonic) < RECONCILE_INTERVAL_SECONDS:
             return
         self._last_reconcile_monotonic = now
-        active_count = self.repository.count_active()
+        reconcile_started = time.perf_counter()
+        stored_model = self.repository.get_metadata("embedding_model")
+        model_changed = stored_model is not None and stored_model != self._embedding_model
+        active_count, stale_count, missing_count = self._index_drift()
         unembedded_count = self.repository.count_unembedded_active()
-        total_vectors = self.index_manager.total_vectors
-        if (active_count != total_vectors) or (unembedded_count > 0):
+        drift_count = stale_count + missing_count
+        self._last_drift_count = drift_count
+        if model_changed or drift_count > 0 or unembedded_count > 0:
+            if model_changed:
+                self._embedding_mismatch_detected = True
             logger.info(
-                "Reconciling FAISS index (index ntotal=%d, sqlite active=%d, unembedded=%d)...",
-                total_vectors,
+                "Reconciling FAISS index (sqlite active=%d index=%d stale=%d missing=%d unembedded=%d model_changed=%s).",
                 active_count,
+                self.index_manager.total_vectors,
+                stale_count,
+                missing_count,
                 unembedded_count,
+                model_changed,
             )
             self.rebuild_index_from_sqlite()
+            if stored_model is None or model_changed:
+                self.repository.set_metadata("embedding_model", self._embedding_model)
+        self._last_reconcile_duration_ms = (time.perf_counter() - reconcile_started) * 1000.0
 
     def rebuild_index_from_sqlite(self) -> int:
         """Rebuilds the entire FAISS index directly from active records in SQLite."""

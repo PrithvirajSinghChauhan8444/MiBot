@@ -101,6 +101,12 @@ class EpisodicSqliteRepository:
                     "UPDATE episodic_memories SET normalized_content = LOWER(TRIM(content))"
                 )
 
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS memory_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+            """)
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_memories_cat ON episodic_memories(category);")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_memories_time ON episodic_memories(created_at DESC);")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_memories_active ON episodic_memories(is_active);")
@@ -307,6 +313,32 @@ class EpisodicSqliteRepository:
             )
             row = cursor.fetchone()
             return row[0] if row else None
+
+    def get_metadata(self, key: str) -> Optional[str]:
+        """Reads a persisted memory-store metadata value."""
+        with self._connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT value FROM memory_metadata WHERE key = ?", (key,))
+            row = cursor.fetchone()
+            return str(row[0]) if row else None
+
+    def set_metadata(self, key: str, value: str) -> None:
+        """Persists a memory-store metadata value atomically."""
+        with self._connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO memory_metadata (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+            conn.commit()
+
+    def list_active_auto_ids(self) -> List[int]:
+        """Returns active SQLite auto_ids for vector-index consistency checks."""
+        with self._connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT auto_id FROM episodic_memories WHERE is_active = 1 ORDER BY auto_id ASC")
+            return [int(row[0]) for row in cursor]
 
     def get_all_active_for_rebuild(self) -> List[Tuple[int, str]]:
         """Returns list of (auto_id, content) for all active records."""
