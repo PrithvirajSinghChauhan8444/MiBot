@@ -14,7 +14,6 @@ from src.agents.contracts import (
     ToolDefinition,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.personas import build_persona_prompt_section_or_none
 from src.context.context_grounding import compose_system_prompt
 from src.agents.memory.prompts import (
     MEMORY_AGENT_PROMPT,
@@ -74,7 +73,6 @@ class MemoryAgent:
             minimal_env=True,
             include_grounding=True,
             include_system_grounding=False,
-            persona_section=build_persona_prompt_section_or_none(),
         )
 
         ctx = AgentContext(

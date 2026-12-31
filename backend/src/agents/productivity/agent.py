@@ -11,7 +11,6 @@ from src.agents.contracts import (
     PipeReaderProtocol,
 )
 from src.agents.engine.react_engine import run_worker_agent
-from src.agents.personas import build_persona_prompt_section_or_none
 from src.context.context_grounding import compose_system_prompt
 from src.agents.productivity.prompts import PRODUCTIVITY_AGENT_PROMPT, get_productivity_prompt
 from src.agents.productivity.tools import PRODUCTIVITY_TOOLS
@@ -51,7 +50,6 @@ class ProductivityAgent:
             minimal_env=True,
             include_grounding=True,
             include_system_grounding=False,
-            persona_section=build_persona_prompt_section_or_none(),
         )
 
         ctx = AgentContext(

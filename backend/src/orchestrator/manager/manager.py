@@ -111,11 +111,11 @@ DEFAULT_WORKER_SPECS = [
         ],
     },
     {
-        "name": "telegram",
-        "description": "Personal Telegram account triage and read-only messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, and saves reply drafts for manual review without sending.",
+        "name": "telegram_personal",
+        "description": "Personal Telegram account specialist (separate from the Telegram bot gateway used to chat with Me2) backed by the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, saves reply drafts for manual review, and supports optional user-enabled sending and mark-as-read permissions.",
         "routing_rules": [
-            "Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, or drafting Telegram replies.",
-            "Telegram replies are draft-first: save drafts for the user to review and send manually; never claim to have sent a message. Messages exchanged with the assistant through the Telegram bot channel are gateway traffic, not this worker.",
+            "Assign when the user asks about their personal Telegram account (not the Telegram bot gateway): unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, drafting or sending Telegram replies, or marking Telegram chats/messages as read.",
+            "Telegram replies are draft-first by default: save drafts for user review unless the user explicitly asks to send and sending is enabled in Connections → Telegram Personal Account → Configure. Never claim a message was sent or mark a chat read unless the corresponding tool is enabled and called.",
         ],
     },
 ]
@@ -271,8 +271,10 @@ class ManagerAgent:
                 if skill_index:
                     formatted = (
                         f"{formatted}\n\n{skill_index}\n"
-                        "When a subtask benefits from a listed skill, mention the skill name in the subtask description "
-                        "so the assigned worker can load it via `skill_load`."
+                        "These entries are internal playbooks, not tools or agents. Never list skill names "
+                        "as user-facing capabilities or assistant identities unless the user explicitly asks "
+                        "about skills. When a subtask benefits from a listed skill, mention the skill name in "
+                        "the subtask description so the assigned worker can load it via `skill_load`."
                     )
         except Exception as err:
             sys.stderr.write(f"[ManagerAgent] Warning: could not build skill index: {err}\n")

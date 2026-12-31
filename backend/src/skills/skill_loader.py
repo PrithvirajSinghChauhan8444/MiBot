@@ -335,11 +335,13 @@ def build_skill_index_prompt(
         extra = f" (+{len(skills) - limit} more; use `skill_list(query)`)" if len(skills) > limit else ""
         return (
             "### Available Skills (Progressive Disclosure):\n"
+            "These are internal playbooks, not tools or agents; never list them as user-facing capabilities unless the user asks about skills.\n"
             "Use `skill_list(query)` to find a relevant skill and `skill_load(name)` to load its full instructions before executing.\n"
             f"Skills: {names}{extra}"
         )
     lines = [
         "### Available Skills (Progressive Disclosure):",
+        "These are internal playbooks, not tools or agents; never list them as user-facing capabilities unless the user asks about skills.",
         "Use `skill_load(name)` to load full instructions, scripts, and references for any relevant skill before executing.",
     ]
     for meta in shown:

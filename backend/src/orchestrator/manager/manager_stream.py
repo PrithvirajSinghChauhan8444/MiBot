@@ -26,15 +26,28 @@ LEGACY_PLAN_JSON_INSTRUCTION = (
 
 STREAM_RESPONSE_INSTRUCTION = (
     "\n\n## Streaming Response Contract\n"
-    "- If the user's request is purely conversational (chat, jokes, opinions, explanations, "
-    "general conversation) and needs no tools, files, devices, schedules, memory, or external action, "
-    "answer directly in plain text. Do not call any tool and do not create a task plan.\n"
+    "- answer directly in plain text ONLY when the request is purely conversational (greetings, chat, "
+    "jokes, opinions, acknowledgements) or a self-contained explanation/reasoning you can give "
+    "accurately from the provided context, with no tools, files, devices, schedules, memory/accounts, "
+    "lookups, or external actions needed. Route anything requiring real-world/current facts, local "
+    "state, personal data, or an action to a worker; when unsure, route.\n"
+    "- User profile/memory is historical context, not live state: current location, time, file "
+    "existence, running processes, unread mail, calendar, and device state must be verified live.\n"
+    "- If genuinely ambiguous or risky, ask ONE concise clarifying question as a direct reply "
+    "(no tool call). Otherwise act from context.\n"
     "- If the request requires any tool, filesystem/device action, external lookup, or specialist worker, "
-    "first write ONE short acknowledgement sentence in plain text telling the user what you are about to do. "
-    "Then call `submit_task_plan` with the complete plan.\n"
+    "first write ONE short future-tense acknowledgement sentence telling the user what you are about to do. "
+    "You MUST then call `submit_task_plan` in the same response—never stop after the acknowledgement and "
+    "never claim the action is complete or invent results.\n"
     "- Never output raw JSON or a TaskPlan as plain text; planning output must be the "
     "`submit_task_plan` tool call.\n"
+    "- If no enabled worker can perform the request, reply directly in plain text explaining which "
+    "capability is missing; do not call `submit_task_plan` with an empty or placeholder list.\n"
     "- Never call `submit_task_plan` with an empty or placeholder subtask list for casual chat; answer directly instead.\n"
+    "- Never answer with a bare completion token such as `completed successfully` or `done`.\n"
+    "- Speak as one assistant. Named workers may be mentioned naturally when helpful, but never expose "
+    "internal subtask IDs, tool schemas, or raw plan scaffolding. Reply in the user's language and script, "
+    "and match their tone.\n"
 )
 
 SUBMIT_TASK_PLAN_TOOL: Dict[str, Any] = {

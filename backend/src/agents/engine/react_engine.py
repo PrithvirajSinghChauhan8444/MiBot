@@ -20,7 +20,20 @@ from src.agents.contracts import (
     ToolExecutionDomain,
     WorkerExecutionSnapshot,
 )
-from src.agents.engine.loop_guard import LoopFailureTracker, resolve_max_iterations
+from src.agents.engine.loop_guard import (
+    LoopFailureTracker,
+    is_deterministic_tool_error,
+    resolve_max_iterations,
+)
+from src.agents.engine.token_budget_guard import (
+    TokenBudgetGuard,
+    build_handoff_message,
+    build_pause_message,
+    build_soft_budget_notice,
+    build_stalled_message,
+    load_token_budget_config,
+)
+from src.agents.engine.idempotency import build_idempotency_cache_from_config
 from src.agents.engine.tool_dispatcher import ToolDispatcher
 from src.agents.engine.tool_selector import select_tools_for_task
 from src.agents.manager_tools import ASK_MANAGER_TOOL
@@ -55,21 +68,25 @@ _global_observers: List[ReActObserver] = []
 
 WORKER_SCOPE_RULE = (
     "### Worker Scope Rule\n"
-    "- Focus strictly on your assigned subtask and only perform actions supported by your available tools.\n"
-    "- Ignore any part of the `Original User Request` that is outside your capabilities or assigned to another worker—do not attempt it, mention it, or apologize for lacking tools for it.\n"
-    "- If your assigned subtask is blocked by missing information, unclear scope, or a capability you don't have, call `ask_manager` with the specific question and what you tried, then follow the manager's guidance within your subtask. Only if it still cannot be completed after that, state that concisely."
+    "- You are a named specialist helper in the assistant's crew. Work in your own lane; never claim to be another worker or the manager.\n"
+    "- Focus strictly on your assigned subtask and only perform actions supported by your currently available tools.\n"
+    "- Ignore any part of the `Original User Request` that is outside your capabilities or assigned to another worker—do not attempt it. If the out-of-scope part is essential to the user's outcome, mention concisely which named helper handles it instead of silently dropping it.\n"
+    "- Only call tools present in your current tool schemas; never invent tool names or arguments. If a needed tool is unavailable, try an available alternative or report the concrete blocker.\n"
+    "- Entries in `Available Skills` are internal playbooks, not tools or agents; never list them as user-facing capabilities.\n"
+    "- User profile/memory is historical context, not live state. Verify current location, time, file existence, processes, mail, devices, and other live state with tools before asserting it.\n"
+    "- If your assigned subtask is truly blocked after a reasonable attempt, call `ask_manager` with the specific question and what you tried, then follow the manager's guidance within your subtask. Only if it still cannot be completed after that, state that concisely."
 )
 
 STEPWISE_REACT_POLICY = (
     "### Stepwise ReAct & Progress Checkpoints\n"
-    "- For non-trivial tasks, first outline 2–5 short outcome-focused steps and work through them one at a time, rather than attempting everything in one pass.\n"
+    "- For non-trivial tasks, plan 2–5 short outcome-focused steps privately and work through them one at a time, rather than attempting everything in one pass.\n"
     "- Use a think → act → observe → verify loop: pick the single most informative next action, run it, inspect the result, and decide whether to continue, adjust, or stop. Do not batch uncertain actions or assume a step succeeded without observing evidence.\n"
     "- Start with the cheapest probe that reduces uncertainty. Prefer the simplest, most direct tool or approach that can reach the outcome. Observe before mutating; verify after mutating.\n"
     "- For inspection or file work, cover the ground with one broad probe first, then batch independent reads/searches into one step (pass a batch when the tool supports it, or use one script/shell command for many tiny files) instead of one call per tiny file. Do not re-read data you already observed.\n"
     "- Before the final answer, verify every created or modified artifact with one targeted check after mutating it (read it back or confirm its status/exit result) instead of repeating full discovery; never claim completion without verification.\n"
-    "- Checkpoint progress for the user at meaningful milestones (finishing a step, starting a new phase, or changing approach): write one brief plain-language status line such as `Step 2/3: …` before continuing. Keep it concise; do not narrate every tiny tool call.\n"
-    "- If an action fails twice or the result contradicts your expectation, stop repeating it: diagnose the cause, try a genuinely different approach, re-plan the remaining steps, or call `ask_manager`. Never claim completion without verifying the requested outcome actually happened.\n"
-    "- Finish with a concise summary of what was done and what was verified."
+    "- Keep reasoning, step outlines, progress checkpoints, and tool traces private. Never emit `Step 1/3`, `thought`, raw narration like `Let me...`, or an empty promise in user-facing text. If a task is genuinely long-running, emit at most one brief plain-language progress line, then the final result.\n"
+    "- If an action fails twice or the result contradicts your expectation, stop repeating it: diagnose the cause, try a genuinely different approach, re-plan the remaining steps, or call `ask_manager`. Report the exact blocker rather than falling back to a generic success token.\n"
+    "- Never answer with a bare `completed successfully`, `done`, `ok`, punctuation, or a promise without the result. Finish with a concise user-facing summary of the verified outcome (with exact paths/IDs/errors) or the clear blocker, in the user's language."
 )
 
 
@@ -138,6 +155,7 @@ class ReActEngine:
             pipe_emitter=pipe_emitter,
             pipe_reader=pipe_reader,
             memory_engine=memory_engine,
+            idempotency_cache=build_idempotency_cache_from_config(),
         )
         self.telemetry_recorder = telemetry_recorder or NullRecorder()
         self._observers: List[ReActObserver] = []
@@ -307,9 +325,10 @@ class ReActEngine:
             except Exception:
                 pass
         effective_max_iterations = resolve_max_iterations(ctx.max_iterations)
-        recorder: Optional[AggregatingRecorder] = None
-        if not isinstance(self.telemetry_recorder, NullRecorder):
-            recorder = AggregatingRecorder(self.telemetry_recorder)
+        recorder = AggregatingRecorder(self.telemetry_recorder)
+        budget_guard = TokenBudgetGuard(load_token_budget_config())
+        last_prompt_tokens = 0
+        last_completion_tokens = 0
         _active_workers[worker_id] = {
             "turn_id": ctx.turn_id,
             "is_running": True,
@@ -349,6 +368,13 @@ class ReActEngine:
                     messages = trim_message_window(messages, max_messages=window_limit, config=context_config)
 
                 step_text, tool_chunks = await self._stream_model_turn(ctx, messages, tool_schemas, recorder)
+                prompt_total = recorder.prompt_tokens or 0
+                completion_total = recorder.completion_tokens or 0
+                budget_guard.add_tokens(
+                    max(0, prompt_total - last_prompt_tokens),
+                    max(0, completion_total - last_completion_tokens),
+                )
+                last_prompt_tokens, last_completion_tokens = prompt_total, completion_total
                 if step_text:
                     latest_text = step_text
 
@@ -399,13 +425,14 @@ class ReActEngine:
                 executed_tools.extend(i.tool_name for i in tool_intents if i.tool_name)
 
                 self._record_assistant_turn(messages, step_text, tool_intents)
-                challenge = await self._execute_and_record_tools(
+                challenge, stuck_reason = await self._execute_and_record_tools(
                     ctx,
                     messages,
                     tool_intents,
                     skills_used=skills_used,
                     tracker=tracker,
                     telemetry_recorder=recorder,
+                    budget_guard=budget_guard,
                 )
 
                 # 2A: Human-in-the-Loop (HITL) Termination Guardrail
@@ -425,20 +452,82 @@ class ReActEngine:
                         recorder,
                     )
 
+                if stuck_reason:
+                    stuck_msg = f"[STUCK_LOOP] {stuck_reason}"
+                    if latest_text.strip():
+                        stuck_msg = f"{stuck_msg}\n\n{latest_text.strip()}"
+                    return self._attach_usage(
+                        AgentTurnResult(
+                            status="stuck_loop",
+                            final_response=stuck_msg,
+                            iterations_used=iterations,
+                            tool_calls_executed=total_tool_calls,
+                            skills_used=skills_used,
+                        ),
+                        recorder,
+                    )
+
+                if budget_guard.enabled:
+                    if budget_guard.soft_notice_due():
+                        notice = build_soft_budget_notice(
+                            budget_guard.leg_tokens,
+                            budget_guard.config.subtask_token_budget,
+                            budget_guard.config.soft_threshold_ratio,
+                        )
+                        messages.append({"role": "user", "content": notice})
+                        await self._emit_worker_thought(ctx.turn_id, worker_id, notice)
+                    if budget_guard.hard_limit_reached():
+                        outcome = budget_guard.complete_leg(latest_text)
+                        if outcome.action == "pause":
+                            await self._emit_worker_thought(
+                                ctx.turn_id, worker_id, "[Token Budget] Paused at budget checkpoint."
+                            )
+                            return self._attach_usage(
+                                AgentTurnResult(
+                                    status="paused_budget",
+                                    final_response=build_pause_message(outcome),
+                                    iterations_used=iterations,
+                                    tool_calls_executed=total_tool_calls,
+                                    skills_used=skills_used,
+                                ),
+                                recorder,
+                            )
+                        if outcome.action == "stalled":
+                            await self._emit_worker_thought(
+                                ctx.turn_id, worker_id, "[Token Budget] Stopped: no progress across budget legs."
+                            )
+                            return self._attach_usage(
+                                AgentTurnResult(
+                                    status="stuck_loop",
+                                    final_response=build_stalled_message(outcome),
+                                    iterations_used=iterations,
+                                    tool_calls_executed=total_tool_calls,
+                                    skills_used=skills_used,
+                                ),
+                                recorder,
+                            )
+                        messages.append({"role": "user", "content": build_handoff_message(outcome)})
+                        await self._emit_worker_thought(
+                            ctx.turn_id,
+                            worker_id,
+                            f"[Token Budget] Leg {outcome.checkpoint.leg} used "
+                            f"{outcome.checkpoint.tokens_used} tokens; continuing with a fresh budget.",
+                        )
+
                 for obs in self._get_observers():
                     try:
                         obs.on_iteration_end(worker_id, ctx.turn_id, iterations)
                     except Exception:
                         pass
 
-            incomplete_notice = (
-                f"[INCOMPLETE: max_iterations_reached ({iterations}/{effective_max_iterations})] "
-                "The agent hit the iteration limit before finishing the task."
+            watchdog_notice = (
+                f"[STUCK_LOOP: watchdog_reached] The agent hit the diagnostic iteration watchdog "
+                f"({iterations}/{effective_max_iterations}) before finishing the task."
             )
-            final_msg = f"{incomplete_notice}\n\n{latest_text}" if latest_text.strip() else incomplete_notice
+            final_msg = f"{watchdog_notice}\n\n{latest_text}" if latest_text.strip() else watchdog_notice
             return self._attach_usage(
                 AgentTurnResult(
-                    status="max_iterations_reached",
+                    status="stuck_loop",
                     final_response=final_msg,
                     iterations_used=iterations,
                     tool_calls_executed=total_tool_calls,
@@ -604,6 +693,16 @@ class ReActEngine:
             "tool_calls": [i.to_dict() for i in intents],
         })
 
+    async def _emit_worker_thought(self, turn_id: str, worker_id: str, text: str) -> None:
+        """Emits a worker-visible status/thought message when a pipe emitter is attached."""
+        if not hasattr(self.pipe_emitter, "emit_thought"):
+            return
+        try:
+            await self.pipe_emitter.emit_thought(turn_id, worker_id, text)
+        except Exception as emit_err:
+            import sys
+            sys.stderr.write(f"[ReActEngine] thought emit failed: {emit_err}\n")
+
     async def _execute_and_record_tools(
         self,
         ctx: AgentContext,
@@ -612,9 +711,11 @@ class ReActEngine:
         skills_used: Optional[List[str]] = None,
         tracker: Optional[LoopFailureTracker] = None,
         telemetry_recorder: Optional[TelemetryRecorder] = None,
-    ) -> Optional[Dict[str, Any]]:
+        budget_guard: Optional[TokenBudgetGuard] = None,
+    ) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
         worker_id = (ctx.agent_type.value if hasattr(ctx.agent_type, "value") else str(ctx.agent_type)).lower()
         pending_challenge: Optional[Dict[str, Any]] = None
+        stuck_reason: Optional[str] = None
         recorder = telemetry_recorder
 
         for intent in intents:
@@ -630,7 +731,10 @@ class ReActEngine:
 
             duration_ms = 0
             is_local = False
+            is_python_mcp = False
+            was_blocked = False
             if tracker is not None and tracker.is_repeat_blocked(intent.tool_name, intent.arguments):
+                was_blocked = True
                 block_msg = (
                     f"[LOOP BREAKER] Blocked repeated call to '{intent.tool_name}' with identical arguments. "
                     "Stop calling this tool and respond to the user using the information already gathered "
@@ -642,8 +746,15 @@ class ReActEngine:
                     is_error=True,
                 )
                 duration_ms = 0
+                if tracker.record_blocked_call():
+                    stuck_reason = (
+                        f"Repeated identical calls to '{intent.tool_name}' stayed blocked "
+                        f"({tracker.blocked_call_count} blocked calls)."
+                    )
             else:
-                is_local = self._is_local_tool(intent.tool_name, ctx)
+                domain = self.tool_dispatcher.determine_domain(intent.tool_name, ctx)
+                is_local = domain == ToolExecutionDomain.PYTHON_LOCAL
+                is_python_mcp = domain == ToolExecutionDomain.MCP_BRIDGE
                 if is_local and hasattr(self.pipe_emitter, "emit_local_tool_call"):
                     await self.pipe_emitter.emit_local_tool_call(ctx.turn_id, intent)
 
@@ -659,27 +770,38 @@ class ReActEngine:
                         duration_ms,
                         tool_res.is_error,
                     )
+                if budget_guard is not None:
+                    budget_guard.record_tool_result(
+                        intent.tool_name,
+                        tool_res.output,
+                        tool_res.is_error,
+                        getattr(tool_res, "artifact_path", None),
+                    )
 
             if worker_id in _active_workers:
                 _active_workers[worker_id]["active_tool"] = None
 
-            # Remote tools are measured by the Go bridge supervisor telemetry; only
-            # Python-local tools need a Python-side tool span to avoid double counting.
-            if recorder is not None and is_local:
+            # Go-routed remote tools are measured by the Go bridge supervisor. Python-local
+            # tools and Python-direct MCP bridges need a Python-side tool span for live metrics.
+            if recorder is not None and (is_local or is_python_mcp or was_blocked):
                 try:
                     span_duration = duration_ms
                     recorder.record_span(
                         SpanRecord(
                             kind="tool",
                             operation=intent.tool_name,
-                            component="worker",
+                            component="worker" if is_local else "mcp",
                             agent=worker_id,
                             status=SPAN_STATUS_ERROR if tool_res.is_error else SPAN_STATUS_OK,
                             duration_ms=span_duration,
                             error=str(tool_res.output or "") if tool_res.is_error else "",
                             session_id=ctx.session_id,
                             turn_id=ctx.turn_id,
-                            attributes={"call_id": intent.call_id},
+                            attributes={
+                                "call_id": intent.call_id,
+                                "domain": "blocked" if was_blocked else ("python_local" if is_local else "mcp_bridge"),
+                                "blocked": was_blocked,
+                            },
                         )
                     )
                 except Exception as telemetry_err:
@@ -727,15 +849,28 @@ class ReActEngine:
             # 2C: Truncate oversized tool output to avoid context overflow
             sanitized_output = truncate_tool_output(sanitized_output)
 
-            if tracker is not None:
-                advisory = tracker.record_and_advise(intent.tool_name, intent.arguments, tool_res)
+            if tracker is not None and not was_blocked:
+                deterministic_error = is_deterministic_tool_error(tool_res.output)
+                tracked_res = (
+                    dataclasses.replace(tool_res, is_error=True)
+                    if deterministic_error and not tool_res.is_error
+                    else tool_res
+                )
+                advisory = tracker.record_and_advise(intent.tool_name, intent.arguments, tracked_res)
+                if deterministic_error:
+                    advisory = (
+                        f"[UNAVAILABLE TOOL] Tool '{intent.tool_name}' failed deterministically and will "
+                        "keep failing on retry. Do not call it again; use an available alternative tool "
+                        "or explain the blocker using the tools you actually have."
+                    )
                 if advisory:
                     sanitized_output = f"{sanitized_output}\n\n{advisory}" if sanitized_output else advisory
-                    if hasattr(self.pipe_emitter, "emit_thought"):
-                        try:
-                            await self.pipe_emitter.emit_thought(ctx.turn_id, worker_id, advisory)
-                        except Exception:
-                            pass
+                    await self._emit_worker_thought(ctx.turn_id, worker_id, advisory)
+                if tracker.failure_abort_reached and not stuck_reason:
+                    stuck_reason = (
+                        f"Tool '{intent.tool_name}' failed "
+                        f"{tracker.consecutive_failures} consecutive times."
+                    )
 
             tool_msg: Dict[str, Any] = {
                 "role": "tool",
@@ -746,10 +881,10 @@ class ReActEngine:
                 tool_msg["attachments"] = list(tool_res.attachments)
             messages.append(tool_msg)
 
-            if pending_challenge:
+            if pending_challenge or stuck_reason:
                 break
 
-        return pending_challenge
+        return pending_challenge, stuck_reason
 
     def _is_local_tool(self, tool_name: str, ctx: Optional[AgentContext] = None) -> bool:
         return self.tool_dispatcher.determine_domain(tool_name, ctx) == ToolExecutionDomain.PYTHON_LOCAL
