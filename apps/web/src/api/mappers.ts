@@ -17,7 +17,7 @@ import type {
   BackendSubtaskInfo,
   TurnSnapshotDto,
 } from './stream';
-import { userMessageForCode } from './errors';
+import { userMessageForCode } from './errors.ts';
 
 export interface BackendSessionInfo {
   session_id: string;
@@ -90,7 +90,7 @@ const KNOWN_HELPERS: HelperId[] = [
   'curiosity',
   'github',
   'computer_use',
-  'telegram',
+  'telegram_personal',
   'config',
   'summarizer',
 ];

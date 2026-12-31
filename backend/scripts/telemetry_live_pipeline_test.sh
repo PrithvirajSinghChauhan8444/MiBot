@@ -24,4 +24,8 @@ export AI_ASSISTANT_LIVE_TELEMETRY_ITERATIONS="${AI_ASSISTANT_LIVE_TELEMETRY_ITE
 export AI_ASSISTANT_LIVE_TELEMETRY_REPORT="${AI_ASSISTANT_LIVE_TELEMETRY_REPORT:-${REPO_ROOT}/not_comit/future/$(date +%Y-%m-%d)_live-pipeline-telemetry-report.md}"
 
 cd "${BACKEND_DIR}"
-go test -count=1 -v -timeout 20m ./tests/go/live/...
+if [[ -n "${PROVENANCE_METADATA:-}" ]]; then
+  "${SCRIPT_DIR}/run_with_provenance.sh" -- go test -count=1 -v -timeout 20m ./tests/go/live/...
+else
+  go test -count=1 -v -timeout 20m ./tests/go/live/...
+fi

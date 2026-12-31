@@ -30,6 +30,8 @@ from src.bridge.protocol.frames import (
     TurnCompletePayload,
     create_master_frame,
 )
+from src.models.governance_config import build_provider_governance, load_governance_settings
+from src.models.provider_governance import ProviderGovernance
 from src.telemetry.telemetry_bridge_emitter import BridgeTelemetryEmitter
 from src.telemetry.telemetry_recorder import NullRecorder
 
@@ -66,6 +68,7 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         agent_runner: Optional[AgentRunner] = None,
         memory_engine: Optional[MemoryEngineProtocol] = None,
         tool_result_timeout_seconds: Optional[float] = None,
+        governance: Optional[ProviderGovernance] = None,
     ) -> None:
         self.transport = transport
         self._memory_engine = memory_engine
@@ -81,7 +84,8 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         self._turn_telemetry: Dict[str, BridgeTelemetryEmitter] = {}
         from src.orchestrator.manager.manager_runtime import ManagerRuntime
 
-        self._manager_runtime = ManagerRuntime()
+        self._governance = governance if governance is not None else self._build_governance()
+        self._manager_runtime = ManagerRuntime(governance=self._governance)
         self._telemetry_enabled = os.environ.get("AI_ASSISTANT_TELEMETRY_ENABLED", "1").strip().lower() not in (
             "0",
             "false",
@@ -90,6 +94,14 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
         )
         self._is_running = False
         self.is_remote_bridge = True
+
+    @staticmethod
+    def _build_governance() -> Optional[ProviderGovernance]:
+        """Builds one shared ProviderGovernance instance when configured; otherwise disabled."""
+        settings = load_governance_settings()
+        if not settings.enabled:
+            return None
+        return build_provider_governance(settings)
 
     @property
     def memory_engine(self) -> Optional[MemoryEngineProtocol]:
@@ -457,7 +469,7 @@ class PythonBridgeDaemon(PipeEmitterProtocol, PipeReaderProtocol):
 
         from src.context.context_grounding import turn_channel_scope
 
-        worker = create_agent(identity.agent_id, config=agents_cfg)
+        worker = create_agent(identity.agent_id, config=agents_cfg, governance=self._governance)
         with turn_channel_scope(channel):
             return await worker.execute_turn(
                 session_id=frame.session_id,

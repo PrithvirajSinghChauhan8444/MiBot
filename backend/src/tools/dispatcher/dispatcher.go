@@ -186,8 +186,20 @@ func registerToolSlice(registry *tools.ToolRegistry, toolList []tools.Tool) erro
 	return nil
 }
 
+// MCPRuntimeOptions carries runtime workspace paths that MCP subprocesses need.
+type MCPRuntimeOptions struct {
+	WorkspaceDir string
+	ArtifactsDir string
+}
+
 // RegisterMCPTools initializes the MCP Hub from mcp_servers.json (if present) and registers its tools.
 func RegisterMCPTools(ctx context.Context, registry *tools.ToolRegistry, configDir string) (*mcp.Hub, error) {
+	return RegisterMCPToolsWithOptions(ctx, registry, configDir, MCPRuntimeOptions{})
+}
+
+// RegisterMCPToolsWithOptions initializes the MCP Hub and exposes runtime workspace
+// paths to MCP server processes through environment variables.
+func RegisterMCPToolsWithOptions(ctx context.Context, registry *tools.ToolRegistry, configDir string, opts MCPRuntimeOptions) (*mcp.Hub, error) {
 	if registry == nil {
 		return nil, fmt.Errorf("registry cannot be nil")
 	}
@@ -201,6 +213,9 @@ func RegisterMCPTools(ctx context.Context, registry *tools.ToolRegistry, configD
 	if err != nil {
 		return nil, fmt.Errorf("failed to load mcp config: %w", err)
 	}
+	cfg.SetDefaultEnv("AI_ASSISTANT_CONFIG_DIR", configDir)
+	cfg.SetDefaultEnv("AI_ASSISTANT_WORKSPACE_DIR", opts.WorkspaceDir)
+	cfg.SetDefaultEnv("AI_ASSISTANT_ARTIFACTS_DIR", opts.ArtifactsDir)
 
 	hub := mcp.NewHub(cfg)
 	if err := hub.StartAll(ctx); err != nil {

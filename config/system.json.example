@@ -6,6 +6,12 @@
   "memory_similarity_threshold": 0.70,
   "memory_embedding_model": "BAAI/bge-small-en-v1.5",
   "database_path": "workspace/data/sessions.db",
+  "idempotency": {
+    "enabled": true,
+    "db_path": "{workspace_dir}/data/idempotency.db",
+    "ttl_seconds": 86400,
+    "max_entries": 10000
+  },
   "notes_dir": "workspace/notes",
   "allowed_access_roots": [
     "workspace"
@@ -50,6 +56,36 @@
       "google:gemini-2.5-flash-lite",
       "google:gemini-1.5-flash"
     ],
+    "governance": {
+      "enabled": true,
+      "max_retries": 1,
+      "default_budget": {
+        "max_concurrency": 4,
+        "requests_per_minute": 120
+      },
+      "providers": {
+        "google": {
+          "max_concurrency": 4,
+          "requests_per_minute": 120
+        },
+        "openai": {
+          "max_concurrency": 4,
+          "requests_per_minute": 120
+        },
+        "anthropic": {
+          "max_concurrency": 4,
+          "requests_per_minute": 120
+        },
+        "opencode": {
+          "max_concurrency": 4,
+          "requests_per_minute": 120
+        },
+        "ollama": {
+          "max_concurrency": 2,
+          "requests_per_minute": 0
+        }
+      }
+    },
     "auto_fallback_on_quota": true
   },
   "mail_watcher": {

@@ -21,6 +21,7 @@ from src.agents.contracts import (
     ToolCallResult,
     ToolDefinition,
 )
+from src.agents.engine.idempotency import build_idempotency_cache_from_config
 from src.agents.engine.react_engine import run_worker_agent
 from src.agents.engine.tool_dispatcher import (
     MCPClientProtocol,
@@ -28,7 +29,6 @@ from src.agents.engine.tool_dispatcher import (
     ToolTurnExecutionResult,
 )
 from src.agents.manifest import AgentManifest, find_agent_config, load_manifest
-from src.agents.personas import build_persona_prompt_section_or_none
 from src.context.context_grounding import compose_system_prompt
 from src.context.context_packer import build_turn_metadata, validate_identifiers
 from src.models.base import BaseLLMClient
@@ -164,6 +164,7 @@ class BaseAgent:
                 pipe_emitter=self._pipe_emitter,
                 pipe_reader=self._pipe_reader,
                 mcp_client=self._mcp_client,
+                idempotency_cache=build_idempotency_cache_from_config(),
             )
 
         # 7. Lifecycle Hooks
@@ -277,7 +278,6 @@ class BaseAgent:
             include_grounding=True,
             include_system_grounding=self._include_system_grounding,
             channel=channel,
-            persona_section=build_persona_prompt_section_or_none(),
         )
 
         from src.agents.engine.loop_guard import resolve_max_iterations

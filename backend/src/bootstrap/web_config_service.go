@@ -61,8 +61,13 @@ func newWebConfigService(stack *Stack) *webConfigService {
 		mailWatcher:  stack.MailWatcher,
 		toolRegistry: stack.ToolRegistry,
 		mcpHub:       stack.MCPHub,
-		mcpReload:    dispatcher.RegisterMCPTools,
-		audit:        audit,
+		mcpReload: func(ctx context.Context, registry *tools.ToolRegistry, configDir string) (*mcp.Hub, error) {
+			return dispatcher.RegisterMCPToolsWithOptions(ctx, registry, configDir, dispatcher.MCPRuntimeOptions{
+				WorkspaceDir: stack.Config.WorkspaceDir,
+				ArtifactsDir: stack.Config.ArtifactsDir,
+			})
+		},
+		audit: audit,
 	}
 }
 
@@ -522,6 +527,8 @@ func providerFromModelID(modelID string) string {
 		return "anthropic"
 	case "ollama":
 		return "ollama"
+	case "opencode", "opencode-go", "opencode_go":
+		return "opencode"
 	default:
 		return strings.ToLower(strings.TrimSpace(prefix))
 	}

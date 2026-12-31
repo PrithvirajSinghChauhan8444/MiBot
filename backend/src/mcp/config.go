@@ -17,6 +17,7 @@ type ServerConfig struct {
 	Env            map[string]string `json:"env"`
 	Enabled        *bool             `json:"enabled,omitempty"`
 	TimeoutSeconds int               `json:"timeout_seconds,omitempty"`
+	RootDir        string            `json:"-"`
 }
 
 // IsEnabled returns true if the server is enabled or if enabled is not specified.
@@ -53,7 +54,49 @@ func LoadConfigFile(filePath string) (*Config, error) {
 	}
 
 	cfg.expandEnvironmentVariables(loadDotEnvValues(filepath.Join(filepath.Dir(filePath), ".env")))
+	configDir := filepath.Dir(filePath)
+	if abs, err := filepath.Abs(configDir); err == nil {
+		configDir = abs
+	}
+	cfg.applyRootDir(resolveRepoRootFromConfig(configDir))
 	return &cfg, nil
+}
+
+func (c *Config) applyRootDir(rootDir string) {
+	if c == nil || strings.TrimSpace(rootDir) == "" {
+		return
+	}
+	for name, srv := range c.MCPServers {
+		if strings.TrimSpace(srv.RootDir) == "" {
+			srv.RootDir = rootDir
+		}
+		c.MCPServers[name] = srv
+	}
+}
+
+// SetDefaultEnv injects a runtime environment default into every configured server
+// without overriding an explicit value in mcp_servers.json.
+func (c *Config) SetDefaultEnv(key, value string) {
+	if c == nil {
+		return
+	}
+	key = strings.TrimSpace(key)
+	value = strings.TrimSpace(value)
+	if key == "" || value == "" {
+		return
+	}
+	if abs, err := filepath.Abs(value); err == nil {
+		value = abs
+	}
+	for name, srv := range c.MCPServers {
+		if srv.Env == nil {
+			srv.Env = make(map[string]string)
+		}
+		if _, exists := srv.Env[key]; !exists {
+			srv.Env[key] = value
+		}
+		c.MCPServers[name] = srv
+	}
 }
 
 // expandEnvironmentVariables resolves ${VAR} and $VAR placeholders in server configs.
