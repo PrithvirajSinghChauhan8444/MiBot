@@ -4,7 +4,7 @@
     "enabled": true,
     "include_thoughts": false,
     "max_iterations": 25,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Tabby",
     "temperature": 0.2,
     "thinking_budget": 512
@@ -13,7 +13,7 @@
     "config_path": "src/agents/computer_use/computer_use_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Clicky",
     "temperature": 0.2,
     "thinking_budget": 512
@@ -22,7 +22,7 @@
     "config_path": "src/agents/config/config_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Tweak",
     "temperature": 0.1,
     "thinking_budget": 256
@@ -31,7 +31,7 @@
     "config_path": "src/agents/curiosity/curiosity_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Nosy",
     "temperature": 0.2,
     "thinking_budget": 256
@@ -40,7 +40,7 @@
     "config_path": "src/agents/github/github_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Hubby",
     "temperature": 0.1,
     "thinking_budget": 256
@@ -51,7 +51,7 @@
     "enabled": true,
     "include_thoughts": false,
     "max_parallel_workers": 4,
-    "model": "google:gemini-3.1-flash-lite",
+    "model": "opencode:deepseek-v4.1-flash",
     "name": "Boss",
     "temperature": 0.1,
     "thinking_budget": 128
@@ -60,7 +60,7 @@
     "config_path": "src/agents/memory/memory_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Brain",
     "thinking_budget": 128
   },
@@ -68,7 +68,7 @@
     "config_path": "src/agents/productivity/productivity_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Busy",
     "thinking_budget": 256
   },
@@ -76,7 +76,7 @@
     "config_path": "src/agents/research/research_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Sniff",
     "search_provider": "exa_first",
     "thinking_budget": 512
@@ -85,7 +85,7 @@
     "config_path": "src/agents/summarizer/summarizer_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Shorty",
     "thinking_budget": 128
   },
@@ -93,7 +93,7 @@
     "config_path": "src/agents/system/system_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Gremlin",
     "thinking_budget": 256
   },
@@ -101,7 +101,7 @@
     "config_path": "src/agents/telegram_personal/telegram_personal_config.json",
     "enabled": true,
     "include_thoughts": false,
-    "model_override": "google:gemini-3.1-flash-lite",
+    "model_override": "opencode:deepseek-v4.1-flash",
     "name": "Chatty",
     "temperature": 0.2,
     "thinking_budget": 256

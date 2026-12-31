@@ -42,7 +42,7 @@
         "@modelcontextprotocol/server-github"
       ],
       "command": "npx",
-      "enabled": false,
+      "enabled": true,
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
       }
@@ -81,7 +81,7 @@
       "env": {
         "TELEGRAM_API_HASH": "${TELEGRAM_API_HASH}",
         "TELEGRAM_API_ID": "${TELEGRAM_API_ID}",
-        "TELEGRAM_EXPOSED_TOOLS": "read-only+save_draft",
+        "TELEGRAM_EXPOSED_TOOLS": "read-only+save_draft,send_message,reply_to_message,mark_as_read,mark_messages_read",
         "TELEGRAM_SESSION_STRING": "${TELEGRAM_SESSION_STRING}"
       }
     },
