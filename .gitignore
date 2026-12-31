@@ -88,3 +88,10 @@ dist/
 .gemini/
 .deepcode/
 workspace/assistant_vault/
+
+# Local audit artifacts, scratch architecture drafts, logs, and build binaries
+/reports/metrics/
+/docs/architecture-evolution/
+/backend/assistant
+/backend/simulate
+*.log
