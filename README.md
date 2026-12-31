@@ -8,11 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="showcase/me2-remotion/out/me2-intro-fast.mp4"><img src="docs/assets/intro-poster.jpg" alt="Play the Me2 intro film" width="100%" /></a>
-</p>
-
-<p align="center">
-  <video src="showcase/me2-remotion/out/me2-intro-fast.mp4" poster="docs/assets/intro-poster.jpg" controls muted playsinline width="100%"></video>
+  <a href="showcase/me2-remotion/out/me2-intro-fast.mp4"><img src="showcase/me2-remotion/out/me2-intro-fast.gif" alt="Me2 intro film preview" width="100%" /></a>
 </p>
 
 <p align="center">
