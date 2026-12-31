@@ -56,6 +56,16 @@ from src.context.context_trimmer import (
     trim_message_window,
     truncate_tool_output,
 )
+from src.context.history_compression import (
+    HistoryCompressionResult,
+    compress_history,
+    format_compressed_history,
+)
+from src.context.token_budget import (
+    count_tokens,
+    message_tokens,
+    truncate_to_tokens,
+)
 
 __all__ = [
     "DEFAULT_CONTEXT_CONFIG_PATH",
@@ -82,7 +92,13 @@ __all__ = [
     "build_turn_metadata",
     "build_user_turn_message",
     "build_worker_context",
+    "compress_history",
     "compose_system_prompt",
+    "count_tokens",
+    "format_compressed_history",
+    "message_tokens",
+    "truncate_to_tokens",
+    "HistoryCompressionResult",
     "find_context",
     "find_context_text",
     "format_history_attachments",

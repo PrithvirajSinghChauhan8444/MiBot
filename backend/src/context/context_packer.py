@@ -19,6 +19,7 @@ from src.context.context_models import (
     WorkerPromptPayload,
 )
 from src.context.context_trimmer import _message_field, shorten_context
+from src.context.history_compression import compress_history, format_compressed_history
 
 
 def validate_identifiers(session_id: str, turn_id: str) -> None:
@@ -99,9 +100,6 @@ def build_planner_context(
     history = _drop_duplicate_current_prompt(
         hydrated_history or [], clean_goal, cfg.session.deduplicate_current_prompt
     )
-    window_size = cfg.planner.window_size
-    if window_size > 0 and len(history) > window_size:
-        history = history[-window_size:]
 
     context_parts: List[str] = []
     if persona_section:
@@ -113,11 +111,17 @@ def build_planner_context(
     if active_terminals:
         context_parts.append(active_terminals)
     if history:
-        history_text = "\n".join(
-            f"{_message_field(msg, 'role', 'user')}: {_message_field(msg, 'content', '')}"
-            for msg in history
+        compressed = compress_history(
+            history,
+            budget_tokens=cfg.planner.history_budget_tokens,
+            recent_count=cfg.worker.recent_turn_count,
+            recent_max_tokens=cfg.worker.recent_turn_max_tokens,
+            older_max_tokens=cfg.worker.older_turn_max_tokens,
+            max_messages=cfg.planner.window_size or None,
         )
-        context_parts.append(f"Conversation History:\n{history_text}")
+        history_text = format_compressed_history(compressed)
+        if history_text:
+            context_parts.append(f"Conversation History:\n{history_text}")
     if context_data:
         context_parts.append(f"Context: {json.dumps(context_data)}")
 

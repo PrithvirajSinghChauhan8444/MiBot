@@ -10,6 +10,11 @@ from pathlib import Path
 import re
 from typing import List, Optional, Tuple
 
+from src.context.token_budget import (
+    chars_to_token_budget,
+    count_tokens,
+    truncate_to_tokens,
+)
 from src.memory.profiles.atomic_file import atomic_write_text
 from src.memory.vault.indexer import VaultIndexer
 from src.memory.vault.paths import resolve_vault_dir, safe_vault_path
@@ -41,7 +46,7 @@ _IMPERATIVE_MARKERS = (
     "strictly",
 )
 _PROFILE_BULLET_PREFIXES = ("- ", "* ", "• ")
-_PROFILE_LINE_CHAR_LIMIT = 220
+_PROFILE_LINE_TOKEN_LIMIT = 55
 _IMPERATIVE_PATTERN = re.compile(
     r"\b(?:" + "|".join(re.escape(marker) for marker in _IMPERATIVE_MARKERS) + r")\b",
     re.IGNORECASE,
@@ -180,17 +185,14 @@ class VaultManager:
         return ""
 
     @staticmethod
-    def _truncate_block(text: str, max_chars: int, file_hint: str) -> str:
+    def _truncate_block_tokens(text: str, max_tokens: int, file_hint: str) -> str:
         cleaned = text.strip()
-        if not cleaned or max_chars <= 0 or len(cleaned) <= max_chars:
+        if not cleaned or max_tokens <= 0 or count_tokens(cleaned) <= max_tokens:
             return cleaned
-        cutoff = cleaned.rfind("\n", 0, max_chars)
-        if cutoff < max_chars // 2:
-            cutoff = max_chars
-        return (
-            cleaned[:cutoff].rstrip()
-            + f"\n... [truncated; call memory_read(file=\"{file_hint}\") for full details]"
-        )
+        note = f'\n... [truncated; call memory_read(file="{file_hint}") for full details]'
+        note_tokens = count_tokens(note)
+        budget = max_tokens - note_tokens if max_tokens > note_tokens else max(1, max_tokens // 2)
+        return truncate_to_tokens(cleaned, budget, mode="head", suffix="").rstrip() + note
 
     @staticmethod
     def _is_priority_profile_line(line: str) -> bool:
@@ -202,20 +204,20 @@ class VaultManager:
         return bool(_IMPERATIVE_PATTERN.search(stripped))
 
     @classmethod
-    def _compact_profile_markdown(
+    def _compact_profile_markdown_tokens(
         cls,
         text: str,
-        max_chars: int,
+        max_tokens: int,
         file_hint: str = "profile.md",
         exclude_lines: Optional[set[str]] = None,
     ) -> str:
-        """Compacts profile markdown within max_chars while prioritizing imperative rules."""
+        """Compacts profile markdown within max_tokens while prioritizing imperative rules."""
         cleaned = text.strip()
-        if not cleaned or max_chars <= 0:
+        if not cleaned or max_tokens <= 0:
             return cleaned
 
         skip_keys = exclude_lines or set()
-        if len(cleaned) <= max_chars and not skip_keys:
+        if count_tokens(cleaned) <= max_tokens and not skip_keys:
             return cleaned
 
         priority_entries: List[Tuple[str, str]] = []
@@ -231,19 +233,18 @@ class VaultManager:
                 continue
             if stripped.lower() in skip_keys:
                 continue
+            line_val = truncate_to_tokens(stripped, _PROFILE_LINE_TOKEN_LIMIT)
             if cls._is_priority_profile_line(stripped):
-                priority_entries.append((current_heading, stripped))
+                priority_entries.append((current_heading, line_val))
             else:
-                line_val = stripped
-                if len(line_val) > _PROFILE_LINE_CHAR_LIMIT:
-                    line_val = line_val[: _PROFILE_LINE_CHAR_LIMIT - 3].rstrip() + "..."
                 normal_entries.append((current_heading, line_val))
 
         truncation_note = f'\n... [truncated; call memory_read(file="{file_hint}") for full details]'
-        budget = max(120, max_chars - len(truncation_note))
+        note_tokens = count_tokens(truncation_note)
+        budget = max(16, max_tokens - note_tokens) if max_tokens > note_tokens else max_tokens
 
         selected: List[str] = []
-        used_chars = 0
+        used_tokens = 0
         seen_lines: set[str] = set()
         last_heading = ""
         omitted = False
@@ -257,23 +258,43 @@ class VaultManager:
                 chunk_lines.append(heading)
             chunk_lines.append(entry)
             chunk = "\n".join(chunk_lines)
-            cost = len(chunk) + (1 if selected else 0)
-            if used_chars + cost > budget:
+            cost = count_tokens(chunk) + (1 if selected else 0)
+            if used_tokens + cost > budget:
                 omitted = True
                 continue
             selected.extend(chunk_lines)
-            used_chars += cost
+            used_tokens += cost
             seen_lines.add(norm_key)
             if heading:
                 last_heading = heading
 
         if not selected:
-            return cls._truncate_block(cleaned, max_chars, file_hint)
+            return cls._truncate_block_tokens(cleaned, max_tokens, file_hint)
 
         output = "\n".join(selected).strip()
         if omitted:
             output = output + truncation_note
         return output
+
+    @staticmethod
+    def _truncate_block(text: str, max_chars: int, file_hint: str) -> str:
+        """Deprecated character-based wrapper; converts to a token budget."""
+        return VaultManager._truncate_block_tokens(
+            text, chars_to_token_budget(max_chars), file_hint
+        )
+
+    @classmethod
+    def _compact_profile_markdown(
+        cls,
+        text: str,
+        max_chars: int,
+        file_hint: str = "profile.md",
+        exclude_lines: Optional[set[str]] = None,
+    ) -> str:
+        """Deprecated character-based wrapper; converts to a token budget."""
+        return cls._compact_profile_markdown_tokens(
+            text, chars_to_token_budget(max_chars), file_hint, exclude_lines
+        )
 
     def record_dynamic_fact(
         self,
@@ -298,23 +319,52 @@ class VaultManager:
     def get_compact_grounding_digest(
         self,
         include_system: bool = True,
-        max_profile_chars: int = 2500,
-        max_rules_chars: int = 0,
-        max_devices_chars: int = 1000,
-        max_tech_pref_chars: int = 1000,
-        max_system_chars: int = 2000,
-        max_dirs_chars: int = 2000,
-        max_bindings_chars: int = 1200,
-        max_core_profile_chars: int = 3000,
+        max_profile_chars: Optional[int] = None,
+        max_rules_chars: Optional[int] = None,
+        max_devices_chars: Optional[int] = None,
+        max_tech_pref_chars: Optional[int] = None,
+        max_system_chars: Optional[int] = None,
+        max_dirs_chars: Optional[int] = None,
+        max_bindings_chars: Optional[int] = None,
+        max_core_profile_chars: Optional[int] = None,
+        *,
+        max_profile_tokens: Optional[int] = None,
+        max_rules_tokens: Optional[int] = None,
+        max_devices_tokens: Optional[int] = None,
+        max_tech_pref_tokens: Optional[int] = None,
+        max_system_tokens: Optional[int] = None,
+        max_dirs_tokens: Optional[int] = None,
+        max_bindings_tokens: Optional[int] = None,
+        max_core_profile_tokens: Optional[int] = None,
     ) -> str:
-        """Assembles a token-bounded grounding digest from core_profile, rules, profile, and system files."""
+        """Assembles a token-bounded grounding digest from vault markdown files.
+
+        Token kwargs are canonical; legacy ``*_chars`` kwargs are converted to
+        token budgets when the matching token kwarg is absent.
+        """
+        def _resolve(tokens: Optional[int], chars: Optional[int], default_tokens: int) -> int:
+            if tokens is not None:
+                return tokens
+            if chars is not None:
+                return chars_to_token_budget(chars)
+            return default_tokens
+
+        profile_budget = _resolve(max_profile_tokens, max_profile_chars, 625)
+        rules_budget = _resolve(max_rules_tokens, max_rules_chars, 0)
+        devices_budget = _resolve(max_devices_tokens, max_devices_chars, 250)
+        tech_budget = _resolve(max_tech_pref_tokens, max_tech_pref_chars, 250)
+        system_budget = _resolve(max_system_tokens, max_system_chars, 500)
+        dirs_budget = _resolve(max_dirs_tokens, max_dirs_chars, 500)
+        bindings_budget = _resolve(max_bindings_tokens, max_bindings_chars, 300)
+        core_budget = _resolve(max_core_profile_tokens, max_core_profile_chars, 750)
+
         sections = []
 
         core_profile_md = self.get_optional_markdown("core_profile.md")
         core_lines: set[str] = set()
         if core_profile_md:
-            compacted_core = self._compact_profile_markdown(
-                core_profile_md, max_core_profile_chars, "core_profile.md"
+            compacted_core = self._compact_profile_markdown_tokens(
+                core_profile_md, core_budget, "core_profile.md"
             )
             sections.append(compacted_core)
             core_lines = {
@@ -325,36 +375,36 @@ class VaultManager:
 
         rules_md = self.get_optional_markdown("rules.md")
         if rules_md:
-            sections.append(self._truncate_block(rules_md, max_rules_chars, "rules.md"))
+            sections.append(self._truncate_block_tokens(rules_md, rules_budget, "rules.md"))
 
         accounts_md = self.get_optional_markdown("accounts.md")
         if accounts_md:
-            sections.append(self._truncate_block(accounts_md, 1000, "accounts.md"))
+            sections.append(self._truncate_block_tokens(accounts_md, 250, "accounts.md"))
 
         profile_md = self.get_optional_markdown("profile.md")
         if profile_md:
             sections.append(
-                self._compact_profile_markdown(
-                    profile_md, max_profile_chars, "profile.md", exclude_lines=core_lines
+                self._compact_profile_markdown_tokens(
+                    profile_md, profile_budget, "profile.md", exclude_lines=core_lines
                 )
             )
 
         devices_md = self.get_optional_markdown("devices.md")
         if devices_md:
-            sections.append(self._truncate_block(devices_md, max_devices_chars, "devices.md"))
+            sections.append(self._truncate_block_tokens(devices_md, devices_budget, "devices.md"))
 
         tech_pref_md = self.get_optional_markdown("tech_preferences.md")
         if tech_pref_md:
-            sections.append(self._truncate_block(tech_pref_md, max_tech_pref_chars, "tech_preferences.md"))
+            sections.append(self._truncate_block_tokens(tech_pref_md, tech_budget, "tech_preferences.md"))
 
         if include_system:
             for fname, limit in (
-                ("system_info.md", max_system_chars),
-                ("directories.md", max_dirs_chars),
-                ("bindings.md", max_bindings_chars),
+                ("system_info.md", system_budget),
+                ("directories.md", dirs_budget),
+                ("bindings.md", bindings_budget),
             ):
                 content = self.get_optional_markdown(fname)
                 if content:
-                    sections.append(self._truncate_block(content, limit, fname))
+                    sections.append(self._truncate_block_tokens(content, limit, fname))
 
         return "\n\n".join(s for s in sections if s).strip()

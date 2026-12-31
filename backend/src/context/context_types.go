@@ -9,6 +9,7 @@
 //
 // Tunable limits live in config/context.json; the constants below are the
 // code-level defaults used when that file (or a field in it) is absent.
+// All size limits are token budgets (approximated in Go by EstimateTokens).
 package context
 
 import "time"
@@ -16,24 +17,31 @@ import "time"
 // Canonical limits (spec docs/CONTEXT_LAYER_API.md §2). These are defaults;
 // config/context.json overrides them at load time via LoadConfig.
 const (
-	DefaultHistoryWindow    = 50
-	CompactTriggerThreshold = 16
-	CompactKeepRawCount     = 8
-	MaxCompactedLineChars   = 180
-	MaxSessionSummaryChars  = 2400
-	MaxActiveGoalChars      = 160
-	MaxKeyDecisions         = 12
-	MaxRecentArtifacts      = 10
-	MaxSessionTitleRunes    = 60
-	PlannerWindowSize       = 10
-	WorkerHistoryTurns      = 4
-	ReActMessageWindow      = 16
-	ReActMinMessageWindow   = 6
-	MaxToolOutputChars      = 8000
-	SpilloverThresholdBytes = 102400
-	SpilloverPreviewLines   = 50
-	SpilloverPreviewBytes   = 32 * 1024
-	DefaultFetchUncompacted = 200
+	DefaultHistoryWindow      = 50
+	CompactTriggerThreshold   = 16
+	CompactTriggerTokens      = 4000
+	CompactKeepRawCount       = 8
+	CompactKeepRawTokens      = 1500
+	MaxCompactedLineTokens    = 48
+	MaxSessionSummaryTokens   = 640
+	MaxActiveGoalTokens       = 48
+	MaxKeyDecisions           = 12
+	MaxRecentArtifacts        = 10
+	MaxSessionTitleRunes      = 60
+	PlannerWindowSize         = 10
+	PlannerHistoryTokens      = 2000
+	WorkerHistoryMaxMessages  = 12
+	WorkerHistoryTokens       = 1800
+	WorkerRecentTurnMaxTokens = 220
+	WorkerOlderTurnMaxTokens  = 80
+	ReActMessageWindow        = 16
+	ReActMinMessageWindow     = 6
+	ReActContextBudgetTokens  = 6000
+	MaxToolOutputTokens       = 2000
+	SpilloverThresholdBytes   = 102400
+	SpilloverPreviewLines     = 50
+	SpilloverPreviewBytes     = 32 * 1024
+	DefaultFetchUncompacted   = 200
 )
 
 // SessionConfig mirrors the "session" section of config/context.json.
@@ -47,15 +55,17 @@ type SessionConfig struct {
 type CompactionConfig struct {
 	Enabled               bool `json:"enabled"`
 	TriggerThreshold      int  `json:"trigger_threshold"`
+	TriggerTokenThreshold int  `json:"trigger_token_threshold"`
 	KeepRawCount          int  `json:"keep_raw_count"`
+	KeepRawTokens         int  `json:"keep_raw_tokens"`
 	FetchUncompactedLimit int  `json:"fetch_uncompacted_limit"`
-	MaxLineChars          int  `json:"max_line_chars"`
-	MaxSummaryChars       int  `json:"max_summary_chars"`
+	MaxLineTokens         int  `json:"max_line_tokens"`
+	MaxSummaryTokens      int  `json:"max_summary_tokens"`
 }
 
 // WorkingStateConfig mirrors the "working_state" section of config/context.json.
 type WorkingStateConfig struct {
-	MaxActiveGoalChars  int    `json:"max_active_goal_chars"`
+	MaxActiveGoalTokens int    `json:"max_active_goal_tokens"`
 	MaxKeyDecisions     int    `json:"max_key_decisions"`
 	MaxRecentArtifacts  int    `json:"max_recent_artifacts"`
 	ArtifactPathPattern string `json:"artifact_path_pattern"`
@@ -64,6 +74,7 @@ type WorkingStateConfig struct {
 // PlannerConfig mirrors the "planner" section of config/context.json.
 type PlannerConfig struct {
 	WindowSize          int  `json:"window_size"`
+	HistoryBudgetTokens int  `json:"history_budget_tokens"`
 	InjectSnapshot      bool `json:"inject_snapshot"`
 	InjectLiveTerminals bool `json:"inject_live_terminals"`
 	InjectCoreProfile   bool `json:"inject_core_profile"`
@@ -72,18 +83,20 @@ type PlannerConfig struct {
 
 // WorkerConfig mirrors the "worker" section of config/context.json.
 type WorkerConfig struct {
-	HistoryTurns          int `json:"history_turns"`
-	RecentTurnCount       int `json:"recent_turn_count"`
-	RecentTurnMaxChars    int `json:"recent_turn_max_chars"`
-	OlderTurnMaxChars     int `json:"older_turn_max_chars"`
-	ReactMessageWindow    int `json:"react_message_window"`
-	ReactMinMessageWindow int `json:"react_min_message_window"`
-	MaxToolOutputChars    int `json:"max_tool_output_chars"`
+	HistoryMaxMessages       int `json:"history_max_messages"`
+	HistoryBudgetTokens      int `json:"history_budget_tokens"`
+	RecentTurnCount          int `json:"recent_turn_count"`
+	RecentTurnMaxTokens      int `json:"recent_turn_max_tokens"`
+	OlderTurnMaxTokens       int `json:"older_turn_max_tokens"`
+	ReactMessageWindow       int `json:"react_message_window"`
+	ReactMinMessageWindow    int `json:"react_min_message_window"`
+	ReactContextBudgetTokens int `json:"react_context_budget_tokens"`
+	MaxToolOutputTokens      int `json:"max_tool_output_tokens"`
 }
 
-// ProfileFileConfig caps one profile markdown file; MaxChars == 0 means uncapped.
+// ProfileFileConfig caps one profile markdown file; MaxTokens == 0 means uncapped.
 type ProfileFileConfig struct {
-	MaxChars     int  `json:"max_chars"`
+	MaxTokens    int  `json:"max_tokens"`
 	RulePriority bool `json:"rule_priority"`
 }
 

@@ -25,7 +25,7 @@
 | **Store & Lifecycle** | `context_store.go` | `context_finder.py` | CRUD, forking, title derivation, HITL checkpoints, and semantic `MemoryEngine` fallback lookup. |
 | **Working State & Compaction** | `context_compactor.go` | — | Rolling deterministic compaction, watermark advancement, `WorkingState` extraction, rule-priority profile compaction. |
 | **Grounding & Hydration** | `context_hydrator.go` | `context_grounding.py` | `[PRESERVED SESSION CONTEXT]` snapshot placement, live `tmux` discovery, channel-scoped runtime environment, system prompt composition. |
-| **Packaging & Trimming** | — | `context_packer.py`, `context_trimmer.py` | Planner/Worker/Summarizer prompt assembly, read-only history packaging, 20-msg ReAct window trimming, 12,000-char tool output truncation. |
+| **Packaging & Trimming** | — | `context_packer.py`, `context_trimmer.py`, `token_budget.py`, `history_compression.py` | Planner/Worker/Summarizer prompt assembly, token-budgeted history compression, ReAct token/message window trimming, token-bounded tool output truncation. |
 | **Spillover** | `context_spillover.go` | — | "Pointers, Not Payloads" disk offloading for outputs `> 100 KB`. |
 
 ### Canonical Limits
@@ -34,17 +34,21 @@
 | :--- | :--- | :--- |
 | `DefaultHistoryWindow` | `50` messages | Max raw messages loaded from SQLite per turn |
 | `CompactTriggerThreshold` | `16` messages | Uncompacted message count that triggers rolling compaction |
-| `CompactKeepRawCount` | `8` messages | Raw messages left uncompacted after compaction |
-| `MaxCompactedLineChars` | `180` chars | Max chars per line in rolling summary |
-| `MaxSessionSummaryChars` | `2400` chars | Max total rolling summary length (tail kept on overflow) |
-| `MaxActiveGoalChars` | `160` chars | Truncation cap for `WorkingState.ActiveGoal` |
+| `CompactTriggerTokens` | `4000` tokens | Uncompacted token total that also triggers rolling compaction |
+| `CompactKeepRawCount` / `CompactKeepRawTokens` | `8` messages / `1500` tokens | Raw tail kept uncompacted after compaction |
+| `MaxCompactedLineTokens` | `48` tokens | Max tokens per line in rolling summary |
+| `MaxSessionSummaryTokens` | `640` tokens | Max total rolling summary length (tail kept on overflow) |
+| `MaxActiveGoalTokens` | `48` tokens | Truncation cap for `WorkingState.ActiveGoal` |
 | `MaxKeyDecisions` / `MaxRecentArtifacts` | `12` / `10` | Unique capped lists in `WorkingState` |
 | `MaxSessionTitleRunes` | `60` runes | Auto-derived session title cap |
-| `PlannerWindowSize` | `10` messages | `1` snapshot + `9` trailing raw messages for `ManagerAgent` |
-| `ProfileFileCaps` | `3000` / `2500` chars | `core_profile.md` & `profile.md` (`3000` rule-priority), `system_info.md` & `directories.md` (`2500`), `rules.md` (uncapped) |
-| `WorkerHistoryTurns` | `6` messages | Prior messages packaged for worker (`2` newest @ `1500` chars, `4` older @ `600` chars) |
-| `ReActMessageWindow` | `20` messages (min `6`) | Max messages in worker ReAct loop (`messages[0]` + newest turn-aligned suffix) |
-| `MaxToolOutputChars` | `12000` chars | Hard cap per tool execution output |
+| `PlannerWindowSize` | `10` messages | Max raw messages included for `ManagerAgent` (older ones compressed into digest) |
+| `PlannerHistoryTokens` | `2000` tokens | Token budget for planner history (snapshot + recent + compressed digest) |
+| `ProfileFileCaps` | `800` / `650` tokens | `core_profile.md` & `profile.md` (`800` rule-priority), `system_info.md` & `directories.md` (`650`), `rules.md` (uncapped) |
+| `WorkerHistoryTokens` | `1800` tokens | Token budget for worker history packaging (`4` newest @ `220` tokens, older @ `80` tokens, overflow compressed) |
+| `WorkerHistoryMaxMessages` | `12` messages | Max raw messages considered for worker history |
+| `ReActMessageWindow` | `16` messages (min `6`) | Max messages in worker ReAct loop (`messages[0]` + newest turn-aligned suffix) |
+| `ReActContextBudgetTokens` | `6000` tokens | Token budget for worker ReAct message window |
+| `MaxToolOutputTokens` | `2000` tokens | Hard cap per tool execution output |
 | `SpilloverThresholdBytes` | `102400` bytes (`100 KB`) | Subtask output threshold before disk spillover |
 | `SpilloverPreviewLines` | `50` lines | Inline preview retained when output spills to disk |
 
@@ -81,11 +85,11 @@
 * **`MergeWorkingState(existing, patch) -> WorkingState`**
   - Merges non-empty fields, deduplicating `KeyDecisions` (cap `12`) and `RecentArtifacts` (cap `10`).
 * **`CapturePostTurnState(ctx, store, sess, turnID, prompt, reply) -> error`**
-  - Updates `LastTurnID`, `ActiveGoal` (`160` chars), and `RecentArtifacts` (`workspace/artifacts/...` regex), persists `WorkingStateJSON`, and triggers `SummarizeContext`.
+  - Updates `LastTurnID`, `ActiveGoal` (`48` tokens), and `RecentArtifacts` (configured `artifacts/...` regex, absolute or relative), persists `WorkingStateJSON`, and triggers `SummarizeContext`.
 * **`SummarizeContext(ctx, store, sess) -> (*SessionContext, error)`**
-  - Fetches uncompacted messages after `SummaryUpToID` (up to `200`). If count `> 16`, folds all but the newest `8` into `Summary` (`180` chars/line, `2400` chars total tail-preserved), updates `WorkingState`, and advances `SummaryUpToID`.
-* **`CompactProfileWithRulePriority(text, maxChars) -> string`**
-  - Compacts oversized profile markdown by preserving `#` headings and imperative rule lines (`never`, `always`, `do not`, `don't`, `must`, `without consent`, `strictly`) ahead of normal lines.
+  - Fetches uncompacted messages after `SummaryUpToID` (up to `200`). Triggers when message count `> 16` or estimated tokens `> 4000`; folds older messages (keeping at least the newest `8` messages / `1500` tokens) into a deduplicated `Summary` (`48` tokens/line, `640` tokens total, tail-preserved whole lines), drops trivial assistant acknowledgements, updates `WorkingState`, and advances `SummaryUpToID`.
+* **`CompactProfileWithRulePriority(text, maxTokens) -> string`**
+  - Compacts oversized profile markdown within a token budget by preserving `#` headings and imperative rule lines (`never`, `always`, `do not`, `don't`, `must`, `without consent`, `strictly`) ahead of normal lines.
 
 ---
 
@@ -107,19 +111,19 @@
 ### 3.4 Packaging & Trimming (`context_packer.py` / `context_trimmer.py`)
 
 * **`BuildPlannerContext(goal, contextData, hydratedHistory, modelID) -> PlannerPromptPayload`**
-  - Slices history to the trailing `10` messages (snapshot + `9` raw), strips any duplicate of the current `goal`, and prepends: Persona + Runtime Env + Core Profile + Active Terminals + `Conversation History` + `Context` metadata + `User Request`.
+  - Fits history into `planner.history_budget_tokens` with `history_compression.compress_history`: preserves the session snapshot, keeps the newest messages (max `window_size`), caps oversized messages by tokens while preserving head/tail, and folds older omitted messages into a compressed digest. Strips any duplicate of the current `goal` and prepends Persona + Runtime Env + Core Profile + Active Terminals + `Conversation History` + `Context` metadata + `User Request`.
 * **`BuildWorkerContext(subtaskDesc, userGoal, depOutputs, hydratedHistory, attachments, metadata) -> AgentContext`**
   - Validates `session_id` / `turn_id`, appends `Original User Request` (if distinct) and `--- Input from Prerequisite Subtasks ---` (direct DAG dependencies only), and delegates history packaging to `ShortenContext`.
 * **`BuildSummarizerPrompt(userGoal, subtasks, rawAccumulated) -> string`**
   - Constructs the terminal synthesis prompt from `User Primary Goal` and all non-summarizer subtask statuses, outputs, and errors.
 * **`FormatHistoryAttachments(rawAttachments) -> string`**
   - Formats historical attachment metadata into compact `[attachments: ...]` notes.
-* **`ShortenContext(history, currentPrompt, attachments, maxTurns=6) -> []Message`**
-  - Slices the last `6` messages, caps the newest `2` at `1500` chars and older `4` at `600` chars, and packages them into a single initial `user` message under `[Prior Conversation Reference — READ ONLY ...]` + `[Current Subtask ...]`.
-* **`TrimMessageWindow(messages, maxMessages=20) -> []Message`**
-  - Enforces the ReAct loop window (`min 6`): retains `messages[0]` plus the newest suffix, advancing past any leading `tool` messages so `assistant` tool-calls and `tool` results remain paired.
-* **`TruncateToolOutput(output, maxChars=12000) -> string`**
-  - Hard-caps single tool outputs at `12,000` chars and appends a targeted-slicing notice.
+* **`ShortenContext(history, currentPrompt, attachments, maxMessages=None) -> []Message`**
+  - Fits history into `worker.history_budget_tokens` (tokenizer: tiktoken `cl100k_base`): preserves the session snapshot, caps the newest messages at `recent_turn_max_tokens`, older messages at `older_turn_max_tokens`, compresses omitted messages into an extractive digest, and packages everything into a single initial `user` message under `[Prior Conversation Reference — READ ONLY ...]` + `[Current Subtask ...]`.
+* **`TrimMessageWindow(messages, maxMessages=None) -> []Message`**
+  - Enforces the ReAct message-count window (`min 6`) and `worker.react_context_budget_tokens`: retains `messages[0]` plus the newest suffix, advancing past any leading `tool` messages so `assistant` tool-calls and `tool` results remain paired.
+* **`TruncateToolOutput(output, maxTokens=None) -> string`**
+  - Hard-caps single tool outputs at `worker.max_tool_output_tokens` and appends a targeted-slicing notice.
 
 ---
 

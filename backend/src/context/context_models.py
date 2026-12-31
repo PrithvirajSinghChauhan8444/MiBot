@@ -3,6 +3,9 @@
 Mirrors ``context_types.go``. This module must never import
 ``src.orchestrator`` or ``src.agents`` implementations; persistence and
 memory lookup are reached through injected callables/interfaces.
+
+All context limits are token-based (tiktoken ``cl100k_base`` on the Python
+side; a deterministic estimator on the Go side).
 """
 
 from __future__ import annotations
@@ -15,18 +18,26 @@ from typing import Any, Dict, List, Optional
 # overrides them at load time via context_config.load_context_config.
 DEFAULT_HISTORY_WINDOW = 50
 COMPACT_TRIGGER_THRESHOLD = 16
+COMPACT_TRIGGER_TOKEN_THRESHOLD = 4000
 COMPACT_KEEP_RAW_COUNT = 8
-MAX_COMPACTED_LINE_CHARS = 180
-MAX_SESSION_SUMMARY_CHARS = 2400
-MAX_ACTIVE_GOAL_CHARS = 160
+COMPACT_KEEP_RAW_TOKENS = 1500
+MAX_COMPACTED_LINE_TOKENS = 48
+MAX_SESSION_SUMMARY_TOKENS = 640
+MAX_ACTIVE_GOAL_TOKENS = 48
 MAX_KEY_DECISIONS = 12
 MAX_RECENT_ARTIFACTS = 10
 MAX_SESSION_TITLE_RUNES = 60
 PLANNER_WINDOW_SIZE = 10
-WORKER_HISTORY_TURNS = 4
+PLANNER_HISTORY_BUDGET_TOKENS = 2000
+WORKER_HISTORY_MAX_MESSAGES = 12
+WORKER_HISTORY_BUDGET_TOKENS = 1800
+WORKER_RECENT_TURN_MAX_TOKENS = 220
+WORKER_OLDER_TURN_MAX_TOKENS = 80
+WORKER_RECENT_TURN_COUNT = 4
 REACT_MESSAGE_WINDOW = 16
 REACT_MIN_MESSAGE_WINDOW = 6
-MAX_TOOL_OUTPUT_CHARS = 8_000
+REACT_CONTEXT_BUDGET_TOKENS = 6000
+MAX_TOOL_OUTPUT_TOKENS = 2000
 SPILLOVER_THRESHOLD_BYTES = 102_400
 SPILLOVER_PREVIEW_LINES = 50
 FETCH_UNCOMPACTED_LIMIT = 200
@@ -47,20 +58,22 @@ class CompactionConfig:
 
     enabled: bool = True
     trigger_threshold: int = COMPACT_TRIGGER_THRESHOLD
+    trigger_token_threshold: int = COMPACT_TRIGGER_TOKEN_THRESHOLD
     keep_raw_count: int = COMPACT_KEEP_RAW_COUNT
+    keep_raw_tokens: int = COMPACT_KEEP_RAW_TOKENS
     fetch_uncompacted_limit: int = FETCH_UNCOMPACTED_LIMIT
-    max_line_chars: int = MAX_COMPACTED_LINE_CHARS
-    max_summary_chars: int = MAX_SESSION_SUMMARY_CHARS
+    max_line_tokens: int = MAX_COMPACTED_LINE_TOKENS
+    max_summary_tokens: int = MAX_SESSION_SUMMARY_TOKENS
 
 
 @dataclass
 class WorkingStateConfig:
     """Mirrors the ``working_state`` section of config/context.json."""
 
-    max_active_goal_chars: int = MAX_ACTIVE_GOAL_CHARS
+    max_active_goal_tokens: int = MAX_ACTIVE_GOAL_TOKENS
     max_key_decisions: int = MAX_KEY_DECISIONS
     max_recent_artifacts: int = MAX_RECENT_ARTIFACTS
-    artifact_path_pattern: str = r"workspace/artifacts/[a-zA-Z0-9_.\-/]+"
+    artifact_path_pattern: str = r"([A-Za-z]:)?(/[A-Za-z0-9_.-]+)*/artifacts/[A-Za-z0-9_./-]+|([A-Za-z0-9_.-]+/)*artifacts/[A-Za-z0-9_./-]+"
 
 
 @dataclass
@@ -68,6 +81,7 @@ class PlannerConfig:
     """Mirrors the ``planner`` section of config/context.json."""
 
     window_size: int = PLANNER_WINDOW_SIZE
+    history_budget_tokens: int = PLANNER_HISTORY_BUDGET_TOKENS
     inject_snapshot: bool = True
     inject_live_terminals: bool = True
     inject_core_profile: bool = True
@@ -78,21 +92,28 @@ class PlannerConfig:
 class WorkerConfig:
     """Mirrors the ``worker`` section of config/context.json."""
 
-    history_turns: int = WORKER_HISTORY_TURNS
-    recent_turn_count: int = 2
-    recent_turn_max_chars: int = 800
-    older_turn_max_chars: int = 300
+    history_max_messages: int = WORKER_HISTORY_MAX_MESSAGES
+    history_budget_tokens: int = WORKER_HISTORY_BUDGET_TOKENS
+    recent_turn_count: int = WORKER_RECENT_TURN_COUNT
+    recent_turn_max_tokens: int = WORKER_RECENT_TURN_MAX_TOKENS
+    older_turn_max_tokens: int = WORKER_OLDER_TURN_MAX_TOKENS
     react_message_window: int = REACT_MESSAGE_WINDOW
     react_min_message_window: int = REACT_MIN_MESSAGE_WINDOW
-    max_tool_output_chars: int = MAX_TOOL_OUTPUT_CHARS
+    react_context_budget_tokens: int = REACT_CONTEXT_BUDGET_TOKENS
+    max_tool_output_tokens: int = MAX_TOOL_OUTPUT_TOKENS
 
 
 @dataclass
 class ProfileFileConfig:
-    """Cap for one profile markdown file; ``max_chars == 0`` means uncapped."""
+    """Token cap for one profile markdown file; ``max_tokens == 0`` means uncapped."""
 
-    max_chars: int = 0
+    max_tokens: int = 0
     rule_priority: bool = False
+
+    @property
+    def max_chars(self) -> int:
+        """Deprecated character view retained for legacy callers."""
+        return self.max_tokens * 4 if self.max_tokens else 0
 
 
 @dataclass
@@ -115,11 +136,11 @@ class ProfileGroundingConfig:
     )
     files: Dict[str, ProfileFileConfig] = field(
         default_factory=lambda: {
-            "core_profile.md": ProfileFileConfig(max_chars=3000, rule_priority=True),
-            "rules.md": ProfileFileConfig(max_chars=0, rule_priority=False),
-            "profile.md": ProfileFileConfig(max_chars=3000, rule_priority=True),
-            "system_info.md": ProfileFileConfig(max_chars=2500, rule_priority=False),
-            "directories.md": ProfileFileConfig(max_chars=2500, rule_priority=False),
+            "core_profile.md": ProfileFileConfig(max_tokens=800, rule_priority=True),
+            "rules.md": ProfileFileConfig(max_tokens=0, rule_priority=False),
+            "profile.md": ProfileFileConfig(max_tokens=800, rule_priority=True),
+            "system_info.md": ProfileFileConfig(max_tokens=650, rule_priority=False),
+            "directories.md": ProfileFileConfig(max_tokens=650, rule_priority=False),
         }
     )
 

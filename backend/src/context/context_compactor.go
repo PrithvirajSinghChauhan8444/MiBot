@@ -98,8 +98,8 @@ func copyMetadata(metadata map[string]string) map[string]string {
 
 func (cfg WorkingStateConfig) withDefaults() WorkingStateConfig {
 	defaults := DefaultConfig().WorkingState
-	if cfg.MaxActiveGoalChars <= 0 {
-		cfg.MaxActiveGoalChars = defaults.MaxActiveGoalChars
+	if cfg.MaxActiveGoalTokens <= 0 {
+		cfg.MaxActiveGoalTokens = defaults.MaxActiveGoalTokens
 	}
 	if cfg.MaxKeyDecisions <= 0 {
 		cfg.MaxKeyDecisions = defaults.MaxKeyDecisions
@@ -143,23 +143,17 @@ func artifactRegexFor(pattern string) *regexp.Regexp {
 	return compiled
 }
 
-// TruncateLine collapses whitespace and caps at maxChars runes with an
+// TruncateLine collapses whitespace and caps at maxTokens tokens with an
 // ellipsis (rune-safe; the old byte slicing could split multi-byte text).
-func TruncateLine(s string, maxChars int) string {
+func TruncateLine(s string, maxTokens int) string {
 	clean := strings.Join(strings.Fields(strings.TrimSpace(s)), " ")
-	runes := []rune(clean)
-	if len(runes) <= maxChars {
-		return clean
-	}
-	if maxChars <= 3 {
-		return string(runes[:maxChars])
-	}
-	return string(runes[:maxChars-3]) + "..."
+	return TruncateToTokens(clean, maxTokens)
 }
 
-// SummarizeContext folds uncompacted messages into the rolling summary
-// when their count exceeds the trigger threshold, keeping the newest
-// raw messages untouched (spec §3.2).
+// SummarizeContext folds uncompacted messages into the rolling summary when
+// their count exceeds the message threshold or their estimated token total
+// exceeds the token threshold, keeping the newest raw messages/tokens
+// untouched (spec §3.2).
 func SummarizeContext(ctx stdctx.Context, store SessionStore, sess *SessionContext, cfg Config) (*SessionContext, error) {
 	if sess == nil {
 		return nil, nil
@@ -172,15 +166,41 @@ func SummarizeContext(ctx stdctx.Context, store SessionStore, sess *SessionConte
 	if err != nil {
 		return sess, fmt.Errorf("fetch uncompacted history for context %q: %w", sess.SessionID, err)
 	}
-	if len(uncompacted) <= cfg.Compaction.TriggerThreshold {
+	totalTokens := 0
+	for _, msg := range uncompacted {
+		totalTokens += EstimateTokens(msg.Content)
+	}
+	countExceeded := len(uncompacted) > cfg.Compaction.TriggerThreshold
+	tokenExceeded := cfg.Compaction.TriggerTokenThreshold > 0 && totalTokens > cfg.Compaction.TriggerTokenThreshold
+	if !countExceeded && !tokenExceeded {
 		return sess, nil
 	}
-	cutoff := len(uncompacted) - cfg.Compaction.KeepRawCount
+	cutoff := selectCompactionCutoff(uncompacted, cfg.Compaction)
 	if cutoff <= 0 {
 		return sess, nil
 	}
 	toCompact := uncompacted[:cutoff]
 	return foldMessagesIntoSummary(ctx, store, sess, toCompact, cfg)
+}
+
+// selectCompactionCutoff returns how many leading messages to fold. It honors
+// the KeepRawCount and KeepRawTokens budgets, always keeping at least one raw
+// message when possible so the active turn remains verbatim.
+func selectCompactionCutoff(uncompacted []ChatMessage, cfg CompactionConfig) int {
+	keep := 0
+	keptTokens := 0
+	for i := len(uncompacted) - 1; i >= 0; i-- {
+		if keep >= cfg.KeepRawCount && cfg.KeepRawCount > 0 {
+			break
+		}
+		msgTokens := EstimateTokens(uncompacted[i].Content)
+		if keep > 0 && cfg.KeepRawTokens > 0 && keptTokens+msgTokens > cfg.KeepRawTokens {
+			break
+		}
+		keep++
+		keptTokens += msgTokens
+	}
+	return len(uncompacted) - keep
 }
 
 func foldMessagesIntoSummary(ctx stdctx.Context, store SessionStore, sess *SessionContext, toCompact []ChatMessage, cfg Config) (*SessionContext, error) {
@@ -191,7 +211,7 @@ func foldMessagesIntoSummary(ctx stdctx.Context, store SessionStore, sess *Sessi
 	artifactPattern := artifactRegexFor(cfg.WorkingState.ArtifactPathPattern)
 	for _, msg := range toCompact {
 		if msg.Role == "user" && strings.TrimSpace(msg.Content) != "" {
-			ws.ActiveGoal = TruncateLine(msg.Content, cfg.WorkingState.MaxActiveGoalChars)
+			ws.ActiveGoal = TruncateLine(msg.Content, cfg.WorkingState.MaxActiveGoalTokens)
 		}
 		if matches := artifactPattern.FindAllString(msg.Content, -1); len(matches) > 0 {
 			ws.RecentArtifacts = appendUniqueCapped(ws.RecentArtifacts, matches, cfg.WorkingState.MaxRecentArtifacts)
@@ -211,30 +231,63 @@ func foldMessagesIntoSummary(ctx stdctx.Context, store SessionStore, sess *Sessi
 	return updated, nil
 }
 
+var trivialAssistantReplies = map[string]bool{
+	"completed successfully": true,
+	"done":                   true,
+	"ok":                     true,
+	"okay":                   true,
+	"success":                true,
+}
+
 func buildCompactedSummary(existing string, msgs []ChatMessage, cfg CompactionConfig) string {
 	cfg = cfg.withDefaults()
 	var lines []string
 	if strings.TrimSpace(existing) != "" {
 		lines = append(lines, strings.TrimSpace(existing))
 	}
+	seen := make(map[string]bool)
 	for _, msg := range msgs {
-		content := TruncateLine(msg.Content, cfg.MaxLineChars)
+		content := TruncateLine(msg.Content, cfg.MaxLineTokens)
 		if content == "" {
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("- [%s] %s", msg.Role, content))
+		if msg.Role == "assistant" && trivialAssistantReplies[strings.ToLower(strings.TrimSpace(content))] {
+			continue
+		}
+		line := fmt.Sprintf("- [%s] %s", msg.Role, content)
+		key := strings.ToLower(line)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		lines = append(lines, line)
 	}
-	joined := strings.Join(lines, "\n")
-	runes := []rune(joined)
-	if len(runes) <= cfg.MaxSummaryChars {
-		return joined
+	if len(lines) == 0 {
+		return ""
 	}
-	// Keep the most recent summary tail at a clean line boundary.
-	tail := string(runes[len(runes)-cfg.MaxSummaryChars:])
-	if nl := strings.Index(tail, "\n"); nl >= 0 && nl+1 < len(tail) {
-		tail = tail[nl+1:]
+	// Keep the most recent whole lines that fit the token budget (tail-preserving).
+	keptRev := make([]string, 0, len(lines))
+	used := 0
+	for i := len(lines) - 1; i >= 0; i-- {
+		cost := EstimateTokens(lines[i]) + 1
+		if len(keptRev) > 0 && used+cost > cfg.MaxSummaryTokens {
+			break
+		}
+		if len(keptRev) == 0 && cost > cfg.MaxSummaryTokens {
+			keptRev = append(keptRev, TruncateToTokens(lines[i], cfg.MaxSummaryTokens))
+			used = cfg.MaxSummaryTokens
+			break
+		}
+		keptRev = append(keptRev, lines[i])
+		used += cost
+		if used >= cfg.MaxSummaryTokens {
+			break
+		}
 	}
-	return tail
+	for i, j := 0, len(keptRev)-1; i < j; i, j = i+1, j-1 {
+		keptRev[i], keptRev[j] = keptRev[j], keptRev[i]
+	}
+	return strings.Join(keptRev, "\n")
 }
 
 // CapturePostTurnState records the turn's goal/artifacts, persists working
@@ -246,7 +299,7 @@ func CapturePostTurnState(ctx stdctx.Context, store SessionStore, sess *SessionC
 	cfg = cfg.withDefaults()
 	ws := workingStateOf(sess)
 	if strings.TrimSpace(prompt) != "" {
-		ws.ActiveGoal = TruncateLine(prompt, cfg.WorkingState.MaxActiveGoalChars)
+		ws.ActiveGoal = TruncateLine(prompt, cfg.WorkingState.MaxActiveGoalTokens)
 	}
 	artifactPattern := artifactRegexFor(cfg.WorkingState.ArtifactPathPattern)
 	if artifacts := artifactPattern.FindAllString(reply, -1); len(artifacts) > 0 {
@@ -293,14 +346,15 @@ func (cfg CompactionConfig) withDefaults() CompactionConfig {
 	return Config{Compaction: cfg}.withDefaults().Compaction
 }
 
-// CompactProfileWithRulePriority compacts oversized profile markdown by
-// preserving headings and imperative rule lines ahead of normal lines.
-func CompactProfileWithRulePriority(text string, maxChars int) string {
-	return compactProfileWithRulePriority(text, maxChars, DefaultConfig().ProfileGrounding.ImperativeMarkers)
+// CompactProfileWithRulePriority compacts oversized profile markdown within a
+// token budget by preserving headings and imperative rule lines ahead of
+// normal lines.
+func CompactProfileWithRulePriority(text string, maxTokens int) string {
+	return compactProfileWithRulePriority(text, maxTokens, DefaultConfig().ProfileGrounding.ImperativeMarkers)
 }
 
-func compactProfileWithRulePriority(text string, maxChars int, markers []string) string {
-	if maxChars <= 0 {
+func compactProfileWithRulePriority(text string, maxTokens int, markers []string) string {
+	if maxTokens <= 0 {
 		return text
 	}
 	type profileEntry struct {
@@ -327,9 +381,9 @@ func compactProfileWithRulePriority(text string, maxChars int, markers []string)
 	}
 
 	const truncNote = "\n... [truncated]"
-	budget := maxChars - len(truncNote)
-	if budget < 120 {
-		budget = maxChars
+	budget := maxTokens - EstimateTokens(truncNote)
+	if budget < 32 {
+		budget = maxTokens
 	}
 
 	var out []string
@@ -347,7 +401,7 @@ func compactProfileWithRulePriority(text string, maxChars int, markers []string)
 			chunkLines = append(chunkLines, item.heading)
 		}
 		chunkLines = append(chunkLines, item.line)
-		cost := len(strings.Join(chunkLines, "\n"))
+		cost := EstimateTokens(strings.Join(chunkLines, "\n"))
 		if len(out) > 0 {
 			cost++
 		}
@@ -364,7 +418,7 @@ func compactProfileWithRulePriority(text string, maxChars int, markers []string)
 	}
 
 	if len(out) == 0 {
-		return truncateRunes(text, maxChars) + truncNote
+		return TruncateToTokens(text, maxTokens) + truncNote
 	}
 	res := strings.Join(out, "\n")
 	if omitted {
@@ -382,12 +436,4 @@ func IsImperativeProfileLine(line string, markers []string) bool {
 		}
 	}
 	return false
-}
-
-func truncateRunes(text string, maxRunes int) string {
-	runes := []rune(text)
-	if len(runes) <= maxRunes {
-		return text
-	}
-	return string(runes[:maxRunes])
 }

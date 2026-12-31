@@ -1,8 +1,9 @@
-"""History packaging and window trimming for worker ReAct loops.
+"""Token-budgeted history packaging and ReAct window trimming.
 
-Moved from ``react_engine`` privates (``_build_initial_messages``,
-``_trim_messages_to_window``, inline window/truncation logic). Caps come
-from ``config/context.json`` (worker section) unless overridden.
+Caps come from ``config/context.json`` (worker section) unless overridden.
+History packaging uses token budgets with extractive compression of older
+messages instead of character slicing, so prior topics/paths survive while
+the total stays inside the model's context budget.
 """
 
 from __future__ import annotations
@@ -10,6 +11,11 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from src.context.context_models import ContextConfig, WorkerConfig
+from src.context.history_compression import (
+    compress_history,
+    format_compressed_history,
+)
+from src.context.token_budget import count_tokens, message_tokens, truncate_to_tokens
 
 
 def _message_field(message: Any, field_name: str, default: Any = "") -> Any:
@@ -39,63 +45,41 @@ def shorten_context(
 ) -> List[Dict[str, Any]]:
     """Packages prior history as one read-only reference user message.
 
-    Keeps the newest ``recent_turn_count`` turns at ``recent_turn_max_chars``
-    and older retained turns at ``older_turn_max_chars`` so follow-up
-    references resolve without smaller models re-answering earlier turns.
+    Fits history inside ``worker.history_budget_tokens``: the preserved
+    session snapshot is kept, the newest ``recent_turn_count`` messages get
+    the larger token cap, older messages get the smaller cap, and any
+    overflow is folded into an extractive compressed digest.
     """
-    worker_cfg = config.worker if config is not None else WorkerConfig()
-    turn_count = max_turns if max_turns is not None else worker_cfg.history_turns
     if not history:
         return [build_user_turn_message(current_prompt, attachments)]
 
-    recent = list(history)[-turn_count:]
-    reference_lines: List[str] = []
-    recent_cutoff = max(0, len(recent) - worker_cfg.recent_turn_count)
-    for index, message in enumerate(recent):
-        role = str(_message_field(message, "role", "unknown")).strip()
-        content = str(_message_field(message, "content", "")).strip()
-        attachment_note = _format_attachments_inline(_message_field(message, "attachments", None))
-        if not content and not attachment_note:
-            continue
-        char_limit = (
-            worker_cfg.recent_turn_max_chars if index >= recent_cutoff else worker_cfg.older_turn_max_chars
-        )
-        if len(content) > char_limit:
-            content = content[: char_limit - 3] + "..."
-        reference_lines.append(f"- [{role}]: {content}{attachment_note}")
-
-    if not reference_lines:
+    worker_cfg: WorkerConfig = config.worker if config is not None else WorkerConfig()
+    max_messages = max_turns if max_turns is not None else worker_cfg.history_max_messages
+    compressed = compress_history(
+        history,
+        budget_tokens=worker_cfg.history_budget_tokens,
+        recent_count=worker_cfg.recent_turn_count,
+        recent_max_tokens=worker_cfg.recent_turn_max_tokens,
+        older_max_tokens=worker_cfg.older_turn_max_tokens,
+        max_messages=max_messages,
+    )
+    reference_text = format_compressed_history(compressed)
+    if not reference_text.strip():
         return [build_user_turn_message(current_prompt, attachments)]
 
     packaged_prompt = (
         "[Prior Conversation Reference — READ ONLY. Do NOT repeat, mimic, or re-answer "
         "previous turns. Use this context to resolve references for the Current Subtask below.]\n"
-        + "\n".join(reference_lines)
-        + "\n\n[Current Subtask — Break this into clear steps, work through them one at a time, verify as you go, checkpoint progress, then give a concise final answer.]\n"
+        + reference_text
+        + "\n\n[Current Subtask — Break this into clear steps, work through them one at a time, "
+        "verify as you go, checkpoint progress, then give a concise final answer.]\n"
         + current_prompt
     )
     return [build_user_turn_message(packaged_prompt, attachments)]
 
 
-def _format_attachments_inline(raw_attachments: Any) -> str:
-    """Formats historical attachment names for compact read-only reference."""
-    if not isinstance(raw_attachments, list) or not raw_attachments:
-        return ""
-    names: List[str] = []
-    for item in raw_attachments:
-        if isinstance(item, dict):
-            label = item.get("filename") or item.get("path") or item.get("url") or "attachment"
-            names.append(str(label))
-    return f" [attachments: {', '.join(names)}]" if names else ""
-
-
 def resolve_message_window(raw_value: Any, config: Optional[ContextConfig] = None) -> int:
-    """Resolves a ReAct window limit from a metadata override.
-
-    Explicit overrides (e.g. research modes) win over the configured
-    default; invalid values fall back to the default. Floored at the
-    configured minimum so trimming never starves the loop.
-    """
+    """Resolves a ReAct message-window limit from metadata or config defaults."""
     worker_cfg = config.worker if config is not None else WorkerConfig()
     try:
         requested = int(raw_value)
@@ -104,43 +88,68 @@ def resolve_message_window(raw_value: Any, config: Optional[ContextConfig] = Non
     return max(worker_cfg.react_min_message_window, requested)
 
 
+def _trim_to_token_budget(messages: List[Dict[str, Any]], budget_tokens: int) -> List[Dict[str, Any]]:
+    """Drops oldest turn-aligned messages after the first until tokens fit."""
+    if len(messages) <= 1 or budget_tokens <= 0:
+        return messages
+    total = sum(message_tokens(m) for m in messages)
+    if total <= budget_tokens:
+        return messages
+    start = len(messages) - 1
+    used = message_tokens(messages[0]) + message_tokens(messages[start])
+    while start - 1 > 0:
+        candidate = message_tokens(messages[start - 1])
+        if used + candidate > budget_tokens and start < len(messages):
+            break
+        start -= 1
+        used += candidate
+    while start < len(messages) and str(messages[start].get("role", "")) == "tool":
+        start += 1
+    if start >= len(messages):
+        start = len(messages) - 1
+    return [messages[0]] + messages[start:]
+
+
 def trim_message_window(
     messages: List[Dict[str, Any]],
     max_messages: Optional[int] = None,
     config: Optional[ContextConfig] = None,
+    max_tokens: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """Keeps the first message plus the newest turn-aligned suffix.
 
-    Never starts the retained tail on a ``tool`` message so assistant
-    tool-call / tool-result pairs stay intact. Returns the same list
-    object when already within the window (historical engine behavior).
+    Enforces both the message-count safety window and the configured
+    token budget (``worker.react_context_budget_tokens``). Never starts the
+    retained tail on a ``tool`` message so tool-call/result pairs stay intact.
     """
+    worker_cfg = config.worker if config is not None else WorkerConfig()
     limit = resolve_message_window(max_messages, config)
-    if len(messages) <= limit:
-        return messages
-
-    tail_budget = max(1, limit - 1)
-    start_idx = len(messages) - tail_budget
-    while start_idx < len(messages) and messages[start_idx].get("role") == "tool":
-        start_idx += 1
-
-    if start_idx >= len(messages):
-        return [messages[0]]
-    return [messages[0]] + messages[start_idx:]
+    trimmed = messages
+    if len(trimmed) > limit:
+        tail_budget = max(1, limit - 1)
+        start_idx = len(trimmed) - tail_budget
+        while start_idx < len(trimmed) and trimmed[start_idx].get("role") == "tool":
+            start_idx += 1
+        trimmed = [trimmed[0]] + (trimmed[start_idx:] if start_idx < len(trimmed) else [])
+    budget = max_tokens if max_tokens is not None else worker_cfg.react_context_budget_tokens
+    return _trim_to_token_budget(trimmed, budget)
 
 
 def truncate_tool_output(
     output: str,
-    max_chars: Optional[int] = None,
+    max_tokens: Optional[int] = None,
     config: Optional[ContextConfig] = None,
 ) -> str:
-    """Hard-caps one tool output, appending a targeted-slicing notice."""
+    """Caps a single tool output at the configured token budget."""
     worker_cfg = config.worker if config is not None else WorkerConfig()
-    cap = max_chars if max_chars is not None else worker_cfg.max_tool_output_chars
-    if len(output) <= cap:
+    cap = max_tokens if max_tokens is not None else worker_cfg.max_tool_output_tokens
+    if cap <= 0 or count_tokens(output) <= cap:
         return output
-    return (
-        output[:cap]
-        + f"\n\n[Output truncated: exceeded {cap} characters limit. "
+    notice = (
+        f"\n\n[Output truncated: exceeded {cap} tokens limit. "
         "Use targeted file/data slicing to inspect specific portions.]"
     )
+    notice_tokens = count_tokens(notice)
+    head_budget = max(1, cap - notice_tokens)
+    clipped = truncate_to_tokens(output, head_budget, mode="head", suffix="")
+    return clipped + notice

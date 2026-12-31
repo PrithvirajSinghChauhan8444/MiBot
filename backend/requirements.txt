@@ -9,6 +9,7 @@ httpx>=0.27.0                # Async HTTP client for Anthropic Claude SSE & Olla
 
 # --- Layer 2 & 4: Orchestrator, Bridge & Environment ---
 python-dotenv>=1.0.0         # Environment variable configuration (.env)
+tiktoken>=0.8.0              # Token-based context budgeting & compression
 
 # --- Layer 6: Specialist Worker Agents ---
 playwright>=1.40.0           # Browser automation & MCP bridge for BrowserAgent
@@ -16,6 +17,7 @@ playwright>=1.40.0           # Browser automation & MCP bridge for BrowserAgent
 # --- Testing & Verification ---
 pytest>=8.0.0                # Test runner for agent & bridge test suites
 pytest-asyncio>=0.23.0       # Asyncio test runner support
+coverage>=7.0.0              # Measured Go/Python/Web coverage baseline reporting
 
 # --- Layer 5: Memory Layer & Semantic Embeddings (In Progress) ---
 faiss-cpu>=1.8.0             # Vector similarity search for long-term memory
