@@ -1,377 +1,266 @@
-# MiBot: Intelligent Personal Assistant
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Me2 — your everyday personal assistant" width="100%" />
+</p>
 
-An autonomous desktop assistant that helps you organize files, manage communications, research the web, automate desktop workflows, and accomplish everyday computer tasks with complete user control and safety.
+<p align="center">
+  <strong>Everyday tasks, handled — with your say-so.</strong><br/>
+  An everyday personal assistant that plans real tasks, uses focused helper agents, and pauses for your approval before anything risky.
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Go Version](https://img.shields.io/badge/Go-1.23%2B-00ADD8.svg?logo=go&logoColor=white)](https://golang.org)
-[![Python Version](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org)
-[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](ARCHITECTURE.md)
+<p align="center">
+  <a href="showcase/me2-remotion/out/me2-intro-fast.mp4"><img src="docs/assets/intro-poster.jpg" alt="Play the Me2 intro film" width="100%" /></a>
+</p>
 
----
+<p align="center">
+  <video src="showcase/me2-remotion/out/me2-intro-fast.mp4" poster="docs/assets/intro-poster.jpg" controls muted playsinline width="100%"></video>
+</p>
 
-## Meet MiBot: Your Autonomous Desktop Co-Pilot
+<p align="center">
+  <a href="showcase/me2-remotion/out/me2-intro-fast.mp4">Open the MP4 directly</a>
+  &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md">Architecture</a>
+  &nbsp;·&nbsp;
+  <a href="docs/PRODUCT.md">Product</a>
+  &nbsp;·&nbsp;
+  <a href="config/README.md">Configuration</a>
+</p>
 
-Most modern AI assistants remain trapped inside browser tabs. They can draft an email or explain a code snippet, but they cannot see your local files, verify your schedule, organize your workspace, or assist with everyday computer workflows. Finishing even a simple project still forces you to constantly switch contexts between terminals, browser tabs, email inboxes, calendar views, and file managers.
-
-**MiBot is an intelligent personal assistant engineered to live on your computer and work alongside you as a digital chief of staff.** 
-
-Instead of requiring you to micromanage every individual action, MiBot translates high-level natural language goals into completed real-world actions. You state what you want to achieve, and MiBot coordinates a team of specialized helper agents to plan the steps, research the web, triage your inboxes, inspect your local code, and automate system tasks—always keeping you firmly in the driver's seat through a zero-trust human-in-the-loop safety model.
-
-MiBot is model-agnostic, giving you the freedom to choose your cognitive engine: connect to frontier cloud models (Google Gemini, Anthropic Claude, OpenAI) or run 100% locally and privately on your own hardware via Ollama with zero telemetry.
-
----
-
-## The Assistant Philosophy
-
-### Breaking Out of the Chat Box
-Traditional AI provides conversational advice; MiBot provides **collaborative execution**. It interfaces directly with your operating system, filesystem, git repositories, browser, and connected cloud services so you can move from brainstorming to execution without leaving your conversation.
-
-### Autonomous Planning, Zero Micro-Management
-When you hand MiBot a complex objective, you don't need to specify every micro-step. Its cognitive planner breaks your goal into an organized topological Directed Acyclic Graph (DAG), resolving prerequisites and executing independent subtasks concurrently.
-
-### A Coordinated Team of Specialist Helpers
-Rather than overloading a single prompt, MiBot operates like an executive office, delegating specialized parts of your plan to focused worker agents:
-- **System Specialist (`@system`)**: Manages local files, processes, terminal utilities, document parsing, audio transcription, and desktop window management.
-- **Web Researcher (`@research`)**: Gathers live information from the web, queries search engines, and synthesizes cited summaries.
-- **Browser Automation Agent (`@browser`)**: Interacts directly with web interfaces, fills forms, clicks buttons, and collects web snapshots using Playwright.
-- **Executive Secretary (`@productivity`)**: Triages Gmail inboxes, drafts replies, schedules Google Calendar events, tracks Google Tasks, and monitors Google Classroom coursework.
-- **Memory Curator (`@memory`)**: Retains ongoing personal context, user rules, and past interactions across sessions using a 3-tier episodic memory vault.
-- **Executive Summarizer (`@summarizer`)**: Synthesizes multi-worker findings into clear, structured final briefings.
-
-### Supervised Partnership (Zero-Trust HITL)
-Autonomy without oversight is dangerous. MiBot operates on a strict **Zero-Trust Safety Model**:
-- **Read & Research (Instant)**: Looking up files, checking calendars, reading unread messages, or searching the web happens instantly (<5ms).
-- **Destructive or External Actions (Supervised)**: Any action that alters your computer or communicates externally (deleting files, executing shell commands, killing processes, sending emails, committing code) pauses execution and prompts for your explicit, interactive confirmation (`[Y/n]`).
+<p align="center">
+  <img alt="Go" src="https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white" />
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" />
+  <img alt="Status" src="https://img.shields.io/badge/status-alpha-F0A23C" />
+</p>
 
 ---
 
-## How Your Assistant Works
+## What is Me2?
 
-```mermaid
-flowchart LR
-    Goal["🎯 Your Goal<br/>'Check unread project emails & draft a response'"] --> Plan["1. Cognitive Planner<br/>Decompose into structured task DAG"]
-    Plan --> Helpers["2. Specialist Collaboration<br/>Query inbox, verify deadlines & recall preferences"]
-    Helpers --> Draft["3. Prepare Staged Action<br/>Formulate draft reply"]
-    Draft --> Gate{"4. Safety Gatekeeper (HITL)<br/>Approve action?"}
-    Gate -->|Approved| Exec["5. Direct Desktop Execution<br/>Save draft & finalize"]
-    Gate -->|Declined| Abort["Cancel action safely"]
-    Exec --> Summary["6. Executive Briefing<br/>Structured final summary"]
-```
+Me2 is a personal assistant that lives on your computer. You state a goal in plain language — or click a quick action — and it breaks the work into steps, brings in the right specialist agents, uses real tools across your apps and machine, and stops for a one-click approval before sending messages, changing files, submitting forms, or running commands.
 
-### An Illustrative Turn
+It is **local-first in how it runs and acts**: the control plane, tools, watchers, and workspace live on your machine, while the model engine can talk to cloud providers or run against local Ollama models.
+
+> **Me2 is in alpha.** The main flows work, the edges are still rough, and some things will change. It is built in public.
+
+*Intro film music: "Deliberate Thought" by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0.*
+
+---
+
+## What Me2 does
+
+- **Plans, then acts** — a Boss agent (Layer 2 Manager) breaks requests into a task DAG; specialist workers execute the steps and report back.
+- **Asks before it acts** — zero-trust Human-in-the-Loop gatekeeper checks every tool call against risk policies. Read-only work runs instantly; sending email, moving files, browser form submits, system commands and other high-impact actions wait for your explicit OK.
+- **Workspace for the whole day** — light-mode React workspace with chat, task plans and reasoning, **Schedule** (calendar, tasks, classroom), **Artifacts & Files**, notifications, daemons, helpers, memory, connections, evals and configuration.
+- **Surfaces** — runs on Linux, macOS and Windows, with a Bubble Tea TUI, terminal REPL, single-prompt CLI, Telegram bot daemon, and the web workspace.
+- **Telegram control** — chat with Me2, get streamed progress and approve tasks from inline buttons. A separate Telegram personal helper reads unread chats, transcribes voice notes, and drafts replies for review.
+- **Handles the system** — sorts and reads local files, parses PDF/DOCX/XLSX documents, transcribes audio with faster-whisper, and runs system commands only with approval. Sources live in `backend/src/tools/`.
+- **Browser, desktop and phone control** — Playwright browser automation (portals, forms, screenshots), Linux desktop control via agent-desktop with Hyprland fallback, and Android/iOS control via mobile-mcp.
+- **Background daemons** — proactive Gmail watcher with its own private triage chat, scheduler daemon with cron-style routines and recent runs, tmux long-running command supervision, session governor and priority queue.
+- **Artifacts** — work results become reports, parsed PDFs, diagrams, and transcripts saved to your Artifacts folder, shareable to Telegram.
+- **Memory** — 3-tier memory vault (profile → connected accounts → episodic) with SQLite + FAISS retrieval and session reflection.
+- **Voice** — local neural TTS via Kokoro / Piper, microphone STT, and live audio-to-audio conversations with Gemini Live when enabled.
+- **Agent creator (Mascot Lab)** — give every agent its own look: shape, color and eyes, then preview the full lineup.
+- **MCP connections** — optional plugins for YouTube transcripts, Excalidraw diagrams, Playwright, Fetch, tmux and GitHub, configured from the Connections panel.
+
+### The agent roster
+
+Me2 ships with 12 enabled agents: one Boss and 11 specialists.
+
+| Agent | Handle | Focus |
+| --- | --- | --- |
+| **Boss** | `@me2` | Plans and coordinates the right helpers |
+| **Busy** | `@productivity` | Gmail triage, replies, Calendar, Tasks, Classroom |
+| **Sniff** | `@research` | Live web research and cited summaries |
+| **Tabby** | `@browser` | Browser automation, forms, portals, snapshots |
+| **Gremlin** | `@system` | Local files, PDFs/sheets, voice notes, system tools |
+| **Brain** | `@memory` | Preferences, rules and account context |
+| **Nosy** | `@curiosity` | Learns routines, folders and apps |
+| **Hubby** | `@github` | Repos, PRs, issues and CI checks |
+| **Clicky** | `@computer_use` | Linux desktop and Android/iOS app control |
+| **Chatty** | `@telegram_personal` | Telegram chat triage, voice notes, reply drafts |
+| **Tweak** | `@config` | Models, configuration and safety policies |
+| **Shorty** | `@summarizer` | Concise wrap-ups and structured briefings |
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/workspace.jpg" alt="Me2 light-mode workspace with task plan and approval card" /></td>
+    <td width="50%"><img src="docs/assets/schedule.jpg" alt="Me2 Schedule page" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/mascot-lab.jpg" alt="Me2 Mascot Lab lineup" /></td>
+    <td><img src="docs/assets/connections.jpg" alt="Me2 Connections page with voice and MCP settings" /></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/artifacts.jpg" alt="Me2 Artifacts page" /></td>
+    <td><img src="docs/assets/gmail-watcher.jpg" alt="Me2 Gmail Watcher triage chat" /></td>
+  </tr>
+</table>
+
+---
+
+## Architecture
+
+Me2 is a polyglot system split into **7 layers**, with the Go control plane owning sessions, scheduling, tools and safety, and the Python cognitive plane owning planning, memory and specialist workers. They communicate over anonymous OS pipes using NDJSON RPC.
 
 ```text
-> Check unread emails from the university, cross-reference deadlines with my syllabus, and draft a response
-
-✦ [MiBot Planner] Decomposing objective into 3-stage plan:
-  ├── Task 1: [@productivity] Fetch unread Gmail threads from domain "university.edu"
-  ├── Task 2: [@research]     Verify assignment deadlines against course materials
-  └── Task 3: [@productivity] Stage reply draft confirming submission schedule
-
-✓ Task 1: Retrieved 2 unread emails from Prof. Miller (Subject: Final Project Submission)
-✓ Task 2: Extracted deadline: Friday, 11:59 PM. Verified file format requirements.
-
-════════════════════════════════════════════════════════════════════════════════
-🛡️ [HUMAN-IN-THE-LOOP APPROVAL REQUIRED]
-Worker '@productivity' requested action: gmail_send_draft
-Recipient: miller@university.edu | Subject: Re: Final Project Submission
-Action: Create new draft in Gmail
-Approve draft creation? [Y/n]: Y
-════════════════════════════════════════════════════════════════════════════════
-
-✓ Draft created successfully in Gmail.
-
-Summary:
-• Retrieved 2 messages from Prof. Miller regarding your upcoming submission.
-• Confirmed project deadline: Friday at 11:59 PM.
-• Created a confirmation draft in your Gmail account ready for final review.
+Layer 1  Adapters & Gateway (Go)         CLI · TUI · Telegram · Web · Gateway core
+Layer 2  Orchestrator (Go + Python)      Session host · Manager (Boss) · DAG scheduler · Safety gatekeeper
+Layer 3  Native Tool Engine (Go)         Filesystem · shell · git · process · network · Hyprland
+Layer 4  Anonymous Stdio Bridge          Kernel pipes · NDJSON RPC · no open ports
+Layer 5  Memory Layer (Python)           Profile · accounts · episodic vault · reflection
+Layer 6  Specialist Workers (Python)     ReAct workers under backend/src/agents/
+Layer 7  Model Engine (Python)           Gemini · Claude · OpenAI · OpenCode · Groq · OpenRouter · Ollama
 ```
 
----
+The **Manager agent lives only in Layer 2** (`backend/src/orchestrator/manager/`) and has zero leaf tools. Workers live in Layer 6 (`backend/src/agents/`) and are auto-discovered. Tool risk and per-tool approval requirements live in `config/safety_policies.json`; agent manifests live in `config/agents.json`.
 
-## Multiple Ways to Interact
-
-Whether you prefer full immersion in your terminal, quick command-line scripts, or remote mobile access, MiBot adapts to your setup:
-
-- **Bubble Tea Dual-Pane TUI**: A full-screen interactive terminal interface featuring streaming markdown, independent scrollback, and live agent status.
-- **Streaming Terminal REPL**: A clean, conversational command-line loop with interactive approval prompts and progress spinners.
-- **Single-Prompt Commands**: Non-interactive command execution ideal for shell scripts, cron jobs, and terminal pipes.
-- **Telegram Bot Daemon**: Long-polling remote gateway enabling you to chat with your assistant, send file attachments, and approve actions from your phone.
-- **Developer Workbench Web UI**: Built-in testbench at `http://localhost:8080` with real-time Server-Sent Events (SSE) telemetry and flight recording.
+For the full contracts, invariants and data flow, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
-## System Architecture
+## Getting started
 
-MiBot uses a decoupled polyglot architecture separating high-speed system control from cognitive planning:
+### Prerequisites
 
-- **Control Plane (Go)**: Manages client interfaces (TUI, REPL, Telegram, Web), SQLite session persistence, the topological task scheduler, native OS tools, and safety policy enforcement.
-- **Cognitive Plane (Python)**: Hosts the Layer 2 Manager Agent planner, specialist worker agents, and long-term memory retrieval.
-- **Communication Bridge**: Fast, secure communication between Go and Python using kernel anonymous pipes and NDJSON RPC framing.
+- **Go** 1.27+ (see `backend/go.mod`)
+- **Python** 3.10+
+- **Node.js** 20+ and npm (web workspace)
+- Optional: Playwright browsers for browser automation (`playwright install chromium`), `tmux`, `uv`, `npx` for optional MCP plugins
+- An API key for at least one model provider, or a local [Ollama](https://ollama.ai) instance
 
-```
-┌────────────────────────────────────────────────────────┐
-│  Client Ingress (Bubble Tea TUI, CLI, Telegram, Web)   │
-└───────────────────────────┬────────────────────────────┘
-                            │
-┌───────────────────────────▼────────────────────────────┐
-│      Go Control Plane (Session Governor & Scheduler)   │
-│  - SQLite Sessions         - Safety Gatekeeper (HITL)  │
-│  - Native OS & MCP Tools   - Anonymous IPC Bridge      │
-└───────────────────────────┬────────────────────────────┘
-                            │  Kernel Pipes (NDJSON RPC)
-┌───────────────────────────▼────────────────────────────┐
-│    Python Cognitive Plane (Agent Swarm & Memory)       │
-│  - Manager Agent (DAG)     - Specialist Worker Agents  │
-│  - 3-Tier Memory Vault     - LLM Provider Adapters     │
-└────────────────────────────────────────────────┘
-```
-
-For full architectural specifications, contracts, and layer details, see [ARCHITECTURE.md](ARCHITECTURE.md).
-
----
-
-## Prerequisites
-
-- **Go**: Version `1.23` or higher ([Download Go](https://golang.org/dl/))
-- **Python**: Version `3.10` or higher ([Download Python](https://www.python.org/downloads/))
-- **Git**: Installed and available on your system path
-- **Node.js & npx** *(Optional)*: Required only when running external MCP servers
-- **AI Model Credentials**: Google Gemini, Anthropic Claude, OpenAI, or a local [Ollama](https://ollama.ai) instance
-
----
-
-## Installation
-
-### 1. Clone the Repository
+### 1. Install
 
 ```bash
 git clone https://github.com/PrithvirajSinghChauhan8444/MiBot.git
 cd MiBot
-```
 
-### 2. Install Go Dependencies
-
-```bash
-go mod download
-```
-
-### 3. Set Up Python Virtual Environment
-
-```bash
 python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
+
+cp config/.env.example config/.env
+# edit config/.env with your provider key(s) and preferences
+
+cd apps/web && npm install && cd ../..
 ```
 
-*(Optional)* Install browser binaries for web automation:
+Optional Playwright browser for automation:
 
 ```bash
-playwright install chromium
+.venv/bin/playwright install chromium
+```
+
+### 2. Run
+
+From the repository root:
+
+```bash
+./run.sh            # dev: Go backend on :8080 + Vite web workspace on :5173
+./run.sh --prod     # build the frontend and serve everything from Go on :8080
+./run.sh --tui      # launch the terminal TUI with background web server
+```
+
+Or use the CLI directly:
+
+```bash
+cd backend
+go run ./cmd/assistant                       # streaming terminal REPL
+go run ./cmd/assistant --tui                 # full-screen TUI
+go run ./cmd/assistant --prompt "Triage my inbox and plan my week"
+go run ./cmd/assistant --plan-only --prompt "Organize my Downloads folder"
+go run ./cmd/telegram                        # Telegram bot daemon (configure token first)
+```
+
+### 3. Web workspace in mock mode
+
+The frontend can run standalone with realistic seeded local state — useful for UI work and demos without a backend:
+
+```bash
+cd apps/web
+VITE_USE_MOCKS=true npm run dev
+```
+
+### 4. Tests
+
+```bash
+make test           # Go + Python suites
+make test-go        # cd backend && go test ./src/...
+make test-py        # cd backend && ../.venv/bin/pytest
+make build-web      # frontend type-check + production build
+make build          # build bin/assistant
 ```
 
 ---
 
 ## Configuration
 
-Copy the template configuration file:
+Everything lives under `config/`:
 
-```bash
-cp config/.env.example config/.env
-```
+| File | Purpose |
+| --- | --- |
+| `config/.env` | Provider keys, default model, system password, Telegram token, voice and browser options |
+| `config/agents.json` | Agent manifests, names, model overrides, iteration limits |
+| `config/safety_policies.json` | Tool risk classification and approval rules |
+| `config/system.json` | Runtime settings: scheduler, watcher, model thinking budgets, workspace |
+| `config/mcp_servers.json` | Optional MCP plugin registrations |
+| `config/speech.json` | Local TTS (Kokoro / Piper), STT and voice presets |
+| `config/mascots.json` | Agent appearance designs and assignments |
 
-Open `config/.env` and configure your preferred model and credentials:
-
-```ini
-# Default Model Configuration
-DEFAULT_MODEL=google:gemini-3.5-flash-lite
-GEMINI_API_KEY=your_gemini_api_key_here
-
-# Alternative Providers (Optional)
-OPENAI_API_KEY=your_openai_key
-ANTHROPIC_API_KEY=your_anthropic_key
-
-# Offline Local Model via Ollama (Optional)
-OLLAMA_HOST=http://localhost:11434
-OLLAMA_MODEL=llama3.2
-
-# Password required for authorizing high-risk tools
-SYSTEM_PASSWORD=your_secure_password
-
-# Telegram Gateway (Optional)
-TELEGRAM_BOT_TOKEN=your_telegram_bot_token
-TELEGRAM_ALLOWED_USERS=your_telegram_user_id
-```
-
-Additional configuration files:
-- `config/safety_policies.json`: Risk levels and approval requirements.
-- `config/agents.json`: Specialist worker agent manifests and model overrides.
-- `config/mcp_servers.json`: External Model Context Protocol server registrations.
+Start from the `.example` files and see [`config/README.md`](config/README.md) for every option.
 
 ---
 
-## Usage
+## Project layout
 
-### Interactive Dual-Pane TUI
-
-Launch the full-screen interactive dual-pane terminal interface:
-
-```bash
-go run ./cmd/assistant --tui
-```
-
-### Standard Terminal REPL
-
-Start the streaming conversational REPL:
-
-```bash
-go run ./cmd/assistant
-```
-
-### Single-Prompt Execution
-
-Run a single instruction non-interactively and exit:
-
-```bash
-go run ./cmd/assistant --prompt "Summarize recent git changes and list open branches"
-```
-
-### Plan Preview (Dry-Run)
-
-Decompose a goal into a topological task DAG without executing any tools:
-
-```bash
-go run ./cmd/assistant --plan-only --prompt "Review unread emails and stage calendar reminders"
-```
-
-### Telegram Gateway Daemon
-
-Run the long-polling Telegram bot daemon for remote access:
-
-```bash
-go run ./cmd/telegram
-```
-
-### Developer Workbench
-
-Start the embedded web testbench and telemetry dashboard:
-
-```bash
-go run ./cmd/bench-ui
-```
-
-Access the dashboard at `http://localhost:8080` to inspect live events, test approval flows, and review agent configurations.
-
-### Command-Line Options
-
-| Flag | Default | Description |
-| :--- | :--- | :--- |
-| `--tui` | `false` | Launch full-screen interactive dual-pane TUI |
-| `--prompt <string>` | `""` | Execute a single instruction and exit |
-| `--plan-only` | `false` | Run Manager Agent planner only and output the task DAG |
-| `--telegram` | `false` | Start the Telegram Bot remote gateway daemon |
-| `--watch-mail` | `true` | Enable background proactive Gmail watcher daemon |
-| `--live-logs` | `false` | Stream live operational telemetry to the console |
-| `--session <id>` | auto | Reconnect to an existing session ID in SQLite |
-| `--standalone` | `false` | Run in standalone mode without Layer 4 Python bridge |
-| `--workspace <dir>` | `workspace` | Working directory for session data and artifacts |
-
----
-
-### Browser Automation (`@browser`)
-
-BrowserAgent drives the official `@playwright/mcp` server over stdio using a persistent browser profile (logins and cookies survive across turns). It prefers compact visible-text extraction (`browser_read_content`) for reading pages, accessibility snapshots (`browser_snapshot` / `browser_find`) for element refs, and supports forms, dropdowns, scrolling, dialogs, uploads, tabs, JavaScript evaluation, and visual screenshots returned as image attachments.
-
-**Sign in to sites once** (creates `~/.config/{BROWSER_TYPE}-{BROWSER_PROFILE_NAME}`):
-
-```bash
-scripts/launch_browser_profile.sh --url https://accounts.google.com
-```
-
-Browser settings live in `config/.env` (`BROWSER_TYPE`, `BROWSER_HEADLESS`, `BROWSER_VIEWPORT`, `BROWSER_ISOLATED`, `BROWSER_ATTACH_CDP`) and `src/agents/browser/browser_config.json` (`action_timeout_ms`, `navigation_timeout_ms`, `output_max_size_bytes`). Screenshots and browser artifacts are written under `{workspace_dir}/artifacts/browser` (override with `BROWSER_OUTPUT_DIR`). To attach to an already-running browser over CDP, launch it with `scripts/launch_browser_profile.sh --cdp-port 9222` and set `BROWSER_ATTACH_CDP=true`.
-
-Optional live smoke test (requires `npx` and an installed browser):
-
-```bash
-cd backend && BROWSER_LIVE_TEST=1 go test ./src/tools/browser -v
+```text
+backend/                 Go control plane + Python cognitive plane
+  cmd/assistant/         main CLI / TUI / web server entry
+  cmd/telegram/          Telegram bot daemon entry
+  cmd/bench/             developer bench and diagnostics
+  src/adapters/          CLI, TUI, Telegram, web adapters (Layer 1)
+  src/gateway/           gateway contracts and streaming core
+  src/orchestrator/      host, controller, manager, scheduler, safety (Layer 2)
+  src/tools/             native Go tools (Layer 3)
+  src/memory/            memory vaults and retrieval (Layer 5)
+  src/agents/            specialist Python workers (Layer 6)
+  src/models/            LLM provider adapters (Layer 7)
+  tests/                 Python pytest suite
+apps/web/                React + Vite + TypeScript + Tailwind workspace
+  src/features/          workspace, schedule, artifacts, helpers, memory, daemons,
+                         integrations, config, mascot-lab, evals
+config/                  runtime configuration and policy files
+docs/                    architecture, product, design and guides
+showcase/me2-remotion/   intro film project (Remotion) + rendered intro
+scripts/                 helper scripts
 ```
 
 ---
 
-## Testing
+## Status & roadmap
 
-MiBot includes test suites across Go and Python components:
+**Current (alpha):** web workspace, TUI/CLI/Telegram surfaces, DAG planning with 12 agents, HITL approval gate, Gmail watcher and scheduler daemons, local files and document parsing, browser and computer-use control, artifacts, memory vault, local + live voice, MCP plugins, Mascot Lab, safety/config panels.
 
-```bash
-# Run Go unit and tool tests
-go test -v ./test/tools/... ./test/gateway/...
+**Known alpha limits:** rough edges in the UI, some agents/tools are stronger than others, integrations depend on your own credentials, and not every flow has been hardened for everyday users yet. Browser, desktop and mobile control are powerful but intentionally gated behind approvals.
 
-# Run Python worker agent tests
-.venv/bin/pytest test/agents/ -v
-
-# Run Native Go performance benchmarks
-go run ./cmd/bench/tools
-```
+**Next:** tighter onboarding and configuration flows, more end-to-end reliability and tests, richer mobile companion experience, and continued polish across the workspace.
 
 ---
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): Comprehensive 7-layer design, IPC bridge contracts, and session lifecycle.
-- [docs/MCP_AGENT_DEVELOPMENT_GUIDE.md](docs/MCP_AGENT_DEVELOPMENT_GUIDE.md): Authoring and integrating external MCP tools.
-- [guide/BASE_AGENT_DEVELOPMENT_GUIDE.md](guide/BASE_AGENT_DEVELOPMENT_GUIDE.md): Specialist worker agent development and prompt design.
-- [guide/TOOL_DEVELOPMENT_GUIDE.md](guide/TOOL_DEVELOPMENT_GUIDE.md): Adding native Go tools, input validation, and risk policies.
-- [guide/adapters/OBSERVER_ADAPTER_GUIDE.md](guide/adapters/OBSERVER_ADAPTER_GUIDE.md): Building custom client adapters and observer sinks.
-- [guide/README.md](guide/README.md): Index of core engine invariants and developer policies.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 7-layer design, invariants, IPC bridge, scheduler and safety model
+- [`docs/PRODUCT.md`](docs/PRODUCT.md) — product positioning, users and core workflow
+- [`docs/DESIGN.md`](docs/DESIGN.md) — workspace visual system and schedule/artifacts design rules
+- [`docs/MCP_AGENT_DEVELOPMENT_GUIDE.md`](docs/MCP_AGENT_DEVELOPMENT_GUIDE.md) — adding MCP tools and agents
+- [`guide/README.md`](guide/README.md) — agent, tool and adapter development guides
+- [`config/README.md`](config/README.md) — configuration reference
 
 ---
 
-## Roadmap
+## Credits
 
-### Current Capabilities
-
-- Dual-engine polyglot architecture (Go Control Plane + Python Cognitive Plane)
-- Layer 2 Manager Agent goal planning with topological DAG task scheduling
-- Zero-trust Safety Gatekeeper with configurable HITL risk policies
-- Native tool suite for filesystem, shell, process management, git, and Hyprland
-- Full Google Workspace integration (Gmail, Calendar, Tasks, Classroom) with proactive mail watcher
-- Local document parsing (PDF, DOCX, XLSX, TXT) and Whisper audio transcription
-- Model Context Protocol (MCP) client hub integration
-- 3-tier long-term memory vault with vector search and reflection
-- Multi-channel interfaces: Bubble Tea TUI, terminal REPL, single-prompt CLI, and Telegram bot
-- Embedded Developer Workbench with live SSE event streaming
-
-### Planned Features
-
-- Local neural voice synthesis (Kokoro ONNX & Piper TTS)
-- Full interactive web client dashboard (REST / WebSocket / SSE)
-- Mobile companion app for notifications and remote approvals
-
----
-
-## Contributing
-
-Contributions are welcome. To get started:
-
-1. Fork the repository and create a feature branch (`git checkout -b feature/your-feature`).
-2. Ensure code follows conventions:
-   - Go: Format using `gofmt` and maintain idiomatic error handling.
-   - Python: Follow PEP 8 and include type annotations.
-3. Add tests in `test/` for new functionality.
-4. Verify that all tests pass (`go test ./...` and `pytest test/`).
-5. Open a pull request with a clear description of your changes.
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-## Acknowledgments
-
-- [Charmbracelet](https://charm.sh) for Bubble Tea and Lip Gloss.
-- [Playwright](https://playwright.dev) for browser automation.
-- [Ollama](https://ollama.ai) for local model execution.
-- The Model Context Protocol (MCP) community for open agent tool standards.
+Built with Go, Python, React, Vite, Tailwind CSS, Framer Motion, Playwright, MCP, and local Ollama / Kokoro / Piper support. Intro film made with Remotion.

@@ -41,6 +41,7 @@ not_comit_archive
 *.png
 !apps/web/public/icons/*.png
 !apps/web/public/mascots/*.png
+!docs/assets/*.png
 reference/
 
 # Go build artifacts
@@ -88,6 +89,9 @@ dist/
 .gemini/
 .deepcode/
 workspace/assistant_vault/
+
+# HyperFrames render cache and review artifacts
+showcase/**/.hyperframes/
 
 # Local audit artifacts, scratch architecture drafts, logs, and build binaries
 /reports/metrics/
