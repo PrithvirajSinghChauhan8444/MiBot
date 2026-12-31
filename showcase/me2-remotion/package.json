@@ -1,0 +1,16 @@
+{
+  "name": "me2-remotion-film",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Me2Film out/me2-intro-v2.mp4 --codec h264 --crf 16 --pixel-format yuv420p"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.553",
+    "@remotion/motion-blur": "^4.0.553",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.553"
+  }
+}

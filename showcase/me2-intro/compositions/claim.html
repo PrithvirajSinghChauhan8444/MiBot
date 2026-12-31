@@ -1,0 +1,119 @@
+<template>
+  <style>
+    @font-face {
+      font-family: 'Outfit';
+      src: url('assets/fonts/Outfit.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #050403;
+      font-family: 'Outfit', sans-serif;
+    }
+    #claim-reveal {
+      position: absolute;
+      inset: 0;
+      background: var(--color-ground, #070605);
+      overflow: hidden;
+      clip-path: circle(0% at 50% 43%);
+    }
+    #claim-reveal .dots {
+      position: absolute;
+      left: -30px;
+      top: -30px;
+      width: 1980px;
+      height: 1140px;
+      object-fit: cover;
+      opacity: 0.7;
+    }
+    #claim-reveal .glow {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(980px 560px at 50% 46%, rgba(240, 162, 60, 0.16), rgba(240, 162, 60, 0) 70%);
+    }
+    .claim-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 400px;
+      height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 118px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--color-ink, #f7f0e4);
+      text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+    }
+    .claim-line .dot,
+    .claim-line em {
+      font-style: normal;
+      color: var(--color-amber, #f0a23c);
+    }
+    #line2 {
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root" data-composition-id="claim" data-width="1920" data-height="1080">
+    <div id="claim-reveal">
+      <img class="dots" src="assets/brand/dot-field.png" alt="" />
+      <div class="glow"></div>
+      <div class="claim-line" id="line1">On your desktop<span class="dot">.</span></div>
+      <div class="claim-line" id="line2">In your <em>pocket.</em></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo(
+        "#claim-reveal",
+        { clipPath: "circle(42% at 50% 43%)" },
+        { clipPath: "circle(150% at 50% 43%)", duration: 0.5, ease: "power2.out" },
+        0
+      );
+      tl.fromTo(
+        "#claim-reveal .dots",
+        { x: -16, y: -10, scale: 1.06 },
+        { x: 12, y: 8, scale: 1.08, duration: 3.48, ease: "none" },
+        0
+      );
+
+      tl.fromTo(
+        "#line1",
+        { autoAlpha: 0.25, filter: "blur(12px)", y: 22 },
+        { autoAlpha: 1, filter: "blur(0px)", y: 0, duration: 0.34, ease: "expo.out" },
+        0.06
+      );
+      tl.to(
+        "#line1",
+        { autoAlpha: 0, filter: "blur(9px)", y: -18, duration: 0.22, ease: "power2.in" },
+        1.38
+      );
+
+      tl.set("#line2", { autoAlpha: 0 }, 0);
+      tl.fromTo(
+        "#line2",
+        { autoAlpha: 0, filter: "blur(12px)", y: 22 },
+        { autoAlpha: 1, filter: "blur(0px)", y: 0, duration: 0.34, ease: "expo.out" },
+        1.66
+      );
+      tl.to(
+        "#line2",
+        { autoAlpha: 0, filter: "blur(9px)", y: -16, duration: 0.2, ease: "power2.in" },
+        3.24
+      );
+
+      window.__timelines["claim"] = tl;
+    })();
+  </script>
+</template>

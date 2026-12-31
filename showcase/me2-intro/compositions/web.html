@@ -1,0 +1,168 @@
+<template>
+  <style>
+    @font-face {
+      font-family: 'Outfit';
+      src: url('assets/fonts/Outfit.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #050403;
+      font-family: 'Outfit', sans-serif;
+    }
+    #web-enter,
+    #web-exit,
+    #web-camera {
+      position: absolute;
+      inset: 0;
+    }
+    #web-camera {
+      transform-origin: 0 0;
+    }
+    #web-video {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      object-fit: fill;
+      background: #050403;
+    }
+    #root .cap {
+      position: absolute;
+      left: 204px;
+      top: 150px;
+      width: 472px;
+      z-index: 5;
+    }
+    #root .cap-in {
+      display: block;
+    }
+    #root .bar {
+      display: block;
+      width: 44px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--color-amber, #f0a23c);
+      margin-bottom: 18px;
+    }
+    #root .cap-text {
+      display: block;
+      font-size: 52px;
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: var(--color-ink, #f7f0e4);
+      text-shadow:
+        0 3px 22px rgba(0, 0, 0, 0.95),
+        0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+    #root .cap-text em {
+      font-style: normal;
+      color: var(--color-amber, #f0a23c);
+    }
+  </style>
+
+  <div id="root" data-composition-id="web" data-width="1920" data-height="1080">
+    <div id="web-enter">
+      <div id="web-exit">
+        <div id="web-camera">
+          <video
+            id="web-video"
+            class="clip"
+            data-start="0"
+            data-duration="12.18"
+            data-track-index="0"
+            data-media-start="3.3"
+            src="assets/captures/web-flow.webm"
+            muted
+            playsinline
+            preload="auto"
+          ></video>
+        </div>
+      </div>
+    </div>
+
+    <div id="cap1" class="cap clip" data-start="0.42" data-duration="2.15" data-track-index="1">
+      <div class="cap-in">
+        <span class="bar"></span>
+        <span class="cap-text">Your whole day,<br />one <em>workspace</em></span>
+      </div>
+    </div>
+    <div id="cap2" class="cap clip" data-start="2.72" data-duration="2.6" data-track-index="1">
+      <div class="cap-in">
+        <span class="bar"></span>
+        <span class="cap-text">It reads your inbox<br />and <em>calendar</em></span>
+      </div>
+    </div>
+    <div id="cap3" class="cap clip" data-start="5.72" data-duration="2.7" data-track-index="1">
+      <div class="cap-in">
+        <span class="bar"></span>
+        <span class="cap-text">Plans the steps.<br /><em>Asks</em> before acting.</span>
+      </div>
+    </div>
+    <div id="cap4" class="cap clip" data-start="8.98" data-duration="2.7" data-track-index="1">
+      <div class="cap-in">
+        <span class="bar"></span>
+        <span class="cap-text">One click.<br /><em>Done.</em></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      const cam = (sx, sy, z) => {
+        const f = 0.75 * z;
+        return { x: 960 - sx * f, y: 540 - sy * f, scale: z };
+      };
+
+      tl.fromTo(
+        "#web-enter",
+        { scale: 1.035, filter: "blur(10px)", opacity: 0.6 },
+        { scale: 1, filter: "blur(0px)", opacity: 1, duration: 0.5, ease: "expo.out" },
+        0
+      );
+
+      tl.to("#web-camera", { ...cam(1240, 760, 1.045), duration: 1.88, ease: "power1.inOut" }, 0);
+      tl.to("#web-camera", { ...cam(1010, 560, 1.3), duration: 0.5, ease: "power2.inOut" }, 1.9);
+      tl.to("#web-camera", { ...cam(1010, 575, 1.33), duration: 2.94, ease: "sine.inOut" }, 2.4);
+      tl.to("#web-camera", { ...cam(1010, 625, 1.46), duration: 0.46, ease: "power2.inOut" }, 5.36);
+      tl.to("#web-camera", { ...cam(1010, 640, 1.49), duration: 2.86, ease: "sine.inOut" }, 5.82);
+      tl.to("#web-camera", { ...cam(1010, 690, 1.42), duration: 0.4, ease: "power2.out" }, 8.7);
+      tl.to("#web-camera", { ...cam(1010, 700, 1.45), duration: 2.74, ease: "sine.inOut" }, 9.1);
+
+      tl.to(
+        "#web-exit",
+        { y: -980, filter: "blur(16px)", duration: 0.32, ease: "power3.in" },
+        11.86
+      );
+
+      const caps = [
+        ["#cap1", 0.42, 2.15],
+        ["#cap2", 2.72, 2.6],
+        ["#cap3", 5.72, 2.7],
+        ["#cap4", 8.98, 2.7],
+      ];
+      caps.forEach(([id, start, dur]) => {
+        tl.fromTo(
+          `${id} .cap-in`,
+          { opacity: 0, filter: "blur(8px)", x: -14 },
+          { opacity: 1, filter: "blur(0px)", x: 0, duration: 0.26, ease: "expo.out" },
+          start
+        );
+        tl.to(
+          `${id} .cap-in`,
+          { opacity: 0, filter: "blur(6px)", x: -8, duration: 0.18, ease: "power2.in" },
+          start + dur - 0.22
+        );
+      });
+
+      window.__timelines["web"] = tl;
+    })();
+  </script>
+</template>

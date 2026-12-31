@@ -1,0 +1,671 @@
+<template>
+  <style>
+    @font-face {
+      font-family: 'Outfit';
+      src: url('assets/fonts/Outfit.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('assets/fonts/PlusJakartaSans.woff2') format('woff2');
+      font-weight: 200 800;
+      font-style: normal;
+      font-display: block;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-telegram, #0b141e);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    #tg-whip,
+    #tg-bg {
+      position: absolute;
+      inset: 0;
+    }
+    #tg-bg {
+      background:
+        radial-gradient(900px 700px at 77% 46%, rgba(42, 94, 140, 0.26), rgba(42, 94, 140, 0) 70%),
+        #0b141e;
+    }
+    .tg-rail {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 8px;
+      height: 100%;
+      background: linear-gradient(180deg, rgba(240, 162, 60, 0), rgba(240, 162, 60, 0.28), rgba(240, 162, 60, 0));
+    }
+
+    /* Left copy column */
+    .copy {
+      position: absolute;
+      left: 204px;
+      top: 306px;
+      width: 740px;
+      z-index: 6;
+    }
+    .copy-in {
+      display: block;
+    }
+    .eyebrow {
+      font-family: 'Outfit', sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-amber, #f0a23c);
+      margin-bottom: 24px;
+    }
+    .copy h2 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 84px;
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.038em;
+      color: var(--color-ink, #f7f0e4);
+    }
+    .copy h2 em {
+      font-style: normal;
+      color: var(--color-amber, #f0a23c);
+    }
+    .copy p {
+      margin-top: 26px;
+      max-width: 600px;
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.42;
+      letter-spacing: -0.01em;
+      color: #b9c7d6;
+    }
+
+    /* Phone */
+    #phone-zoom {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+    }
+    #phone {
+      position: absolute;
+      left: 1204px;
+      top: 20px;
+      width: 540px;
+      height: 1040px;
+      padding: 10px;
+      border-radius: 70px;
+      background: #141c26;
+      box-shadow:
+        0 50px 120px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.06),
+        inset 0 0 0 2px #0c141d;
+    }
+    #screen {
+      position: relative;
+      width: 520px;
+      height: 1020px;
+      border-radius: 60px;
+      overflow: hidden;
+      background: #0e1621;
+    }
+    .statusbar {
+      position: relative;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 30px 0 34px;
+      color: #eaf1f8;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      background: #17212b;
+      z-index: 10;
+    }
+    .island {
+      position: absolute;
+      left: 50%;
+      top: 12px;
+      width: 120px;
+      height: 30px;
+      margin-left: -60px;
+      border-radius: 18px;
+      background: #000;
+    }
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-icons span {
+      display: inline-block;
+      width: 4px;
+      border-radius: 2px;
+      background: #eaf1f8;
+    }
+    .chat-header {
+      position: relative;
+      height: 84px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 18px 0 14px;
+      background: #17212b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      z-index: 9;
+    }
+    .chat-back {
+      width: 24px;
+      height: 24px;
+      flex: none;
+      opacity: 0.85;
+    }
+    .avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      flex: none;
+      display: block;
+    }
+    .chat-id {
+      flex: 1;
+      min-width: 0;
+    }
+    .chat-name {
+      font-family: 'Outfit', sans-serif;
+      font-size: 29px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      color: #f3f7fb;
+    }
+    .chat-sub {
+      position: relative;
+      height: 24px;
+      margin-top: 2px;
+      font-size: 20px;
+      font-weight: 500;
+      color: #8ba0b4;
+    }
+    .chat-sub span {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+    }
+    .menu-dots {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      align-items: center;
+    }
+    .menu-dots i {
+      display: block;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #a9bccd;
+    }
+
+    .messages {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 134px;
+      bottom: 0;
+      overflow: hidden;
+    }
+    .date-chip {
+      position: absolute;
+      top: 14px;
+      left: 0;
+      right: 0;
+      margin: 0 auto;
+      width: fit-content;
+      padding: 6px 16px;
+      border-radius: 16px;
+      background: rgba(23, 33, 43, 0.92);
+      color: #9db0c2;
+      font-size: 19px;
+      font-weight: 600;
+    }
+    .bubble {
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.34;
+      letter-spacing: -0.005em;
+      color: #eef3f8;
+    }
+    .bubble.out {
+      position: absolute;
+      top: 54px;
+      right: 16px;
+      width: fit-content;
+      max-width: 430px;
+      padding: 13px 17px 11px 18px;
+      background: #2b5278;
+      border-radius: 22px 22px 7px 22px;
+      color: #f5faff;
+    }
+    .time {
+      display: inline-block;
+      margin-left: 8px;
+      font-size: 16px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.78);
+      white-space: nowrap;
+    }
+    .bubble.in .time {
+      color: #9fb3c5;
+    }
+    .bubble.in {
+      background: #182533;
+      border-radius: 20px 20px 20px 7px;
+      padding: 14px 16px 12px 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .typing {
+      position: absolute;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 17px 20px;
+      background: #182533;
+      border-radius: 20px 20px 20px 7px;
+    }
+    .typing .tdot {
+      display: block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #8ca0b4;
+    }
+    #typing1 {
+      top: 200px;
+    }
+    #typing2 {
+      top: 280px;
+    }
+
+    #hitl-wrap {
+      position: absolute;
+      left: 16px;
+      top: 200px;
+      width: 486px;
+    }
+    #hitl-bubble {
+      position: relative;
+      width: 100%;
+      padding: 16px 18px 14px;
+      background: #182533;
+      border-radius: 20px 20px 20px 7px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    .hitl-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 29px;
+      font-weight: 700;
+      line-height: 1.24;
+      color: #f6fafd;
+      margin-bottom: 8px;
+    }
+    .hitl-tool {
+      font-size: 28px;
+      line-height: 1.32;
+      color: #c9d7e4;
+      margin-bottom: 6px;
+    }
+    .hitl-tool b {
+      font-weight: 700;
+      color: #9ccbf5;
+    }
+    .hitl-reason {
+      font-size: 28px;
+      line-height: 1.34;
+      color: #dce7f2;
+    }
+    #hitl-done {
+      position: absolute;
+      left: 18px;
+      top: 16px;
+      white-space: nowrap;
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: #eef3f8;
+      opacity: 0;
+    }
+    #hitl-keys {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      height: 56px;
+    }
+    .key {
+      flex: 1;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: #1f2c3b;
+      border: 1px solid #30465c;
+      border-radius: 14px;
+      color: #6ab2f2;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+    #msg-final {
+      position: absolute;
+      left: 16px;
+      top: 280px;
+      max-width: 468px;
+      width: fit-content;
+      padding: 14px 16px 12px 18px;
+      background: #182533;
+      border-radius: 20px 20px 20px 7px;
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.34;
+      color: #eef3f8;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    #tg-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 54px;
+      height: 54px;
+      z-index: 30;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+    }
+    #tg-cursor svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #tg-ring {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 3px solid rgba(106, 178, 242, 0.95);
+      z-index: 29;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .home-indicator {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      width: 140px;
+      height: 5px;
+      margin-left: -70px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.3);
+      z-index: 12;
+    }
+  </style>
+
+  <div id="root" data-composition-id="telegram" data-width="1920" data-height="1080">
+    <div id="tg-whip">
+      <div id="tg-bg"></div>
+      <div class="tg-rail"></div>
+
+      <div id="copy1" class="copy clip" data-start="0.2" data-duration="2.65" data-track-index="1">
+        <div class="copy-in">
+          <div class="eyebrow" data-layout-ignore>Telegram adapter</div>
+          <h2>Same assistant.<br />In your <em>pocket.</em></h2>
+        </div>
+      </div>
+      <div id="copy2" class="copy clip" data-start="3.0" data-duration="3.75" data-track-index="1">
+        <div class="copy-in">
+          <div class="eyebrow" data-layout-ignore>Human in the loop</div>
+          <h2>Same guardrails.</h2>
+          <p>Nothing runs without your OK.</p>
+        </div>
+      </div>
+      <div id="copy3" class="copy clip" data-start="7.2" data-duration="2.75" data-track-index="1">
+        <div class="copy-in">
+          <div class="eyebrow" data-layout-ignore>Approved from chat</div>
+          <h2>One tap.<br /><em>Handled.</em></h2>
+          <p>Calendar updated from Telegram.</p>
+        </div>
+      </div>
+
+      <div id="phone-zoom">
+        <div id="phone">
+          <div id="screen">
+            <div class="statusbar" data-layout-ignore>
+              <span>9:41</span>
+              <div class="island"></div>
+              <div class="status-icons">
+                <span style="height: 7px"></span>
+                <span style="height: 10px"></span>
+                <span style="height: 13px"></span>
+                <span style="height: 13px; width: 10px; margin-left: 4px; border-radius: 3px"></span>
+              </div>
+            </div>
+
+            <div class="chat-header">
+              <svg class="chat-back" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" data-layout-ignore>
+                <path d="M15 4 L7 12 L15 20" stroke="#a9bccd" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <img class="avatar" src="assets/brand/me2-logo.png" alt="" data-layout-ignore />
+              <div class="chat-id">
+                <div class="chat-name">Me2 Bot</div>
+                <div class="chat-sub" data-layout-ignore>
+                  <span id="sub-bot">bot</span>
+                  <span id="sub-typing">typing…</span>
+                </div>
+              </div>
+              <div class="menu-dots" data-layout-ignore><i></i><i></i><i></i></div>
+            </div>
+
+            <div class="messages">
+              <div class="date-chip" data-layout-ignore>Today</div>
+
+              <div id="msg-user" class="bubble out">
+                Add a reminder to pay the electricity bill tomorrow at 10
+                <span class="time" data-layout-ignore>9:41 ✓✓</span>
+              </div>
+
+              <div id="typing1" class="typing">
+                <span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>
+              </div>
+
+              <div id="hitl-wrap">
+                <div id="hitl-bubble">
+                  <div id="hitl-prompt">
+                    <div class="hitl-title">⚠️ Approval Required</div>
+                    <div class="hitl-tool">Tool: <b>calendar_create_event</b></div>
+                    <div class="hitl-reason">
+                      Reason: Add 'Pay Electricity Bill ($64.20)' reminder for Dec 2 at 10:00 AM
+                    </div>
+                  </div>
+                  <div id="hitl-done">✔ Decision recorded: Approved</div>
+                </div>
+                <div id="hitl-keys">
+                  <div class="key" id="btn-approve">✅ Approve</div>
+                  <div class="key" id="btn-deny">❌ Deny</div>
+                </div>
+              </div>
+
+              <div id="typing2" class="typing">
+                <span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>
+              </div>
+
+              <div id="msg-final" class="bubble" data-hold>
+                ✅ Calendar reminder added for tomorrow at 10:00 AM
+                <span class="time" data-layout-ignore>9:42</span>
+              </div>
+            </div>
+
+            <div id="tg-ring"></div>
+            <div id="tg-cursor">
+              <svg viewBox="0 0 56 56" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M10 6 L10 44 L20.5 34.5 L28 51 L35.5 47.5 L28 31.5 L42 30.5 Z"
+                  fill="#ffffff"
+                  stroke="#111111"
+                  stroke-width="3.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div class="home-indicator" data-layout-ignore></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+
+      // Whip in + phone settle
+      tl.fromTo(
+        "#tg-whip",
+        { y: 260, opacity: 1, filter: "blur(10px)" },
+        { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.42, ease: "power3.out" },
+        0
+      );
+      tl.fromTo(
+        "#phone",
+        { scale: 0.94, y: 40, opacity: 0.5 },
+        { scale: 1, y: 0, opacity: 1, duration: 0.65, ease: "expo.out" },
+        0.05
+      );
+      tl.set("#phone-zoom", { transformOrigin: "67% 11.3%" }, 0);
+
+      // Initial hidden states
+      tl.set(
+        ["#typing1", "#hitl-wrap", "#typing2", "#msg-final", "#hitl-keys", "#tg-cursor", "#tg-ring"],
+        { autoAlpha: 0 },
+        0
+      );
+      tl.set("#hitl-done", { autoAlpha: 0 }, 0);
+      tl.set("#sub-typing", { autoAlpha: 0 }, 0);
+      tl.set("#tg-ring", { scale: 0.3, x: 112, y: 578 }, 0);
+      tl.set("#tg-cursor", { x: 430, y: 980 }, 0);
+
+      // User message
+      tl.fromTo(
+        "#msg-user",
+        { autoAlpha: 0, y: 16, scale: 0.97 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 0.32, ease: "expo.out" },
+        0.32
+      );
+
+      // Typing 1
+      tl.set("#typing1", { autoAlpha: 1 }, 0.96);
+      tl.fromTo("#typing1", { y: 8 }, { y: 0, duration: 0.2, ease: "power2.out" }, 0.96);
+      tl.to("#sub-bot", { autoAlpha: 0, duration: 0.14 }, 0.96);
+      tl.to("#sub-typing", { autoAlpha: 1, duration: 0.14 }, 0.96);
+      tl.fromTo(
+        "#typing1 .tdot",
+        { opacity: 0.35, y: 0 },
+        { opacity: 1, y: -3, duration: 0.22, ease: "sine.inOut", yoyo: true, repeat: 2, stagger: 0.1 },
+        0.98
+      );
+      tl.to("#typing1", { autoAlpha: 0, y: 4, duration: 0.14, ease: "power2.in" }, 1.62);
+      tl.to("#sub-typing", { autoAlpha: 0, duration: 0.14 }, 1.62);
+      tl.to("#sub-bot", { autoAlpha: 1, duration: 0.14 }, 1.62);
+
+      // HITL prompt lands
+      tl.fromTo(
+        "#hitl-wrap",
+        { autoAlpha: 0, y: 16 },
+        { autoAlpha: 1, y: 0, duration: 0.34, ease: "expo.out" },
+        1.7
+      );
+      tl.fromTo(
+        "#hitl-keys",
+        { autoAlpha: 0, y: 6 },
+        { autoAlpha: 1, y: 0, duration: 0.24, ease: "power2.out" },
+        1.88
+      );
+
+      // Cursor moves to Approve and taps at 6.96
+      tl.to("#tg-cursor", { autoAlpha: 1, duration: 0.16 }, 4.22);
+      tl.to("#tg-cursor", { x: 130, y: 594, duration: 1.5, ease: "power2.inOut" }, 4.3);
+      tl.to("#tg-cursor", { x: 132, y: 597, duration: 0.45, ease: "sine.inOut" }, 5.95);
+      tl.to("#tg-cursor", { x: 134, y: 599, duration: 0.5, ease: "sine.inOut" }, 6.42);
+
+      tl.to("#tg-cursor", { scale: 0.86, duration: 0.06, ease: "power2.in" }, 6.96);
+      tl.to("#btn-approve", { scale: 0.96, backgroundColor: "#24384c", duration: 0.07 }, 6.96);
+      tl.to("#tg-ring", { autoAlpha: 0.95, scale: 0.3, x: 112, y: 578, duration: 0.01 }, 6.97);
+      tl.to("#tg-ring", { scale: 1.6, autoAlpha: 0, duration: 0.45, ease: "power2.out" }, 6.98);
+      tl.to("#tg-cursor", { scale: 1, duration: 0.16, ease: "power2.out" }, 7.03);
+
+      // Message edits to "Decision recorded: Approved"
+      tl.to("#hitl-keys", { autoAlpha: 0, y: 4, duration: 0.12, ease: "power2.in" }, 7.06);
+      tl.to("#hitl-prompt", { autoAlpha: 0, duration: 0.1 }, 7.08);
+      tl.to("#hitl-bubble", { height: 68, duration: 0.28, ease: "power2.inOut" }, 7.14);
+      tl.fromTo("#hitl-done", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.16, ease: "power2.out" }, 7.24);
+      tl.to("#tg-cursor", { x: 330, y: 760, duration: 0.6, ease: "power2.inOut" }, 7.32);
+      tl.to("#tg-cursor", { autoAlpha: 0, duration: 0.2 }, 7.85);
+
+      // Typing 2
+      tl.set("#typing2", { autoAlpha: 1 }, 7.45);
+      tl.fromTo("#typing2", { y: 8 }, { y: 0, duration: 0.2, ease: "power2.out" }, 7.45);
+      tl.to("#sub-bot", { autoAlpha: 0, duration: 0.14 }, 7.45);
+      tl.to("#sub-typing", { autoAlpha: 1, duration: 0.14 }, 7.45);
+      tl.fromTo(
+        "#typing2 .tdot",
+        { opacity: 0.35, y: 0 },
+        { opacity: 1, y: -3, duration: 0.22, ease: "sine.inOut", yoyo: true, repeat: 2, stagger: 0.1 },
+        7.48
+      );
+      tl.to("#typing2", { autoAlpha: 0, y: 4, duration: 0.14, ease: "power2.in" }, 8.03);
+      tl.to("#sub-typing", { autoAlpha: 0, duration: 0.14 }, 8.03);
+      tl.to("#sub-bot", { autoAlpha: 1, duration: 0.14 }, 8.03);
+
+      // Final reply lands at 8.15
+      tl.fromTo(
+        "#msg-final",
+        { autoAlpha: 0, y: 16, scale: 0.97 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 0.34, ease: "expo.out" },
+        8.15
+      );
+
+      // Phone zooms through avatar at 9.88
+      tl.to("#phone-zoom", { scale: 1.8, filter: "blur(6px)", duration: 0.56, ease: "power2.in" }, 9.88);
+
+      // Copy entrances / exits
+      const copies = [
+        ["#copy1", 0.2, 2.65],
+        ["#copy2", 3.0, 3.75],
+        ["#copy3", 7.2, 2.75],
+      ];
+      copies.forEach(([id, start, dur]) => {
+        tl.fromTo(
+          `${id} .copy-in`,
+          { opacity: 0, filter: "blur(9px)", x: -18 },
+          { opacity: 1, filter: "blur(0px)", x: 0, duration: 0.3, ease: "expo.out" },
+          start
+        );
+        tl.to(
+          `${id} .copy-in`,
+          { opacity: 0, filter: "blur(6px)", x: -10, duration: 0.2, ease: "power2.in" },
+          start + dur - 0.24
+        );
+      });
+
+      window.__timelines["telegram"] = tl;
+    })();
+  </script>
+</template>

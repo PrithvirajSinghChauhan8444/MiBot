@@ -1,0 +1,156 @@
+<template>
+  <style>
+    @font-face {
+      font-family: 'Outfit';
+      src: url('assets/fonts/Outfit.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #070605);
+      font-family: 'Outfit', sans-serif;
+    }
+    #root .dots {
+      position: absolute;
+      left: -30px;
+      top: -30px;
+      width: 1980px;
+      height: 1140px;
+      object-fit: cover;
+      opacity: 0.78;
+    }
+    #root .glow {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(900px 620px at 26% 46%, rgba(240, 162, 60, 0.17), rgba(240, 162, 60, 0) 70%);
+    }
+    #hook-content {
+      position: absolute;
+      left: 196px;
+      top: 318px;
+      width: 1560px;
+    }
+    #hook-lead {
+      display: flex;
+      align-items: baseline;
+      gap: 0.22em;
+      font-size: 168px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.045em;
+      color: var(--color-ink, #f7f0e4);
+      text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55);
+    }
+    #hook-lead .word {
+      display: inline-block;
+    }
+    #w-dot {
+      display: inline-block;
+      color: var(--color-amber, #f0a23c);
+      transform-origin: left bottom;
+    }
+    #hook-sub {
+      display: flex;
+      gap: 38px;
+      margin-top: 46px;
+      font-size: 62px;
+      font-weight: 500;
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      color: #cfc6b8;
+      text-shadow: 0 4px 26px rgba(0, 0, 0, 0.5);
+    }
+    #hook-sub .phrase {
+      display: inline-block;
+    }
+    #hook-sub em {
+      font-style: normal;
+      color: var(--color-amber, #f0a23c);
+    }
+  </style>
+
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <img class="dots" src="assets/brand/dot-field.png" alt="" />
+    <div class="glow"></div>
+
+    <div id="hook-content">
+      <h1 id="hook-lead">
+        <span class="word" id="w-ask">Ask</span>
+        <span class="word" id="w-once">once<span id="w-dot">.</span></span>
+      </h1>
+      <div id="hook-sub">
+        <span class="phrase" id="p1">It plans.</span>
+        <span class="phrase" id="p2">It <em>asks.</em></span>
+        <span class="phrase" id="p3">It&rsquo;s done.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo(
+        ".dots",
+        { x: -22, y: -12, scale: 1.06 },
+        { x: 16, y: 10, scale: 1.08, duration: 3.48, ease: "none" },
+        0
+      );
+
+      tl.fromTo(
+        "#w-ask",
+        { opacity: 0.55, filter: "blur(6px)", y: 12 },
+        { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.26, ease: "expo.out" },
+        0
+      );
+      tl.fromTo(
+        "#w-once",
+        { opacity: 0.55, filter: "blur(6px)", y: 12 },
+        { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.26, ease: "expo.out" },
+        0.08
+      );
+      tl.fromTo(
+        "#w-dot",
+        { opacity: 0, scale: 0.3 },
+        { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(2.2)" },
+        0.22
+      );
+
+      tl.fromTo(
+        "#p1",
+        { opacity: 0, filter: "blur(8px)", y: 12 },
+        { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.22, ease: "expo.out" },
+        0.87
+      );
+      tl.fromTo(
+        "#p2",
+        { opacity: 0, filter: "blur(8px)", y: 12 },
+        { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.22, ease: "expo.out" },
+        1.305
+      );
+      tl.fromTo(
+        "#p3",
+        { opacity: 0, filter: "blur(8px)", y: 12 },
+        { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.22, ease: "expo.out" },
+        1.74
+      );
+
+      tl.to(
+        "#hook-lead",
+        { opacity: 0, filter: "blur(10px)", y: -24, duration: 0.32, ease: "power2.in" },
+        3.13
+      );
+      tl.to(
+        "#hook-sub",
+        { opacity: 0, filter: "blur(8px)", y: -16, duration: 0.28, ease: "power2.in" },
+        3.17
+      );
+
+      window.__timelines["hook"] = tl;
+    })();
+  </script>
+</template>

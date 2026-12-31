@@ -1,0 +1,188 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Background","default":"#070605"},
+    {"id":"color-ink","type":"color","label":"Text","default":"#F7F0E4"},
+    {"id":"color-amber","type":"color","label":"Accent","default":"#F0A23C"},
+    {"id":"color-telegram","type":"color","label":"Telegram ground","default":"#0B141E"},
+    {"id":"font-display","type":"string","label":"Display font","default":"Outfit"},
+    {"id":"font-body","type":"string","label":"Body font","default":"Plus Jakarta Sans"},
+    {"id":"tagline","type":"string","label":"End-card tagline","default":"Your everyday personal assistant"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #070605;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        background: #070605;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="34.8"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="hook"
+        data-composition-id="hook"
+        data-composition-src="compositions/hook.html"
+        data-start="0"
+        data-duration="3.48"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="web"
+        data-composition-id="web"
+        data-composition-src="compositions/web.html"
+        data-start="3.48"
+        data-duration="12.18"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="telegram"
+        data-composition-id="telegram"
+        data-composition-src="compositions/telegram.html"
+        data-start="15.66"
+        data-duration="10.44"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="claim"
+        data-composition-id="claim"
+        data-composition-src="compositions/claim.html"
+        data-start="26.1"
+        data-duration="3.48"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="endcard"
+        data-composition-id="endcard"
+        data-composition-src="compositions/endcard.html"
+        data-start="29.58"
+        data-duration="5.22"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <audio
+        id="music-bed"
+        class="clip"
+        data-start="0"
+        data-duration="34.8"
+        data-track-index="10"
+        data-volume="1.2"
+        src="assets/music/me2-bed.mp3"
+      ></audio>
+
+      <audio
+        id="sfx-whoosh-in"
+        class="clip"
+        data-start="3.02"
+        data-duration="0.95"
+        data-track-index="11"
+        data-volume="1"
+        src="assets/sfx/whoosh-1.mp3"
+      ></audio>
+      <audio
+        id="sfx-click-card"
+        class="clip"
+        data-start="5.52"
+        data-duration="0.42"
+        data-track-index="11"
+        data-volume="1.65"
+        src="assets/sfx/click-1.mp3"
+      ></audio>
+      <audio
+        id="sfx-click-reasoning"
+        class="clip"
+        data-start="8.92"
+        data-duration="0.38"
+        data-track-index="11"
+        data-volume="0.95"
+        src="assets/sfx/click-3.mp3"
+      ></audio>
+      <audio
+        id="sfx-click-approve"
+        class="clip"
+        data-start="12.2"
+        data-duration="0.18"
+        data-track-index="11"
+        data-volume="0.6"
+        src="assets/sfx/click-2.mp3"
+      ></audio>
+      <audio
+        id="sfx-whoosh-mid"
+        class="clip"
+        data-start="15.28"
+        data-duration="0.85"
+        data-track-index="11"
+        data-volume="0.6"
+        src="assets/sfx/whoosh-2.mp3"
+      ></audio>
+      <audio
+        id="sfx-tg-tap"
+        class="clip"
+        data-start="22.64"
+        data-duration="0.42"
+        data-track-index="11"
+        data-volume="1.45"
+        src="assets/sfx/click-1.mp3"
+      ></audio>
+      <audio
+        id="sfx-tg-reply"
+        class="clip"
+        data-start="23.845"
+        data-duration="0.180091"
+        data-track-index="11"
+        data-volume="0.65"
+        src="assets/sfx/pop.mp3"
+      ></audio>
+      <audio
+        id="sfx-whoosh-out"
+        class="clip"
+        data-start="25.55"
+        data-duration="1"
+        data-track-index="11"
+        data-volume="0.9"
+        src="assets/sfx/whoosh-3.mp3"
+      ></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
