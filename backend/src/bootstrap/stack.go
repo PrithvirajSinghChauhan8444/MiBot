@@ -103,15 +103,31 @@ func DefaultExternalWorkspaceDir() string {
 	return filepath.Join(".config", "ai_assistant")
 }
 
-// ResolveConfigDir locates the config directory from environment variables, configured path,
-// or repo-relative fallbacks (whether invoked from repo root or backend/).
+// ResolveConfigDir locates the config directory from environment variables,
+// workspace config, configured path, or repo-relative fallbacks (whether
+// invoked from repo root or backend/).
 func ResolveConfigDir(configured string) string {
+	return resolveConfigDirWithWorkspace(configured, strings.TrimSpace(os.Getenv("AI_ASSISTANT_WORKSPACE_DIR")))
+}
+
+// ResolveConfigDirForWorkspace resolves the config directory preferring the
+// active workspace's config/ folder (after an explicit AI_ASSISTANT_CONFIG_DIR
+// override), so repo-root CWD never pins runtime configuration to the checkout.
+func ResolveConfigDirForWorkspace(configured, workspaceDir string) string {
+	return resolveConfigDirWithWorkspace(configured, workspaceDir)
+}
+
+func resolveConfigDirWithWorkspace(configured, workspaceDir string) string {
 	candidates := []string{}
 	if envCfg := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); envCfg != "" {
 		candidates = append(candidates, expandUserPath(envCfg))
 	}
-	if envWS := strings.TrimSpace(os.Getenv("AI_ASSISTANT_WORKSPACE_DIR")); envWS != "" {
-		candidates = append(candidates, filepath.Join(expandUserPath(envWS), "config"))
+	ws := strings.TrimSpace(workspaceDir)
+	if ws == "" {
+		ws = strings.TrimSpace(os.Getenv("AI_ASSISTANT_WORKSPACE_DIR"))
+	}
+	if ws != "" && !isRepoRelativeWorkspace(ws) {
+		candidates = append(candidates, filepath.Join(expandUserPath(ws), "config"))
 	}
 	if strings.TrimSpace(configured) != "" {
 		candidates = append(candidates, expandUserPath(configured))
@@ -129,6 +145,27 @@ func ResolveConfigDir(configured string) string {
 		return configured
 	}
 	return "config"
+}
+
+// LoadRuntimeConfig resolves the runtime config directory (preferring the
+// configured workspace's config/ once workspace_dir is known) and loads
+// system.json from it. An explicit AI_ASSISTANT_CONFIG_DIR always wins.
+func LoadRuntimeConfig() Config {
+	baseDir := ResolveConfigDir("config")
+	cfg := LoadConfig(filepath.Join(baseDir, "system.json"))
+	cfgDir := baseDir
+	if strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")) == "" {
+		candidate := ResolveConfigDirForWorkspace(baseDir, cfg.WorkspaceDir)
+		if candidate != "" && filepath.Clean(candidate) != filepath.Clean(baseDir) {
+			systemPath := filepath.Join(candidate, "system.json")
+			if info, err := os.Stat(systemPath); err == nil && !info.IsDir() {
+				cfg = LoadConfig(systemPath)
+				cfgDir = candidate
+			}
+		}
+	}
+	cfg.ConfigDir = cfgDir
+	return cfg
 }
 
 // ResolveConfigFile resolves a file inside the located config directory.
@@ -281,7 +318,7 @@ func boolPtr(value bool) *bool { return &value }
 // Layer 1 (Gateway) -> Layer 2 (Orchestrator + SQLite Store + Gatekeeper) ->
 // Layer 3 (Tool Engine + Native Registry) -> Layer 4 (IPC Bridge Supervisor) -> Layer 6 (Cognitive Agents).
 func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
-	cfg.ConfigDir = ResolveConfigDir(cfg.ConfigDir)
+	cfg.ConfigDir = ResolveConfigDirForWorkspace(cfg.ConfigDir, cfg.WorkspaceDir)
 	ensureExternalWorkspacePaths(&cfg)
 	if cfg.ReadyTimeout == 0 {
 		cfg.ReadyTimeout = 15 * time.Second
@@ -304,6 +341,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to initialize session store at %s: %w", cfg.DatabasePath, err)
 	}
+	store.SetOperationMetrics(telemetryRuntime.Operations)
 
 	// 3. Initialize Layer 2 Safety Gatekeeper
 	agentsConfigPath := filepath.Join(cfg.ConfigDir, "agents.json")
@@ -337,6 +375,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		}
 		toolSpillover := tools.NewSpilloverManager(cfg.ArtifactsDir, int(spillThreshold))
 		toolRegistry = tools.NewToolRegistry(store.DB(), toolSpillover)
+		toolRegistry.SetOperationMetrics(telemetryRuntime.Operations)
 
 		if err := dispatcher.RegisterAllTools(toolRegistry, cfg.ConfigDir, cfg.WorkspaceDir); err != nil {
 			// Non-fatal warning logged to stderr
@@ -352,7 +391,7 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 		// Initialize MCP Hub asynchronously so external MCP servers (npx/python) do not block CLI/TUI boot.
 		go func() {
 			defer close(mcpDone)
-			hub, mcpErr := dispatcher.RegisterMCPTools(ctx, toolRegistry, cfg.ConfigDir)
+			hub, mcpErr := dispatcher.RegisterMCPToolsWithOptions(ctx, toolRegistry, cfg.ConfigDir, dispatcher.MCPRuntimeOptions{WorkspaceDir: cfg.WorkspaceDir, ArtifactsDir: cfg.ArtifactsDir})
 			if mcpErr != nil {
 				_, _ = fmt.Fprintf(os.Stderr, "Warning: failed to initialize MCP hub tools: %v\n", mcpErr)
 			}
@@ -368,6 +407,8 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 			ProcessConfig: supervisor.ProcessConfig{
 				PythonBinary: "",
 				ModulePath:   "src.bridge.daemon",
+				WorkingDir:   cfg.WorkspaceDir,
+				CodeRoot:     supervisor.FindBackendRoot(),
 				Env:          buildBridgeEnv(cfg),
 			},
 			ToolExecutor: toolRegistry,
@@ -622,6 +663,23 @@ func BuildStack(ctx context.Context, cfg Config) (*Stack, func(), error) {
 	}
 
 	return stack, cleanup, nil
+}
+
+// ExportRuntimeEnv publishes the resolved config and workspace paths into the
+// process environment so ambient helpers and child processes resolve the same
+// active configuration (workspace config, not the repo checkout config).
+func ExportRuntimeEnv(cfg Config) error {
+	if dir := strings.TrimSpace(cfg.ConfigDir); dir != "" {
+		if err := os.Setenv("AI_ASSISTANT_CONFIG_DIR", dir); err != nil {
+			return fmt.Errorf("set AI_ASSISTANT_CONFIG_DIR: %w", err)
+		}
+	}
+	if ws := strings.TrimSpace(cfg.WorkspaceDir); ws != "" {
+		if err := os.Setenv("AI_ASSISTANT_WORKSPACE_DIR", ws); err != nil {
+			return fmt.Errorf("set AI_ASSISTANT_WORKSPACE_DIR: %w", err)
+		}
+	}
+	return nil
 }
 
 func buildBridgeEnv(cfg Config) []string {

@@ -30,9 +30,11 @@ var preferredTerminals = []string{
 
 // isTmuxHeadfulEnabled reads config/system.json and returns true unless tmux.headless is explicitly true.
 func isTmuxHeadfulEnabled() bool {
-	candidates := []string{
-		filepath.Join("config", "system.json"),
+	candidates := []string{}
+	if cfgDir := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); cfgDir != "" {
+		candidates = append(candidates, filepath.Join(cfgDir, "system.json"))
 	}
+	candidates = append(candidates, filepath.Join("config", "system.json"))
 	if exe, err := os.Executable(); err == nil {
 		candidates = append(candidates, filepath.Join(filepath.Dir(exe), "config", "system.json"))
 	}

@@ -82,11 +82,11 @@ var DefaultWorkerCapabilities = []WorkerCapability{
 		},
 	},
 	{
-		Name:        "telegram",
-		Description: "Personal Telegram account triage and read-only messaging through the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, and saves reply drafts for manual review without sending.",
+		Name:        "telegram_personal",
+		Description: "Personal Telegram account specialist (separate from the Telegram bot gateway used to chat with Me2) backed by the telegram-mcp server: lists accounts, chats, folders, and contacts, searches chat history and global messages, reads unread chats, pinned messages, message context, and saved drafts, transcribes voice notes, saves reply drafts for manual review, and supports optional user-enabled sending and mark-as-read permissions.",
 		RoutingRules: []string{
-			"Assign when the user asks about their personal Telegram account: unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, or drafting Telegram replies.",
-			"Telegram replies are draft-first: save drafts for the user to review and send manually; never claim to have sent a message. Messages exchanged with the assistant through the Telegram bot channel are gateway traffic, not this worker.",
+			"Assign when the user asks about their personal Telegram account (not the Telegram bot gateway): unread chats, chat/group/channel history, searching Telegram messages, pinned posts, contacts, folders, voice-note transcription, drafting or sending Telegram replies, or marking Telegram chats/messages as read.",
+			"Telegram replies are draft-first by default: save drafts for user review unless the user explicitly asks to send and sending is enabled in Connections → Telegram Personal Account → Configure. Never claim a message was sent or mark a chat read unless the corresponding tool is enabled and called.",
 		},
 	},
 }
@@ -208,7 +208,11 @@ func systemConfigPaths() (workspaceDir, artifactsDir string) {
 		workspaceDir = filepath.Join(home, ".config", "ai_assistant")
 	}
 	artifactsDir = filepath.Join(workspaceDir, "artifacts")
-	if sysData, err := os.ReadFile("config/system.json"); err == nil {
+	configPath := filepath.Join("config", "system.json")
+	if cfgDir := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); cfgDir != "" {
+		configPath = filepath.Join(cfgDir, "system.json")
+	}
+	if sysData, err := os.ReadFile(configPath); err == nil {
 		var sysCfg struct {
 			WorkspaceDir string `json:"workspace_dir"`
 			ArtifactsDir string `json:"artifacts_dir"`

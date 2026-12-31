@@ -57,7 +57,11 @@ func CuriosityPrompt(scope string) string {
 }
 
 func loadCuriosityPrompts() map[string]string {
-	raw, err := os.ReadFile(filepath.Join("config", "prompts", "curiosity_prompts.json"))
+	configPath := filepath.Join("config", "prompts", "curiosity_prompts.json")
+	if cfgDir := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); cfgDir != "" {
+		configPath = filepath.Join(cfgDir, "prompts", "curiosity_prompts.json")
+	}
+	raw, err := os.ReadFile(configPath)
 	if err != nil {
 		return map[string]string{}
 	}

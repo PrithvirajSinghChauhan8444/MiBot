@@ -12,7 +12,11 @@ import (
 
 // Run executes the primary assistant lifecycle for the selected CLI mode.
 func Run(ctx context.Context, opts Options, sysCfg bootstrap.Config) error {
-	_ = manifest.SyncControlRegistry(bootstrap.ResolveConfigFile("agents.json"), "src/agents")
+	if err := bootstrap.ExportRuntimeEnv(sysCfg); err != nil {
+		return fmt.Errorf("export runtime environment: %w", err)
+	}
+	agentsConfigPath := filepath.Join(sysCfg.ConfigDir, "agents.json")
+	_ = manifest.SyncControlRegistry(agentsConfigPath, "src/agents")
 
 	if opts.PlanOnly {
 		return RunPlanOnly(ctx, opts.Prompt)

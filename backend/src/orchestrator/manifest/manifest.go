@@ -244,6 +244,24 @@ func hasRegisteredAgentType(rawData map[string]interface{}, agentType string) bo
 
 // ResolvePath searches for path candidates across current directory and parent directories.
 func ResolvePath(path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+	if cfgDir := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); cfgDir != "" {
+		clean := filepath.Clean(path)
+		prefix := "config" + string(filepath.Separator)
+		if clean == "config" || strings.HasPrefix(clean, prefix) {
+			rel := strings.TrimPrefix(clean, "config")
+			rel = strings.TrimPrefix(rel, string(filepath.Separator))
+			candidate := filepath.Join(cfgDir, rel)
+			if _, err := os.Stat(candidate); err == nil {
+				return candidate
+			}
+			if info, err := os.Stat(cfgDir); err == nil && info.IsDir() {
+				return candidate
+			}
+		}
+	}
 	if _, err := os.Stat(path); err == nil {
 		return path
 	}

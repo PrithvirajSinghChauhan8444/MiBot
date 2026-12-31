@@ -57,7 +57,11 @@ func MemorySearchDirs(cfg Config, workspaceDir string) []string {
 }
 
 func addSystemConfigMemoryDir(addDir func(string)) {
-	raw, err := os.ReadFile(filepath.Join("config", "system.json"))
+	configPath := filepath.Join("config", "system.json")
+	if cfgDir := strings.TrimSpace(os.Getenv("AI_ASSISTANT_CONFIG_DIR")); cfgDir != "" {
+		configPath = filepath.Join(cfgDir, "system.json")
+	}
+	raw, err := os.ReadFile(configPath)
 	if err != nil {
 		return
 	}
@@ -100,11 +104,11 @@ func loadProfileFromDir(dir string, pcfg ProfileGroundingConfig) string {
 		if text == "" {
 			continue
 		}
-		if fileCfg.MaxChars > 0 && len([]rune(text)) > fileCfg.MaxChars {
+		if fileCfg.MaxTokens > 0 && EstimateTokens(text) > fileCfg.MaxTokens {
 			if fileCfg.RulePriority {
-				text = compactProfileWithRulePriority(text, fileCfg.MaxChars, pcfg.ImperativeMarkers)
+				text = compactProfileWithRulePriority(text, fileCfg.MaxTokens, pcfg.ImperativeMarkers)
 			} else {
-				text = truncateRunes(text, fileCfg.MaxChars) + "\n... [truncated]"
+				text = TruncateToTokens(text, fileCfg.MaxTokens) + "\n... [truncated]"
 			}
 		}
 		parts = append(parts, text)

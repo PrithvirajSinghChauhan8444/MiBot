@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -20,10 +21,14 @@ var (
 )
 
 // ProcessConfig configures the Python daemon child process.
+// WorkingDir is the process CWD (the user workspace in production); CodeRoot
+// is the assistant source checkout placed on PYTHONPATH so imports keep
+// working without running the cognitive plane from the repo directory.
 type ProcessConfig struct {
 	PythonBinary string
 	ModulePath   string
 	WorkingDir   string
+	CodeRoot     string
 	ExtraArgs    []string
 	Env          []string
 }
@@ -43,8 +48,15 @@ type ProcessManager struct {
 // NewProcessManager constructs a ProcessManager with discovered or provided configurations.
 func NewProcessManager(cfg ProcessConfig) *ProcessManager {
 	root := FindBackendRoot()
+	if cfg.CodeRoot == "" {
+		cfg.CodeRoot = root
+	}
 	if cfg.WorkingDir == "" {
-		cfg.WorkingDir = root
+		if ws := strings.TrimSpace(os.Getenv("AI_ASSISTANT_WORKSPACE_DIR")); ws != "" {
+			cfg.WorkingDir = ws
+		} else {
+			cfg.WorkingDir = root
+		}
 	}
 	if cfg.PythonBinary == "" {
 		cfg.PythonBinary = FindPythonBinary(root)
@@ -85,8 +97,8 @@ func (p *ProcessManager) Start(ctx context.Context) error {
 	}
 
 	env := os.Environ()
-	if p.cfg.WorkingDir != "" {
-		env = append(env, "PYTHONPATH="+p.cfg.WorkingDir)
+	if p.cfg.CodeRoot != "" {
+		env = append(env, "PYTHONPATH="+p.cfg.CodeRoot)
 	}
 	if len(p.cfg.Env) > 0 {
 		env = append(env, p.cfg.Env...)

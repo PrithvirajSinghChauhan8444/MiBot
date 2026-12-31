@@ -145,7 +145,6 @@ def build_runtime_environment(
             f"- **Shell**: `{shell}`",
             f"- **Desktop / Display**: desktop=`{desktop}`, wayland=`{wayland}`, x11=`{x11}`, hyprland=`{hyprland}`",
             f"- **Default Working Dir**: `{default_cwd}`",
-            f"- **Python Runtime**: `{sys.executable}`",
             f"- **Local Time**: `{local_now}` (configured timezone: `{tz_cfg}`)",
         ]
     )
@@ -280,9 +279,9 @@ def load_core_profile(
     cfg = config or ContextConfig()
     files = cfg.profile_grounding.files
 
-    def _cap(file_name: str, fallback: int) -> int:
+    def _cap(file_name: str, fallback_tokens: int) -> int:
         file_cfg = files.get(file_name)
-        return file_cfg.max_chars if file_cfg is not None else fallback
+        return file_cfg.max_tokens if file_cfg is not None else fallback_tokens
 
     try:
         from src.memory.vault.vault_manager import VaultManager
@@ -295,11 +294,12 @@ def load_core_profile(
         vault = VaultManager(resolved_base_dir)
         digest = vault.get_compact_grounding_digest(
             include_system=True,
-            max_profile_chars=_cap("profile.md", 3000),
-            max_rules_chars=_cap("rules.md", 0),
-            max_system_chars=_cap("system_info.md", 2500),
-            max_dirs_chars=_cap("directories.md", 2500),
-            max_bindings_chars=1200,
+            max_core_profile_tokens=_cap("core_profile.md", 800),
+            max_profile_tokens=_cap("profile.md", 800),
+            max_rules_tokens=_cap("rules.md", 0),
+            max_system_tokens=_cap("system_info.md", 650),
+            max_dirs_tokens=_cap("directories.md", 650),
+            max_bindings_tokens=300,
         )
         if digest:
             return digest

@@ -78,7 +78,7 @@ func RunTelegramMode(ctx context.Context, stack *bootstrap.Stack, cleanup func()
 		Gateway:        stack.Gateway,
 		Store:          stack.Store,
 		DaemonProvider: bootstrap.NewDaemonProvider(stack),
-		ConfigDir:      "config",
+		ConfigDir:      stack.Config.ConfigDir,
 		TargetBinary:   filepath.Join("bin", "assistant"),
 		SourcePackage:  "cmd/assistant/main.go",
 		BannerTitle:    "Telegram Bot Service",

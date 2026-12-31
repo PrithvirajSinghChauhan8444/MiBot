@@ -32,7 +32,7 @@ type telegramRuntimeConfig struct {
 }
 
 func parseTelegramStackConfig() telegramRuntimeConfig {
-	sysCfg := bootstrap.LoadConfig(filepath.Join("config", "system.json"))
+	sysCfg := bootstrap.LoadRuntimeConfig()
 
 	workspaceDir := flag.String("workspace", sysCfg.WorkspaceDir, "Path to agent workspace directory")
 	dbPath := flag.String("db", sysCfg.DatabasePath, "Path to SQLite session database")
@@ -55,14 +55,17 @@ func parseTelegramStackConfig() telegramRuntimeConfig {
 }
 
 func run(ctx context.Context, cfg telegramRuntimeConfig) error {
-	_ = manifest.SyncControlRegistry(filepath.Join("config", "agents.json"), "src/agents")
+	if err := bootstrap.ExportRuntimeEnv(cfg.sysCfg); err != nil {
+		return fmt.Errorf("export runtime environment: %w", err)
+	}
+	_ = manifest.SyncControlRegistry(filepath.Join(cfg.sysCfg.ConfigDir, "agents.json"), "src/agents")
 
 	stack, stackCleanup, err := bootstrap.BuildStack(ctx, cfg.sysCfg)
 	if err != nil {
 		return fmt.Errorf("failed to initialize system stack: %w", err)
 	}
 
-	sessionLogsDir := filepath.Join("workspace", "logs", "sessions")
+	sessionLogsDir := filepath.Join(stack.Config.WorkspaceDir, "logs", "sessions")
 	closeLogs := bootstrap.AttachSessionLoggers(stack.Gateway, sessionLogsDir, cfg.liveLogs, os.Stdout)
 
 	fullCleanup := func() {
@@ -75,7 +78,7 @@ func run(ctx context.Context, cfg telegramRuntimeConfig) error {
 		Gateway:        stack.Gateway,
 		Store:          stack.Store,
 		DaemonProvider: bootstrap.NewDaemonProvider(stack),
-		ConfigDir:      "config",
+		ConfigDir:      stack.Config.ConfigDir,
 		TargetBinary:   filepath.Join("bin", "telegram"),
 		SourcePackage:  "cmd/telegram/main.go",
 		BannerTitle:    "Telegram Remote Gateway",

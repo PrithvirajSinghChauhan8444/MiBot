@@ -19,9 +19,10 @@ type Options struct {
 	Speak     bool
 }
 
-// ParseOptions reads config/system.json, parses CLI flags, and returns runtime options and config.
+// ParseOptions resolves the runtime config directory (honoring workspace
+// config), loads system.json, parses CLI flags, and returns runtime options.
 func ParseOptions() (Options, bootstrap.Config) {
-	sysCfg := bootstrap.LoadConfig(bootstrap.ResolveConfigFile("system.json"))
+	sysCfg := bootstrap.LoadRuntimeConfig()
 
 	prompt := flag.String("prompt", "", "Single prompt execution mode")
 	planOnly := flag.Bool("plan-only", false, "Run only the Manager Agent planner and print the task plan DAG without dispatching workers")
