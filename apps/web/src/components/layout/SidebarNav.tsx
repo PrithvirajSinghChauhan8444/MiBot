@@ -441,10 +441,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         flyoutCloseTimerRef.current = window.setTimeout(attemptClose, 150);
         return;
       }
-      if (
-        asideRef.current?.matches(':hover') ||
-        morphShellRef.current?.matches(':hover')
-      ) {
+      // Keep the preview open only while the pointer is actually on the
+      // preview card, not merely anywhere inside the sidebar. Hovering a
+      // different rail item retargets immediately; hovering a non-preview
+      // control (Home, New chat, Ask) dismisses the previous preview.
+      if (morphShellRef.current?.matches(':hover')) {
         return;
       }
       const activeElement = document.activeElement;
@@ -644,7 +645,12 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         data-dock-item={hasQuickWidget ? undefined : 'true'}
         data-dock-slot={hasQuickWidget ? undefined : item.id}
         onClick={(event) => handleNavClick(item.id, event.currentTarget)}
-        onPointerEnter={() => preloadRouteView(item.id)}
+        onPointerEnter={() => {
+          preloadRouteView(item.id);
+          if (!isDrawer && !hasQuickWidget && (flyout || renderedFlyout)) {
+            closeFlyout();
+          }
+        }}
         onFocus={() => {
           preloadRouteView(item.id);
           if (hasQuickWidget && active) {
@@ -927,6 +933,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 data-dock-item="true"
                 data-dock-slot="new-chat"
                 onClick={(event) => handleNewChat(event.currentTarget)}
+                onPointerEnter={() => {
+                  if (flyout || renderedFlyout) {
+                    closeFlyout();
+                  }
+                }}
                 aria-label="New chat"
                 className="me2-sidebar__item me2-sidebar__tip"
               >
@@ -972,7 +983,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           )}
 
         <footer className="me2-sidebar__footer">
-          {!isDrawer && <AskAgentTrigger variant="dock" />}
+          {!isDrawer && (
+            <AskAgentTrigger
+              variant="dock"
+              onPointerEnter={() => {
+                setHoveredDockSlot(null);
+                if (flyout || renderedFlyout) {
+                  closeFlyout();
+                }
+              }}
+            />
+          )}
           <div
             ref={accountAnchorRef}
             className="me2-sidebar__flyout-anchor me2-sidebar__account-anchor"

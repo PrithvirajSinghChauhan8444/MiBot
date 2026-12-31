@@ -10,11 +10,13 @@ import { HelperAvatar } from '../ui/HelperAvatar';
 interface AskAgentTriggerProps {
   variant: 'dock' | 'mobile';
   onActivate?: () => void;
+  onPointerEnter?: () => void;
 }
 
 export const AskAgentTrigger: React.FC<AskAgentTriggerProps> = ({
   variant,
   onActivate,
+  onPointerEnter,
 }) => {
   const {
     config,
@@ -90,5 +92,9 @@ export const AskAgentTrigger: React.FC<AskAgentTriggerProps> = ({
     return button;
   }
 
-  return <div className="me2-sidebar__ask-wrap">{button}</div>;
+  return (
+    <div className="me2-sidebar__ask-wrap" onPointerEnter={onPointerEnter}>
+      {button}
+    </div>
+  );
 };

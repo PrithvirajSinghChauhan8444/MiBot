@@ -40,6 +40,12 @@ function clearFrameRect(element: HTMLElement): void {
   element.style.height = '';
   element.style.borderRadius = '';
   element.style.margin = '';
+  element.style.padding = '';
+  element.style.backgroundColor = '';
+  element.style.backgroundImage = '';
+  element.style.backgroundSize = '';
+  element.style.backgroundPosition = '';
+  element.style.backgroundRepeat = '';
 }
 
 /**
@@ -102,7 +108,27 @@ export const RouteMorphStage: React.FC<RouteMorphStageProps> = ({
     const fromRect = request.fromRect;
     applyFrameRect(frame, fromRect);
 
-    const toRect = captureMorphRect(stage, 0);
+    if (mainWindow) {
+      const mainSurface = getComputedStyle(mainWindow);
+      frame.style.backgroundColor = mainSurface.backgroundColor;
+      frame.style.backgroundImage = mainSurface.backgroundImage;
+      frame.style.backgroundSize = mainSurface.backgroundSize;
+      frame.style.backgroundPosition = mainSurface.backgroundPosition;
+      frame.style.backgroundRepeat = mainSurface.backgroundRepeat;
+    }
+
+    // Expand the opaque surface all the way to the main window edges (behind
+    // the floating nav rail), while insetting the page content by the exact
+    // stage offset so the live page never reflows on release.
+    const surfaceTarget = mainWindow ?? stage;
+    const toRect = captureMorphRect(surfaceTarget, 0);
+    const stageRect = stage.getBoundingClientRect();
+    const targetRect = surfaceTarget.getBoundingClientRect();
+    frame.style.paddingTop = `${Math.max(0, stageRect.top - targetRect.top)}px`;
+    frame.style.paddingRight = `${Math.max(0, targetRect.right - stageRect.right)}px`;
+    frame.style.paddingBottom = `${Math.max(0, targetRect.bottom - stageRect.bottom)}px`;
+    frame.style.paddingLeft = `${Math.max(0, stageRect.left - targetRect.left)}px`;
+
     const controls = animate(
       frame,
       {
