@@ -9,6 +9,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"assistant/src/telemetry"
 )
 
 // ToolStatusInfo represents a registered tool's metadata along with its runtime enabled state.
@@ -29,10 +31,30 @@ type RegisteredTool struct {
 
 // ToolRegistry manages thread-safe tool discovery, live toggling, and native execution.
 type ToolRegistry struct {
-	mu        sync.RWMutex
-	tools     map[string]*RegisteredTool
-	db        *sql.DB
-	spillover *SpilloverManager
+	mu         sync.RWMutex
+	tools      map[string]*RegisteredTool
+	db         *sql.DB
+	spillover  *SpilloverManager
+	operations *telemetry.OperationMetrics
+}
+
+// SetOperationMetrics attaches live operation metrics recording for tool executions.
+func (r *ToolRegistry) SetOperationMetrics(operations *telemetry.OperationMetrics) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.operations = operations
+}
+
+func (r *ToolRegistry) operationMetrics() *telemetry.OperationMetrics {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.operations
 }
 
 // NewToolRegistry constructs a ToolRegistry backed by an optional SQLite database and spillover manager.
@@ -131,8 +153,23 @@ func (r *ToolRegistry) SetToolStatus(toolName string, enabled bool) error {
 		INSERT INTO tool_configs (tool_name, enabled, updated_at)
 		VALUES (?, ?, CURRENT_TIMESTAMP)
 		ON CONFLICT(tool_name) DO UPDATE SET enabled = excluded.enabled, updated_at = CURRENT_TIMESTAMP`
-		if _, err := r.db.Exec(query, toolName, enabled); err != nil {
-			return fmt.Errorf("failed to persist tool status: %w", err)
+		started := time.Now()
+		_, execErr := r.db.Exec(query, toolName, enabled)
+		if ops := r.operations; ops != nil {
+			status := telemetry.OperationStatusOK
+			if execErr != nil {
+				status = telemetry.OperationStatusError
+			}
+			ops.Record(telemetry.OperationEvent{
+				Categories: []string{"write", "db_update"},
+				Name:       "sqlite:tool_configs",
+				Operation:  "upsert",
+				Status:     status,
+				DurationMs: time.Since(started).Milliseconds(),
+			})
+		}
+		if execErr != nil {
+			return fmt.Errorf("failed to persist tool status: %w", execErr)
 		}
 	}
 
@@ -242,8 +279,30 @@ func (r *ToolRegistry) Execute(ctx context.Context, toolName string, argsJSON st
 
 // ExecuteWithContext executes a tool within an audited session frame with automatic spillover.
 func (r *ToolRegistry) ExecuteWithContext(ctx context.Context, sessionID, turnID, callID, toolName, argsJSON string) (*ToolResult, error) {
+	traceID := ""
+	if trace := telemetry.TurnTraceFromContext(ctx); trace != nil {
+		traceID = trace.TraceID()
+		if trace.TurnID() != "" {
+			turnID = trace.TurnID()
+		}
+	}
+	var finishOperation func(string, int64)
+	if ops := r.operationMetrics(); ops != nil {
+		finishOperation = ops.Begin(
+			telemetry.ClassifyToolCategories(toolName),
+			toolName,
+			"tool_call",
+			traceID,
+			turnID,
+			sessionID,
+		)
+	}
+
 	tool, risk, err := r.resolveToolForExecution(toolName)
 	if err != nil {
+		if finishOperation != nil {
+			finishOperation(telemetry.OperationStatusError, 0)
+		}
 		return &ToolResult{
 			CallID:   callID,
 			IsError:  true,
@@ -282,7 +341,14 @@ func (r *ToolRegistry) ExecuteWithContext(ctx context.Context, sessionID, turnID
 	}
 
 	r.applyOutputSpillover(res)
-	r.recordAuditLog(sessionID, turnID, toolName, risk, res)
+	if finishOperation != nil {
+		status := telemetry.OperationStatusOK
+		if res.IsError || execErr != nil {
+			status = telemetry.OperationStatusError
+		}
+		finishOperation(status, int64(len(res.Stdout)+len(res.Stderr)))
+	}
+	r.recordAuditLog(ctx, sessionID, turnID, toolName, risk, res)
 
 	return res, execErr
 }
@@ -315,7 +381,7 @@ func (r *ToolRegistry) applyOutputSpillover(res *ToolResult) {
 	}
 }
 
-func (r *ToolRegistry) recordAuditLog(sessionID, turnID, toolName string, risk RiskLevel, res *ToolResult) {
+func (r *ToolRegistry) recordAuditLog(ctx context.Context, sessionID, turnID, toolName string, risk RiskLevel, res *ToolResult) {
 	if r.db == nil || sessionID == "" {
 		return
 	}
@@ -328,7 +394,28 @@ func (r *ToolRegistry) recordAuditLog(sessionID, turnID, toolName string, risk R
 	query := `
 	INSERT INTO tool_audit_log (session_id, turn_id, tool_name, risk_level, status, duration_ms, created_at)
 	VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
-	_, _ = r.db.Exec(query, sessionID, turnID, toolName, string(risk), status, res.DurationMs)
+	started := time.Now()
+	_, execErr := r.db.Exec(query, sessionID, turnID, toolName, string(risk), status, res.DurationMs)
+	if ops := r.operationMetrics(); ops != nil {
+		traceID := ""
+		if trace := telemetry.TurnTraceFromContext(ctx); trace != nil {
+			traceID = trace.TraceID()
+		}
+		opStatus := telemetry.OperationStatusOK
+		if execErr != nil {
+			opStatus = telemetry.OperationStatusError
+		}
+		ops.Record(telemetry.OperationEvent{
+			Categories: []string{"write", "db_update"},
+			Name:       "sqlite:tool_audit_log",
+			Operation:  "insert",
+			Status:     opStatus,
+			DurationMs: time.Since(started).Milliseconds(),
+			TraceID:    traceID,
+			TurnID:     turnID,
+			SessionID:  sessionID,
+		})
+	}
 }
 
 func buildCapabilityFilter(caps []string) map[string]bool {

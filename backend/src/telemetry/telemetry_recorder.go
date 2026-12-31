@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"assistant/src/redaction"
 )
 
 // Recorder is the narrow consumer-facing interface for starting turn traces.
@@ -45,11 +47,12 @@ func TurnTraceFromContext(ctx context.Context) *TurnTrace {
 
 // TraceRecorder creates turn traces and persists their spans/summaries through a Sink.
 type TraceRecorder struct {
-	sink    Sink
-	clock   Clock
-	live    *LiveRegistry
-	mu      sync.RWMutex
-	onError ErrorHandler
+	sink       Sink
+	clock      Clock
+	live       *LiveRegistry
+	operations *OperationMetrics
+	mu         sync.RWMutex
+	onError    ErrorHandler
 }
 
 // NewTraceRecorder constructs a recorder injected with clock, sink, and optional live registry.
@@ -70,6 +73,25 @@ func NewTraceRecorder(sink Sink, clock Clock, live *LiveRegistry) *TraceRecorder
 	}
 }
 
+// SetOperationMetrics attaches live per-operation metrics recording for recorded spans.
+func (r *TraceRecorder) SetOperationMetrics(operations *OperationMetrics) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.operations = operations
+	r.mu.Unlock()
+}
+
+func (r *TraceRecorder) operationMetrics() *OperationMetrics {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.operations
+}
+
 // SetErrorHandler overrides where asynchronous persistence errors are reported.
 func (r *TraceRecorder) SetErrorHandler(handler ErrorHandler) {
 	if r == nil {
@@ -80,6 +102,30 @@ func (r *TraceRecorder) SetErrorHandler(handler ErrorHandler) {
 	if handler != nil {
 		r.onError = handler
 	}
+}
+
+func pipelineInfoFromSummary(summary TurnSummary) PipelineInfo {
+	return PipelineInfo{
+		TraceID:       summary.TraceID,
+		TurnID:        summary.TurnID,
+		SessionID:     summary.SessionID,
+		Route:         summary.Route,
+		Status:        string(summary.Status),
+		FinishedAt:    summary.FinishedAt,
+		TotalMs:       summary.TotalMs,
+		QueueWaitMs:   summary.QueueWaitMs,
+		PlanningMs:    int64Value(summary.PlanningMs),
+		ExecutionMs:   int64Value(summary.ExecutionMs),
+		FirstStatusMs: int64Value(summary.FirstStatusMs),
+		TTFTMs:        int64Value(summary.FirstVisibleTokenMs),
+	}
+}
+
+func int64Value(value *int64) int64 {
+	if value == nil {
+		return 0
+	}
+	return *value
 }
 
 func (r *TraceRecorder) reportError(err error) {
@@ -108,6 +154,7 @@ func (r *TraceRecorder) StartTurn(_ context.Context, start TurnStart) *TurnTrace
 	if start.TraceID == "" {
 		start.TraceID = uuid.NewString()
 	}
+	start.PromptPreview = redaction.RedactSecrets(start.PromptPreview)
 	trace := &TurnTrace{
 		recorder:   r,
 		start:      start,
@@ -190,6 +237,16 @@ func (t *TurnTrace) SetTurnID(turnID string) {
 	}
 }
 
+// TurnID returns the current turn identifier for this trace.
+func (t *TurnTrace) TurnID() string {
+	if t == nil {
+		return ""
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.start.TurnID
+}
+
 // RecordSpan appends a span, filling schema identifiers and linking it to the turn.
 func (t *TurnTrace) RecordSpan(span Span) {
 	if t == nil {
@@ -230,10 +287,14 @@ func (t *TurnTrace) RecordSpan(span Span) {
 	if span.DurationMs < 0 {
 		span.DurationMs = 0
 	}
+	span.Error = redaction.RedactSecrets(span.Error)
 	t.spans = append(t.spans, span)
 	t.mu.Unlock()
 	if t.recorder != nil && t.recorder.live != nil {
 		t.recorder.live.UpdateSpan(span)
+	}
+	if operations := t.recorder.operationMetrics(); operations != nil {
+		operations.RecordSpan(span)
 	}
 }
 
@@ -409,6 +470,7 @@ func (t *TurnTrace) Finish(finish TurnFinish) *TurnSummary {
 	if finish.Status == "" {
 		finish.Status = SpanStatusOK
 	}
+	finish.Error = redaction.RedactSecrets(finish.Error)
 	t.finished = true
 	spans := append([]Span(nil), t.spans...)
 	start := t.start
@@ -438,6 +500,9 @@ func (t *TurnTrace) Finish(finish TurnFinish) *TurnSummary {
 
 	if t.recorder.live != nil {
 		t.recorder.live.CompleteTurn(summary)
+	}
+	if operations := t.recorder.operationMetrics(); operations != nil {
+		operations.FinalizePipeline(pipelineInfoFromSummary(summary))
 	}
 	if t.recorder.sink != nil {
 		for _, span := range spans {

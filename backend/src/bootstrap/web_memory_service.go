@@ -13,14 +13,16 @@ import (
 	"time"
 
 	"assistant/src/adapters/web"
+	"assistant/src/telemetry"
 	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 )
 
 type webMemoryService struct {
-	mu        sync.Mutex
-	memoryDir string
-	dbPath    string
+	mu         sync.Mutex
+	memoryDir  string
+	dbPath     string
+	operations *telemetry.OperationMetrics
 }
 
 func newWebMemoryService(stack *Stack) *webMemoryService {
@@ -28,9 +30,33 @@ func newWebMemoryService(stack *Stack) *webMemoryService {
 		return nil
 	}
 	memDir := resolveMemoryDir(stack.Config)
-	return &webMemoryService{
+	svc := &webMemoryService{
 		memoryDir: memDir,
 		dbPath:    filepath.Join(memDir, "storage", "memories.db"),
+	}
+	if stack.Telemetry != nil {
+		svc.operations = stack.Telemetry.Operations
+	}
+	return svc
+}
+
+func (s *webMemoryService) beginOp(categories []string, name, operation string) func(error) {
+	if s == nil || s.operations == nil {
+		return func(error) {}
+	}
+	started := time.Now()
+	return func(err error) {
+		status := telemetry.OperationStatusOK
+		if err != nil {
+			status = telemetry.OperationStatusError
+		}
+		s.operations.Record(telemetry.OperationEvent{
+			Categories: categories,
+			Name:       name,
+			Operation:  operation,
+			Status:     status,
+			DurationMs: time.Since(started).Milliseconds(),
+		})
 	}
 }
 
@@ -97,7 +123,9 @@ func (s *webMemoryService) openMemoryDB() (*sql.DB, error) {
 	return db, nil
 }
 
-func (s *webMemoryService) ListEntries(ctx context.Context) ([]web.WebMemoryEntry, error) {
+func (s *webMemoryService) ListEntries(ctx context.Context) (result []web.WebMemoryEntry, retErr error) {
+	finish := s.beginOp([]string{"memory", "read"}, "web_memory", "list_entries")
+	defer func() { finish(retErr) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -138,7 +166,9 @@ func (s *webMemoryService) ListEntries(ctx context.Context) ([]web.WebMemoryEntr
 	return out, rows.Err()
 }
 
-func (s *webMemoryService) CreateEntry(ctx context.Context, tier, title, detail string) (*web.WebMemoryEntry, error) {
+func (s *webMemoryService) CreateEntry(ctx context.Context, tier, title, detail string) (result *web.WebMemoryEntry, retErr error) {
+	finish := s.beginOp([]string{"memory", "write", "db_update"}, "web_memory", "create_entry")
+	defer func() { finish(retErr) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -185,7 +215,9 @@ func (s *webMemoryService) CreateEntry(ctx context.Context, tier, title, detail 
 	}, nil
 }
 
-func (s *webMemoryService) DeleteEntry(ctx context.Context, id string) error {
+func (s *webMemoryService) DeleteEntry(ctx context.Context, id string) (retErr error) {
+	finish := s.beginOp([]string{"memory", "write", "db_update"}, "web_memory", "delete_entry")
+	defer func() { finish(retErr) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -218,7 +250,9 @@ func (s *webMemoryService) DeleteEntry(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *webMemoryService) ListVaultDocs(_ context.Context) ([]web.WebVaultDocument, error) {
+func (s *webMemoryService) ListVaultDocs(_ context.Context) (result []web.WebVaultDocument, retErr error) {
+	finish := s.beginOp([]string{"memory", "read"}, "web_memory_vault", "list_docs")
+	defer func() { finish(retErr) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -271,7 +305,9 @@ func (s *webMemoryService) ListVaultDocs(_ context.Context) ([]web.WebVaultDocum
 	return docs, nil
 }
 
-func (s *webMemoryService) UpdateVaultDoc(_ context.Context, id, content string) (*web.WebVaultDocument, error) {
+func (s *webMemoryService) UpdateVaultDoc(_ context.Context, id, content string) (result *web.WebVaultDocument, retErr error) {
+	finish := s.beginOp([]string{"memory", "write"}, "web_memory_vault", "update_doc")
+	defer func() { finish(retErr) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -305,7 +341,9 @@ func (s *webMemoryService) UpdateVaultDoc(_ context.Context, id, content string)
 	}, nil
 }
 
-func (s *webMemoryService) ListCuriosityQuestions(_ context.Context) ([]web.WebCuriosityQuestion, error) {
+func (s *webMemoryService) ListCuriosityQuestions(_ context.Context) (result []web.WebCuriosityQuestion, retErr error) {
+	finish := s.beginOp([]string{"memory", "read"}, "web_memory", "list_curiosity")
+	defer func() { finish(retErr) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

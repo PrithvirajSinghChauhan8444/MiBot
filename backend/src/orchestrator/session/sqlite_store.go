@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"assistant/src/gateway"
+	"assistant/src/telemetry"
 
 	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
@@ -28,7 +29,47 @@ var (
 
 // SQLiteStore implements the Store interface backed by a local SQLite file.
 type SQLiteStore struct {
-	db *sql.DB
+	db         *sql.DB
+	operations *telemetry.OperationMetrics
+}
+
+// SetOperationMetrics attaches live per-operation metrics recording for DB reads/updates.
+func (s *SQLiteStore) SetOperationMetrics(operations *telemetry.OperationMetrics) {
+	if s == nil {
+		return
+	}
+	s.operations = operations
+}
+
+func (s *SQLiteStore) beginDBOperation(
+	ctx context.Context,
+	categories []string,
+	name, operation string,
+) func(error) {
+	if s == nil || s.operations == nil {
+		return func(error) {}
+	}
+	started := time.Now()
+	traceID, turnID := "", ""
+	if trace := telemetry.TurnTraceFromContext(ctx); trace != nil {
+		traceID = trace.TraceID()
+		turnID = trace.TurnID()
+	}
+	return func(err error) {
+		status := telemetry.OperationStatusOK
+		if err != nil {
+			status = telemetry.OperationStatusError
+		}
+		s.operations.Record(telemetry.OperationEvent{
+			Categories: categories,
+			Name:       name,
+			Operation:  operation,
+			Status:     status,
+			DurationMs: time.Since(started).Milliseconds(),
+			TraceID:    traceID,
+			TurnID:     turnID,
+		})
+	}
 }
 
 // NewSQLiteStore opens the SQLite database at dbPath and runs migrations.
@@ -281,7 +322,9 @@ func (s *SQLiteStore) getTableColumns(table string) (map[string]bool, error) {
 }
 
 // GetOrCreateSession retrieves an existing session or creates a new one if missing.
-func (s *SQLiteStore) GetOrCreateSession(ctx context.Context, sessionID, userID string, channel gateway.ClientType) (*Session, error) {
+func (s *SQLiteStore) GetOrCreateSession(ctx context.Context, sessionID, userID string, channel gateway.ClientType) (result *Session, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:sessions", "upsert")
+	defer func() { finish(retErr) }()
 	if sessionID == "" {
 		sessionID = fmt.Sprintf("sess_%s", uuid.New().String()[:8])
 	}
@@ -314,7 +357,9 @@ func (s *SQLiteStore) GetOrCreateSession(ctx context.Context, sessionID, userID 
 }
 
 // AppendMessage records a single chat message into SQLite and updates session activity metadata.
-func (s *SQLiteStore) AppendMessage(ctx context.Context, msg ChatMessage) error {
+func (s *SQLiteStore) AppendMessage(ctx context.Context, msg ChatMessage) (retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:messages", "insert")
+	defer func() { finish(retErr) }()
 	if msg.SessionID == "" {
 		return ErrEmptySessionID
 	}
@@ -359,7 +404,9 @@ func (s *SQLiteStore) AppendMessage(ctx context.Context, msg ChatMessage) error 
 }
 
 // GetSessionHistory retrieves recent conversation messages up to the requested limit in chronological order.
-func (s *SQLiteStore) GetSessionHistory(ctx context.Context, sessionID string, limit int) ([]ChatMessage, error) {
+func (s *SQLiteStore) GetSessionHistory(ctx context.Context, sessionID string, limit int) (result []ChatMessage, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:messages", "select")
+	defer func() { finish(retErr) }()
 	if sessionID == "" {
 		return nil, ErrEmptySessionID
 	}
@@ -412,7 +459,9 @@ func (s *SQLiteStore) GetSessionHistory(ctx context.Context, sessionID string, l
 }
 
 // GetLatestSessionForUser retrieves the most recently updated non-archived session for a given user and channel.
-func (s *SQLiteStore) GetLatestSessionForUser(ctx context.Context, userID string, channel gateway.ClientType) (*Session, error) {
+func (s *SQLiteStore) GetLatestSessionForUser(ctx context.Context, userID string, channel gateway.ClientType) (result *Session, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:sessions", "select_latest")
+	defer func() { finish(retErr) }()
 	if userID == "" {
 		return nil, fmt.Errorf("user ID cannot be empty")
 	}
@@ -437,7 +486,9 @@ func (s *SQLiteStore) GetLatestSessionForUser(ctx context.Context, userID string
 }
 
 // SaveCheckpoint saves or updates a paused HITL checkpoint.
-func (s *SQLiteStore) SaveCheckpoint(ctx context.Context, cp Checkpoint) error {
+func (s *SQLiteStore) SaveCheckpoint(ctx context.Context, cp Checkpoint) (retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:checkpoints", "upsert")
+	defer func() { finish(retErr) }()
 	now := time.Now().UTC()
 	if cp.CreatedAt.IsZero() {
 		cp.CreatedAt = now
@@ -475,7 +526,9 @@ func (s *SQLiteStore) SaveCheckpoint(ctx context.Context, cp Checkpoint) error {
 }
 
 // GetCheckpoint retrieves an HITL checkpoint by requestID.
-func (s *SQLiteStore) GetCheckpoint(ctx context.Context, requestID string) (*Checkpoint, error) {
+func (s *SQLiteStore) GetCheckpoint(ctx context.Context, requestID string) (result *Checkpoint, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:checkpoints", "select")
+	defer func() { finish(retErr) }()
 	query := `
 	SELECT request_id, session_id, status, trigger_type, target_agent,
 	       pending_tool_name, pending_tool_args, turn_state_json, created_at, updated_at
@@ -511,7 +564,9 @@ func (s *SQLiteStore) GetCheckpoint(ctx context.Context, requestID string) (*Che
 }
 
 // UpdateCheckpointStatus transitions the checkpoint status.
-func (s *SQLiteStore) UpdateCheckpointStatus(ctx context.Context, requestID string, status CheckpointStatus) error {
+func (s *SQLiteStore) UpdateCheckpointStatus(ctx context.Context, requestID string, status CheckpointStatus) (retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:checkpoints", "update_status")
+	defer func() { finish(retErr) }()
 	query := `
 	UPDATE checkpoints
 	SET status = ?, updated_at = ?
@@ -533,7 +588,9 @@ func (s *SQLiteStore) UpdateCheckpointStatus(ctx context.Context, requestID stri
 }
 
 // RecordToolAudit appends an audit trail entry for tool executions.
-func (s *SQLiteStore) RecordToolAudit(ctx context.Context, entry ToolAuditEntry) error {
+func (s *SQLiteStore) RecordToolAudit(ctx context.Context, entry ToolAuditEntry) (retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:tool_audit_log", "insert")
+	defer func() { finish(retErr) }()
 	if entry.CreatedAt.IsZero() {
 		entry.CreatedAt = time.Now().UTC()
 	}

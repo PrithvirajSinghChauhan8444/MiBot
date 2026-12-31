@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"assistant/src/telemetry"
 )
@@ -25,9 +26,15 @@ func (a *WebAdapter) SetMetricsService(service MetricsQuery) {
 	a.metricsSvc = service
 }
 
+// OperationsQuery optionally exposes live operation metrics from a metrics service.
+type OperationsQuery interface {
+	Operations() telemetry.OperationsSnapshot
+}
+
 func (a *WebAdapter) registerMetricsRoutes() {
 	a.mux.HandleFunc("/api/metrics/live", a.handleMetricsLive)
 	a.mux.HandleFunc("/api/metrics/turns", a.handleMetricsTurns)
+	a.mux.HandleFunc("/api/metrics/operations", a.handleMetricsOperations)
 }
 
 func (a *WebAdapter) handleMetricsLive(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +79,30 @@ func (a *WebAdapter) handleMetricsTurns(w http.ResponseWriter, r *http.Request) 
 		"turns": turns,
 		"limit": limit,
 	})
+}
+
+func (a *WebAdapter) handleMetricsOperations(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var snapshot telemetry.OperationsSnapshot
+	if provider, ok := a.metricsSvc.(OperationsQuery); ok {
+		snapshot = provider.Operations()
+	} else {
+		empty := telemetry.NewOperationMetrics(telemetry.SystemClock{})
+		snapshot = empty.Snapshot()
+	}
+	if snapshot.Categories == nil {
+		snapshot.Categories = map[string]telemetry.OperationCategoryStats{}
+	}
+	if snapshot.CapturedAt == "" {
+		snapshot.CapturedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	if snapshot.Scope == "" {
+		snapshot.Scope = "live_process_snapshot"
+	}
+	writeJSON(w, http.StatusOK, snapshot)
 }
 
 func parseMetricsLimit(raw string) (int, error) {

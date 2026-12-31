@@ -49,6 +49,8 @@ def resolve_provider(client: Any) -> str:
     for prefix in ("google", "gemini"):
         if prefix in name:
             return "google"
+    if "opencode" in name:
+        return "opencode"
     if "openai" in name:
         return "openai"
     if "anthropic" in name or "claude" in name:

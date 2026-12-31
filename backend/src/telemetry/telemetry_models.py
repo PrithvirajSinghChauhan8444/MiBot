@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 import time
 import uuid
 
+from src.redaction import redact_secrets
+
 SCHEMA_VERSION = 1
 
 USAGE_SOURCE_PROVIDER = "provider"
@@ -98,6 +100,10 @@ class SpanRecord:
     schema_version: int = SCHEMA_VERSION
     record_type: str = "span"
 
+    def __post_init__(self) -> None:
+        if self.error:
+            self.error = redact_secrets(self.error)
+
     def to_dict(self) -> Dict[str, Any]:
         data = asdict(self)
         if not data.get("error"):
@@ -157,6 +163,10 @@ class ModelCallRecord:
     span_id: str = field(default_factory=_new_span_id)
     parent_span_id: str = ""
     schema_version: int = SCHEMA_VERSION
+
+    def __post_init__(self) -> None:
+        if self.error:
+            self.error = redact_secrets(self.error)
 
     def token_usage(self) -> TokenUsage:
         return TokenUsage(

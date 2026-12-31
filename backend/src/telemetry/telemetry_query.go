@@ -21,9 +21,10 @@ type Query interface {
 // CompositeQuery serves live turns from the registry and recent turns from JSONL files,
 // falling back to the registry when no files exist yet.
 type CompositeQuery struct {
-	registry *LiveRegistry
-	dir      string
-	clock    Clock
+	registry   *LiveRegistry
+	dir        string
+	clock      Clock
+	operations *OperationMetrics
 }
 
 // NewCompositeQuery constructs a metrics query backed by a live registry and JSONL directory.
@@ -32,6 +33,23 @@ func NewCompositeQuery(registry *LiveRegistry, dir string, clock Clock) *Composi
 		clock = SystemClock{}
 	}
 	return &CompositeQuery{registry: registry, dir: dir, clock: clock}
+}
+
+// SetOperationMetrics attaches the live operation metrics registry to the query.
+func (q *CompositeQuery) SetOperationMetrics(operations *OperationMetrics) {
+	if q == nil {
+		return
+	}
+	q.operations = operations
+}
+
+// Operations returns a point-in-time live operation metrics snapshot.
+func (q *CompositeQuery) Operations() OperationsSnapshot {
+	if q == nil || q.operations == nil {
+		empty := NewOperationMetrics(SystemClock{})
+		return empty.Snapshot()
+	}
+	return q.operations.Snapshot()
 }
 
 // EmptyQuery returns empty results for disabled telemetry.

@@ -58,7 +58,9 @@ func scanSession(row rowScanner) (*Session, error) {
 }
 
 // GetSession retrieves a session by ID, returning ErrSessionNotFound when absent.
-func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*Session, error) {
+func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (result *Session, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:sessions", "select")
+	defer func() { finish(retErr) }()
 	if strings.TrimSpace(sessionID) == "" {
 		return nil, ErrEmptySessionID
 	}
@@ -75,7 +77,9 @@ func (s *SQLiteStore) GetSession(ctx context.Context, sessionID string) (*Sessio
 }
 
 // ListSessions returns sessions matching the provided filter ordered by updated_at descending.
-func (s *SQLiteStore) ListSessions(ctx context.Context, filter SessionFilter) ([]Session, error) {
+func (s *SQLiteStore) ListSessions(ctx context.Context, filter SessionFilter) (result []Session, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:sessions", "list")
+	defer func() { finish(retErr) }()
 	where, args := buildSessionFilterClause(filter)
 	limit := filter.Limit
 	if limit <= 0 {
@@ -161,7 +165,9 @@ func buildSessionSearchMatch(query string) string {
 }
 
 // ListSessionTitles returns up to maxSessionTitleResults non-empty session titles except excludeSessionID.
-func (s *SQLiteStore) ListSessionTitles(ctx context.Context, excludeSessionID string) ([]string, error) {
+func (s *SQLiteStore) ListSessionTitles(ctx context.Context, excludeSessionID string) (result []string, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:sessions", "list_titles")
+	defer func() { finish(retErr) }()
 	rows, err := s.db.QueryContext(ctx, `
 	SELECT title FROM sessions
 	WHERE session_id != ? AND TRIM(title) != ''
@@ -187,7 +193,9 @@ func (s *SQLiteStore) ListSessionTitles(ctx context.Context, excludeSessionID st
 }
 
 // UpdateSession applies partial updates to an existing session and returns the updated record.
-func (s *SQLiteStore) UpdateSession(ctx context.Context, sessionID string, patch SessionPatch) (*Session, error) {
+func (s *SQLiteStore) UpdateSession(ctx context.Context, sessionID string, patch SessionPatch) (result *Session, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:sessions", "update")
+	defer func() { finish(retErr) }()
 	if strings.TrimSpace(sessionID) == "" {
 		return nil, ErrEmptySessionID
 	}
@@ -243,7 +251,9 @@ func buildSessionUpdateClauses(patch SessionPatch) ([]string, []any) {
 }
 
 // DeleteSession permanently deletes a session and all dependent messages, checkpoints, and audits.
-func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error {
+func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) (retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:sessions", "delete")
+	defer func() { finish(retErr) }()
 	if strings.TrimSpace(sessionID) == "" {
 		return ErrEmptySessionID
 	}
@@ -279,7 +289,9 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, sessionID string) error
 }
 
 // GetSessionHistoryAfter retrieves chronological messages with ID strictly greater than afterMessageID.
-func (s *SQLiteStore) GetSessionHistoryAfter(ctx context.Context, sessionID string, afterMessageID int64, limit int) ([]ChatMessage, error) {
+func (s *SQLiteStore) GetSessionHistoryAfter(ctx context.Context, sessionID string, afterMessageID int64, limit int) (result []ChatMessage, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:messages", "select_after")
+	defer func() { finish(retErr) }()
 	if sessionID == "" {
 		return nil, ErrEmptySessionID
 	}
@@ -326,7 +338,9 @@ func (s *SQLiteStore) GetSessionHistoryAfter(ctx context.Context, sessionID stri
 }
 
 // GetPendingCheckpointsBySession returns all pending HITL checkpoints for a session chronologically.
-func (s *SQLiteStore) GetPendingCheckpointsBySession(ctx context.Context, sessionID string) ([]Checkpoint, error) {
+func (s *SQLiteStore) GetPendingCheckpointsBySession(ctx context.Context, sessionID string) (result []Checkpoint, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"read"}, "sqlite:checkpoints", "list_pending")
+	defer func() { finish(retErr) }()
 	if strings.TrimSpace(sessionID) == "" {
 		return nil, ErrEmptySessionID
 	}
@@ -380,7 +394,9 @@ func (s *SQLiteStore) ForkSession(
 	sourceSessionID, newSessionID, userID string,
 	channel gateway.ClientType,
 	upToMessageID int64,
-) (*Session, error) {
+) (result *Session, retErr error) {
+	finish := s.beginDBOperation(ctx, []string{"write", "db_update"}, "sqlite:sessions", "fork")
+	defer func() { finish(retErr) }()
 	if strings.TrimSpace(sourceSessionID) == "" {
 		return nil, ErrEmptySessionID
 	}

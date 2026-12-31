@@ -3,6 +3,7 @@ package gateway
 import (
 	"strings"
 
+	"assistant/src/redaction"
 	"assistant/src/telemetry"
 )
 
@@ -10,9 +11,9 @@ func promptPreview(prompt string) string {
 	trimmed := strings.TrimSpace(prompt)
 	const maxLen = 120
 	if len(trimmed) <= maxLen {
-		return trimmed
+		return redaction.RedactSecrets(trimmed)
 	}
-	return trimmed[:maxLen] + "..."
+	return redaction.RedactSecrets(trimmed[:maxLen]) + "..."
 }
 
 func applyGatewayTelemetry(trace *telemetry.TurnTrace, ev OutboundEvent, req InboundTurnRequest) OutboundEvent {
