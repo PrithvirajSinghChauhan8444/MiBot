@@ -3,9 +3,17 @@
    Artifacts, and Schedule pages per apps/web/DESIGN.md.
    ========================================================================== */
 
-/* Route-level accent + ground alignment for Artifacts and Schedule. */
+/* Route-level accent + ground alignment for every full-workspace tools route. */
+.me2-route-root[data-route-theme="daily"],
+.me2-route-root[data-route-theme="schedule"],
 .me2-route-root[data-route-theme="artifacts"],
-.me2-route-root[data-route-theme="schedule"] {
+.me2-route-root[data-route-theme="approvals"],
+.me2-route-root[data-route-theme="helpers"],
+.me2-route-root[data-route-theme="memory"],
+.me2-route-root[data-route-theme="integrations"],
+.me2-route-root[data-route-theme="evals"],
+.me2-route-root[data-route-theme="daemons"],
+.me2-route-root[data-route-theme="config"] {
   --route-accent: #6e6e6e !important;
   --route-accent-base: #6e6e6e !important;
   --route-accent-ink: #f5f5f5 !important;
@@ -29,13 +37,29 @@
   --me2-window: #000000 !important;
 }
 
+.me2-route-root[data-route-theme="daily"] .me2-main-window,
+.me2-route-root[data-route-theme="schedule"] .me2-main-window,
 .me2-route-root[data-route-theme="artifacts"] .me2-main-window,
-.me2-route-root[data-route-theme="schedule"] .me2-main-window {
+.me2-route-root[data-route-theme="approvals"] .me2-main-window,
+.me2-route-root[data-route-theme="helpers"] .me2-main-window,
+.me2-route-root[data-route-theme="memory"] .me2-main-window,
+.me2-route-root[data-route-theme="integrations"] .me2-main-window,
+.me2-route-root[data-route-theme="evals"] .me2-main-window,
+.me2-route-root[data-route-theme="daemons"] .me2-main-window,
+.me2-route-root[data-route-theme="config"] .me2-main-window {
   background: #000000;
 }
 
+:root[data-theme="light"] .me2-route-root[data-route-theme="daily"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="schedule"],
 :root[data-theme="light"] .me2-route-root[data-route-theme="artifacts"],
-:root[data-theme="light"] .me2-route-root[data-route-theme="schedule"] {
+:root[data-theme="light"] .me2-route-root[data-route-theme="approvals"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="helpers"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="memory"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="integrations"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="evals"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="daemons"],
+:root[data-theme="light"] .me2-route-root[data-route-theme="config"] {
   --route-accent: #5b4ae6 !important;
   --route-accent-base: #5b4ae6 !important;
   --route-accent-ink: #5b4ae6 !important;
@@ -60,10 +84,34 @@
 }
 
 :root[data-theme="light"]
-  .me2-route-root[data-route-theme="artifacts"]
+  .me2-route-root[data-route-theme="daily"]
   .me2-main-window,
 :root[data-theme="light"]
   .me2-route-root[data-route-theme="schedule"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="artifacts"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="approvals"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="helpers"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="memory"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="integrations"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="evals"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="daemons"]
+  .me2-main-window,
+:root[data-theme="light"]
+  .me2-route-root[data-route-theme="config"]
   .me2-main-window {
   background: #f8f9fb;
 }

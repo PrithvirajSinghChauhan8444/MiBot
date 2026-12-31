@@ -17,8 +17,11 @@ interface SidebarRecentsPanelProps {
   historyMode: HistoryPanelMode;
   search: string;
   onSearchChange: (value: string) => void;
-  onToggleHistoryView: () => void;
-  onSelectSession: (sessionId: string) => void;
+  onToggleHistoryView: (triggerElement?: HTMLElement | null) => void;
+  onSelectSession: (
+    sessionId: string,
+    triggerElement?: HTMLElement | null
+  ) => void;
   limit?: number;
 }
 
@@ -44,7 +47,7 @@ export const SidebarRecentsPanel: React.FC<SidebarRecentsPanelProps> = ({
         <span className="me2-sidebar__count">{sessions.length}</span>
         <button
           type="button"
-          onClick={onToggleHistoryView}
+          onClick={(event) => onToggleHistoryView(event.currentTarget)}
           title={
             historyMode === 'expanded'
               ? 'Collapse chat history'
@@ -103,7 +106,7 @@ export const SidebarRecentsPanel: React.FC<SidebarRecentsPanelProps> = ({
             <button
               key={session.id}
               type="button"
-              onClick={() => onSelectSession(session.id)}
+              onClick={(event) => onSelectSession(session.id, event.currentTarget)}
               data-active={isActive ? 'true' : 'false'}
               className="me2-sidebar__session"
             >
@@ -140,7 +143,7 @@ export const SidebarRecentsPanel: React.FC<SidebarRecentsPanelProps> = ({
     {sessions.length > 0 && (
       <button
         type="button"
-        onClick={onToggleHistoryView}
+        onClick={(event) => onToggleHistoryView(event.currentTarget)}
         className="me2-sidebar__view-all"
       >
         <span>

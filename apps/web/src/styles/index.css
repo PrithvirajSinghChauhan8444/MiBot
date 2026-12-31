@@ -284,6 +284,17 @@
   --route-glow-a: #1a130c;
   --route-glow-b: #0a0806;
   --route-glow-c: #17100b;
+
+  /* Origin-Morph aliases mapped onto the workspace semantic tokens. */
+  --surface-elevated: var(--me2-surface-elevated);
+  --border-strong: var(--me2-border-strong);
+  --specular-edge: rgba(255, 255, 255, 0.08);
+  --shadow-dialog:
+    0 24px 64px -20px rgba(0, 0, 0, 0.86),
+    0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-popover:
+    0 18px 44px -14px rgba(0, 0, 0, 0.66),
+    0 2px 8px rgba(0, 0, 0, 0.34);
 }
 
 /* Ember & Paper — light theme tokens */
@@ -387,6 +398,14 @@
   --route-glow-a: #ffd37f;
   --route-glow-b: #fff6e8;
   --route-glow-c: #efb9a6;
+
+  --specular-edge: rgba(255, 255, 255, 0.92);
+  --shadow-dialog:
+    0 24px 64px -24px rgba(15, 23, 42, 0.22),
+    0 4px 16px rgba(15, 23, 42, 0.08);
+  --shadow-popover:
+    0 16px 40px -16px rgba(15, 23, 42, 0.18),
+    0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
 @layer base {
@@ -468,6 +487,15 @@
 /* Minimal black shell (Dark) / Frosted Daylight Glass shell (Light). */
 .me2-route-root {
   background-color: var(--me2-canvas);
+  --ground: var(--me2-canvas);
+}
+
+.me2-route-root[data-route-theme="home"] {
+  --ground: #08090d;
+}
+
+:root[data-theme="light"] .me2-route-root[data-route-theme="home"] {
+  --ground: #f8fafe;
 }
 
 :root[data-theme="light"] .me2-route-root {
@@ -540,6 +568,62 @@
     border: 0;
     box-shadow: none;
   }
+}
+
+/* Origin-Morph live page expansion. While a fixed frame is travelling, the
+   main window must not clip it or become its fixed containing block. */
+.me2-main-window[data-route-morphing="true"] {
+  overflow: visible;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.me2-view-frame {
+  transition: box-shadow 220ms ease;
+}
+
+.route-morph-frame {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  margin: 0;
+  background: var(--ground);
+  /* Inset ring + outer halo (not a layout border) keeps the live page at its
+     exact final width/height and lets the chrome dissolve into the settled
+     view with no snap. */
+  border: 0;
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--shadow-dialog);
+  will-change: left, top, width, height, border-radius;
+}
+
+.route-morph-frame--padded {
+  padding: 20px 28px 36px;
+}
+
+.route-morph-frame--flush {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 640px) {
+  .route-morph-frame--padded {
+    padding: 16px 14px 28px;
+  }
+}
+
+/* Real destination content is visible from frame 1: no delayed page staggers
+   or nested view-enter motion while the opaque frame expands. */
+.route-morph-frame .me2-animate-stagger,
+.route-morph-frame .me2-animate-view,
+.me2-view-frame[data-route-morph-settled="true"] .me2-animate-stagger,
+.me2-view-frame[data-route-morph-settled="true"] .me2-animate-view {
+  animation: none !important;
 }
 
 /* Dark mode: every route except Home shares the pure black schedule/artifacts
@@ -1448,7 +1532,7 @@ details[open] > :not(summary) {
 }
 
 :root[data-theme="light"] .me2-welcome-halftone {
-  opacity: 0.82;
+  opacity: 0.9;
 }
 
 .me2-welcome-glass-veil {
@@ -3966,18 +4050,7 @@ details[open] > :not(summary) {
 :root:not([data-theme="light"])
   .me2-route-root[data-route-theme="home"]
   .me2-main-window {
-  background:
-    radial-gradient(
-      80% 60% at 50% -10%,
-      rgba(var(--route-accent-rgb, 108, 140, 255), 0.12) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      60% 55% at 84% 108%,
-      rgba(var(--route-accent-rgb, 108, 140, 255), 0.06) 0%,
-      transparent 62%
-    ),
-    linear-gradient(180deg, #05060a 0%, #020307 100%);
+  background: #080808;
 }
 
 :root[data-theme="light"] .me2-route-root[data-route-theme="home"] {
@@ -4039,19 +4112,12 @@ details[open] > :not(summary) {
 }
 
 :root[data-theme="light"] .me2-welcome-backdrop--thread .me2-welcome-halftone {
-  opacity: 0.46;
+  opacity: 0.54;
 }
 
-.me2-thread-header {
-  background: color-mix(in srgb, var(--me2-surface-elevated) 78%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+:root:not([data-theme="light"]) .me2-welcome-backdrop--thread .me2-welcome-halftone {
+  opacity: 0.32;
 }
 
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .me2-thread-header {
-    background: var(--me2-surface-elevated);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
+
+

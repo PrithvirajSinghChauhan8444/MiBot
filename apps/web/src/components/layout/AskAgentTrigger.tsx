@@ -26,7 +26,15 @@ export const AskAgentTrigger: React.FC<AskAgentTriggerProps> = ({
   } = useWorkspace();
 
   if (!shouldShowFloatingChat(activeRoute, historyMode)) {
-    return null;
+    if (variant !== 'dock') return null;
+    // Keep the desktop rail geometry stable across routes so activating the Ask
+    // trigger never shifts the nav under the pointer mid-transition.
+    return (
+      <div
+        className="me2-sidebar__ask-wrap me2-sidebar__ask-wrap--placeholder"
+        aria-hidden="true"
+      />
+    );
   }
 
   const pageHelperId = resolveRouteHelperId(activeRoute);

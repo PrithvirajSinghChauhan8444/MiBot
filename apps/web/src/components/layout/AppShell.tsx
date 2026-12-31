@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, type CSSProperties } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AlertTriangle, WifiOff, X } from 'lucide-react';
 import { USE_MOCKS } from '../../api/client';
 import { resolveAgentMascotDesign } from '../mascot/mascotPresets';
@@ -10,20 +10,57 @@ import { resolveRouteTheme, routeThemeStyle } from '../../lib/routeThemes';
 import { shouldShowFloatingChat } from '../../lib/routeAgents';
 import { useThemeMode } from '../../state/appearance/ThemeContext';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import type { MorphRect } from '../../lib/motion';
 import { MobileHeader } from './MobileHeader';
+import { RouteMorphStage, type RouteMorphRequest } from './RouteMorphStage';
 import { SidebarNav } from './SidebarNav';
 import { WorkspaceLoading } from './WorkspaceLoading';
 
-const ApprovalsView = lazy(() => import('../../features/approvals/ApprovalsView').then((m) => ({ default: m.ApprovalsView })));
-const ArtifactsView = lazy(() => import('../../features/artifacts/ArtifactsView').then((m) => ({ default: m.ArtifactsView })));
-const ConfigView = lazy(() => import('../../features/config/ConfigView').then((m) => ({ default: m.ConfigView })));
-const DaemonsView = lazy(() => import('../../features/daemons/DaemonsView').then((m) => ({ default: m.DaemonsView })));
-const EvalsView = lazy(() => import('../../features/evals/EvalsView').then((m) => ({ default: m.EvalsView })));
-const HelpersView = lazy(() => import('../../features/helpers/HelpersView').then((m) => ({ default: m.HelpersView })));
-const ExpandedHistoryView = lazy(() => import('../../features/history/ExpandedHistoryView').then((m) => ({ default: m.ExpandedHistoryView })));
-const IntegrationsView = lazy(() => import('../../features/integrations/IntegrationsView').then((m) => ({ default: m.IntegrationsView })));
-const MemoryVaultView = lazy(() => import('../../features/memory/MemoryVaultView').then((m) => ({ default: m.MemoryVaultView })));
-const ScheduleView = lazy(() => import('../../features/schedule/ScheduleView').then((m) => ({ default: m.ScheduleView })));
+import {
+  loadApprovalsView,
+  loadArtifactsView,
+  loadConfigView,
+  loadDaemonsView,
+  loadEvalsView,
+  loadExpandedHistoryView,
+  loadHelpersView,
+  loadIntegrationsView,
+  loadMemoryVaultView,
+  loadScheduleView,
+  PRELOADABLE_ROUTE_KEYS,
+  preloadRouteView,
+} from '../../lib/routeLoaders';
+
+const ApprovalsView = lazy(() =>
+  loadApprovalsView().then((m) => ({ default: m.ApprovalsView }))
+);
+const ArtifactsView = lazy(() =>
+  loadArtifactsView().then((m) => ({ default: m.ArtifactsView }))
+);
+const ConfigView = lazy(() =>
+  loadConfigView().then((m) => ({ default: m.ConfigView }))
+);
+const DaemonsView = lazy(() =>
+  loadDaemonsView().then((m) => ({ default: m.DaemonsView }))
+);
+const EvalsView = lazy(() =>
+  loadEvalsView().then((m) => ({ default: m.EvalsView }))
+);
+const HelpersView = lazy(() =>
+  loadHelpersView().then((m) => ({ default: m.HelpersView }))
+);
+const ExpandedHistoryView = lazy(() =>
+  loadExpandedHistoryView().then((m) => ({ default: m.ExpandedHistoryView }))
+);
+const IntegrationsView = lazy(() =>
+  loadIntegrationsView().then((m) => ({ default: m.IntegrationsView }))
+);
+const MemoryVaultView = lazy(() =>
+  loadMemoryVaultView().then((m) => ({ default: m.MemoryVaultView }))
+);
+const ScheduleView = lazy(() =>
+  loadScheduleView().then((m) => ({ default: m.ScheduleView }))
+);
 
 function hexToRgbChannels(hex: string): string {
   const clean = hex.trim().replace('#', '');
@@ -107,7 +144,59 @@ export const AppShell: React.FC = () => {
   const viewKey =
     historyMode === 'expanded' ? 'expanded-history' : activeRoute;
 
+  const [routeMorphRequest, setRouteMorphRequest] =
+    useState<RouteMorphRequest | null>(null);
+  const routeMorphIdRef = useRef(0);
+  const viewKeyRef = useRef(viewKey);
+  viewKeyRef.current = viewKey;
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const requestRouteMorph = useCallback(
+    (fromRect: MorphRect, targetKey: string) => {
+      if (targetKey === viewKeyRef.current) return;
+      routeMorphIdRef.current += 1;
+      setRouteMorphRequest({
+        id: routeMorphIdRef.current,
+        targetKey,
+        fromRect,
+      });
+    },
+    []
+  );
+
+  const releaseRouteMorph = useCallback((requestId: number) => {
+    setRouteMorphRequest((previous) =>
+      previous && previous.id === requestId ? null : previous
+    );
+  }, []);
+
+  useEffect(() => {
+    if (routeMorphRequest && routeMorphRequest.targetKey !== viewKey) {
+      setRouteMorphRequest(null);
+    }
+  }, [routeMorphRequest, viewKey]);
+
+  const activeMorphRequest =
+    routeMorphRequest && routeMorphRequest.targetKey === viewKey
+      ? routeMorphRequest
+      : null;
+
   const showFloatingChat = shouldShowFloatingChat(activeRoute, historyMode);
+
+  useEffect(() => {
+    const preloadAllRoutes = () => {
+      for (const key of PRELOADABLE_ROUTE_KEYS) {
+        preloadRouteView(key);
+      }
+    };
+    const idleCallback = window.requestIdleCallback;
+    if (typeof idleCallback === 'function') {
+      const idleId = idleCallback(preloadAllRoutes, { timeout: 1800 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timeoutId = window.setTimeout(preloadAllRoutes, 900);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
 
   const renderCenterSurface = () => {
     if (historyMode === 'expanded') {
@@ -151,14 +240,14 @@ export const AppShell: React.FC = () => {
       <div className="me2-route-shell relative flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop Left Dock — compact icon rail with hover flyouts */}
         <div
-          className="me2-sidebar-slot relative z-30 hidden shrink-0 lg:flex"
+          className="me2-sidebar-slot relative z-[70] hidden shrink-0 lg:flex"
           style={
             showWelcomeBackdrop
               ? ({ '--dock-accent': welcomeAccentColor } as React.CSSProperties)
               : undefined
           }
         >
-          <SidebarNav />
+          <SidebarNav onRouteMorphRequest={requestRouteMorph} />
         </div>
 
         {/* Fluid Center Workspace — glass window floating beside the rail */}
@@ -214,15 +303,17 @@ export const AppShell: React.FC = () => {
               )}
             </div>
           )}
-          <div className="relative z-10 flex min-h-0 flex-1">
-            <div
+          <div ref={stageRef} className="relative z-10 flex min-h-0 flex-1">
+            <RouteMorphStage
               key={viewKey}
-              className="me2-animate-view flex min-w-0 flex-1 flex-col overflow-hidden"
+              morphRequest={activeMorphRequest}
+              stageRef={stageRef}
+              onRelease={releaseRouteMorph}
             >
               <Suspense fallback={<WorkspaceLoading />}>
  {renderCenterSurface()}
               </Suspense>
-            </div>
+            </RouteMorphStage>
           </div>
  {showFloatingChat && <RightChatPanel />}
         </main>
@@ -241,6 +332,7 @@ export const AppShell: React.FC = () => {
             <SidebarNav
               variant="drawer"
               onCloseMobile={() => setMobileNavOpen(false)}
+              onRouteMorphRequest={requestRouteMorph}
             />
           </div>
         </div>

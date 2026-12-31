@@ -38,6 +38,88 @@ export const SPRING_LAYOUT: Transition = {
   mass: 0.8,
 };
 
+/** Origin-Morph hover preview spring (opaque peek card + widget scale). */
+export const SPRING_PEEK: Transition = {
+  type: 'spring',
+  bounce: 0.08,
+  duration: 0.56,
+};
+
+/** Origin-Morph live page expansion spring (no wobble, real CSS dimensions). */
+export const SPRING_MORPH: Transition = {
+  type: 'spring',
+  bounce: 0,
+  duration: 0.68,
+};
+
+/** Brisk retract back into the anchor icon when a hover preview closes. */
+export const MORPH_CLOSE_TRANSITION: Transition = {
+  duration: 0.18,
+  ease: [0.4, 0, 1, 1],
+};
+
+/** Flowing dock lens glide (velocity-preserving lens & active anchor). */
+export const DOCK_FLOW_SPRING: Transition = {
+  type: 'spring',
+  stiffness: 360,
+  damping: 30,
+  mass: 0.78,
+};
+
+/** Crisp lift/reveal for dock icons and micro labels. */
+export const DOCK_GLYPH_SPRING: Transition = {
+  type: 'spring',
+  stiffness: 400,
+  damping: 30,
+  mass: 0.72,
+};
+
+/** Reduced-motion replacement for dock spring glides. */
+export const INSTANT_TRANSITION: Transition = {
+  duration: 0.12,
+  ease: 'easeOut',
+};
+
+/** Prevents flicker on fast pointer sweeps across the rail. */
+export const NAV_HOVER_OPEN_DELAY_MS = 95;
+
+/** Pointer-bridge grace period so the cursor can travel onto the peek card. */
+export const NAV_HOVER_CLOSE_DELAY_MS = 140;
+
+/** Guarantees the route morph frame always clears even if a spring stalls. */
+export const MORPH_SAFETY_RELEASE_MS = 850;
+
+/** Floating hover preview card width and rail offset. */
+export const PEEK_WIDTH = 280;
+export const PEEK_GAP = 12;
+
+export interface MorphRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  borderRadius: number;
+}
+
+/**
+ * Captures an element's live viewport rect for origin-morph transitions.
+ * Dimensions are raw CSS pixels so the morph frame animates real layout
+ * width/height (responsive reflow) instead of a visual scale().
+ */
+export function captureMorphRect(
+  element: Element,
+  borderRadius: number
+): MorphRect {
+  const rect = element.getBoundingClientRect();
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    borderRadius,
+  };
+}
+
 /** Instant transition for users who prefer reduced motion. */
 export const REDUCED_TRANSITION: Transition = { duration: 0.01 };
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import {
   ChevronDown,
   ChevronsUpDown,
@@ -9,6 +10,14 @@ import {
 } from 'lucide-react';
 import { Me2Emblem } from '../ui/Me2Emblem';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import {
+  captureMorphRect,
+  DOCK_FLOW_SPRING,
+  INSTANT_TRANSITION,
+  type MorphRect,
+} from '../../lib/motion';
+import { preloadRouteView } from '../../lib/routeLoaders';
+import { measureDockCenterY } from './dockLensGeometry';
 import type { DaemonInfo } from '../../types/daemons';
 import type { ConfigTab, NavRoute } from '../../types/navigation';
 import { SidebarAccountFlyout } from './SidebarAccountFlyout';
@@ -36,6 +45,7 @@ import { SidebarRecentsPanel } from './SidebarRecentsPanel';
 interface SidebarNavProps {
   onCloseMobile?: () => void;
   variant?: 'desktop' | 'drawer';
+  onRouteMorphRequest?: (fromRect: MorphRect, targetKey: string) => void;
 }
 
 interface NavPillStyle extends React.CSSProperties {
@@ -51,6 +61,7 @@ const SidebarTooltip: React.FC<{ label: string }> = ({ label }) => (
 export const SidebarNav: React.FC<SidebarNavProps> = ({
   onCloseMobile,
   variant = 'desktop',
+  onRouteMorphRequest,
 }) => {
   const {
     activeRoute,
@@ -82,17 +93,21 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     closing: boolean;
   } | null>(null);
   const [flyoutDirection, setFlyoutDirection] = useState<-1 | 0 | 1>(0);
-  const [desktopIndicatorY, setDesktopIndicatorY] = useState<number | null>(null);
   const [notchHeight, setNotchHeight] = useState<number>(500);
+  const [hoveredDockSlot, setHoveredDockSlot] = useState<string | null>(null);
   const [cachedDaemons, setCachedDaemons] = useState<DaemonInfo[] | null>(null);
   const handleCacheDaemons = useCallback((list: DaemonInfo[]) => {
     setCachedDaemons(list);
   }, []);
+  const prefersReducedMotion = useReducedMotion();
+  const lensY = useMotionValue(0);
+  const activeAnchorY = useMotionValue(0);
+  const lensAnimationRef = useRef<ReturnType<typeof animate> | null>(null);
+  const anchorAnimationRef = useRef<ReturnType<typeof animate> | null>(null);
+  const dockInitializedRef = useRef(false);
   const asideRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const hoverSquareRef = useRef<HTMLSpanElement>(null);
-  const hoverLastYRef = useRef<number>(0);
-  const activeDesktopBtnRef = useRef<HTMLButtonElement | null>(null);
+  const railNavRef = useRef<HTMLElement>(null);
   const recentsAnchorRef = useRef<HTMLDivElement>(null);
   const recentsButtonRef = useRef<HTMLButtonElement>(null);
   const moreWrapRef = useRef<HTMLDivElement>(null);
@@ -139,6 +154,30 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const moreRendered = renderedFlyout?.kind === 'more';
   const flyoutState: 'open' | 'closing' = renderedFlyout?.closing ? 'closing' : 'open';
 
+  let activeDockSlot: string | null = null;
+  if (showActiveRoute) {
+    if (activeRoute === 'home') {
+      activeDockSlot = 'home';
+    } else if (activeRoute === 'config') {
+      activeDockSlot = 'profile';
+    } else if (isQuickWidgetRoute(activeRoute)) {
+      activeDockSlot = activeRoute;
+    } else if (activeToolItem) {
+      activeDockSlot = 'more';
+    }
+  }
+  const liveFlyout = renderedFlyout && !renderedFlyout.closing;
+  const flyoutDockSlot = liveFlyout
+    ? renderedFlyout.kind === 'account'
+      ? 'profile'
+      : renderedFlyout.kind
+    : null;
+  const lensTargetSlot = hoveredDockSlot ?? flyoutDockSlot ?? activeDockSlot;
+  const isLensOnActive =
+    lensTargetSlot !== null && lensTargetSlot === activeDockSlot;
+  const lensState = isLensOnActive ? 'active' : 'hover';
+  const activeAnchorVisible = activeDockSlot !== null && !isLensOnActive;
+
   const visibleSessions = sessions.filter((session) => {
     if (session.status === 'archived') return false;
     if (!historySearch.trim()) return true;
@@ -160,15 +199,41 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         setNotchHeight(Math.round(asideRect.height));
       }
       const contentEl = contentRef.current;
-      const activeBtn = activeDesktopBtnRef.current;
-      if (!activeBtn || !showActiveRoute || !contentEl) {
-        setDesktopIndicatorY(null);
+      if (!contentEl) return;
+
+      const centerForSlot = (slot: string | null): number | null => {
+        if (!slot) return null;
+        const element = contentEl.querySelector<HTMLElement>(
+          `[data-dock-slot="${slot}"]`
+        );
+        if (!element) return null;
+        return measureDockCenterY(element, contentEl);
+      };
+      const nextLensY = centerForSlot(lensTargetSlot);
+      const nextAnchorY = centerForSlot(activeDockSlot);
+      const transition = prefersReducedMotion
+        ? INSTANT_TRANSITION
+        : DOCK_FLOW_SPRING;
+
+      if (!dockInitializedRef.current) {
+        if (nextLensY !== null) lensY.jump(nextLensY);
+        if (nextAnchorY !== null) activeAnchorY.jump(nextAnchorY);
+        dockInitializedRef.current = true;
         return;
       }
-      const contentRect = contentEl.getBoundingClientRect();
-      const btnRect = activeBtn.getBoundingClientRect();
-      const centerOffset = btnRect.top - contentRect.top + (btnRect.height - 40) / 2;
-      setDesktopIndicatorY(Math.round(centerOffset));
+
+      if (nextLensY !== null) {
+        lensAnimationRef.current?.stop();
+        lensAnimationRef.current = animate(lensY, nextLensY, transition);
+      }
+      if (nextAnchorY !== null) {
+        anchorAnimationRef.current?.stop();
+        anchorAnimationRef.current = animate(
+          activeAnchorY,
+          nextAnchorY,
+          transition
+        );
+      }
     };
 
     measure();
@@ -182,31 +247,54 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [isDrawer, activeRoute, historyMode, showActiveRoute]);
+  }, [
+    isDrawer,
+    activeRoute,
+    historyMode,
+    showActiveRoute,
+    activeDockSlot,
+    lensTargetSlot,
+    lensY,
+    activeAnchorY,
+    prefersReducedMotion,
+  ]);
 
-  const updateHoverIndicator = (
-    btn: HTMLButtonElement | null,
-    round = false
-  ) => {
-    const hoverEl = hoverSquareRef.current;
-    const aside = asideRef.current;
-    if (isDrawer || !btn || !hoverEl || !aside) return;
-    const asideRect = aside.getBoundingClientRect();
-    const btnRect = btn.getBoundingClientRect();
-    const centerOffset = Math.round(
-      btnRect.top - asideRect.top + (btnRect.height - 40) / 2
+  useEffect(
+    () => () => {
+      lensAnimationRef.current?.stop();
+      anchorAnimationRef.current?.stop();
+    },
+    []
+  );
+
+  const pickClosestDockSlot = (clientY: number): string | null => {
+    const nav = railNavRef.current;
+    if (!nav) return null;
+    const items = Array.from(
+      nav.querySelectorAll<HTMLElement>('[data-dock-item="true"]')
     );
-    hoverLastYRef.current = centerOffset;
-    hoverEl.dataset.round = round ? 'true' : 'false';
-    hoverEl.style.transform = `translate3d(-50%, ${centerOffset}px, 0) scale(${round ? 0.96 : 1})`;
-    hoverEl.style.opacity = '1';
+    let closestSlot: string | null = null;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+      const slot = item.dataset.dockSlot;
+      if (!slot) continue;
+      const rect = item.getBoundingClientRect();
+      if (rect.height <= 0) continue;
+      const distance = Math.abs(rect.top + rect.height / 2 - clientY);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestSlot = slot;
+      }
+    }
+    return closestSlot;
   };
 
-  const hideHoverIndicator = () => {
-    const hoverEl = hoverSquareRef.current;
-    if (!hoverEl) return;
-    hoverEl.style.transform = `translate3d(-50%, ${hoverLastYRef.current}px, 0) scale(0.88)`;
-    hoverEl.style.opacity = '0';
+  const handleRailPointerTrack = (clientY: number) => {
+    if (isDrawer) return;
+    const nextSlot = pickClosestDockSlot(clientY);
+    setHoveredDockSlot((previous) =>
+      previous === nextSlot ? previous : nextSlot
+    );
   };
 
   const clearFlyoutCloseTimer = () => {
@@ -246,6 +334,35 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const closeFlyout = () => {
     clearFlyoutTimers();
     beginFlyoutRetract();
+  };
+
+  const closeFlyoutImmediately = () => {
+    clearFlyoutTimers();
+    flyoutSourceRef.current = null;
+    setFlyout(null);
+    setRenderedFlyout(null);
+  };
+
+  const captureRouteOrigin = (
+    targetRoute: string,
+    triggerElement?: HTMLElement | null
+  ): MorphRect | null => {
+    const shell = morphShellRef.current;
+    const liveFlyout = renderedFlyout && !renderedFlyout.closing;
+    const clickedInsideShell = Boolean(
+      shell && triggerElement && shell.contains(triggerElement)
+    );
+    if (
+      shell &&
+      liveFlyout &&
+      (renderedFlyout.kind === targetRoute || clickedInsideShell)
+    ) {
+      return captureMorphRect(shell, 18);
+    }
+    if (triggerElement) {
+      return captureMorphRect(triggerElement, 12);
+    }
+    return null;
   };
 
   const openFlyout = (kind: FlyoutKind, source: 'hover' | 'click') => {
@@ -338,7 +455,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       if (typingInPanel) return;
       beginFlyoutRetract();
       if (!asideHoveredRef.current) {
-        hideHoverIndicator();
+        setHoveredDockSlot(null);
       }
     };
 
@@ -348,6 +465,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const handleFlyoutPointerEnter =
     (kind: FlyoutKind) => (event: React.PointerEvent<HTMLDivElement>) => {
       if (isDrawer || event.pointerType === 'touch') return;
+      if (isQuickWidgetRoute(kind)) {
+        preloadRouteView(kind);
+      } else if (kind === 'account') {
+        preloadRouteView('config');
+      } else if (kind === 'recents') {
+        preloadRouteView('expanded-history');
+      }
       clearFlyoutCloseTimer();
       if (flyout === kind) return;
       if (flyout !== null || renderedFlyout !== null) {
@@ -381,12 +505,35 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     closeFlyout();
   };
 
-  const handleNewChat = () => {
+  const handleNewChat = (triggerElement?: HTMLElement | null) => {
+    const currentKey =
+      historyMode === 'expanded' ? 'expanded-history' : activeRoute;
+    const origin =
+      currentKey !== 'home' ? captureRouteOrigin('home', triggerElement) : null;
+    closeFlyoutImmediately();
+    if (origin) {
+      onRouteMorphRequest?.(origin, 'home');
+    }
     createNewChat();
     onCloseMobile?.();
   };
 
-  const handleNavClick = (route: NavRoute) => {
+  const handleNavClick = (
+    route: NavRoute,
+    triggerElement?: HTMLElement | null
+  ) => {
+    const targetKey = route;
+    const currentKey =
+      historyMode === 'expanded' ? 'expanded-history' : activeRoute;
+    const origin =
+      targetKey !== currentKey
+        ? captureRouteOrigin(route, triggerElement)
+        : null;
+    preloadRouteView(targetKey);
+    closeFlyoutImmediately();
+    if (origin) {
+      onRouteMorphRequest?.(origin, targetKey);
+    }
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
     }
@@ -394,12 +541,39 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     onCloseMobile?.();
   };
 
-  const handleSelectHistorySession = (sessionId: string) => {
+  const handleSelectHistorySession = (
+    sessionId: string,
+    triggerElement?: HTMLElement | null
+  ) => {
+    const currentKey =
+      historyMode === 'expanded' ? 'expanded-history' : activeRoute;
+    const origin =
+      currentKey !== 'home' ? captureRouteOrigin('home', triggerElement) : null;
+    preloadRouteView('home');
+    closeFlyoutImmediately();
+    if (origin) {
+      onRouteMorphRequest?.(origin, 'home');
+    }
     selectSession(sessionId);
     onCloseMobile?.();
   };
 
-  const handleOpenSettings = (tab?: ConfigTab) => {
+  const handleOpenSettings = (
+    tab?: ConfigTab,
+    triggerElement?: HTMLElement | null
+  ) => {
+    const targetKey = 'config';
+    const currentKey =
+      historyMode === 'expanded' ? 'expanded-history' : activeRoute;
+    const origin =
+      targetKey !== currentKey
+        ? captureRouteOrigin('config', triggerElement)
+        : null;
+    preloadRouteView('config');
+    closeFlyoutImmediately();
+    if (origin) {
+      onRouteMorphRequest?.(origin, targetKey);
+    }
     if (historyMode === 'expanded') {
       setHistoryMode('compact');
     }
@@ -410,8 +584,21 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     onCloseMobile?.();
   };
 
-  const handleToggleHistoryView = () => {
-    setHistoryMode(historyMode === 'expanded' ? 'compact' : 'expanded');
+  const handleToggleHistoryView = (triggerElement?: HTMLElement | null) => {
+    const nextMode = historyMode === 'expanded' ? 'compact' : 'expanded';
+    const currentKey =
+      historyMode === 'expanded' ? 'expanded-history' : activeRoute;
+    const targetKey = nextMode === 'expanded' ? 'expanded-history' : activeRoute;
+    const origin =
+      targetKey !== currentKey
+        ? captureRouteOrigin(activeRoute, triggerElement)
+        : null;
+    preloadRouteView(targetKey);
+    closeFlyoutImmediately();
+    if (origin) {
+      onRouteMorphRequest?.(origin, targetKey);
+    }
+    setHistoryMode(nextMode);
     onCloseMobile?.();
   };
 
@@ -446,17 +633,27 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     const buttonEl = (
       <button
         key={hasQuickWidget ? undefined : item.id}
-        ref={(el) => {
-          if (!isDrawer && active) {
-            activeDesktopBtnRef.current = el;
-          }
-          if (hasQuickWidget) {
-            quickButtonsRef.current[item.id as QuickWidgetRoute] = el;
+        ref={
+          hasQuickWidget
+            ? (el) => {
+                quickButtonsRef.current[item.id as QuickWidgetRoute] = el;
+              }
+            : undefined
+        }
+        type="button"
+        data-dock-item={hasQuickWidget ? undefined : 'true'}
+        data-dock-slot={hasQuickWidget ? undefined : item.id}
+        onClick={(event) => handleNavClick(item.id, event.currentTarget)}
+        onPointerEnter={() => preloadRouteView(item.id)}
+        onFocus={() => {
+          preloadRouteView(item.id);
+          if (hasQuickWidget && active) {
+            clearFlyoutTimers();
+            if (flyout || renderedFlyout) {
+              beginFlyoutRetract();
+            }
           }
         }}
-        type="button"
-        onClick={() => handleNavClick(item.id)}
-        onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
         aria-current={active ? 'page' : undefined}
         aria-label={
           item.badge !== undefined
@@ -493,7 +690,18 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         }}
         className="me2-sidebar__flyout-anchor me2-sidebar__quick-anchor"
         data-open={widgetOpen ? 'true' : 'false'}
-        onPointerEnter={handleFlyoutPointerEnter(widgetRoute)}
+        data-dock-item="true"
+        data-dock-slot={widgetRoute}
+        onPointerEnter={(event) => {
+          if (active && showActiveRoute) {
+            clearFlyoutTimers();
+            if (flyout || renderedFlyout) {
+              beginFlyoutRetract();
+            }
+            return;
+          }
+          handleFlyoutPointerEnter(widgetRoute)(event);
+        }}
         onPointerLeave={handleFlyoutPointerLeave}
       >
         {buttonEl}
@@ -506,6 +714,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       ref={moreWrapRef}
       className="me2-sidebar__more-wrap"
       data-open={moreOpen ? 'true' : 'false'}
+      data-dock-item={isDrawer ? undefined : 'true'}
+      data-dock-slot={isDrawer ? undefined : 'more'}
       onPointerEnter={handleFlyoutPointerEnter('more')}
       onPointerLeave={handleFlyoutPointerLeave}
     >
@@ -517,15 +727,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         />
       )}
       <button
-        ref={(el) => {
-          moreButtonRef.current = el;
-          if (!isDrawer && activeToolItem) {
-            activeDesktopBtnRef.current = el;
-          }
-        }}
+        ref={moreButtonRef}
         type="button"
         onClick={() => toggleFlyout('more')}
-        onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
         onKeyDown={handleFlyoutTriggerKeyDown('more', morePanelRef)}
         aria-expanded={moreOpen}
         aria-haspopup="true"
@@ -554,7 +758,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           items={toolItems}
           activeRoute={activeRoute}
           showActiveRoute={showActiveRoute}
-          onSelectRoute={handleNavClick}
+          onSelectRoute={(route, triggerElement) =>
+            handleNavClick(route, triggerElement)
+          }
         />
       )}
     </div>
@@ -573,14 +779,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     />
   );
 
-  const indicatorStyle: React.CSSProperties =
-    desktopIndicatorY !== null
-      ? {
-          transform: `translate3d(-50%, ${desktopIndicatorY}px, 0)`,
-          opacity: 1,
-        }
-      : { opacity: 0 };
-
   return (
     <>
       <aside
@@ -590,14 +788,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         data-variant={variant}
         data-flyout={flyout ?? 'none'}
         data-more-open={moreOpen ? 'true' : 'false'}
+        data-lens-on-active={
+          !isDrawer ? (isLensOnActive ? 'true' : 'false') : undefined
+        }
         onPointerEnter={() => {
           asideHoveredRef.current = true;
           clearFlyoutCloseTimer();
         }}
         onPointerLeave={() => {
           asideHoveredRef.current = false;
+          setHoveredDockSlot(null);
           if (!flyout) {
-            hideHoverIndicator();
             return;
           }
           scheduleHoverFlyoutClose();
@@ -614,19 +815,23 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         <div ref={contentRef} className="me2-sidebar__content">
           {!isDrawer && (
             <>
-              <span
-                ref={hoverSquareRef}
-                className="me2-sidebar__hover-square"
-                data-round="false"
+              <motion.span
+                className="me2-sidebar__active-anchor"
+                data-visible={activeAnchorVisible ? 'true' : 'false'}
                 style={{
-                  transform: 'translate3d(-50%, 0, 0) scale(0.88)',
-                  opacity: 0,
+                  y: activeAnchorY,
+                  opacity: activeAnchorVisible ? 1 : 0,
                 }}
                 aria-hidden="true"
               />
-              <span
-                className="me2-sidebar__active-square"
-                style={indicatorStyle}
+              <motion.span
+                className="me2-sidebar__dock-lens"
+                data-state={lensState}
+                data-visible={lensTargetSlot ? 'true' : 'false'}
+                style={{
+                  y: lensY,
+                  opacity: lensTargetSlot ? 1 : 0,
+                }}
                 aria-hidden="true"
               />
             </>
@@ -635,7 +840,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <header className="me2-sidebar__header">
               <button
                 type="button"
-                onClick={() => handleNavClick('home')}
+                onClick={(event) => handleNavClick('home', event.currentTarget)}
                 className="me2-sidebar__brand me2-sidebar__tip"
                 aria-label="Me2 — go to Home"
               >
@@ -667,7 +872,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               <div className="me2-sidebar__quick">
                 <button
                   type="button"
-                  onClick={handleNewChat}
+                  onClick={(event) => handleNewChat(event.currentTarget)}
                   aria-label="New chat"
                   className="me2-sidebar__new-chat me2-sidebar__tip"
                 >
@@ -702,15 +907,26 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             </>
           ) : (
             <nav
+              ref={railNavRef}
               aria-label="Main navigation"
               className="me2-sidebar__nav me2-sidebar__rail-nav"
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'touch') return;
+                handleRailPointerTrack(event.clientY);
+              }}
+              onPointerMove={(event) => {
+                if (event.pointerType === 'touch') return;
+                handleRailPointerTrack(event.clientY);
+              }}
+              onPointerLeave={() => setHoveredDockSlot(null)}
             >
               {renderNavButton(workspaceItems[0])}
 
               <button
                 type="button"
-                onClick={handleNewChat}
-                onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
+                data-dock-item="true"
+                data-dock-slot="new-chat"
+                onClick={(event) => handleNewChat(event.currentTarget)}
                 aria-label="New chat"
                 className="me2-sidebar__item me2-sidebar__tip"
               >
@@ -726,6 +942,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 ref={recentsAnchorRef}
                 className="me2-sidebar__flyout-anchor me2-sidebar__recents-anchor"
                 data-open={recentsOpen ? 'true' : 'false'}
+                data-dock-item="true"
+                data-dock-slot="recents"
                 onPointerEnter={handleFlyoutPointerEnter('recents')}
                 onPointerLeave={handleFlyoutPointerLeave}
               >
@@ -733,7 +951,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   ref={recentsButtonRef}
                   type="button"
                   onClick={() => toggleFlyout('recents')}
-                  onPointerEnter={(e) => updateHoverIndicator(e.currentTarget)}
                   aria-label="Recent chats"
                   aria-expanded={recentsOpen}
                   aria-haspopup="true"
@@ -764,15 +981,22 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             onPointerLeave={handleFlyoutPointerLeave}
           >
             <button
-              ref={(el) => {
-                accountButtonRef.current = el;
-                if (!isDrawer && isConfigActive) {
-                  activeDesktopBtnRef.current = el;
+              ref={accountButtonRef}
+              type="button"
+              data-dock-slot={isDrawer ? undefined : 'profile'}
+              onClick={(event) => handleOpenSettings(undefined, event.currentTarget)}
+              onPointerEnter={() => {
+                preloadRouteView('config');
+                if (!isDrawer) setHoveredDockSlot('profile');
+              }}
+              onFocus={() => preloadRouteView('config')}
+              onPointerLeave={() => {
+                if (!isDrawer) {
+                  setHoveredDockSlot((previous) =>
+                    previous === 'profile' ? null : previous
+                  );
                 }
               }}
-              type="button"
-              onClick={() => handleOpenSettings()}
-              onPointerEnter={(e) => updateHoverIndicator(e.currentTarget, true)}
               onKeyDown={handleFlyoutTriggerKeyDown('account', accountPanelRef)}
               aria-current={isConfigActive ? 'page' : undefined}
               aria-expanded={!isDrawer ? accountOpen : undefined}
@@ -850,7 +1074,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               items={toolItems}
               activeRoute={activeRoute}
               showActiveRoute={showActiveRoute}
-              onSelectRoute={handleNavClick}
+              onSelectRoute={(route, triggerElement) =>
+                handleNavClick(route, triggerElement)
+              }
             />
           )}
           {renderedFlyout.kind === 'account' && (
@@ -864,7 +1090,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               activeRoute={activeRoute}
               configTab={configTab}
               showActiveRoute={showActiveRoute}
-              onSelectTab={(tab) => handleOpenSettings(tab)}
+              onSelectTab={(tab, triggerElement) =>
+                handleOpenSettings(tab, triggerElement)
+              }
             />
           )}
           {isQuickWidgetRoute(renderedFlyout.kind) && (

@@ -28,7 +28,7 @@ interface SidebarAccountFlyoutProps {
   activeRoute: NavRoute;
   configTab: ConfigTab;
   showActiveRoute: boolean;
-  onSelectTab: (tab: ConfigTab) => void;
+  onSelectTab: (tab: ConfigTab, triggerElement?: HTMLElement | null) => void;
 }
 
 export const SidebarAccountFlyout: React.FC<SidebarAccountFlyoutProps> = ({
@@ -121,7 +121,7 @@ export const SidebarAccountFlyout: React.FC<SidebarAccountFlyoutProps> = ({
             <button
               key={tab.id}
               type="button"
-              onClick={() => onSelectTab(tab.id)}
+              onClick={(event) => onSelectTab(tab.id, event.currentTarget)}
               aria-current={active ? 'page' : undefined}
               className="me2-sidebar__more-item"
             >

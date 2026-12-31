@@ -11,7 +11,10 @@ interface SidebarMoreFlyoutProps {
   items: NavItemConfig[];
   activeRoute: NavRoute;
   showActiveRoute: boolean;
-  onSelectRoute: (route: NavRoute) => void;
+  onSelectRoute: (
+    route: NavRoute,
+    triggerElement?: HTMLElement | null
+  ) => void;
 }
 
 export function handleFlyoutArrowKeys(
@@ -74,7 +77,7 @@ export const SidebarMoreFlyout: React.FC<SidebarMoreFlyoutProps> = ({
           <button
             key={item.id}
             type="button"
-            onClick={() => onSelectRoute(item.id)}
+            onClick={(event) => onSelectRoute(item.id, event.currentTarget)}
             aria-current={active ? 'page' : undefined}
             className="me2-sidebar__more-item"
           >
