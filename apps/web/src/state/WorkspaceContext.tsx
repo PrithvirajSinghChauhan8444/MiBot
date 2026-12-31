@@ -166,9 +166,12 @@ import type {
   SpecialistHelper,
 } from '../types/agent';
 import { applyStreamEventToSessions } from './streamReducer';
+import { hasPendingTurnMessages } from './turnMessages';
+import { generateTraceId, turnCollectorKey } from '../lib/turnTrace';
 import {
   getMessageApprovals,
   hasPendingApproval,
+  type ChatMessage,
   type ChatSession,
   type ComposerAttachment,
   type PlanStepStatus,
@@ -359,6 +362,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }
   const initialLocation = initialResolvedLocationRef.current.location;
+  const initialSessionId =
+    initialLocation.kind === 'workspace' ? initialLocation.sessionId : null;
+  const hydrateSessionDetailRef = useRef<(sessionId: string) => void>(() => {});
+  const replaceNextPathRef = useRef(false);
   const [activeRoute, setActiveRoute] = useState<NavRoute>(
     initialLocation.kind === 'workspace' ? initialLocation.route : 'home'
   );
@@ -372,6 +379,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(
+    initialSessionId
+  );
 
   useEffect(() => {
     const resolved = resolveAppLocation(
@@ -382,6 +392,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     const historyState = historyStateForLocation(resolved.location);
     window.history.replaceState(historyState, '', resolved.redirectTo);
   }, []);
+
+  useEffect(() => {
+    if (initialSessionId) {
+      hydrateSessionDetailRef.current(initialSessionId);
+    }
+  }, [initialSessionId]);
 
   useEffect(() => {
     const applyLocation = () => {
@@ -396,6 +412,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       if (resolved.location.kind !== 'workspace') return;
       setActiveRoute(resolved.location.route);
       setHistoryMode(resolved.location.historyExpanded ? 'expanded' : 'compact');
+      setActiveSessionId(resolved.location.sessionId);
+      if (resolved.location.sessionId) {
+        hydrateSessionDetailRef.current(resolved.location.sessionId);
+      }
     };
     const handlePopState = () => applyLocation();
     const handleHashChange = () => {
@@ -412,14 +432,27 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   useEffect(() => {
-    const nextPath = workspacePath(activeRoute, historyMode === 'expanded');
-    if (window.location.pathname === nextPath) return;
-    window.history.pushState(
-      buildHistoryState(activeRoute, historyMode),
-      '',
-      nextPath
+    const sessionId =
+      activeRoute === 'home' && historyMode !== 'expanded'
+        ? activeSessionId
+        : null;
+    const nextPath = workspacePath(
+      activeRoute,
+      historyMode === 'expanded',
+      sessionId
     );
-  }, [activeRoute, historyMode]);
+    if (window.location.pathname === nextPath) {
+      replaceNextPathRef.current = false;
+      return;
+    }
+    const historyState = buildHistoryState(activeRoute, historyMode);
+    if (replaceNextPathRef.current) {
+      replaceNextPathRef.current = false;
+      window.history.replaceState(historyState, '', nextPath);
+      return;
+    }
+    window.history.pushState(historyState, '', nextPath);
+  }, [activeRoute, historyMode, activeSessionId]);
 
   const [sessions, setSessions] = useState<ChatSession[]>(
     USE_MOCKS ? INITIAL_SESSIONS : []
@@ -436,7 +469,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const reportBackendError = useCallback((fallback: string, err: unknown) => {
     setBackendError(toUserErrorMessage(err, fallback));
   }, []);
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [selectedHelper, setSelectedHelperState] = useState<HelperId>('auto');
   const [helperFilter, setHelperFilter] = useState<HelperId | 'all'>('all');
 
@@ -627,14 +659,22 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
           const existing = existingById.get(info.session_id);
           const mapped = mapSessionInfoToChatSession(info);
           if (!existing || existing.messages.length === 0) return mapped;
+          const pendingLocal = hasPendingTurnMessages(existing.messages);
           return {
             ...mapped,
             pinned: existing.pinned,
             messages: existing.messages,
             helpers:
               existing.helpers.length > 0 ? existing.helpers : mapped.helpers,
-            retryable: existing.retryable,
-            failedCalls: existing.failedCalls,
+            retryable: pendingLocal ? false : existing.retryable,
+            failedCalls: pendingLocal ? undefined : existing.failedCalls,
+            inFlight: pendingLocal ? true : mapped.inFlight,
+            inFlightSince: pendingLocal ? existing.inFlightSince : mapped.inFlightSince,
+            status: pendingLocal
+              ? mapped.status === 'needs_approval'
+                ? 'needs_approval'
+                : 'active'
+              : mapped.status,
           };
         });
       });
@@ -651,6 +691,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       const hydrated = mapSessionInfoToChatSession(detail.session, detail);
       setSessions((prev) => {
         const existing = prev.find((s) => s.id === sessionId);
+        const pendingLocal = existing
+          ? hasPendingTurnMessages(existing.messages)
+          : false;
         const withPreservedFlags =
           existing && !detail.snapshot
             ? {
@@ -659,10 +702,22 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
                 failedCalls: existing.failedCalls,
               }
             : hydrated;
+        const merged = pendingLocal && existing
+          ? {
+              ...withPreservedFlags,
+              messages: existing.messages,
+              inFlight: true,
+              inFlightSince: existing.inFlightSince,
+              status:
+                withPreservedFlags.status === 'needs_approval'
+                  ? ('needs_approval' as const)
+                  : ('active' as const),
+            }
+          : withPreservedFlags;
         const exists = Boolean(existing);
         const next = exists
-          ? prev.map((s) => (s.id === sessionId ? withPreservedFlags : s))
-          : [withPreservedFlags, ...prev];
+          ? prev.map((s) => (s.id === sessionId ? merged : s))
+          : [merged, ...prev];
         return detail.snapshot
           ? applyStreamEventToSessions(next, 'snapshot', detail.snapshot)
           : next;
@@ -672,6 +727,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       setBackendError(toUserErrorMessage(err, 'Failed to load session'));
     }
   }, []);
+  hydrateSessionDetailRef.current = hydrateSessionDetail;
 
   const refreshOperationalData = useCallback(async (forceGoogleSync = false) => {
     if (USE_MOCKS) return;
@@ -974,11 +1030,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             ? (payload as OutboundEventDto)
             : null;
         if (ev?.session_id) {
+          const traceId = (ev.trace_id || '').trim() || undefined;
+          const collectorKey = turnCollectorKey(ev.session_id, traceId);
           if (eventName === 'PHASE_CHANGE' && ev.phase === 'PLANNING') {
-            answerCollectorsRef.current.delete(ev.session_id);
+            answerCollectorsRef.current.delete(collectorKey);
           }
           if (eventName === 'TOKEN_CHUNK' && ev.text_delta) {
-            const existing = answerCollectorsRef.current.get(ev.session_id) ?? {
+            const existing = answerCollectorsRef.current.get(collectorKey) ?? {
               text: '',
               agent: '',
             };
@@ -992,14 +1050,16 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               nextText = '';
             }
             nextText += ev.text_delta;
-            answerCollectorsRef.current.set(ev.session_id, {
+            answerCollectorsRef.current.set(collectorKey, {
               text: nextText,
               agent: incomingAgent || existing.agent,
             });
           }
           if (eventName === 'TURN_COMPLETE') {
-            const collected = answerCollectorsRef.current.get(ev.session_id);
-            answerCollectorsRef.current.delete(ev.session_id);
+            const collected =
+              answerCollectorsRef.current.get(collectorKey) ??
+              answerCollectorsRef.current.get(ev.session_id);
+            answerCollectorsRef.current.delete(collectorKey);
             const finalText = (collected?.text || ev.text_delta || '').trim();
             const shouldSpeak =
               !suppressLocalTTSRef.current &&
@@ -1007,7 +1067,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               Boolean(finalText) &&
               speechSettingsRef.current.enabled;
             if (shouldSpeak) {
-              const userPrompt = lastUserPromptRef.current[ev.session_id];
+              const userPrompt =
+                lastUserPromptRef.current[collectorKey] ??
+                lastUserPromptRef.current[ev.session_id];
               void speakAssistantText(finalText, userPrompt).finally(() =>
                 setTurnSettledSeq((seq) => seq + 1)
               );
@@ -1017,7 +1079,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
             setTurnCompletionSeq((seq) => seq + 1);
           }
           if (eventName === 'TURN_ERROR' || eventName === 'TURN_CANCELLED') {
-            answerCollectorsRef.current.delete(ev.session_id);
+            answerCollectorsRef.current.delete(collectorKey);
             setTurnCompletionSeq((seq) => seq + 1);
             setTurnSettledSeq((seq) => seq + 1);
           }
@@ -1186,6 +1248,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     attachments?: ComposerAttachment[]
   ) => {
     const displayPrompt = trimmed || 'Analyze the attached media.';
+    const traceId = generateTraceId();
     let targetSessionId = activeSessionId;
     try {
       const title = deriveLocalTitle(displayPrompt);
@@ -1200,36 +1263,40 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveSessionId(targetSessionId);
       }
 
-      lastUserPromptRef.current[targetSessionId] = displayPrompt;
-      answerCollectorsRef.current.delete(targetSessionId);
+      const turnKey = turnCollectorKey(targetSessionId, traceId);
+      lastUserPromptRef.current[turnKey] = displayPrompt;
+      answerCollectorsRef.current.delete(turnKey);
 
       const userMessage = buildUserMessage(displayPrompt, attachments);
-      const streamingPlaceholder = {
-        id: `stream-${Date.now()}`,
-        role: 'assistant' as const,
-        content: '',
-        timestamp: 'Just now',
-        helper: chosenHelper,
-      };
 
       setSessions((prev) =>
-        prev.map((s) =>
-          s.id === targetSessionId
-            ? {
-                ...s,
-                preview: displayPrompt,
-                updatedAtLabel: 'Just now',
-                updatedAtIso: new Date().toISOString(),
-                status: 'active',
-                inFlight: true,
-                inFlightSince: Date.now(),
-                retryable: false,
-                failedCalls: undefined,
-                helpers: Array.from(new Set([...s.helpers, chosenHelper])),
-                messages: [...s.messages, userMessage, streamingPlaceholder],
-              }
-            : s
-        )
+        prev.map((s) => {
+          if (s.id !== targetSessionId) return s;
+          const hasPending = s.inFlight || hasPendingTurnMessages(s.messages);
+          const streamingPlaceholder: ChatMessage = {
+            id: `stream-${traceId}`,
+            role: 'assistant',
+            content: '',
+            timestamp: 'Just now',
+            helper: chosenHelper,
+            turnTraceId: traceId,
+            turnTraceConfirmed: false,
+            turnStatus: hasPending ? 'queued' : 'running',
+          };
+          return {
+            ...s,
+            preview: displayPrompt,
+            updatedAtLabel: 'Just now',
+            updatedAtIso: new Date().toISOString(),
+            status: 'active',
+            inFlight: true,
+            inFlightSince: hasPending ? s.inFlightSince ?? Date.now() : Date.now(),
+            retryable: false,
+            failedCalls: undefined,
+            helpers: Array.from(new Set([...s.helpers, chosenHelper])),
+            messages: [...s.messages, userMessage, streamingPlaceholder],
+          };
+        })
       );
 
       const filesToUpload = (attachments ?? [])
@@ -1240,12 +1307,30 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
 
       await waitForStreamReady();
 
-      await apiSubmitTurn({
+      const accepted = await apiSubmitTurn({
         sessionId: targetSessionId,
         prompt: trimmed,
         targetAgent: chosenHelper,
         attachments: uploadedAttachments,
+        traceId,
       });
+      if (accepted?.trace_id && accepted.trace_id !== traceId) {
+        setSessions((prev) =>
+          prev.map((s) => {
+            if (s.id !== targetSessionId) return s;
+            const messages = s.messages.map((message) =>
+              message.role === 'assistant' && message.turnTraceId === traceId
+                ? {
+                    ...message,
+                    turnTraceId: accepted.trace_id,
+                    turnTraceConfirmed: true,
+                  }
+                : message
+            );
+            return { ...s, messages };
+          })
+        );
+      }
       setBackendError(null);
     } catch (err) {
       const msg = toUserErrorMessage(err, 'Failed to submit turn to backend');
@@ -1254,19 +1339,30 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setSessions((prev) =>
           prev.map((s) => {
             if (s.id !== targetSessionId) return s;
-            const msgs = [...s.messages];
-            const last = msgs[msgs.length - 1];
-            if (last?.role === 'assistant' && !last.content) {
-              msgs[msgs.length - 1] = { ...last, content: `Error: ${msg}` };
-            }
+            const msgs = s.messages.map((message) =>
+              message.role === 'assistant' && message.turnTraceId === traceId
+                ? {
+                    ...message,
+                    turnStatus: 'error' as const,
+                    statusNote: undefined,
+                    content: message.content.trim()
+                      ? `${message.content}\n\nError: ${msg}`
+                      : `Error: ${msg}`,
+                  }
+                : message
+            );
+            const pending = hasPendingTurnMessages(msgs);
             return {
               ...s,
               messages: msgs,
-              inFlight: false,
-              inFlightSince: undefined,
+              inFlight: pending,
+              inFlightSince: pending ? s.inFlightSince : undefined,
               retryable: false,
               failedCalls: undefined,
-              status: 'active',
+              status:
+                s.status === 'needs_approval'
+                  ? 'needs_approval'
+                  : 'active',
             };
           })
         );
@@ -1304,10 +1400,17 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       })
       .catch((err) => {
         if (err instanceof ApiError && err.code === 'no_active_turn') {
+          const cancelledEvent: OutboundEventDto = {
+            session_id: sessionId,
+            trace_id: '',
+            type: 'TURN_CANCELLED',
+            phase: 'CANCELLED',
+            timestamp: new Date().toISOString(),
+            agent_name: 'Orchestrator',
+            status_msg: 'Turn cancelled by user.',
+          };
           setSessions((prev) =>
-            prev.map((s) =>
-              s.id === sessionId ? { ...s, inFlight: false, inFlightSince: undefined } : s
-            )
+            applyStreamEventToSessions(prev, 'TURN_CANCELLED', cancelledEvent)
           );
         }
         reportBackendError('Failed to cancel turn', err);
@@ -1332,7 +1435,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
         const messages = [...s.messages];
         for (let i = messages.length - 1; i >= 0; i -= 1) {
           if (messages[i].role === 'assistant') {
-            messages[i] = { ...messages[i], statusNote: 'Retrying failed calls…' };
+            messages[i] = {
+              ...messages[i],
+              statusNote: 'Retrying failed calls…',
+              turnTraceId: undefined,
+              turnTraceConfirmed: false,
+              turnStatus: 'running',
+            };
             break;
           }
         }
@@ -1359,7 +1468,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
               idx === s.messages.length - 1 &&
               msg.role === 'assistant' &&
               msg.statusNote === 'Retrying failed calls…'
-                ? { ...msg, statusNote: undefined }
+                ? { ...msg, statusNote: undefined, turnStatus: undefined }
                 : msg
             );
             return {
@@ -1402,6 +1511,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
     const idSet = new Set(ids);
     setSessions((prev) => prev.filter((s) => !idSet.has(s.id)));
     if (activeSessionId && idSet.has(activeSessionId)) {
+      replaceNextPathRef.current = true;
       setActiveSessionId(null);
     }
     setCheckedSessionIds((prev) => prev.filter((id) => !idSet.has(id)));
@@ -2017,10 +2127,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({
       backendPatch.default_model = patch.defaultModel;
       backendPatch.active_model = patch.defaultModel;
       const providerPrefix = patch.defaultModel.split(':')[0]?.trim().toLowerCase();
-      if (
+      if (providerPrefix === 'opencode-go' || providerPrefix === 'opencode_go') {
+        backendPatch.provider = 'opencode';
+      } else if (
         providerPrefix === 'google' ||
         providerPrefix === 'openai' ||
         providerPrefix === 'anthropic' ||
+        providerPrefix === 'opencode' ||
         providerPrefix === 'ollama'
       ) {
         backendPatch.provider = providerPrefix;

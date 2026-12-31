@@ -8,7 +8,7 @@ export const MainStage: React.FC = () => {
   const { activeSession } = useWorkspace();
 
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col bg-transparent">
+    <section className="me2-chat-stage relative flex min-h-0 flex-1 flex-col bg-transparent">
       <div
         key={activeSession ? `thread-${activeSession.id}` : 'welcome-stage'}
         className="me2-animate-view flex min-h-0 flex-1 flex-col"

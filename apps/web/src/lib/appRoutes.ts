@@ -2,6 +2,7 @@ import type { HistoryPanelMode, NavRoute } from '../types/navigation';
 
 export const MASCOT_LAB_PATH = '/mascot-lab';
 export const HISTORY_VIEW_PATH = '/history';
+export const CHAT_PATH_PREFIX = '/chat/';
 
 const ROUTE_PATHS: Record<NavRoute, string> = {
   home: '/',
@@ -27,6 +28,7 @@ export interface WorkspaceLocation {
   kind: 'workspace';
   route: NavRoute;
   historyExpanded: boolean;
+  sessionId: string | null;
   path: string;
 }
 
@@ -59,16 +61,38 @@ function parseLegacyHashPath(hash: string): string | null {
   return normalizePathname(hash.slice(1));
 }
 
+export function chatPath(sessionId: string): string {
+  return `${CHAT_PATH_PREFIX}${encodeURIComponent(sessionId)}`;
+}
+
 function workspaceLocation(
   route: NavRoute,
-  historyExpanded = false
+  historyExpanded = false,
+  sessionId: string | null = null
 ): WorkspaceLocation {
+  const resolvedSessionId =
+    route === 'home' && !historyExpanded ? sessionId : null;
   return {
     kind: 'workspace',
     route,
     historyExpanded,
-    path: historyExpanded ? HISTORY_VIEW_PATH : ROUTE_PATHS[route],
+    sessionId: resolvedSessionId,
+    path:
+      historyExpanded
+        ? HISTORY_VIEW_PATH
+        : resolvedSessionId
+          ? chatPath(resolvedSessionId)
+          : ROUTE_PATHS[route],
   };
+}
+
+function decodeSessionId(rawId: string): string | null {
+  if (!rawId || rawId.includes('/')) return null;
+  try {
+    return decodeURIComponent(rawId);
+  } catch {
+    return null;
+  }
 }
 
 function resolvePath(pathname: string): ResolvedAppLocation {
@@ -80,6 +104,19 @@ function resolvePath(pathname: string): ResolvedAppLocation {
   }
   if (pathname === HISTORY_VIEW_PATH) {
     return { location: workspaceLocation('home', true), redirectTo: null };
+  }
+  if (pathname === '/chat') {
+    return { location: workspaceLocation('home'), redirectTo: '/' };
+  }
+  if (pathname.startsWith(CHAT_PATH_PREFIX)) {
+    const sessionId = decodeSessionId(pathname.slice(CHAT_PATH_PREFIX.length));
+    if (sessionId) {
+      return {
+        location: workspaceLocation('home', false, sessionId),
+        redirectTo: null,
+      };
+    }
+    return { location: workspaceLocation('home'), redirectTo: '/' };
   }
   if (pathname === '/home') {
     return { location: workspaceLocation('home'), redirectTo: '/' };
@@ -113,9 +150,10 @@ export function resolveAppLocation(
 
 export function workspacePath(
   route: NavRoute,
-  historyExpanded = false
+  historyExpanded = false,
+  sessionId: string | null = null
 ): string {
-  return workspaceLocation(route, historyExpanded).path;
+  return workspaceLocation(route, historyExpanded, sessionId).path;
 }
 
 export function buildHistoryState(

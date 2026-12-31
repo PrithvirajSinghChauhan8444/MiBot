@@ -287,12 +287,12 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
     <div
       className={
         compact
-          ? 'px-3 pb-3 pt-1.5'
-          : 'px-4 pb-4 pt-3 sm:px-8 sm:pb-6 sm:pt-4'
+          ? 'me2-chat-composer me2-chat-composer--compact px-3 pb-3 pt-1.5'
+          : 'me2-chat-composer px-4 pb-4 pt-3 sm:px-6 sm:pb-5'
       }
     >
       <div
-        className={`me2-bot-arena relative mx-auto ${compact ? 'w-full' : 'max-w-[880px]'}`}
+        className={`me2-bot-arena relative w-full${compact ? ' me2-bot-arena--compact' : ''}`}
         style={{ '--bot-accent': activeAccent } as React.CSSProperties}
       >
  {/* Popover Menus (anchored above composer so never clipped) */}
@@ -305,7 +305,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={popoverTransition}
             style={{ transformOrigin: 'bottom left' }}
-            className="me2-surface-popover absolute bottom-full left-0 z-30 mb-2 w-72 rounded-2xl border p-3"
+            className="me2-surface-popover me2-chat-popover absolute bottom-full left-0 z-30 mb-2 w-72 rounded-2xl border p-3"
           >
             <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Attach files for Me2</span>
@@ -363,7 +363,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={popoverTransition}
             style={{ transformOrigin: 'bottom left' }}
-            className="me2-surface-popover absolute bottom-full left-0 z-30 mb-2 w-80 max-w-full rounded-2xl border p-2.5 sm:left-12"
+            className="me2-surface-popover me2-chat-popover absolute bottom-full left-0 z-30 mb-2 w-80 max-w-full rounded-2xl border p-2.5 sm:left-12"
           >
             <div className="flex items-center justify-between px-2 pb-2 text-xs font-semibold text-ink">
               <span>Choose who handles this</span>
@@ -394,7 +394,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                       active
                         ? {
                             backgroundColor:
-                              'color-mix(in srgb, var(--bot-accent) 14%, var(--me2-surface-solid))',
+                              'var(--chat-focus-soft)',
                           }
                         : undefined
                     }
@@ -430,7 +430,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={popoverTransition}
             style={{ transformOrigin: 'bottom left' }}
-            className="me2-surface-popover absolute bottom-full left-0 z-30 mb-2 w-72 max-w-full rounded-2xl border p-3 sm:left-28"
+            className="me2-surface-popover me2-chat-popover absolute bottom-full left-0 z-30 mb-2 w-72 max-w-full rounded-2xl border p-3 sm:left-28"
           >
             <div className="flex items-center justify-between pb-2 text-xs font-semibold text-ink">
               <span>Safety & execution mode</span>
@@ -499,7 +499,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
         </AnimatePresence>
 
         {mention && mentionMatches.length > 0 && (
-          <div className="me2-surface-popover me2-animate-popover absolute bottom-full left-0 z-30 mb-2 w-full max-w-[420px] rounded-2xl border p-2">
+          <div className="me2-surface-popover me2-chat-popover me2-animate-popover absolute bottom-full left-0 z-30 mb-2 w-full max-w-[420px] rounded-2xl border p-2">
             <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
               Agents
             </div>
@@ -519,7 +519,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
                       active
                         ? {
                             backgroundColor:
-                              'color-mix(in srgb, var(--bot-accent) 14%, var(--me2-surface-solid))',
+                              'var(--chat-focus-soft)',
                           }
                         : undefined
                     }
@@ -589,7 +589,7 @@ export const CommandComposer: React.FC<CommandComposerProps> = ({
               onKeyDown={handleKeyDown}
               placeholder={getBotPlaceholder(selectedHelper, activeHelper.name)}
               aria-label="Message Me2"
-              className="me2-bot-composer__caret max-h-36 min-h-[28px] w-full resize-none overflow-y-auto bg-transparent text-[15px] leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none"
+              className="me2-bot-composer__caret me2-chat-composer__input max-h-36 min-h-[28px] w-full resize-none overflow-y-auto bg-transparent focus:outline-none"
             />
           </div>
 

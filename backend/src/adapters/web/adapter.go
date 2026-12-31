@@ -65,6 +65,7 @@ type TurnSubmissionPayload struct {
 	Trigger             gateway.TriggerType       `json:"trigger,omitempty"`
 	AllowedCapabilities []string                  `json:"allowed_capabilities,omitempty"`
 	Attachments         []gateway.MediaAttachment `json:"attachments,omitempty"`
+	TraceID             string                    `json:"trace_id,omitempty"`
 }
 
 // TurnControlPayload represents JSON body for POST /api/turn/cancel and /api/turn/retry.
@@ -200,6 +201,7 @@ func (a *WebAdapter) handleTurn(w http.ResponseWriter, r *http.Request) {
 		TargetAgent: payload.TargetAgent,
 		Prompt:      payload.Prompt,
 		Attachments: payload.Attachments,
+		TraceID:     payload.TraceID,
 	}
 
 	// Register session auth handler so google_auth_login delivers live OAuth

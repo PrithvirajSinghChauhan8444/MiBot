@@ -102,6 +102,7 @@ export interface OutboundEventDto {
 export interface TurnSnapshotDto {
   session_id: string;
   turn_id: string;
+  trace_id?: string;
   phase: string;
   active_agent: string;
   plan?: BackendPlanInfo;

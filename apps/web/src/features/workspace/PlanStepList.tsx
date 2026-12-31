@@ -10,9 +10,10 @@ import type { PlanStep } from '../../types/chat';
 
 interface PlanStepListProps {
   steps: PlanStep[];
+  embedded?: boolean;
 }
 
-export const PlanStepList: React.FC<PlanStepListProps> = ({ steps }) => {
+export const PlanStepList: React.FC<PlanStepListProps> = ({ steps, embedded = false }) => {
   const { helpers } = useWorkspace();
   const prefersReducedMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(true);
@@ -22,7 +23,13 @@ export const PlanStepList: React.FC<PlanStepListProps> = ({ steps }) => {
   const doneCount = steps.filter((s) => s.status === 'done').length;
 
   return (
-    <div className="me2-surface-card mt-3 rounded-xl border px-3.5 py-2.5">
+    <div
+      className={
+        embedded
+          ? 'me2-plan-steps me2-plan-steps--embedded'
+          : 'me2-surface-card mt-3 rounded-xl border px-3.5 py-2.5'
+      }
+    >
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}

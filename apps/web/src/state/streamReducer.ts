@@ -19,6 +19,15 @@ import {
   type ChatSession,
   type PlanStepStatus,
 } from '../types/chat';
+import {
+  findTurnMessageIndex,
+  hasPendingTurnMessages,
+  isPendingTurnMessage,
+  markTurnRunning,
+  promoteNextQueuedTurn,
+  updateResolvedTurnMessage,
+  withTurnAssistantMessage,
+} from './turnMessages';
 
 export function applyStreamEventToSessions(
   sessions: ChatSession[],
@@ -57,65 +66,72 @@ function applySnapshot(
     let updated = session;
 
     if (isInFlight || snap.pending_hitl || snap.pending_auth) {
-      updated = withStreamingAssistantMessage(session, (msg) => {
-        const specificHelper = mapSpecificHelperId(snap.active_agent);
-        const next: ChatMessage = {
-          ...msg,
-          helper:
-            msg.helper && msg.helper !== 'auto'
-              ? msg.helper
-              : specificHelper ?? msg.helper ?? mapHelperId(snap.active_agent),
-        };
-        if (snap.thoughts_buffer && !next.thoughts) {
-          next.thoughts = snap.thoughts_buffer;
-        }
-        if (snap.answer_buffer && !next.content) {
-          next.content = snap.answer_buffer;
-        }
-        if (snap.plan && (!next.planSteps || next.planSteps.length === 0)) {
-          next.planSteps = mapPlanToPlanSteps(snap.plan);
-        }
-        let updatedMessage = next;
-        if (snap.pending_hitl && getMessageApprovals(updatedMessage).length === 0) {
-          const approval = mapHITLPromptToApproval(
-            snap.pending_hitl,
-            snap.session_id,
-            snap.active_agent
-          );
-          updatedMessage = appendUniqueApproval(updatedMessage, approval);
-        }
-        if (snap.pending_auth) {
-          const pendingAuth = {
-            ...mapAuthInfoToRequirement(snap.pending_auth, snap.session_id),
-            status: 'pending' as const,
+      updated = withTurnAssistantMessage(
+        session,
+        snap.trace_id,
+        (msg) => {
+          const specificHelper = mapSpecificHelperId(snap.active_agent);
+          const next: ChatMessage = {
+            ...msg,
+            helper:
+              msg.helper && msg.helper !== 'auto'
+                ? msg.helper
+                : specificHelper ?? msg.helper ?? mapHelperId(snap.active_agent),
           };
-          if (
-            !updatedMessage.auth ||
-            updatedMessage.auth.id !== pendingAuth.id ||
-            updatedMessage.auth.status !== 'pending'
-          ) {
-            updatedMessage = { ...updatedMessage, auth: pendingAuth };
+          if (snap.thoughts_buffer && !next.thoughts) {
+            next.thoughts = snap.thoughts_buffer;
           }
-        }
-        return updatedMessage;
-      });
+          if (snap.answer_buffer && !next.content) {
+            next.content = snap.answer_buffer;
+          }
+          if (snap.plan && (!next.planSteps || next.planSteps.length === 0)) {
+            next.planSteps = mapPlanToPlanSteps(snap.plan);
+          }
+          let updatedMessage = next;
+          if (snap.pending_hitl && getMessageApprovals(updatedMessage).length === 0) {
+            const approval = mapHITLPromptToApproval(
+              snap.pending_hitl,
+              snap.session_id,
+              snap.active_agent
+            );
+            updatedMessage = appendUniqueApproval(updatedMessage, approval);
+          }
+          if (snap.pending_auth) {
+            const pendingAuth = {
+              ...mapAuthInfoToRequirement(snap.pending_auth, snap.session_id),
+              status: 'pending' as const,
+            };
+            if (
+              !updatedMessage.auth ||
+              updatedMessage.auth.id !== pendingAuth.id ||
+              updatedMessage.auth.status !== 'pending'
+            ) {
+              updatedMessage = { ...updatedMessage, auth: pendingAuth };
+            }
+          }
+          return updatedMessage;
+        },
+        { initialStatus: 'running' }
+      );
     }
 
+    const pending = hasPendingTurnMessages(updated.messages);
+    const nextInFlight = isInFlight || pending;
     return {
       ...updated,
       status: snap.pending_hitl
         ? 'needs_approval'
-        : isInFlight
+        : nextInFlight
           ? 'active'
           : updated.status,
-      inFlight: isInFlight,
-      inFlightSince: isInFlight
+      inFlight: nextInFlight,
+      inFlightSince: nextInFlight
         ? session.inFlight && session.inFlightSince
           ? session.inFlightSince
           : Date.now()
         : undefined,
-      retryable: isInFlight ? false : retryable,
-      failedCalls: isInFlight
+      retryable: nextInFlight ? false : retryable,
+      failedCalls: nextInFlight
         ? undefined
         : retryable
           ? failedCalls ?? updated.failedCalls
@@ -132,7 +148,7 @@ function applyOutboundEventToSession(
   switch (eventName) {
     case 'PLAN_CREATED': {
       const steps = mapPlanToPlanSteps(ev.plan);
-      return withStreamingAssistantMessage(session, (msg) => ({
+      return withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
         ...msg,
         helper: msg.helper ?? mapHelperId(ev.agent_name),
         planSteps: steps,
@@ -196,14 +212,13 @@ function applySubtaskEvent(
     eventName === 'SUBTASK_COMPLETE'
       ? 'done'
       : eventName === 'SUBTASK_FAILED'
-      ? 'declined'
-      : mapPlanStepStatus(ev.subtask.status || 'RUNNING');
+        ? 'declined'
+        : mapPlanStepStatus(ev.subtask.status || 'RUNNING');
 
-  const failureDetail =
-    ev.subtask?.error_code
-      ? userMessageForCode(ev.subtask.error_code)
-      : ev.subtask?.error;
-  return withStreamingAssistantMessage(session, (msg) => ({
+  const failureDetail = ev.subtask?.error_code
+    ? userMessageForCode(ev.subtask.error_code)
+    : ev.subtask?.error;
+  return withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
     ...msg,
     planSteps: msg.planSteps?.map((step) =>
       step.id === targetId
@@ -233,7 +248,7 @@ function applyToolEvent(
     const toolDetail = waitingForAccount
       ? `Waiting for Google verification · ${accountArg.trim()}`
       : `Running ${toolName}…`;
-    return withStreamingAssistantMessage(session, (msg) => ({
+    return withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
       ...msg,
       statusNote: toolDetail,
       planSteps: msg.planSteps?.map((step) =>
@@ -249,7 +264,7 @@ function applyToolEvent(
   const toolFailureNote = ev.tool_result?.is_error
     ? `${toolName} failed${ev.error_code ? `: ${userMessageForCode(ev.error_code)}` : ''}`
     : `${toolName} finished`;
-  return withStreamingAssistantMessage(session, (msg) => ({
+  return withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
     ...msg,
     statusNote: toolFailureNote,
     planSteps: msg.planSteps?.map((step) =>
@@ -269,7 +284,7 @@ function applyThoughtEvent(
   ev: OutboundEventDto
 ): ChatSession {
   if (eventName === 'THOUGHT_COMPLETE') {
-    return withStreamingAssistantMessage(session, (msg) => ({
+    return withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
       ...msg,
       thoughts: ev.text_delta && !msg.thoughts ? ev.text_delta : msg.thoughts,
       statusNote: undefined,
@@ -277,7 +292,7 @@ function applyThoughtEvent(
   }
   const delta = ev.text_delta ?? '';
   if (!delta) return session;
-  return withStreamingAssistantMessage(session, (msg) => ({
+  return withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
     ...msg,
     thoughts: (msg.thoughts ?? '') + delta,
     statusNote: 'Thinking…',
@@ -290,17 +305,16 @@ function applyStatusEvent(
   ev: OutboundEventDto
 ): ChatSession {
   const note =
-    (eventName === 'PLAN_DIAGNOSTIC' || eventName === 'SYSTEM_LOG'
-      ? ev.status_msg
-      : ev.status_msg) ||
+    ev.status_msg ||
     (ev.phase ? `Phase: ${ev.phase.toLowerCase().replace(/_/g, ' ')}` : '');
 
+  const marked = markTurnRunning(session, ev.trace_id);
   const updated = note
-    ? withStreamingAssistantMessage(session, (msg) => ({
+    ? withTurnAssistantMessage(marked, ev.trace_id, (msg) => ({
         ...msg,
         statusNote: note,
       }))
-    : session;
+    : marked;
 
   if (eventName === 'PHASE_CHANGE') {
     if (ev.phase === 'WAITING_APPROVAL') {
@@ -308,14 +322,15 @@ function applyStatusEvent(
         ...updated,
         status: 'needs_approval',
         inFlight: true,
-        inFlightSince: undefined,
+        inFlightSince: session.inFlightSince,
         retryable: false,
         updatedAtLabel: 'Just now',
       };
     }
     if (ev.phase === 'EXECUTING' || ev.phase === 'PLANNING') {
+      const running = markTurnRunning(updated, ev.trace_id);
       return {
-        ...updated,
+        ...running,
         status: 'active',
         inFlight: true,
         inFlightSince: session.inFlightSince ?? Date.now(),
@@ -325,21 +340,23 @@ function applyStatusEvent(
       };
     }
     if (ev.phase === 'CANCELLED' || ev.phase === 'FAILED') {
+      const pending = hasPendingTurnMessages(updated.messages);
       return {
         ...updated,
         status: 'active',
-        inFlight: false,
-        inFlightSince: undefined,
-        retryable: true,
+        inFlight: pending,
+        inFlightSince: pending ? session.inFlightSince : undefined,
+        retryable: !pending,
         failedCalls: mapFailedCalls(ev.failed_calls) ?? updated.failedCalls,
         updatedAtLabel: 'Just now',
       };
     }
     if (ev.phase === 'COMPLETED') {
+      const pending = hasPendingTurnMessages(updated.messages);
       return {
         ...updated,
-        inFlight: false,
-        inFlightSince: undefined,
+        inFlight: pending,
+        inFlightSince: pending ? session.inFlightSince : undefined,
         updatedAtLabel: 'Just now',
       };
     }
@@ -347,17 +364,14 @@ function applyStatusEvent(
   return updated;
 }
 
-function applyTokenChunk(
-  session: ChatSession,
-  ev: OutboundEventDto
-): ChatSession {
+function applyTokenChunk(session: ChatSession, ev: OutboundEventDto): ChatSession {
   const delta = ev.text_delta ?? '';
   if (!delta) return session;
 
   const incomingAgent = (ev.agent_name ?? '').trim().toLowerCase();
   const specificHelper = mapSpecificHelperId(ev.agent_name);
 
-  const next = withStreamingAssistantMessage(session, (msg) => {
+  const next = withTurnAssistantMessage(session, ev.trace_id, (msg) => {
     const isSummarizerTransition =
       incomingAgent === 'summarizer' &&
       Boolean(msg.streamingAgent) &&
@@ -376,11 +390,17 @@ function applyTokenChunk(
       content: nextContent,
     };
   });
-
-  const last = next.messages[next.messages.length - 1];
+  const running = markTurnRunning(next, ev.trace_id);
+  const targetIndex = ev.trace_id
+    ? findTurnMessageIndex(running.messages, ev.trace_id)
+    : -1;
+  const target =
+    targetIndex >= 0
+      ? running.messages[targetIndex]
+      : [...running.messages].reverse().find(isPendingTurnMessage);
   return {
-    ...next,
-    preview: last?.content || next.preview,
+    ...running,
+    preview: target?.content || running.preview,
     updatedAtLabel: 'Just now',
     updatedAtIso: ev.timestamp || new Date().toISOString(),
   };
@@ -396,7 +416,7 @@ function applyHITLRequest(
     ev.session_id,
     ev.agent_name
   );
-  const next = withStreamingAssistantMessage(session, (msg) => {
+  const next = withTurnAssistantMessage(session, ev.trace_id, (msg) => {
     const withApproval = appendUniqueApproval(msg, approval);
     return {
       ...withApproval,
@@ -409,6 +429,7 @@ function applyHITLRequest(
   return {
     ...next,
     status: 'needs_approval',
+    inFlight: true,
     inFlightSince: undefined,
     updatedAtLabel: 'Just now',
   };
@@ -434,7 +455,7 @@ function applyAuthEvent(
         ? `Google verification complete · ${label}`
         : `Google verification failed · ${label}`;
 
-  const next = withStreamingAssistantMessage(session, (msg) => ({
+  const next = withTurnAssistantMessage(session, ev.trace_id, (msg) => ({
     ...msg,
     auth,
     statusNote,
@@ -450,10 +471,11 @@ function applyTurnComplete(
   session: ChatSession,
   ev: OutboundEventDto
 ): ChatSession {
-  const next = withStreamingAssistantMessage(session, (msg) => {
+  const resolved = updateResolvedTurnMessage(session, ev.trace_id, (msg) => {
     const hasPending = hasPendingApproval(msg);
     return {
       ...msg,
+      turnStatus: 'completed',
       streamingAgent: undefined,
       statusNote: undefined,
       content: msg.content.trim() ? msg.content : ev.text_delta ?? msg.content,
@@ -465,17 +487,29 @@ function applyTurnComplete(
       ),
     };
   });
+  if (!resolved) return session;
+
+  const next = promoteNextQueuedTurn(resolved.session);
+  const pending = hasPendingTurnMessages(next.messages);
+  const completedMessage = next.messages[resolved.index];
   const failedCalls = mapFailedCalls(ev.failed_calls);
   const retryable = Boolean(ev.retryable) || Boolean(failedCalls?.length);
-  const last = next.messages[next.messages.length - 1];
   return {
     ...next,
-    status: next.messages.some(hasPendingApproval) ? 'needs_approval' : 'completed',
-    inFlight: false,
-    inFlightSince: undefined,
-    retryable,
-    failedCalls,
-    preview: last?.content || next.preview,
+    status: next.messages.some(hasPendingApproval)
+      ? 'needs_approval'
+      : pending
+        ? 'active'
+        : 'completed',
+    inFlight: pending,
+    inFlightSince: pending
+      ? session.inFlight && session.inFlightSince
+        ? session.inFlightSince
+        : Date.now()
+      : undefined,
+    retryable: pending ? false : retryable,
+    failedCalls: pending ? undefined : failedCalls,
+    preview: completedMessage?.content || next.preview,
     updatedAtLabel: 'Just now',
     updatedAtIso: ev.timestamp || new Date().toISOString(),
   };
@@ -486,8 +520,9 @@ function applyTurnError(
   ev: OutboundEventDto
 ): ChatSession {
   const errMsg = userMessageForCode(ev.error_code);
-  const next = withStreamingAssistantMessage(session, (msg) => ({
+  const resolved = updateResolvedTurnMessage(session, ev.trace_id, (msg) => ({
     ...msg,
+    turnStatus: 'error',
     streamingAgent: undefined,
     statusNote: undefined,
     content: msg.content.trim()
@@ -499,13 +534,21 @@ function applyTurnError(
         : step
     ),
   }));
+  if (!resolved) return session;
+
+  const next = promoteNextQueuedTurn(resolved.session);
+  const pending = hasPendingTurnMessages(next.messages);
   return {
     ...next,
     status: 'active',
-    inFlight: false,
-    inFlightSince: undefined,
-    retryable: true,
-    failedCalls: mapFailedCalls(ev.failed_calls),
+    inFlight: pending,
+    inFlightSince: pending
+      ? session.inFlight && session.inFlightSince
+        ? session.inFlightSince
+        : Date.now()
+      : undefined,
+    retryable: pending ? false : true,
+    failedCalls: pending ? undefined : mapFailedCalls(ev.failed_calls),
     updatedAtLabel: 'Just now',
   };
 }
@@ -515,18 +558,27 @@ function applyTurnCancelled(
   ev: OutboundEventDto
 ): ChatSession {
   const note = ev.status_msg || 'Turn cancelled.';
-  const next = withStreamingAssistantMessage(session, (msg) => ({
-    ...msg,
-    streamingAgent: undefined,
-    statusNote: note,
-    planSteps: msg.planSteps?.map((step) =>
-      step.status === 'running' || step.status === 'waiting_approval'
-        ? { ...step, status: 'pending' }
-        : step
-    ),
-  }));
+  const pending = session.messages.filter(isPendingTurnMessage);
+  if (pending.length === 0) return session;
+
+  const messages = session.messages.map((msg) =>
+    isPendingTurnMessage(msg)
+      ? {
+          ...msg,
+          turnStatus: 'cancelled' as const,
+          streamingAgent: undefined,
+          statusNote: note,
+          planSteps: msg.planSteps?.map((step) =>
+            step.status === 'running' || step.status === 'waiting_approval'
+              ? { ...step, status: 'pending' as const }
+              : step
+          ),
+        }
+      : msg
+  );
   return {
-    ...next,
+    ...session,
+    messages,
     status: 'active',
     inFlight: false,
     inFlightSince: undefined,
@@ -551,29 +603,5 @@ function appendUniqueApproval(
     ...msg,
     approval,
     approvals: nextApprovals,
-  };
-}
-
-function withStreamingAssistantMessage(
-  session: ChatSession,
-  updater: (msg: ChatMessage) => ChatMessage
-): ChatSession {
-  const messages = [...session.messages];
-  const lastIdx = messages.length - 1;
-  if (lastIdx >= 0 && messages[lastIdx].role === 'assistant') {
-    messages[lastIdx] = updater(messages[lastIdx]);
-  } else {
-    const placeholder: ChatMessage = {
-      id: `stream-${Date.now()}`,
-      role: 'assistant',
-      content: '',
-      timestamp: 'Just now',
-      helper: 'auto',
-    };
-    messages.push(updater(placeholder));
-  }
-  return {
-    ...session,
-    messages,
   };
 }

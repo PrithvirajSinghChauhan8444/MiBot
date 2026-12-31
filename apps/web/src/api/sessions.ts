@@ -94,6 +94,7 @@ export async function submitTurn(input: {
   prompt: string;
   targetAgent?: string;
   attachments?: UploadedAttachment[];
+  traceId?: string;
 }): Promise<TurnAcceptedResponse> {
   return apiRequest<TurnAcceptedResponse>('/api/turn', {
     method: 'POST',
@@ -102,6 +103,7 @@ export async function submitTurn(input: {
       prompt: input.prompt,
       target_agent: input.targetAgent,
       attachments: input.attachments,
+      trace_id: input.traceId,
     },
   });
 }

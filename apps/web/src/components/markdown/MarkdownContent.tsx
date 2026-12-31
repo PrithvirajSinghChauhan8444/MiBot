@@ -39,19 +39,23 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   hr: () => <hr className="my-5 border-line" />,
   table: ({ children }) => (
-    <div className="me2-scroll my-3 overflow-x-auto rounded-lg border border-line-subtle">
+    <div className="me2-md-table-wrap me2-scroll my-3 overflow-x-auto rounded-lg border border-line-subtle">
       <table className="w-full border-collapse text-left text-sm">{children}</table>
     </div>
   ),
-  thead: ({ children }) => <thead className="bg-surface-elevated">{children}</thead>,
-  tr: ({ children }) => <tr className="border-b border-line-subtle last:border-b-0">{children}</tr>,
+  thead: ({ children }) => (
+    <thead className="me2-md-thead bg-surface-elevated">{children}</thead>
+  ),
+  tr: ({ children }) => (
+    <tr className="me2-md-tr border-b border-line-subtle last:border-b-0">{children}</tr>
+  ),
   th: ({ children }) => (
-    <th className="whitespace-nowrap border-b border-line px-3 py-2 font-semibold text-ink">
+    <th className="me2-md-th whitespace-nowrap border-b border-line px-3 py-2 font-semibold text-ink">
       {children}
     </th>
   ),
   td: ({ children }) => (
-    <td className="border-b border-line-subtle px-3 py-2 align-top text-ink-secondary last:border-b-0">
+    <td className="me2-md-td border-b border-line-subtle px-3 py-2 align-top text-ink-secondary last:border-b-0">
       {children}
     </td>
   ),

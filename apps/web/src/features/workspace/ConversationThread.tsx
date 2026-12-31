@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
+import { ArrowLeft } from 'lucide-react';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import type { ChatSession } from '../../types/chat';
@@ -21,7 +20,6 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
     resolveApproval,
     submitPrompt,
     retryTurn,
-    config,
   } = useWorkspace();
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -34,67 +32,58 @@ export const ConversationThread: React.FC<ConversationThreadProps> = ({
   }, [session.messages.length, prefersReducedMotion]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className={`me2-chat-thread flex min-h-0 flex-1 flex-col${
+        compact ? ' me2-chat-thread--compact' : ''
+      }`}
+    >
       <header
-        className={`me2-thread-header flex items-center justify-between gap-2 border-b border-line ${
-          compact ? 'px-3.5 py-2.5' : 'px-5 py-3'
+        className={`me2-chat-header flex items-center${
+          compact ? ' me2-chat-header--compact' : ''
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={createNewChat}
-            title="Back to Home"
-            aria-label="Back to welcome stage"
-            className="me2-pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary hover:bg-surface-card hover:text-ink cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-ink">
- {session.title}
-            </h2>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <div className="flex -space-x-1">
- {session.helpers.map((h) => (
-                  <HelperAvatar key={h} helperId={h} size="xs" />
-                ))}
+        <div className="me2-chat-header__inner">
+          <div className="me2-chat-header__identity flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={createNewChat}
+              title="Back to Home"
+              aria-label="Back to welcome stage"
+              className="me2-chat-back me2-pressable inline-flex shrink-0 items-center justify-center cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <h2 className="me2-chat-header__title">{session.title}</h2>
+              <div className="me2-chat-header__meta mt-0.5 flex items-center gap-1.5">
+                <div className="flex -space-x-1">
+                  {session.helpers.map((h) => (
+                    <HelperAvatar key={h} helperId={h} size="xs" />
+                  ))}
+                </div>
+                <span className="me2-chat-header__time">
+                  Updated {session.updatedAtLabel}
+                </span>
               </div>
-              <span className="text-[15px] text-ink-muted">
-                Updated {session.updatedAtLabel}
-              </span>
             </div>
           </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Badge
-            tone={config.safetyMode === 'supervised' ? 'emerald' : 'neutral'}
-            className="hidden sm:inline-flex"
-          >
-            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
- {config.safetyMode === 'supervised'
-              ? 'Supervised'
-              : config.safetyMode === 'read_only'
-              ? 'Read-Only'
-              : 'Trusted'}
-          </Badge>
         </div>
       </header>
 
       <div
-        className={`me2-scroll flex-1 overflow-y-auto ${
-          compact ? 'px-3.5 py-4' : 'px-3 py-3 sm:px-4 lg:px-4 lg:py-4'
+        className={`me2-scroll me2-chat-scroll flex-1 overflow-y-auto${
+          compact ? ' me2-chat-scroll--compact px-3.5 py-4' : ''
         }`}
       >
-        <div className={compact ? 'space-y-4' : 'mx-auto max-w-2xl space-y-6'}>
- {session.messages.map((message, index) => {
+        <div className="me2-chat-thread__list">
+          {session.messages.map((message, index) => {
             const isLastAssistant =
               message.role === 'assistant' &&
               index === session.messages.length - 1;
             const canRetry = Boolean(isLastAssistant && !session.inFlight && session.retryable);
             const isActiveTurn = Boolean(
-              isLastAssistant &&
+              message.role === 'assistant' &&
+                message.turnStatus === 'running' &&
                 session.inFlight &&
                 session.status !== 'needs_approval'
             );

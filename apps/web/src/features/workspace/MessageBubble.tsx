@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import {
   Calendar,
   Check,
@@ -15,10 +15,7 @@ import {
 import { MarkdownContent } from '../../components/markdown/MarkdownContent';
 import { HelperAvatar } from '../../components/ui/HelperAvatar';
 import { Me2Emblem } from '../../components/ui/Me2Emblem';
-import { TypingDots } from '../../components/ui/TypingDots';
-import { TypewriterText } from '../../components/ui/TypewriterText';
 import { useWorkspace } from '../../state/WorkspaceContext';
-import { springOrInstant, SPRING_SMOOTH } from '../../lib/motion';
 import {
   getMessageApprovals,
   type ChatMessage,
@@ -26,7 +23,7 @@ import {
 } from '../../types/chat';
 import { ApprovalCard } from './ApprovalCard';
 import { AuthRequiredCard } from './AuthRequiredCard';
-import { PlanStepList } from './PlanStepList';
+import { ReasoningPanel } from './ReasoningPanel';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -56,14 +53,6 @@ const ATTACHMENT_ICONS: Record<
   calendar: Calendar,
   web_snapshot: Globe,
   folder: Folder,
-};
-
-const ATTACHMENT_TONES: Record<MessageAttachment['kind'], string> = {
-  email_draft: 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]',
-  document: 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]',
-  calendar: 'bg-[var(--route-accent-soft)] text-ink',
-  web_snapshot: 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]',
-  folder: 'bg-[var(--route-accent-soft)] text-[var(--route-accent-ink)]',
 };
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
@@ -117,126 +106,74 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   if (message.role === 'user') {
     return (
-      <div className="me2-animate-message flex justify-end">
-        <div className="max-w-[82%] rounded-2xl rounded-tr-md bg-[var(--route-accent)] px-4 py-3 text-sm leading-relaxed text-white shadow-[0_2px_10px_rgba(20,23,31,0.16)] sm:max-w-[70%]">
-          <p className="whitespace-pre-line">{message.content}</p>
- {message.attachments && message.attachments.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
- {message.attachments.map((att) => (
-                <span
-                  key={att.id}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2 py-0.5 text-xs text-white/95"
-                >
-                  <FileText className="h-3 w-3" aria-hidden="true" />
- {att.name}
-                </span>
-              ))}
-            </div>
-          )}
-          <div className="mt-1.5 text-right text-[14px] text-white/60">
- {message.timestamp}
+      <article className="me2-chat-turn me2-chat-turn--user me2-animate-message">
+        <div className="me2-chat-user">
+          <div className="me2-chat-user__bubble">
+            <p className="me2-chat-user__text whitespace-pre-line">{message.content}</p>
+            {message.attachments && message.attachments.length > 0 && (
+              <div className="me2-chat-user__attachments">
+                {message.attachments.map((att) => (
+                  <span key={att.id} className="me2-chat-user__attachment">
+                    <FileText className="h-3 w-3" aria-hidden="true" />
+                    {att.name}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
+          <div className="me2-chat-time me2-chat-user__time">{message.timestamp}</div>
         </div>
-      </div>
+      </article>
     );
   }
 
   const approvals = getMessageApprovals(message);
   const hasPendingApproval = approvals.some((approval) => approval.status === 'pending');
-  const showActivity = isActive && !hasPendingApproval;
+  const isQueued = message.turnStatus === 'queued';
+  const displayedStatusNote = isQueued
+    ? 'Queued — runs after the current response'
+    : message.statusNote;
+  const showActivity = isActive && !hasPendingApproval && !isQueued;
   const elapsedSeconds =
     showActivity && activeSince
       ? Math.max(0, Math.floor((activityNow - activeSince) / 1000))
       : 0;
 
   return (
-    <div className="me2-animate-message flex items-start gap-3">
-      <div className="mt-0.5 shrink-0">
+    <article className="me2-chat-turn me2-chat-turn--assistant me2-animate-message">
+      <div className="me2-chat-avatar shrink-0">
         <Me2Emblem variant="mark" className="h-7 w-7" />
       </div>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-ink">Me2</span>
- {message.helper && message.helper !== 'auto' && (
-            <HelperAvatar helperId={message.helper} size="xs" showLabel />
+      <div className="me2-chat-turn__body">
+        <div className="me2-chat-message-head">
+          <span className="me2-chat-author">Me2</span>
+          {message.helper && message.helper !== 'auto' && (
+            <span className="me2-chat-helper">
+              <HelperAvatar helperId={message.helper} size="xs" showLabel />
+            </span>
           )}
-          <span className="text-xs text-ink-muted">{message.timestamp}</span>
+          <span className="me2-chat-time">{message.timestamp}</span>
         </div>
 
-        <AnimatePresence initial={false} mode="wait">
-          {message.statusNote && (
-            <motion.div
-              key={message.statusNote}
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
-              className="mt-1.5 text-xs font-medium text-ink-secondary"
-            >
-              <TypewriterText text={message.statusNote} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence initial={false}>
-          {showActivity && (
-            <motion.div
-              key="activity"
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
-              transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
-              className="mt-1.5 flex items-center gap-2 text-xs font-medium text-ink-secondary"
-            >
-              <TypingDots
-                className="text-[var(--route-accent)]"
-                label="Me2 is working"
-              />
-              <span className="relative inline-flex h-[1.2em] items-center overflow-hidden">
-                <AnimatePresence initial={false} mode="popLayout">
-                  <motion.span
-                    key={elapsedSeconds > 0 ? 'elapsed' : 'working'}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={springOrInstant(prefersReducedMotion, SPRING_SMOOTH)}
-                    className="inline-block"
-                  >
-                    {elapsedSeconds > 0
-                      ? `Still working… ${formatElapsed(elapsedSeconds)}`
-                      : 'Working…'}
-                  </motion.span>
-                </AnimatePresence>
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
- {message.thoughts && (
-          <details className="mt-2 max-w-[68ch] rounded-xl border border-line bg-surface-card px-3 py-2 text-xs text-ink-secondary">
-            <summary className="cursor-pointer select-none font-medium text-ink-secondary">
-              Reasoning
-            </summary>
-            <div className="mt-1.5 whitespace-pre-line leading-relaxed">
- {message.thoughts}
-            </div>
-          </details>
-        )}
+        <ReasoningPanel
+          thoughts={message.thoughts}
+          statusNote={displayedStatusNote}
+          planSteps={message.planSteps}
+          showActivity={showActivity}
+          elapsedLabel={elapsedSeconds > 0 ? formatElapsed(elapsedSeconds) : ''}
+          prefersReducedMotion={Boolean(prefersReducedMotion)}
+        />
 
         <div
-          className={`mt-1.5 max-w-[68ch] text-[16px] leading-relaxed text-ink ${
+          className={`me2-chat-prose mt-1.5 text-ink ${
             isActive && message.content.trim() ? 'me2-streaming' : ''
           }`}
         >
           <MarkdownContent content={message.content} />
         </div>
 
- {message.planSteps && message.planSteps.length > 0 && (
-          <PlanStepList steps={message.planSteps} />
-        )}
-
- {approvals.map((approval) => (
+        {approvals.map((approval) => (
           <ApprovalCard
             key={approval.id}
             approval={approval}
@@ -245,24 +182,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           />
         ))}
 
- {message.auth && <AuthRequiredCard auth={message.auth} />}
+        {message.auth && <AuthRequiredCard auth={message.auth} />}
 
- {message.attachments && message.attachments.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
- {message.attachments.map((att) => {
+        {message.attachments && message.attachments.length > 0 && (
+          <div className="me2-chat-attachments mt-3">
+            {message.attachments.map((att) => {
               const Icon = ATTACHMENT_ICONS[att.kind] ?? FileText;
-              const tone = ATTACHMENT_TONES[att.kind] ?? 'bg-violet-soft text-[var(--route-accent-ink)]';
               return (
-                <div
-                  key={att.id}
-                  className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-[0_1px_3px_rgba(var(--route-accent-rgb),0.05)]"
-                >
-                  <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${tone}`}>
+                <div key={att.id} className="me2-chat-attachment">
+                  <span className="me2-chat-attachment__icon">
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <div className="font-medium text-ink">{att.name}</div>
-                    <div className="text-[14px] text-ink-muted">{att.meta}</div>
+                    <div className="me2-chat-attachment__name">{att.name}</div>
+                    <div className="me2-chat-attachment__meta">{att.meta}</div>
                   </div>
                 </div>
               );
@@ -270,23 +203,23 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           </div>
         )}
 
- {message.followUpSuggestions && message.followUpSuggestions.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
- {message.followUpSuggestions.map((suggestion) => (
+        {message.followUpSuggestions && message.followUpSuggestions.length > 0 && (
+          <div className="me2-chat-followups mt-3">
+            {message.followUpSuggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => onFollowUp(suggestion)}
-                className="me2-pressable rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-secondary hover:border-line-strong hover:bg-surface-card hover:text-ink cursor-pointer"
+                className="me2-chat-followup"
               >
- {suggestion}
+                {suggestion}
               </button>
             ))}
           </div>
         )}
 
         {message.content.trim() && !isActive && (
-          <div className="me2-message-actions">
+          <div className="me2-message-actions me2-chat-actions">
             <button
               type="button"
               onClick={() => void handleReadAloud()}
@@ -327,6 +260,6 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 };

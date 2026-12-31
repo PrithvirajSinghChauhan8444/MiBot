@@ -58,12 +58,17 @@ export interface ComposerAttachment {
   kind?: 'image' | 'video' | 'audio' | 'file';
 }
 
+export type TurnStatus = 'queued' | 'running' | 'completed' | 'error' | 'cancelled';
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
   helper?: HelperId;
+  turnTraceId?: string;
+  turnTraceConfirmed?: boolean;
+  turnStatus?: TurnStatus;
   streamingAgent?: string;
   thoughts?: string;
   statusNote?: string;
