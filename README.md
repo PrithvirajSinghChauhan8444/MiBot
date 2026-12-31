@@ -135,8 +135,8 @@ For the full contracts, invariants and data flow, see [`docs/ARCHITECTURE.md`](d
 ### 1. Install
 
 ```bash
-git clone https://github.com/PrithvirajSinghChauhan8444/MiBot.git
-cd MiBot
+git clone https://github.com/PrithvirajSinghChauhan8444/Me2.git
+cd Me2
 
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate

@@ -133,7 +133,7 @@ func (c *Client) executeGet(ctx context.Context, path, token string) (int, []byt
 		return 0, nil, nil, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "AI-Personal-Assistant")
+	req.Header.Set("User-Agent", "Me2")
 	if token != "" {
 		req.Header.Set("Authorization", "token "+token)
 	}
@@ -316,7 +316,7 @@ func (c *Client) executePost(ctx context.Context, path string, bodyBytes []byte,
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "AI-Personal-Assistant")
+	req.Header.Set("User-Agent", "Me2")
 	if token != "" {
 		req.Header.Set("Authorization", "token "+token)
 	}

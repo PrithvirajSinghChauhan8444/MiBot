@@ -45,7 +45,7 @@ To maintain a clean, scalable codebase that does not devolve into ad-hoc folders
 All components must strictly adhere to this standardized layout:
 
 ```bash
-AI-Personal-Assistant-Backend/
+Me2/
 │
 ├── config/                             # Declarative Configurations
 │   ├── agents.json                     # Active agents, model overrides, routing rules

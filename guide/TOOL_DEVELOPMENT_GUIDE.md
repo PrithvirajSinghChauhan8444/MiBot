@@ -3,7 +3,7 @@
 > **Document Version:** 3.0.0 (Polyglot ToolDispatcher & Explicit Tool Registration Standard)  
 > **Status:** Authoritative Standard Specification  
 > **Target Scope:** Co-Located Multi-Tool Architecture, Explicit Tool Declaration ("A tool exists to be used" — No magic auto-discovery), Polyglot `ToolDispatcher` Routing (Python Local, Go Native IPC, MCP Bridge), Schema Catalog, and Testing  
-> **Primary Components:** [`src/agents/Base/base.py`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/Base/base.py), [`src/agents/engine/dispatcher/`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/engine/dispatcher/), [`src/agents/<worker>/AgentTools/`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/research/AgentTools/)
+> **Primary Components:** [`src/agents/Base/base.py`](file:///home/prit/Project_Linux/Me2/src/agents/Base/base.py), [`src/agents/engine/dispatcher/`](file:///home/prit/Project_Linux/Me2/src/agents/engine/dispatcher/), [`src/agents/<worker>/AgentTools/`](file:///home/prit/Project_Linux/Me2/src/agents/research/AgentTools/)
 
 ---
 
@@ -30,7 +30,7 @@ src/agents/<worker>/
 
 ### C. The Core Axiom: A Tool Exists to be Used
 > [!IMPORTANT]
-> **Tool auto-discovery has been permanently removed.** Tools are no longer loaded via reflection scanning. A worker agent only knows about tools that are explicitly declared in its tool list (`tools = [...]`) and bound to its [`ToolDispatcher`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/engine/dispatcher/dispatcher.py).
+> **Tool auto-discovery has been permanently removed.** Tools are no longer loaded via reflection scanning. A worker agent only knows about tools that are explicitly declared in its tool list (`tools = [...]`) and bound to its [`ToolDispatcher`](file:///home/prit/Project_Linux/Me2/src/agents/engine/dispatcher/dispatcher.py).
 
 ---
 
@@ -224,7 +224,7 @@ func GetAllTools() []tools.Tool {
 ```
 
 ### Step 3: Register in Go Dispatcher
-In [`src/tools/dispatcher/dispatcher.go`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/tools/dispatcher/dispatcher.go):
+In [`src/tools/dispatcher/dispatcher.go`](file:///home/prit/Project_Linux/Me2/src/tools/dispatcher/dispatcher.go):
 ```go
 import (
     researchtools "assistant/src/agents/research/AgentTools"

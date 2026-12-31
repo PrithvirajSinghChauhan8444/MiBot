@@ -160,7 +160,7 @@ def get_authenticated_email(token: str, expected_client_id: Optional[str] = None
     """Queries Google OAuth2 tokeninfo endpoint to retrieve and verify the actual authenticated email."""
     try:
         url = f"https://oauth2.googleapis.com/tokeninfo?access_token={token}"
-        req = urllib.request.Request(url, headers={"User-Agent": "AI-Personal-Assistant"})
+        req = urllib.request.Request(url, headers={"User-Agent": "Me2"})
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             aud = data.get("aud") or data.get("issued_to", "")
@@ -182,7 +182,7 @@ def get_authenticated_email(token: str, expected_client_id: Optional[str] = None
         url = "https://www.googleapis.com/oauth2/v2/userinfo"
         req = urllib.request.Request(url, headers={
             "Authorization": f"Bearer {token}",
-            "User-Agent": "AI-Personal-Assistant",
+            "User-Agent": "Me2",
         })
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -462,7 +462,7 @@ def refresh_access_token(credentials_data: dict, refresh_token: str) -> Optional
     req = urllib.request.Request(
         token_uri,
         data=payload,
-        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "AI-Personal-Assistant"},
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Me2"},
         method="POST",
     )
     try:

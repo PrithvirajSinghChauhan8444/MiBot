@@ -32,7 +32,7 @@ class OpencodeClient(BaseLLMClient):
     DEFAULT_MODEL = "deepseek-v4.1-flash"
     DEFAULT_BASE_URL = "https://opencode.ai/inference/go"
     DEFAULT_TIMEOUT_SECONDS = 120.0
-    USER_AGENT = "ai-personal-assistant-backend/1.0"
+    USER_AGENT = "me2-backend/1.0"
     CHAT_COMPLETIONS_PATH = "/openai/v1/chat/completions"
 
     def __init__(

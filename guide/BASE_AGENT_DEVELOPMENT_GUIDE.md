@@ -3,7 +3,7 @@
 > **Document Version:** 3.0.0 (Polyglot ToolDispatcher & Explicit Tool Declaration Standard)  
 > **Status:** Authoritative Standard Specification  
 > **Target Scope:** Architecture, `BaseAgent` Implementation, Explicit Tool Declaration ("A tool exists to be used" — Removal of Auto-Discovery), Modular Polyglot `ToolDispatcher` (Python Local, Go Native IPC, MCP Bridge), Dynamic Prompt Injection, Safety, and Testing  
-> **Primary Components:** [`src/agents/Base/base.py`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/Base/base.py), [`src/agents/engine/dispatcher/`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/engine/dispatcher/), [`src/agents/<name>/AgentTools/`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/research/AgentTools/)
+> **Primary Components:** [`src/agents/Base/base.py`](file:///home/prit/Project_Linux/Me2/src/agents/Base/base.py), [`src/agents/engine/dispatcher/`](file:///home/prit/Project_Linux/Me2/src/agents/engine/dispatcher/), [`src/agents/<name>/AgentTools/`](file:///home/prit/Project_Linux/Me2/src/agents/research/AgentTools/)
 
 ---
 
@@ -93,7 +93,7 @@ When an agent is instantiated, its tools and local handlers are resolved via a d
 ```
 
 ### Automatic `ToolDispatcher` Wiring
-`BaseAgent` automatically instantiates and manages an internal [`ToolDispatcher`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/engine/dispatcher/dispatcher.py):
+`BaseAgent` automatically instantiates and manages an internal [`ToolDispatcher`](file:///home/prit/Project_Linux/Me2/src/agents/engine/dispatcher/dispatcher.py):
 * All tools passed via `tools` are registered into `self.registry` and `self.tool_dispatcher`.
 * In-process Python callables passed via `local_handlers` are registered into `self.tool_dispatcher`.
 * Modifying tools via `agent.register_tool()`, `agent.register_tools()`, `agent.unregister_tool()`, or `agent.tools = [...]` automatically synchronizes both `ToolRegistry` and `ToolDispatcher`.
@@ -229,7 +229,7 @@ class ResearchAgent(BaseAgent):
 ---
 
 ### Pattern 3: Factory Instantiation (`create_agent` & `create_all_agents`)
-In runtime daemons and background tasks, agents are instantiated dynamically via the centralized factory in [`src/agents/factory.py`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/agents/factory.py). You can inject a pre-configured or shared `ToolDispatcher`:
+In runtime daemons and background tasks, agents are instantiated dynamically via the centralized factory in [`src/agents/factory.py`](file:///home/prit/Project_Linux/Me2/src/agents/factory.py). You can inject a pre-configured or shared `ToolDispatcher`:
 
 ```python
 from src.agents.factory import create_agent, create_all_agents
@@ -442,7 +442,7 @@ func GetAllTools() []tools.Tool {
 }
 ```
 
-Register in [`src/tools/dispatcher/dispatcher.go`](file:///home/prit/Project_Linux/AI-Personal-Assistant-Backend/src/tools/dispatcher/dispatcher.go) **only if** introducing new worker-specific Go structs:
+Register in [`src/tools/dispatcher/dispatcher.go`](file:///home/prit/Project_Linux/Me2/src/tools/dispatcher/dispatcher.go) **only if** introducing new worker-specific Go structs:
 ```go
 import researchtools "assistant/src/agents/research/AgentTools"
 

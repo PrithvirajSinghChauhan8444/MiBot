@@ -7,7 +7,7 @@ const (
 	DefaultProtocolVersion = "2024-11-05"
 
 	// ClientName and ClientVersion identify this assistant to MCP servers.
-	ClientName    = "ai-personal-assistant"
+	ClientName    = "me2"
 	ClientVersion = "1.0.0"
 )
 

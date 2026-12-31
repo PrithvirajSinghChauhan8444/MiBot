@@ -206,7 +206,7 @@ func (s *ModelService) fetchModels(ctx context.Context) (*modelsEnvelope, error)
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "ai-personal-assistant-backend/1.0")
+	req.Header.Set("User-Agent", "me2-backend/1.0")
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {

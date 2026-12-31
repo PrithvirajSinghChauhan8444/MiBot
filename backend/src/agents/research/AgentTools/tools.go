@@ -327,7 +327,7 @@ func (t *NetFetchTool) Execute(ctx context.Context, argsJSON string) (*tools.Too
 		}, nil
 	}
 
-	req.Header.Set("User-Agent", "AI-Personal-Assistant/1.0 (Linux x86_64)")
+	req.Header.Set("User-Agent", "Me2/1.0 (Linux x86_64)")
 	for k, v := range args.Headers {
 		req.Header.Set(k, v)
 	}
