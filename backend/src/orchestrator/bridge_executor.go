@@ -204,14 +204,43 @@ func awaitTurnCompletion(ctx context.Context, handle *supervisor.TurnHandle) (*p
 		if complete == nil {
 			return nil, nil
 		}
-		if complete.Status == "cancelled" {
-			return complete, context.Canceled
-		}
-		if complete.Status == "error" {
-			return complete, fmt.Errorf("%s", complete.FinalResponse)
-		}
-		return complete, nil
+		return complete, turnCompletionError(complete)
 	}
+}
+
+// turnCompletionError classifies non-success terminal worker statuses so they are
+// never reported as completed subtasks.
+func turnCompletionError(complete *protocol.TurnCompletePayload) error {
+	if complete == nil {
+		return nil
+	}
+	switch complete.Status {
+	case "", "success", "waiting_for_user_confirmation":
+		return nil
+	case "cancelled":
+		return context.Canceled
+	case "paused_budget":
+		return fmt.Errorf(
+			"paused_budget: %s",
+			completionDetail(complete.FinalResponse, "token budget reached; subtask paused for continuation"),
+		)
+	case "stuck_loop":
+		return fmt.Errorf(
+			"stuck_loop: %s",
+			completionDetail(complete.FinalResponse, "worker stopped because a loop/stall was detected"),
+		)
+	case "error", "failed", "max_iterations_reached":
+		return fmt.Errorf("%s", completionDetail(complete.FinalResponse, complete.Status))
+	default:
+		return nil
+	}
+}
+
+func completionDetail(finalResponse, fallback string) string {
+	if strings.TrimSpace(finalResponse) != "" {
+		return finalResponse
+	}
+	return fallback
 }
 
 func emitTurnError(eventCh chan<- gateway.OutboundEvent, input TurnExecutionInput, errMsg string) {

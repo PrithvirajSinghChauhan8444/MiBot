@@ -17,7 +17,7 @@ class AgentType(str, Enum):
     CONFIG = "config"
     GITHUB = "github"
     COMPUTER_USE = "computer_use"
-    TELEGRAM = "telegram"
+    TELEGRAM_PERSONAL = "telegram_personal"
     SUMMARIZER = "summarizer"
 
 
@@ -86,7 +86,7 @@ class ToolCallResult:
     attachments: List[Dict[str, Any]] = field(default_factory=list)
 
 
-DEFAULT_MAX_ITERATIONS = 12
+DEFAULT_MAX_ITERATIONS = 500  # Diagnostic watchdog only; work is bounded by token budget.
 
 
 @dataclass

@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, Optional
 
-from src.agents.contracts import DEFAULT_MAX_ITERATIONS, ToolCallResult
+from src.agents.contracts import ToolCallResult
 
 REPEAT_CALL_NOTICE_THRESHOLD = 3
 REPEAT_CALL_ABORT_THRESHOLD = 4
+BLOCKED_REPEAT_ABORT_THRESHOLD = 2
 CONSTANT_FAILURE_NOTICE_THRESHOLD = 3
+CONSECUTIVE_FAILURE_ABORT_THRESHOLD = 5
+WATCHDOG_MAX_ITERATIONS = 500
 POLLING_TOOL_NAMES = frozenset({"swarm_poll_reports", "tmux__capture-pane"})
 
 _ERROR_OUTPUT_PREFIXES = (
@@ -21,26 +24,28 @@ _ERROR_OUTPUT_PREFIXES = (
     "Go subprocess error",
 )
 
+_DETERMINISTIC_ERROR_MARKERS = (
+    "does not exist in registry",
+    "unknown tool",
+    "tool not found",
+    "no such tool",
+    "not a registered tool",
+)
+
 
 def resolve_max_iterations(
     explicit_max: Optional[int] = None,
     configured_max: Optional[int] = None,
 ) -> int:
-    """Resolves effective iteration cap from explicit override, agent config, system config, or default."""
-    if explicit_max is not None and explicit_max > 0:
-        return int(explicit_max)
-    if configured_max is not None and configured_max > 0:
-        return int(configured_max)
-    try:
-        from src.agents.factory import load_system_config
+    """Returns the extreme diagnostic watchdog ceiling; iteration counts never limit productive work."""
+    _ = explicit_max, configured_max
+    return WATCHDOG_MAX_ITERATIONS
 
-        sys_cfg = load_system_config()
-        raw_sys = sys_cfg.get("max_turn_iterations")
-        if isinstance(raw_sys, int) and raw_sys > 0:
-            return raw_sys
-    except Exception:
-        pass
-    return DEFAULT_MAX_ITERATIONS
+
+def is_deterministic_tool_error(output: str) -> bool:
+    """Detects tool errors that cannot succeed on retry (unknown tools/schema mismatches)."""
+    lowered = (output or "").lower()
+    return any(marker in lowered for marker in _DETERMINISTIC_ERROR_MARKERS)
 
 
 def build_call_signature(tool_name: str, arguments: Any) -> str:
@@ -80,14 +85,27 @@ class LoopFailureTracker:
         repeat_threshold: int = REPEAT_CALL_NOTICE_THRESHOLD,
         failure_threshold: int = CONSTANT_FAILURE_NOTICE_THRESHOLD,
         repeat_abort_threshold: int = REPEAT_CALL_ABORT_THRESHOLD,
+        blocked_repeat_abort_threshold: int = BLOCKED_REPEAT_ABORT_THRESHOLD,
+        failure_abort_threshold: int = CONSECUTIVE_FAILURE_ABORT_THRESHOLD,
     ) -> None:
         self.repeat_threshold = max(2, repeat_threshold)
         self.failure_threshold = max(2, failure_threshold)
         self.repeat_abort_threshold = max(self.repeat_threshold + 1, repeat_abort_threshold)
+        self.blocked_repeat_abort_threshold = max(1, blocked_repeat_abort_threshold)
+        self.failure_abort_threshold = max(self.failure_threshold, failure_abort_threshold)
         self._identical_call_counts: Dict[str, int] = {}
         self._identical_failure_counts: Dict[str, int] = {}
         self._tool_consecutive_failures: Dict[str, int] = {}
         self._total_consecutive_failures: int = 0
+        self._blocked_call_count: int = 0
+
+    @property
+    def consecutive_failures(self) -> int:
+        return self._total_consecutive_failures
+
+    @property
+    def blocked_call_count(self) -> int:
+        return self._blocked_call_count
 
     def is_repeat_blocked(self, tool_name: str, arguments: Any) -> bool:
         """Returns True once a non-polling tool has exceeded the repeat abort threshold."""
@@ -95,6 +113,15 @@ class LoopFailureTracker:
             return False
         sig = build_call_signature(tool_name, arguments)
         return self._identical_call_counts.get(sig, 0) >= self.repeat_abort_threshold
+
+    def record_blocked_call(self) -> bool:
+        """Records a loop-breaker block and returns True once the task should terminate."""
+        self._blocked_call_count += 1
+        return self._blocked_call_count >= self.blocked_repeat_abort_threshold
+
+    @property
+    def failure_abort_reached(self) -> bool:
+        return self._total_consecutive_failures >= self.failure_abort_threshold
 
     def record_and_advise(
         self, tool_name: str, arguments: Any, result: ToolCallResult
