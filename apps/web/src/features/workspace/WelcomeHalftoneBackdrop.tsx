@@ -205,9 +205,9 @@ const COMPOSITE_FRAG_SHADER = `
     vec3 dotColor = mix(
       activeColor,
       vec3(1.0),
-      (u_isLight > 0.5 ? 0.12 : 0.22) * highlight
+      (u_isLight > 0.5 ? 0.08 : 0.22) * highlight
     );
-    float alpha = (u_isLight > 0.5 ? 0.58 : 0.76) * mask;
+    float alpha = (u_isLight > 0.5 ? 0.72 : 0.76) * mask;
 
     gl_FragColor = vec4(dotColor * alpha, alpha);
   }
@@ -301,7 +301,7 @@ function drawCpuFallback(
   const aspectY = rows / refScale;
   const centerOffsetX =
     width >= 1024 ? (DESKTOP_SIDEBAR_PAD_PX * 0.5 / width) : 0;
-  const alphaByte = theme === 'light' ? 148 : 194;
+  const alphaByte = theme === 'light' ? 184 : 194;
   const tick = Math.floor(timeSec * 8);
   const { morphMix, scrambleIntensity } = computeInPlaceScramble(scrambleProgress);
   const blended = lerpRgb(prevRgb, rgb, morphMix);

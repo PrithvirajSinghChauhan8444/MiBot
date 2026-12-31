@@ -164,8 +164,8 @@ export function calibrateAccentForTheme(
   if (theme === 'light') {
     const isNeutral = hsl.s < 0.14;
     const targetL = isNeutral
-      ? Math.min(hsl.l, 0.42)
-      : Math.min(Math.max(hsl.l, 0.38), 0.52);
+      ? Math.min(hsl.l, 0.34)
+      : Math.min(Math.max(hsl.l, 0.32), 0.44);
     const targetS = isNeutral ? hsl.s : Math.max(hsl.s, 0.85);
     return hslToRgb({ h: hsl.h, s: targetS, l: targetL });
   }
